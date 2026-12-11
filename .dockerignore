@@ -1,0 +1,11 @@
+.git
+.github
+.claude
+var
+vendor
+node_modules
+.env.local
+.env.*.local
+public/bundles
+public/assets
+public/native

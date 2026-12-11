@@ -29,6 +29,8 @@ final class PagesTest extends WebTestCase
         if (!self::$loaded) {
             // The schema and the demo data, once (DAMA rolls each test back to this state).
             \DAMA\DoctrineTestBundle\Doctrine\DBAL\StaticDriver::setKeepStaticConnections(false);
+            // Doctrine ORM 3.8 deprecates building the schema without the schema editor API.
+            $em->getConfiguration()->setUseSchemaEditorApi(true);
             $tool = new SchemaTool($em);
             $tool->dropDatabase();
             $tool->createSchema($em->getMetadataFactory()->getAllMetadata());

@@ -34,12 +34,18 @@ final class ImportPuzzlesCommand extends Command
             ->addArgument('file', InputArgument::REQUIRED, 'lichess_db_puzzle.csv.zst ou .csv')
             ->addOption('limit', null, InputOption::VALUE_REQUIRED, 'Nombre maximal de problèmes à importer')
             ->addOption('min-popularity', null, InputOption::VALUE_REQUIRED, 'Popularité minimale (-100 à 100)', '60')
-            ->addOption('min-plays', null, InputOption::VALUE_REQUIRED, 'Nombre minimal de parties jouées', '100');
+            ->addOption('min-plays', null, InputOption::VALUE_REQUIRED, 'Nombre minimal de parties jouées', '100')
+            ->addOption('if-empty', null, InputOption::VALUE_NONE, 'Ne rien faire s’il y a déjà des problèmes (démarrage du conteneur)');
     }
 
     protected function execute(InputInterface $input, OutputInterface $output): int
     {
         $io = new SymfonyStyle($input, $output);
+        if ($input->getOption('if-empty') && false !== $this->db->fetchOne('SELECT 1 FROM puzzle LIMIT 1')) {
+            $io->note('Des problèmes sont déjà là : rien à importer.');
+
+            return Command::SUCCESS;
+        }
         $file = (string) $input->getArgument('file');
         if (!is_file($file)) {
             $io->error(\sprintf('Fichier introuvable : %s', $file));
