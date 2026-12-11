@@ -42,7 +42,12 @@ export class PuzzleBoard {
     hint(level: 1 | 2): void {
         const move = this.session.hint();
         if (!move) return;
-        this.board.setShapes([level === 1 ? this.board.circle(move.slice(0, 2), 'paleBlue') : this.board.arrow(move, 'paleBlue')]);
+        if (level === 1) {
+            this.board.setShapes([]);
+            this.board.mark([move.slice(0, 2)]);
+        } else {
+            this.board.setShapes([this.board.arrow(move, 'paleBlue')]);
+        }
     }
 
     retry(): void {

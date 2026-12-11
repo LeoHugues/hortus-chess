@@ -2,9 +2,11 @@
 <html lang="fr">
     <head>
         <meta charset="UTF-8">
-        <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-        <meta name="theme-color" content="#1A1613">
+        <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+        <meta name="theme-color" content="{% block theme_color %}#1A1613{% endblock %}">
         <meta name="turbo-refresh-method" content="morph">
+        <meta name="turbo-refresh-scroll" content="preserve">
+        <meta name="view-transition" content="same-origin">
         <meta name="csrf-token" content="{{ csrf_token('api') }}">
         {% if app.user %}
             {% set board_settings = player_settings(app.user) %}
@@ -28,16 +30,24 @@
             {% block importmap %}{{ importmap('app') }}{% endblock %}
         {% endblock %}
     </head>
-    <body{% if board_settings is defined %} style="--board-light: {{ board_settings.colors.light }}; --board-dark: {{ board_settings.colors.dark }}"{% endif %}>
+    {# The table chosen in the settings: board colours and texture, the piece set, the room around the board. #}
+    <body class="{% block body_class %}{% endblock %}"
+          {% if board_settings is defined %}
+          data-pieces="{{ board_settings.pieces }}" data-texture="{{ board_settings.colors.texture ?? '' }}" data-table="{{ board_settings.table }}"
+          style="--board-light: {{ board_settings.colors.light }}; --board-dark: {{ board_settings.colors.dark }}; --room: {{ board_settings.room }}"
+          {% endif %}>
         <div data-controller="haptics" hidden></div>
-        <main class="page {% block page_class %}{% endblock %}">
-            {% for type, messages in app.flashes(['success', 'error']) %}
-                {% for message in messages %}
-                    <p class="flash {{ type == 'error' ? 'flash-error' }} mt-4" role="status" data-controller="dismiss">{{ message }}</p>
+        <template id="michel-template">{{ include('_ui/michel.html.twig') }}</template>
+        {% block main %}
+            <main class="page {% block page_class %}{% endblock %}">
+                {% for type, messages in app.flashes(['success', 'error']) %}
+                    {% for message in messages %}
+                        <p class="flash {{ type == 'error' ? 'flash-error' }} mt-4" role="status" data-controller="dismiss">{{ message }}</p>
+                    {% endfor %}
                 {% endfor %}
-            {% endfor %}
-            {% block body %}{% endblock %}
-        </main>
-        {% block nav %}{{ include('_ui/nav.html.twig') }}{% endblock %}
+                {% block body %}{% endblock %}
+            </main>
+            {% block nav %}{{ include('_ui/nav.html.twig') }}{% endblock %}
+        {% endblock %}
     </body>
 </html>

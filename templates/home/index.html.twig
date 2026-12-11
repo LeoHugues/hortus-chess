@@ -16,6 +16,11 @@
         </div>
     </header>
 
+    <button class="coach coach-home" type="button" data-controller="michel" data-michel-name-value="{{ app.user.username }}" data-action="michel#next" aria-label="Un conseil de Michel">
+        <span class="coach-face">{{ include('_ui/michel.html.twig', {mood: 'happy'}) }}</span>
+        <span class="coach-bubble" aria-live="polite"><span class="coach-name">Michel · ton entraîneur</span><span class="coach-text">Bonjour {{ app.user.username }} !</span></span>
+    </button>
+
     {% set level = level(app.user) %}
     <a href="{{ path('profile_me') }}" class="sheet flex items-center gap-3">
         {{ include('_ui/avatar.html.twig', {user: app.user, size: 'md'}) }}

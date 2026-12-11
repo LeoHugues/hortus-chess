@@ -15,7 +15,14 @@ const TONES: Record<Cue, Array<[number, number, number]>> = {
     notify: [[784, 0, 0.08], [988, 0.1, 0.12]],
     end: [[392, 0, 0.12], [523, 0.12, 0.2]],
     tick: [[1200, 0, 0.02]],
+    select: [[880, 0, 0.025]],
+    toggle: [[700, 0, 0.03]],
+    warning: [[440, 0, 0.08], [440, 0.12, 0.08]],
+    heavy: [[180, 0, 0.12]],
 };
+
+/** The interface's own cues make no sound: only the board, the results and the celebrations are heard. */
+const SILENT: ReadonlySet<Cue> = new Set(['tick', 'select', 'toggle']);
 
 const VIBRATIONS: Partial<Record<Cue, number | number[]>> = {
     move: 8,
@@ -24,6 +31,12 @@ const VIBRATIONS: Partial<Record<Cue, number | number[]>> = {
     success: [10, 50, 20],
     error: [30, 40, 30],
     end: 40,
+    tick: 6,
+    select: 8,
+    toggle: 10,
+    warning: [20, 60, 20],
+    heavy: 30,
+    notify: [10, 40, 10],
 };
 
 export class WebFeedback implements Feedback {
@@ -32,7 +45,7 @@ export class WebFeedback implements Feedback {
     constructor(private readonly options: { sound: boolean; haptics: boolean }) {}
 
     play(cue: Cue): void {
-        if (this.options.sound) this.sound(cue);
+        if (this.options.sound && !SILENT.has(cue)) this.sound(cue);
         if (this.options.haptics) {
             const pattern = VIBRATIONS[cue];
             if (pattern !== undefined) {

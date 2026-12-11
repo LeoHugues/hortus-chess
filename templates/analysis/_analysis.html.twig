@@ -1,83 +1,145 @@
-{# The analysis board, shared by the review of a game and the free analysis.
-   Parameters: pgn, fen, orientation, analysis (list), accuracy, save_url, player ("white"/"black"/""), auto_review,
-   white, black (the names under the accuracy). #}
+{# The analysis screen, shared by the review of a game and the free analysis: the whole fixed screen.
+   Parameters: title, subtitle, back (URL), link (raw HTML for the header, optional),
+   pgn, fen, orientation, analysis (list), accuracy, save_url, player ("white"/"black"/""), auto_review,
+   white, black (names), result ("win"/"loss"/"draw" for the player, or ""). #}
 {% from '_ui/icons.html.twig' import icon %}
-<div class="flex flex-col gap-4"
-     data-controller="analysis"
-     tabindex="-1"
-     data-analysis-pgn-value="{{ pgn }}"
-     data-analysis-fen-value="{{ fen|default('') }}"
-     data-analysis-orientation-value="{{ orientation|default('white') }}"
-     data-analysis-analysis-value="{{ (analysis|default([]))|json_encode }}"
-     data-analysis-accuracy-value="{{ (accuracy|default({}))|json_encode }}"
-     data-analysis-save-url-value="{{ save_url|default('') }}"
-     data-analysis-player-value="{{ player|default('') }}"
-     data-analysis-auto-review-value="{{ auto_review|default(false) ? 'true' : 'false' }}">
+{% set is_game = player|default('') != '' %}
+<main class="screen"
+      data-controller="analysis"
+      tabindex="-1"
+      data-analysis-pgn-value="{{ pgn }}"
+      data-analysis-fen-value="{{ fen|default('') }}"
+      data-analysis-orientation-value="{{ orientation|default('white') }}"
+      data-analysis-analysis-value="{{ (analysis|default([]))|json_encode }}"
+      data-analysis-accuracy-value="{{ (accuracy|default({}))|json_encode }}"
+      data-analysis-save-url-value="{{ save_url|default('') }}"
+      data-analysis-player-value="{{ player|default('') }}"
+      data-analysis-result-value="{{ result|default('') }}"
+      data-analysis-auto-review-value="{{ auto_review|default(false) ? 'true' : 'false' }}">
 
-    <div class="board-row board-edge !mx-0 -mr-5">
-        <div class="eval-bar" data-analysis-target="evalBar" aria-hidden="true"><span data-fill></span></div>
-        <div class="board-wrap" data-analysis-target="board"></div>
-    </div>
-
-    <div class="flex items-center gap-2">
-        <button class="btn-icon-sm" type="button" data-action="analysis#first" aria-label="Début">{{ icon('first', 18) }}</button>
-        <button class="btn-icon-sm" type="button" data-action="analysis#previous" aria-label="Coup précédent">{{ icon('prev', 18) }}</button>
-        <button class="btn-icon-sm" type="button" data-action="analysis#next" aria-label="Coup suivant">{{ icon('next', 18) }}</button>
-        <button class="btn-icon-sm" type="button" data-action="analysis#last" aria-label="Fin">{{ icon('last', 18) }}</button>
-        <span class="flex-1"></span>
-        <button class="btn-icon-sm" type="button" data-action="analysis#flip" aria-label="Retourner">{{ icon('flip', 18) }}</button>
-        <button class="btn-icon-sm" type="button" data-action="analysis#openImport" aria-label="Charger un PGN ou une FEN">{{ icon('download', 18) }}</button>
-    </div>
-
-    <p class="move-info" data-analysis-target="moveInfo" hidden></p>
-
-    <div class="sheet sheet-tight flex flex-col gap-2">
-        <label class="switch-row !py-1">
-            <span class="flex items-center gap-2 font-bold">{{ icon('engine', 20) }} Moteur</span>
-            <input class="switch" type="checkbox" data-analysis-target="engineToggle" data-action="analysis#toggleEngine">
-        </label>
-        <div data-analysis-target="lines" hidden></div>
-        <p class="feedback" data-analysis-target="tablebase" hidden></p>
-    </div>
-
-    <div class="sheet sheet-tight">
-        <div class="moves moves-grid" data-analysis-target="moves"></div>
-    </div>
-
-    {# The review: accuracy, the curve, the count of each kind of move. #}
-    <section class="sheet flex flex-col gap-3" data-analysis-target="review" hidden>
-        <div class="section-head">
-            <h2 class="section-title">Bilan</h2>
-            {% if player|default('') %}<button class="btn btn-sheet btn-sm" type="button" data-action="analysis#nextMistake">Erreur suivante {{ icon('next', 16) }}</button>{% endif %}
+    <header class="screen-header">
+        <a class="back" href="{{ back }}" aria-label="Retour">{{ icon('back', 20) }}</a>
+        <div class="min-w-0">
+            <p class="screen-title">{{ title }}</p>
+            {% if subtitle|default('') %}<p class="screen-sub">{{ subtitle }}</p>{% endif %}
         </div>
-        <div class="accuracy" data-analysis-target="accuracy">
-            <div><span class="meta truncate">{{ white|default('Blancs') }}</span><strong data-side="white">—</strong><span class="label">Précision</span></div>
-            <div><span class="meta truncate">{{ black|default('Noirs') }}</span><strong data-side="black">—</strong><span class="label">Précision</span></div>
+        <div class="screen-actions">
+            {% if is_game %}<button class="btn-icon-sm" type="button" data-action="analysis#openSummary" data-analysis-target="summaryButton" aria-label="Bilan de la partie" hidden>{{ icon('chart', 20) }}</button>{% endif %}
+            <button class="btn-icon-sm" type="button" data-action="analysis#flip" aria-label="Retourner l’échiquier">{{ icon('flip', 20) }}</button>
         </div>
-        <svg class="graph" data-analysis-target="graph" role="img" aria-label="Courbe de la partie"></svg>
-        <div class="tally" data-analysis-target="tally"></div>
-    </section>
+    </header>
 
-    <div class="flex flex-col gap-1">
-        <button class="btn btn-primary w-full" type="button" data-action="analysis#runReview" data-analysis-target="reviewButton">{{ icon('chart', 20) }} {{ analysis|default([]) is empty ? 'Analyser la partie' : 'Relancer l’analyse' }}</button>
-        <p class="meta text-center" data-analysis-target="reviewProgress"></p>
+    <div class="move-strip">
+        <div class="moves" data-analysis-target="moves"></div>
     </div>
 
-    <section class="sheet flex flex-col gap-2">
-        <div class="section-head">
-            <h2 class="section-title">Explorateur</h2>
-            <div class="segmented !p-1">
-                <button type="button" class="is-active !px-3" data-db="lichess" data-analysis-target="explorerTab" data-action="analysis#explorerSource">Lichess</button>
-                <button type="button" class="!px-3" data-db="masters" data-analysis-target="explorerTab" data-action="analysis#explorerSource">Maîtres</button>
+    <div class="board-stage">
+        <div class="board-frame has-eval" data-analysis-target="frame">
+            <div class="eval-bar" data-analysis-target="evalBar" aria-hidden="true"><span data-fill></span></div>
+            <div class="board-wrap">
+                <div data-analysis-target="board"></div>
+                <div class="absolute inset-0 pointer-events-none z-10" data-analysis-target="badges"></div>
             </div>
         </div>
-        <div class="meta" data-analysis-target="explorer"></div>
-    </section>
-
-    <div class="grid grid-cols-2 gap-2">
-        <button class="btn btn-sheet btn-sm" type="button" data-action="analysis#copyFen">{{ icon('copy', 16) }} Copier la FEN</button>
-        <button class="btn btn-sheet btn-sm" type="button" data-action="analysis#copyPgn">{{ icon('copy', 16) }} Copier le PGN</button>
     </div>
+
+    <div class="coach-dock" data-analysis-target="coachDock" {{ is_game ? '' : 'hidden' }}>
+        {{ include('_ui/coach.html.twig', {
+            text: analysis|default([]) is empty ? 'Veux-tu que je regarde ta partie ? J’ai mes lunettes !' : 'Avance coup par coup, je commente !',
+            mood: 'happy',
+            attrs: 'data-analysis-target="coach"',
+        }) }}
+    </div>
+
+    <div class="panel-tabs" role="tablist">
+        <button type="button" role="tab" class="is-active" data-panel="engine" data-analysis-target="panelTab" data-action="analysis#panel">{{ icon('engine', 16) }} Moteur</button>
+        <button type="button" role="tab" data-panel="explorer" data-analysis-target="panelTab" data-action="analysis#panel">{{ icon('learn', 16) }} Ouvertures</button>
+        <button type="button" role="tab" data-panel="tools" data-analysis-target="panelTab" data-action="analysis#panel">{{ icon('list', 16) }} Outils</button>
+    </div>
+    <div class="panel screen-scroll !flex-none h-[118px]">
+        <div data-panel="engine" data-analysis-target="panelBody">
+            <label class="flex items-center justify-between gap-3 pb-1">
+                <span class="meta" data-analysis-target="engineStatus">Stockfish 19, dans ton téléphone</span>
+                <input class="switch !w-[42px] !h-[26px] after:!w-5 after:!h-5" type="checkbox" data-analysis-target="engineToggle" data-action="analysis#toggleEngine" aria-label="Moteur">
+            </label>
+            <div data-analysis-target="lines" hidden></div>
+            <p class="feedback !py-2 mt-1" data-analysis-target="tablebase" hidden></p>
+        </div>
+        <div data-panel="explorer" data-analysis-target="panelBody" hidden>
+            <div class="segmented !p-1 mb-2 max-w-[220px]">
+                <button type="button" class="is-active !h-7" data-db="lichess" data-analysis-target="explorerTab" data-action="analysis#explorerSource">Lichess</button>
+                <button type="button" class="!h-7" data-db="masters" data-analysis-target="explorerTab" data-action="analysis#explorerSource">Maîtres</button>
+            </div>
+            <div class="meta" data-analysis-target="explorer"></div>
+        </div>
+        <div data-panel="tools" data-analysis-target="panelBody" hidden>
+            <div class="grid grid-cols-2 gap-2">
+                <button class="btn btn-sheet btn-sm" type="button" data-action="analysis#copyFen">{{ icon('copy', 16) }} FEN</button>
+                <button class="btn btn-sheet btn-sm" type="button" data-action="analysis#copyPgn">{{ icon('copy', 16) }} PGN</button>
+                <button class="btn btn-sheet btn-sm" type="button" data-action="analysis#openImport">{{ icon('download', 16) }} Charger</button>
+                {% if is_game %}
+                    <button class="btn btn-sheet btn-sm" type="button" data-action="analysis#runReview" data-analysis-target="rerunButton">{{ icon('undo', 16) }} Réanalyser</button>
+                {% endif %}
+                {{ link|default('')|raw }}
+            </div>
+        </div>
+    </div>
+
+    <div class="board-dock">
+        <div class="review-nav">
+            <button class="game-action" type="button" data-action="analysis#first" aria-label="Début">{{ icon('first', 20) }}</button>
+            <button class="game-action" type="button" data-action="analysis#previous" aria-label="Coup précédent">{{ icon('prev', 22) }}</button>
+            <button class="game-action is-wide" type="button" data-action="analysis#next" data-analysis-target="nextButton"><span>Suivant</span>{{ icon('next', 20) }}</button>
+            <button class="game-action" type="button" data-action="analysis#last" aria-label="Fin">{{ icon('last', 20) }}</button>
+        </div>
+    </div>
+
+    {% if is_game %}
+        {# The review sheet: first the offer (or the progress), then the summary of the game. #}
+        <dialog class="sheet-dialog review-sheet !p-0" data-analysis-target="sheet">
+            <div class="screen-scroll max-h-[90dvh]">
+                <div class="dialog-handle !mt-3"></div>
+
+                <section class="review-progress" data-analysis-target="offer" hidden>
+                    <div class="w-[120px] h-[120px] rounded-[36px] bg-[#4A3B1C] overflow-hidden relative">{{ include('_ui/michel.html.twig', {mood: 'happy', class: 'absolute inset-x-0 top-3 !h-[118px]'}) }}</div>
+                    <h2 class="page-title">On regarde ta partie ?</h2>
+                    <p class="muted max-w-[300px]">Michel passe chaque coup au crible avec Stockfish : la précision, les tournants, les gaffes… et ce qu’il fallait jouer.</p>
+                    <button class="btn btn-primary btn-lg w-full mt-2" type="button" data-action="analysis#runReview">{{ icon('sparkle', 20) }} Analyser avec Michel</button>
+                    <button class="btn btn-ghost w-full" type="button" data-action="analysis#closeSummary">Plus tard</button>
+                </section>
+
+                <section class="review-progress" data-analysis-target="progress" hidden>
+                    <div class="progress-ring" data-analysis-target="progressRing">
+                        <div class="w-[84px] h-[84px] rounded-full overflow-hidden bg-[#4A3B1C] relative">{{ include('_ui/michel.html.twig', {mood: 'think', class: 'absolute inset-x-0 top-2 !h-[84px] is-talking'}) }}</div>
+                    </div>
+                    <strong class="text-2xl font-extrabold tabular-nums" data-analysis-target="progressValue">0 %</strong>
+                    <p class="muted" data-analysis-target="progressText">Je sors mes lunettes…</p>
+                </section>
+
+                <section class="review-summary" data-analysis-target="summary" hidden>
+                    {{ include('_ui/coach.html.twig', {class: 'coach-lg', attrs: 'data-analysis-target="summaryCoach"'}) }}
+                    <div class="accuracy-duo">
+                        <div>
+                            <div class="acc-ring" data-side="white"><svg viewBox="0 0 112 112"><circle class="track" cx="56" cy="56" r="46"/><circle class="value" cx="56" cy="56" r="46"/></svg><div class="acc-ring-label"><strong>—</strong><span>précision</span></div></div>
+                            <p class="acc-ring-name">{{ white|default('Blancs') }}</p>
+                        </div>
+                        <span class="versus">VS</span>
+                        <div>
+                            <div class="acc-ring" data-side="black"><svg viewBox="0 0 112 112"><circle class="track" cx="56" cy="56" r="46"/><circle class="value" cx="56" cy="56" r="46"/></svg><div class="acc-ring-label"><strong>—</strong><span>précision</span></div></div>
+                            <p class="acc-ring-name">{{ black|default('Noirs') }}</p>
+                        </div>
+                    </div>
+                    <div class="review-graph" data-analysis-target="graph" role="img" aria-label="Courbe de la partie"></div>
+                    <div>
+                        <p class="label mb-2">Moments clés</p>
+                        <div class="key-moments" data-analysis-target="moments"></div>
+                    </div>
+                    <div class="class-table" data-analysis-target="classTable"></div>
+                    <button class="btn btn-primary btn-lg w-full" type="button" data-action="analysis#startReview">{{ icon('play', 20) }} Revoir la partie avec Michel</button>
+                </section>
+            </div>
+        </dialog>
+    {% endif %}
 
     <dialog class="sheet-dialog" data-analysis-target="importSheet">
         <div class="dialog-handle"></div>
@@ -88,4 +150,4 @@
             <div class="grid grid-cols-2 gap-2"><button class="btn btn-ghost" type="button" onclick="this.closest('dialog').close()">Annuler</button><button class="btn btn-primary" type="submit">Charger</button></div>
         </form>
     </dialog>
-</div>
+</main>

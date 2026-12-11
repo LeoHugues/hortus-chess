@@ -2,75 +2,95 @@
 {% from '_ui/icons.html.twig' import icon %}
 
 {% block title %}Partie en ligne · Hortus Chess{% endblock %}
-{% block nav %}{% endblock %}
+{% block body_class %}is-screen{% endblock %}
 
-{% block body %}
-    <div class="flex flex-col gap-3"
-         data-controller="online-game"
-         data-online-game-game-id-value="{{ game_id }}"
-         data-online-game-username-value="{{ app.user.lichessUsername }}"
-         data-online-game-finished-url-value="{{ path('online_finished', {id: game_id}) }}">
+{% block main %}
+    <main class="screen"
+          data-controller="online-game"
+          data-online-game-game-id-value="{{ game_id }}"
+          data-online-game-username-value="{{ app.user.lichessUsername }}"
+          data-online-game-finished-url-value="{{ path('online_finished', {id: game_id}) }}">
 
-        <header class="page-header">
-            <div class="flex items-center gap-3 min-w-0">
-                <a class="back" href="{{ path('app_home') }}" aria-label="Retour">{{ icon('back', 20) }}</a>
-                <div class="min-w-0">
-                    <h1 class="font-bold text-lg truncate">Partie en ligne</h1>
-                    <p class="meta">Sur Lichess · <a class="link" href="https://lichess.org/{{ game_id }}" target="_blank" rel="noopener">lichess.org/{{ game_id }}</a></p>
-                </div>
+        <header class="screen-header">
+            <a class="back" href="{{ path('app_home') }}" aria-label="Retour">{{ icon('back', 20) }}</a>
+            <div class="min-w-0">
+                <p class="screen-title">Partie en ligne</p>
+                <p class="screen-sub">Sur Lichess · <a class="link" href="https://lichess.org/{{ game_id }}" target="_blank" rel="noopener">lichess.org/{{ game_id }}</a></p>
             </div>
-            <button class="btn-icon-sm" type="button" data-action="online-game#flip" aria-label="Retourner l’échiquier">{{ icon('flip', 20) }}</button>
+            <div class="screen-actions">
+                <button class="btn-icon-sm" type="button" data-action="online-game#flip" aria-label="Retourner l’échiquier">{{ icon('flip', 20) }}</button>
+            </div>
         </header>
 
-        <div class="player-bar">
-            <span class="avatar avatar-sm bg-[var(--color-line)] text-[var(--color-soft)]">{{ icon('user', 16) }}</span>
-            <span class="player-name"><span data-online-game-target="nameTop">…</span><span class="player-rating" data-online-game-target="ratingTop"></span></span>
-            <span class="clock" data-online-game-target="clockTop">–:––</span>
+        <div class="move-strip">
+            <span class="live-dot" data-online-game-target="live" aria-hidden="true"></span>
+            <div class="moves" data-online-game-target="moves"></div>
         </div>
 
-        <div class="board-edge">
-            <div class="board-wrap" data-online-game-target="board"></div>
+        <div class="board-stage">
+            <div class="board-column">
+                <div class="player-strip" data-online-game-target="stripTop">
+                    <div class="who">
+                        <span class="player-portrait"><span class="avatar avatar-sm !w-10 !h-10 bg-[var(--color-line)] text-[var(--color-soft)]">{{ icon('user', 18) }}</span></span>
+                        <span class="who-text">
+                            <span class="player-name"><span data-online-game-target="nameTop">…</span><span class="player-rating" data-online-game-target="ratingTop"></span></span>
+                            <span class="captured" data-online-game-target="capturedTop"></span>
+                        </span>
+                    </div>
+                    <span class="clock" data-online-game-target="clockTop">–:––</span>
+                </div>
+                <div class="board-frame" data-online-game-target="frame">
+                    <div class="board-wrap" data-online-game-target="board"></div>
+                </div>
+                <div class="player-strip" data-online-game-target="stripBottom">
+                    <div class="who">
+                        <span class="player-portrait">{{ include('_ui/avatar.html.twig', {user: app.user, size: 'sm', class: '!w-10 !h-10'}) }}</span>
+                        <span class="who-text">
+                            <span class="player-name"><span data-online-game-target="nameBottom">{{ app.user.lichessUsername }}</span><span class="player-rating" data-online-game-target="ratingBottom"></span></span>
+                            <span class="captured" data-online-game-target="capturedBottom"></span>
+                        </span>
+                    </div>
+                    <span class="turn-chip" data-online-game-target="turnChip" hidden>À toi</span>
+                    <span class="clock" data-online-game-target="clockBottom">–:––</span>
+                </div>
+            </div>
+
+            <div class="offer" data-online-game-target="drawOffer" hidden>
+                <span class="offer-icon">{{ icon('handshake', 20) }}</span>
+                <span class="offer-text">L’adversaire propose la nulle</span>
+                <button class="btn btn-sm btn-ghost" type="button" data-action="online-game#declineDraw">Refuser</button>
+                <button class="btn btn-sm btn-primary" type="button" data-action="online-game#acceptDraw">Accepter</button>
+            </div>
+            <div class="offer" data-online-game-target="takebackOffer" hidden>
+                <span class="offer-icon">{{ icon('undo', 20) }}</span>
+                <span class="offer-text">L’adversaire veut reprendre son coup</span>
+                <button class="btn btn-sm btn-ghost" type="button" data-action="online-game#declineTakeback">Refuser</button>
+                <button class="btn btn-sm btn-primary" type="button" data-action="online-game#acceptTakeback">Accepter</button>
+            </div>
         </div>
+        <p class="status-note" data-online-game-target="status" aria-live="polite">Connexion à la partie…</p>
 
-        <div class="player-bar">
-            {{ include('_ui/avatar.html.twig', {user: app.user, size: 'sm'}) }}
-            <span class="player-name"><span data-online-game-target="nameBottom">{{ app.user.lichessUsername }}</span><span class="player-rating" data-online-game-target="ratingBottom"></span></span>
-            <span class="clock" data-online-game-target="clockBottom">–:––</span>
-        </div>
-
-        <p class="status-line" data-online-game-target="status" aria-live="polite">Connexion à la partie…</p>
-
-        <div class="offer" data-online-game-target="drawOffer" hidden>
-            <span>L’adversaire propose la nulle</span>
-            <button class="btn btn-sm btn-ghost !text-[var(--color-sun)]" type="button" data-action="online-game#declineDraw">Refuser</button>
-            <button class="btn btn-sm btn-primary" type="button" data-action="online-game#acceptDraw">Accepter</button>
-        </div>
-        <div class="offer" data-online-game-target="takebackOffer" hidden>
-            <span>L’adversaire demande à reprendre son coup</span>
-            <button class="btn btn-sm btn-ghost !text-[var(--color-sun)]" type="button" data-action="online-game#declineTakeback">Refuser</button>
-            <button class="btn btn-sm btn-primary" type="button" data-action="online-game#acceptTakeback">Accepter</button>
-        </div>
-
-        <div class="moves" data-online-game-target="moves"></div>
-
-        <div class="game-actions">
-            <button class="game-action" type="button" data-action="online-game#abort" data-online-game-target="abort" hidden>{{ icon('close', 20) }}Annuler</button>
-            <button class="game-action" type="button" data-action="online-game#resign" data-online-game-target="resign">{{ icon('flag', 20) }}Abandonner</button>
-            <button class="game-action" type="button" data-action="online-game#offerDraw">{{ icon('handshake', 20) }}Nulle</button>
-            <button class="game-action" type="button" data-action="online-game#proposeTakeback">{{ icon('undo', 20) }}Reprendre</button>
-            <button class="game-action !bg-[var(--color-clay)] !text-[var(--color-ink)]" type="button" data-action="online-game#claimVictory" data-online-game-target="claim" hidden>{{ icon('check', 20) }}Victoire</button>
+        <div class="board-dock">
+            <div class="game-actions">
+                <button class="game-action" type="button" data-tone="danger" data-action="online-game#abort" data-online-game-target="abort" hidden>{{ icon('close', 22) }}<span>Annuler</span></button>
+                <button class="game-action" type="button" data-tone="danger" data-haptic="warning" data-action="online-game#resign" data-online-game-target="resign">{{ icon('flag', 22) }}<span>Abandon</span></button>
+                <button class="game-action" type="button" data-action="online-game#offerDraw" data-online-game-target="drawButton">{{ icon('handshake', 22) }}<span>Nulle</span></button>
+                <button class="game-action" type="button" data-action="online-game#proposeTakeback" data-online-game-target="takebackButton">{{ icon('undo', 22) }}<span>Reprendre</span></button>
+                <button class="game-action" type="button" data-tone="sage" data-action="online-game#claimVictory" data-online-game-target="claim" hidden>{{ icon('check', 22) }}<span>Victoire</span></button>
+            </div>
         </div>
 
         <dialog class="sheet-dialog" data-online-game-target="result">
             <div class="dialog-handle"></div>
             <div class="flex flex-col items-center text-center gap-3">
-                {{ include('_ui/arch.html.twig', {piece: 'K', tone: 'clay', class: 'arch-lg'}) }}
-                <h2 class="page-title" data-online-game-target="resultTitle"></h2>
-                <p class="muted" data-online-game-target="resultText"></p>
-                <a class="btn btn-primary btn-lg w-full mt-2" data-online-game-target="reviewLink" href="#" hidden>{{ icon('chart', 20) }} Analyser la partie</a>
+                <p class="label">Partie sur Lichess</p>
+                <h2 class="page-title !text-[30px]" data-online-game-target="resultTitle"></h2>
+                <p class="muted -mt-1" data-online-game-target="resultText"></p>
+                {{ include('_ui/coach.html.twig', {class: 'coach-lg w-full text-left mt-1', attrs: 'data-online-game-target="coach"'}) }}
+                <a class="btn btn-primary btn-lg w-full mt-2" data-online-game-target="reviewLink" href="#" hidden>{{ icon('chart', 20) }} Analyser avec Michel</a>
                 <a class="btn btn-sheet w-full" href="{{ path('online_seek') }}">Nouvelle partie</a>
                 <a class="btn btn-ghost w-full" href="{{ path('app_home') }}">Retour à l’accueil</a>
             </div>
         </dialog>
-    </div>
+    </main>
 {% endblock %}

@@ -6,12 +6,16 @@ import { boardOutcome } from '../chess/domain/Outcome.ts';
 import { turnOf, type Uci } from '../chess/domain/types.ts';
 import { feedback, moveCue, playerSettings } from '../chess/ui/page.ts';
 import { postJson } from '../chess/ui/http.ts';
-import { celebrate, type Reward } from '../chess/ui/Celebration.ts';
+import { celebrate, confetti, type Reward } from '../chess/ui/Celebration.ts';
+import { Coach } from '../chess/ui/Coach.ts';
+import { boardPill } from '../chess/ui/BoardPill.ts';
+import { escapeHtml, type Mood } from '../chess/domain/Michel.ts';
 import { Chess } from 'chess.js';
 
 /**
  * A lesson, step by step: explanations on a position, moves to find, and positions to finish against
- * the engine. Each step reached is saved; the last one completes the lesson.
+ * the engine. Michel reads each step and reacts to the moves. Each step reached is saved; the last one
+ * completes the lesson.
  */
 interface Step {
     type: 'text' | 'move' | 'practice';
@@ -28,19 +32,21 @@ interface Step {
 }
 
 export default class extends Controller<HTMLElement> {
-    static targets = ['board', 'title', 'body', 'feedback', 'stepper', 'previous', 'next', 'hint', 'retry', 'finish'];
+    static targets = ['board', 'frame', 'coach', 'counter', 'stepper', 'previous', 'next', 'hint', 'retry', 'finish', 'finishButton', 'finishCoach'];
     static values = { steps: Array, progressUrl: String, startAt: Number };
 
     declare readonly boardTarget: HTMLElement;
-    declare readonly titleTarget: HTMLElement;
-    declare readonly bodyTarget: HTMLElement;
-    declare readonly feedbackTarget: HTMLElement;
+    declare readonly frameTarget: HTMLElement;
+    declare readonly coachTarget: HTMLElement;
+    declare readonly counterTarget: HTMLElement;
+    declare readonly finishButtonTarget: HTMLButtonElement;
+    declare readonly finishCoachTarget: HTMLElement;
     declare readonly stepperTarget: HTMLElement;
     declare readonly previousTarget: HTMLButtonElement;
     declare readonly nextTarget: HTMLButtonElement;
     declare readonly hintTarget: HTMLButtonElement;
     declare readonly retryTarget: HTMLButtonElement;
-    declare readonly finishTarget: HTMLElement;
+    declare readonly finishTarget: HTMLDialogElement;
     declare readonly stepsValue: Step[];
     declare readonly progressUrlValue: string;
     declare readonly startAtValue: number;
@@ -51,8 +57,10 @@ export default class extends Controller<HTMLElement> {
     private engine: StockfishEngine | null = null;
     private practiceMoves = 0;
     private completed = new Set<number>();
+    private coach!: Coach;
 
     connect(): void {
+        this.coach = new Coach(this.coachTarget);
         this.index = Math.min(this.startAtValue, this.stepsValue.length - 1);
         this.stepperTarget.replaceChildren(...this.stepsValue.map(() => {
             const dot = document.createElement('span');
@@ -95,19 +103,30 @@ export default class extends Controller<HTMLElement> {
         this.show();
     }
 
+    /** The last step done: the lesson's ending sheet, Michel proud. */
+    finish(): void {
+        if (this.finishTarget.open) return;
+        this.finishTarget.showModal();
+        new Coach(this.finishCoachTarget).say({ text: 'Bravo ! Tu as tout compris. Maintenant, à toi de le placer dans tes parties !', mood: 'cheer' });
+        confetti();
+    }
+
     private show(): void {
         this.clear();
         const step = this.step();
-        this.titleTarget.textContent = step.title;
-        this.bodyTarget.textContent = step.body;
-        this.feedbackTarget.hidden = true;
+        this.feedback = null;
+        this.speak(step.type === 'text' ? 'happy' : 'think');
+        this.counterTarget.textContent = `${this.index + 1} / ${this.stepsValue.length}`;
         this.hintTarget.hidden = step.type !== 'move';
+        this.hintTarget.disabled = false;
         this.retryTarget.hidden = true;
         this.previousTarget.disabled = this.index === 0;
         const solvable = step.type !== 'text';
+        const last = this.index === this.stepsValue.length - 1;
         this.nextTarget.disabled = solvable && !this.completed.has(this.index);
-        this.nextTarget.hidden = this.index === this.stepsValue.length - 1;
-        this.finishTarget.hidden = !(this.index === this.stepsValue.length - 1 && (!solvable || this.completed.has(this.index)));
+        this.nextTarget.hidden = last;
+        this.finishButtonTarget.hidden = !last;
+        this.finishButtonTarget.disabled = solvable && !this.completed.has(this.index);
         Array.from(this.stepperTarget.children).forEach((dot, i) => {
             dot.classList.toggle('is-done', i < this.index || this.completed.has(i));
             dot.classList.toggle('is-current', i === this.index);
@@ -117,7 +136,7 @@ export default class extends Controller<HTMLElement> {
             // The lesson's position is the one to solve: the player starts, no opponent move first.
             this.board = null;
             this.puzzle = new PuzzleBoard(this.boardTarget, step.fen, step.solution ?? [], {
-                onCorrect: () => this.say('Bien vu, continue.', 'good'),
+                onCorrect: () => this.say('Bien vu, continue !', 'good'),
                 onWrong: () => {
                     this.say('Pas tout à fait. Réessaie !', 'bad');
                     this.retryTarget.hidden = false;
@@ -132,10 +151,8 @@ export default class extends Controller<HTMLElement> {
                 settings: playerSettings(),
                 onMove: (uci) => void this.practiceMove(uci),
             });
-            this.board.setShapes([
-                ...(step.arrows ?? []).map((a) => this.board!.arrow(a, 'green')),
-                ...(step.highlights ?? []).map((s) => this.board!.circle(s, 'red')),
-            ]);
+            this.board.setShapes((step.arrows ?? []).map((a) => this.board!.arrow(a, 'green')));
+            if (step.highlights?.length) this.board.mark(step.highlights);
             if (step.type === 'practice') {
                 this.engine ??= new StockfishEngine();
                 this.practiceMoves = 0;
@@ -184,10 +201,14 @@ export default class extends Controller<HTMLElement> {
         feedback().play('success');
         this.completed.add(this.index);
         this.say(step.success ?? 'Bravo !', 'good');
+        boardPill(this.frameTarget, 'Bravo !', 'good', 900);
         this.nextTarget.disabled = false;
+        this.finishButtonTarget.disabled = false;
+        this.hintTarget.disabled = true;
+        Array.from(this.stepperTarget.children)[this.index]?.classList.add('is-done');
         if (this.index === this.stepsValue.length - 1) {
-            this.finishTarget.hidden = false;
             void this.save(true);
+            window.setTimeout(() => this.finish(), 1100);
         } else {
             void this.save(false);
         }
@@ -198,10 +219,18 @@ export default class extends Controller<HTMLElement> {
         celebrate(answer?.reward);
     }
 
+    private feedback: { text: string; tone: 'good' | 'bad' | 'neutral' } | null = null;
+
+    /** Michel reacts under the step's explanation, which stays readable. */
     private say(text: string, tone: 'good' | 'bad' | 'neutral'): void {
-        this.feedbackTarget.hidden = false;
-        this.feedbackTarget.textContent = text;
-        this.feedbackTarget.dataset.tone = tone;
+        this.feedback = { text, tone };
+        this.speak(tone === 'good' ? 'cheer' : tone === 'bad' ? 'oops' : 'think', false);
+    }
+
+    private speak(mood: Mood, animate = true): void {
+        const step = this.step();
+        const feedback = this.feedback ? `<span class="lesson-feedback" data-tone="${this.feedback.tone}">${escapeHtml(this.feedback.text)}</span>` : '';
+        this.coach.say({ text: `<span class="lesson-title">${escapeHtml(step.title)}</span>${escapeHtml(step.body)}${feedback}`, mood }, { animate });
     }
 
     private step(): Step {

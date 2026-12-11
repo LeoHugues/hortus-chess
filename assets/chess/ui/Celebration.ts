@@ -51,10 +51,31 @@ function card(kind: string, title: string, text: string, piece: string, tone: st
     return dialog;
 }
 
+/** A handful of confetti in the app's colours, falling over the page. */
+export function confetti(count = 70): void {
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const layer = document.createElement('div');
+    layer.className = 'confetti';
+    const colours = ['#E8692C', '#F6C453', '#93C06E', '#CDB8F2', '#F0907A', '#F5EDE2'];
+    for (let i = 0; i < count; i++) {
+        const bit = document.createElement('i');
+        bit.style.left = `${Math.random() * 100}%`;
+        bit.style.background = colours[i % colours.length]!;
+        bit.style.setProperty('--dx', `${(Math.random() - 0.5) * 160}px`);
+        bit.style.setProperty('--r', `${(Math.random() - 0.5) * 1080}deg`);
+        bit.style.animationDelay = `${Math.random() * 300}ms`;
+        bit.style.animationDuration = `${1400 + Math.random() * 900}ms`;
+        layer.append(bit);
+    }
+    document.body.append(layer);
+    setTimeout(() => layer.remove(), 2800);
+}
+
 function showInTurn(moments: HTMLElement[]): void {
     const next = moments.shift();
     if (!next) return;
     document.body.append(next);
+    if (next.querySelector('[data-kind="level"], [data-kind="badge"]')) confetti();
     document.dispatchEvent(new CustomEvent('haptic', { detail: { cue: 'success', pattern: [10, 50, 20] } }));
     const close = () => {
         next.remove();

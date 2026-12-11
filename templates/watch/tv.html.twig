@@ -2,26 +2,46 @@
 {% from '_ui/icons.html.twig' import icon %}
 
 {% block title %}{{ channels[channel][0] }} · Lichess TV{% endblock %}
+{% block body_class %}is-screen{% endblock %}
 
-{% block body %}
-    {{ include('_ui/header.html.twig', {title: channels[channel][0], back: path('watch_index'), subtitle: 'Lichess TV · ' ~ channels[channel][1]}) }}
+{% block main %}
+    <main class="screen" data-controller="tv" data-tv-channel-value="{{ channel }}">
+        <header class="screen-header">
+            <a class="back" href="{{ path('watch_index') }}" aria-label="Retour">{{ icon('back', 20) }}</a>
+            <div class="min-w-0">
+                <p class="screen-title">{{ channels[channel][0] }}</p>
+                <p class="screen-sub">Lichess TV · {{ channels[channel][1] }}</p>
+            </div>
+            <span class="live-dot" aria-hidden="true"></span>
+        </header>
 
-    <div class="flex flex-col gap-3" data-controller="tv" data-tv-channel-value="{{ channel }}">
-        <div class="player-bar">
-            <span class="player-name" data-tv-target="top">…</span>
-            <span class="clock" data-tv-target="topClock">–:––</span>
+        <nav class="pills tv-channels" aria-label="Chaînes">
+            {% for id, c in channels %}
+                <a class="pill {{ id == channel ? 'is-active' }}" href="{{ path('watch_tv', {channel: id}) }}" {{ id == channel ? 'aria-current="page"' }}>{{ c[0] }}</a>
+            {% endfor %}
+        </nav>
+
+        <div class="board-stage">
+            <div class="board-column">
+                <div class="player-strip">
+                    <div class="who">
+                        <span class="player-portrait"><span class="avatar avatar-sm !w-10 !h-10 bg-[var(--color-line)] text-[var(--color-soft)]">{{ icon('user', 18) }}</span></span>
+                        <span class="player-name" data-tv-target="top">…</span>
+                    </div>
+                    <span class="clock" data-tv-target="topClock">–:––</span>
+                </div>
+                <div class="board-frame">
+                    <div class="board-wrap" data-tv-target="board"></div>
+                </div>
+                <div class="player-strip">
+                    <div class="who">
+                        <span class="player-portrait"><span class="avatar avatar-sm !w-10 !h-10 bg-[var(--color-line)] text-[var(--color-soft)]">{{ icon('user', 18) }}</span></span>
+                        <span class="player-name" data-tv-target="bottom">…</span>
+                    </div>
+                    <span class="clock" data-tv-target="bottomClock">–:––</span>
+                </div>
+            </div>
         </div>
-        <div class="board-edge"><div class="board-wrap" data-tv-target="board"></div></div>
-        <div class="player-bar">
-            <span class="player-name" data-tv-target="bottom">…</span>
-            <span class="clock" data-tv-target="bottomClock">–:––</span>
-        </div>
-        <p class="status-line muted" data-tv-target="status"></p>
-    </div>
-
-    <div class="pills">
-        {% for id, c in channels %}
-            <a class="pill {{ id == channel ? 'is-active' }}" href="{{ path('watch_tv', {channel: id}) }}">{{ c[0] }}</a>
-        {% endfor %}
-    </div>
+        <p class="status-note pb-[calc(14px+var(--safe-bottom))]" data-tv-target="status"></p>
+    </main>
 {% endblock %}

@@ -9,18 +9,72 @@
     <form method="post" class="flex flex-col gap-5" data-controller="autosubmit" data-action="change->autosubmit#submit">
         <input type="hidden" name="_token" value="{{ csrf_token('settings') }}">
 
+        {# —— The table: a ready-made ambiance, or a board and pieces of one's own —— #}
         <section class="flex flex-col gap-3">
-            <h2 class="section-title">Échiquier</h2>
-            <div class="grid grid-cols-5 gap-2">
-                {% for id, board in boards %}
-                    <label class="flex flex-col items-center gap-1.5 cursor-pointer">
-                        <span class="swatch !w-full !h-auto aspect-square !rounded-xl overflow-hidden" style="background: repeating-conic-gradient({{ board.dark }} 0 25%, {{ board.light }} 0 50%) 0 0 / 50% 50%">
-                            <input type="radio" name="settings[board]" value="{{ id }}" {{ settings.board == id ? 'checked' }}>
+            <h2 class="section-title">Ta table</h2>
+            <div class="theme-preview" id="theme-preview" data-turbo-permanent>
+                <div class="board-wrap mx-auto w-[min(100%,224px)] aspect-square" data-controller="board-preview" data-board-preview-fen-value="r1bqk2r/pppp1ppp/2n2n2/2b1p3/2B1P3/2N2N2/PPPP1PPP/R1BQK2R w KQkq - 6 5" data-board-preview-last-move-value="g8f6"></div>
+            </div>
+            <p class="meta -mt-1 text-center" data-settings-preview-label>
+                {%- if settings.table == 'sur-mesure' %}Sur mesure · {{ boards[settings.board].label }} et {{ pieces[settings.pieces].label|lower }}
+                {%- else %}{{ tables[settings.table].label }} · {{ tables[settings.table].text|lower }}{% endif -%}
+            </p>
+
+            {% set mini = {1: 'bK', 6: 'bP', 9: 'wN', 14: 'wK'} %}
+            <div class="grid grid-cols-2 gap-2.5">
+                {% for id, table in tables %}
+                    {% set colors = boards[table.board] %}
+                    <label class="table-card" style="--table-room: {{ table.room }}">
+                        <input type="radio" name="settings[table]" value="{{ id }}" {{ settings.table == id ? 'checked' }}>
+                        <span class="table-board">
+                            {%- for i in 0..15 -%}
+                                {%- set dark = ((i // 4) + (i % 4)) % 2 == 1 -%}
+                                <span style="background-color: {{ dark ? colors.dark : colors.light }};{{ mini[i] is defined ? ' background-image: url(/pieces/' ~ table.pieces ~ '/' ~ mini[i] ~ '.svg)' }}"></span>
+                            {%- endfor -%}
                         </span>
-                        <span class="text-xs font-semibold {{ settings.board == id ? '' : 'muted' }}">{{ board.label }}</span>
+                        <span class="flex flex-col px-0.5">
+                            <span class="font-bold text-[14px] leading-tight">{{ table.label }}</span>
+                            <span class="text-[12px] text-[var(--color-muted)] leading-tight">{{ table.text }}</span>
+                        </span>
+                        <span class="table-check">{{ icon('check', 14) }}</span>
                     </label>
                 {% endfor %}
             </div>
+            {# Not a choice: checked when the board and pieces below were chosen one by one. #}
+            <input class="sr-only" type="radio" name="settings[table]" value="sur-mesure" {{ settings.table == 'sur-mesure' ? 'checked' }} tabindex="-1" aria-hidden="true">
+        </section>
+
+        <section class="flex flex-col gap-3">
+            <h2 class="section-title">Damier</h2>
+            <div class="option-grid">
+                {% for id, board in boards %}
+                    <label class="option">
+                        <input type="radio" name="settings[board]" value="{{ id }}" {{ settings.board == id ? 'checked' }}>
+                        <span class="option-board" style="--l: {{ board.light }}; --d: {{ board.dark }}" {% if board.texture %}data-texture="{{ board.texture }}"{% endif %}></span>
+                        <span class="option-label">{{ board.label }}</span>
+                    </label>
+                {% endfor %}
+            </div>
+        </section>
+
+        <section class="flex flex-col gap-3">
+            <h2 class="section-title">Pièces</h2>
+            <div class="option-grid">
+                {% for id, set in pieces %}
+                    <label class="option">
+                        <input type="radio" name="settings[pieces]" value="{{ id }}" {{ settings.pieces == id ? 'checked' }}>
+                        <span class="option-pieces">
+                            {% for code in ['wN', 'bQ', 'bB', 'wK'] %}<span style="background-image: url(/pieces/{{ id }}/{{ code }}.svg)"></span>{% endfor %}
+                        </span>
+                        <span class="option-label">{{ set.label }}</span>
+                    </label>
+                {% endfor %}
+            </div>
+            <p class="meta">Pièces de la communauté open source (Lichess), sous licences libres.</p>
+        </section>
+
+        <section class="flex flex-col gap-3">
+            <h2 class="section-title">Affichage</h2>
             <div class="sheet sheet-list">
                 {% for key, label in {
                     coordinates: ['Coordonnées', 'Les lettres et chiffres au bord'],

@@ -7,7 +7,11 @@ import { turnOf, type Uci } from '../chess/domain/types.ts';
 import { feedback, moveCue, playerSettings } from '../chess/ui/page.ts';
 import { frenchSan } from '../chess/ui/MoveList.ts';
 import { postJson } from '../chess/ui/http.ts';
-import { celebrate, type Reward } from '../chess/ui/Celebration.ts';
+import { celebrate, confetti, type Reward } from '../chess/ui/Celebration.ts';
+import { Coach } from '../chess/ui/Coach.ts';
+import { mistakeAnswer, mistakeChecking, mistakeFound, mistakeMissed, mistakeStart } from '../chess/domain/Michel.ts';
+import { Chess } from 'chess.js';
+import { parseUci } from '../chess/domain/types.ts';
 
 /**
  * "Mes erreurs": the positions where the player went wrong in their games, served again. The engine's
@@ -24,15 +28,16 @@ interface Mistake {
 }
 
 export default class extends Controller<HTMLElement> {
-    static targets = ['board', 'title', 'text', 'context', 'counter', 'actions', 'next', 'empty'];
+    static targets = ['board', 'frame', 'coach', 'context', 'counter', 'progress', 'answer', 'next'];
     static values = { mistakes: Array, doneUrl: String };
 
     declare readonly boardTarget: HTMLElement;
-    declare readonly titleTarget: HTMLElement;
-    declare readonly textTarget: HTMLElement;
+    declare readonly frameTarget: HTMLElement;
+    declare readonly coachTarget: HTMLElement;
     declare readonly contextTarget: HTMLElement;
     declare readonly counterTarget: HTMLElement;
-    declare readonly actionsTarget: HTMLElement;
+    declare readonly progressTarget: HTMLElement;
+    declare readonly answerTarget: HTMLButtonElement;
     declare readonly nextTarget: HTMLButtonElement;
     declare readonly mistakesValue: Mistake[];
     declare readonly doneUrlValue: string;
@@ -41,8 +46,10 @@ export default class extends Controller<HTMLElement> {
     private engine: StockfishEngine | null = null;
     private index = 0;
     private answered = false;
+    private coach!: Coach;
 
     connect(): void {
+        this.coach = new Coach(this.coachTarget);
         this.engine = new StockfishEngine();
         this.load();
     }
@@ -65,6 +72,9 @@ export default class extends Controller<HTMLElement> {
         const mistake = this.current();
         if (!mistake || !this.board) return;
         this.board.setShapes([this.board.arrow(mistake.best, 'green')]);
+        this.board.setMovable('none');
+        this.coach.say(mistakeAnswer(this.bestSan(mistake)));
+        this.answerTarget.disabled = true;
         if (!this.answered) void this.record(false);
     }
 
@@ -81,11 +91,11 @@ export default class extends Controller<HTMLElement> {
             onMove: (uci) => void this.onMove(uci),
         });
         this.counterTarget.textContent = `${this.index + 1} / ${this.mistakesValue.length}`;
-        this.contextTarget.textContent = `Contre ${mistake.opponent} · tu avais joué ${frenchSan(mistake.moveLabel)}`;
-        this.titleTarget.textContent = 'Trouve mieux';
-        this.textTarget.textContent = 'Dans la partie, ce coup t’a coûté cher. Quel était le bon ?';
-        this.element.dataset.tone = 'neutral';
-        this.nextTarget.hidden = true;
+        this.progressTarget.style.width = `${(this.index / this.mistakesValue.length) * 100}%`;
+        this.contextTarget.textContent = `Contre ${mistake.opponent} · ${turnOf(mistake.fen) === 'white' ? 'les Blancs jouent' : 'les Noirs jouent'}`;
+        this.coach.say(mistakeStart(mistake.opponent, `<strong>${frenchSan(mistake.moveLabel)}</strong>`));
+        this.answerTarget.disabled = false;
+        this.nextTarget.disabled = true;
     }
 
     private async onMove(uci: Uci): Promise<void> {
@@ -95,8 +105,9 @@ export default class extends Controller<HTMLElement> {
         if (move) feedback().play(moveCue(move));
         this.board.setMovable('none');
         let good = uci === mistake.best;
+        this.answerTarget.disabled = true;
         if (!good) {
-            this.textTarget.textContent = 'Le moteur regarde ton coup…';
+            this.coach.say(mistakeChecking(), { animate: false });
             const fenAfter = this.board.chess.fen();
             // One search at a time: the engine stops the running one when a new one starts.
             const bestEval = await this.engine.search(mistake.fen, { depth: 14 });
@@ -108,29 +119,44 @@ export default class extends Controller<HTMLElement> {
                 good = winPercent(best) - (100 - winPercent(reply)) <= 3;
             }
         }
+        this.found = good ? (uci === mistake.best ? 'exact' : 'good') : null;
         if (good) {
             feedback().play('success');
-            this.titleTarget.textContent = uci === mistake.best ? 'Exactement !' : 'Très bien !';
-            this.textTarget.textContent = uci === mistake.best ? 'C’est le coup du moteur.' : 'Pas le coup du moteur, mais tout aussi bon.';
-            this.element.dataset.tone = 'good';
+            this.coach.say(mistakeFound(uci === mistake.best, false));
         } else {
             feedback().play('error');
-            this.titleTarget.textContent = 'Pas encore';
-            this.textTarget.textContent = 'Voici le coup qu’il fallait jouer.';
-            this.element.dataset.tone = 'bad';
+            this.coach.say(mistakeMissed(this.bestSan(mistake)));
             this.board.setShapes([this.board.arrow(mistake.best, 'green')]);
+            this.frameTarget.classList.remove('is-shaken');
+            void this.frameTarget.offsetWidth;
+            this.frameTarget.classList.add('is-shaken');
         }
-        this.nextTarget.hidden = false;
+        this.nextTarget.disabled = false;
         if (!this.answered) await this.record(good);
+    }
+
+    private found: 'exact' | 'good' | null = null;
+
+    /** The engine's move, as a French move ("Cf3"), bold for Michel's bubble. */
+    private bestSan(mistake: Mistake): string {
+        try {
+            const move = new Chess(mistake.fen).move(parseUci(mistake.best));
+            return `<strong>${frenchSan(move.san)}</strong>`;
+        } catch {
+            return 'un autre coup';
+        }
     }
 
     private async record(found: boolean): Promise<void> {
         const mistake = this.current();
         if (!mistake) return;
         this.answered = true;
-        this.nextTarget.hidden = false;
+        this.nextTarget.disabled = false;
         const answer = await postJson<{ reward: Reward; mastered: boolean }>(mistake.resultUrl, { found }).catch(() => null);
-        if (answer?.mastered) this.textTarget.textContent += ' Erreur corrigée : elle quitte ta liste.';
+        if (answer?.mastered && this.found) {
+            this.coach.say(mistakeFound(this.found === 'exact', true), { animate: false });
+            confetti();
+        }
         celebrate(answer?.reward);
     }
 

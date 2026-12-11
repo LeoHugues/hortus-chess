@@ -2,48 +2,51 @@
 {% from '_ui/icons.html.twig' import icon %}
 
 {% block title %}{{ opening.name }} · Apprendre{% endblock %}
-{% block nav %}{% endblock %}
+{% block body_class %}is-screen{% endblock %}
 
-{% block body %}
-    <div class="flex flex-col gap-4"
-         data-controller="opening"
-         data-opening-line-value="{{ opening.moves|json_encode }}"
-         data-opening-color-value="{{ opening.color }}"
-         data-opening-done-url-value="{{ path('learn_opening_done', {slug: opening.slug}) }}">
+{% block main %}
+    <main class="screen"
+          data-controller="opening"
+          data-opening-line-value="{{ opening.moves|json_encode }}"
+          data-opening-color-value="{{ opening.color }}"
+          data-opening-summary-value="{{ opening.summary }}"
+          data-opening-done-url-value="{{ path('learn_opening_done', {slug: opening.slug}) }}">
 
-        <header class="page-header">
-            <div class="flex items-center gap-3 min-w-0">
-                <a class="back" href="{{ path('learn_index') }}#{{ opening.color == 'white' ? 'blancs' : 'noirs' }}" aria-label="Retour">{{ icon('back', 20) }}</a>
-                <div class="min-w-0">
-                    <h1 class="font-bold text-lg truncate">{{ opening.name }}</h1>
-                    <p class="meta">{{ opening.eco }} · avec les {{ opening.color == 'white' ? 'Blancs' : 'Noirs' }}{{ learnt ? ' · apprise ✓' }}</p>
-                </div>
+        <header class="screen-header">
+            <a class="back" href="{{ path('learn_index') }}#{{ opening.color == 'white' ? 'blancs' : 'noirs' }}" aria-label="Retour">{{ icon('back', 20) }}</a>
+            <div class="min-w-0">
+                <p class="screen-title">{{ opening.name }}</p>
+                <p class="screen-sub">{{ opening.eco }} · avec les {{ opening.color == 'white' ? 'Blancs' : 'Noirs' }}{{ learnt ? ' · apprise ✓' }}</p>
+            </div>
+            <div class="screen-actions">
+                <a class="btn-icon-sm" href="{{ path('analysis_board', {pgn: opening.moves|join(' ')}) }}" aria-label="Explorer dans l’analyse">{{ icon('engine', 20) }}</a>
             </div>
         </header>
-
-        <p class="muted">{{ opening.summary }}</p>
-
-        <div class="bar bar-sage"><span data-opening-target="progress" style="width: 0%"></span></div>
-
-        <div>
-            <p class="font-bold" data-opening-target="title"></p>
-            <p class="meta" data-opening-target="text"></p>
+        <div class="flex items-center gap-3 px-4 pb-1">
+            <div class="bar bar-sage flex-1"><span data-opening-target="progress" style="width: 0%"></span></div>
         </div>
 
-        <div class="board-edge">
-            <div class="board-wrap" data-opening-target="board"></div>
+        <div class="coach-dock">
+            {{ include('_ui/coach.html.twig', {class: 'coach-lesson', attrs: 'data-opening-target="coach"'}) }}
         </div>
 
-        <div class="moves" data-opening-target="moves"></div>
+        <div class="move-strip">
+            <div class="moves" data-opening-target="moves"></div>
+        </div>
 
-        <div class="flex flex-col gap-2">
-            <button class="btn btn-primary btn-lg w-full" type="button" data-action="opening#practise" data-opening-target="start" hidden>À moi de jouer</button>
-            <button class="btn btn-sheet w-full" type="button" data-action="opening#hint" data-opening-target="hint" hidden>{{ icon('bulb', 20) }} Indice</button>
-            <div class="grid grid-cols-2 gap-2" >
-                <button class="btn btn-primary" type="button" data-action="opening#practise" data-opening-target="restart" hidden>{{ icon('undo', 20) }} Rejouer</button>
-                <button class="btn btn-ghost" type="button" data-action="opening#demo">Revoir la ligne</button>
+        <div class="board-stage">
+            <div class="board-frame" data-opening-target="frame">
+                <div class="board-wrap" data-opening-target="board"></div>
             </div>
-            <a class="btn btn-ghost w-full" href="{{ path('analysis_board', {pgn: opening.moves|join(' ')}) }}">{{ icon('engine', 18) }} Explorer dans l’analyse</a>
         </div>
-    </div>
+
+        <div class="board-dock">
+            <div class="flex gap-2">
+                <button class="btn-icon btn-icon-lg" type="button" data-action="opening#demo" data-opening-target="replay" aria-label="Revoir la ligne">{{ icon('play', 22) }}</button>
+                <button class="btn btn-primary btn-lg flex-1" type="button" data-action="opening#practise" data-opening-target="start" disabled>À moi de jouer</button>
+                <button class="btn btn-sheet btn-lg flex-1" type="button" data-action="opening#hint" data-opening-target="hint" hidden>{{ icon('bulb', 20) }} Indice</button>
+                <button class="btn btn-primary btn-lg flex-1" type="button" data-action="opening#practise" data-opening-target="restart" hidden>{{ icon('undo', 20) }} Rejouer</button>
+            </div>
+        </div>
+    </main>
 {% endblock %}

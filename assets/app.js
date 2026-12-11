@@ -1,15 +1,20 @@
 import './stimulus_bootstrap.js';
 import './styles/app.css';
+import { feedback } from './chess/ui/page.ts';
 
 /*
  * Hortus Chess. The pages are rendered by Symfony and navigated with Turbo; the boards come alive with
  * the Stimulus controllers (assets/controllers/*.ts), built on the chess code (assets/chess/).
  */
 
-// Every tap has its small tick on the phone (Hotwire Native bridge, see haptics_controller.ts).
+// Every touch answers under the finger (the phone's own vibrations in the app, see haptics_controller.ts):
+// a choice (tabs, pills, options) is a "select", a switch a "toggle", any other button or link a "tick".
 document.addEventListener('click', (event) => {
-    const target = event.target instanceof Element ? event.target.closest('button, a, [role=button], input[type=checkbox]') : null;
-    if (target && !target.closest('[disabled], .cg-wrap')) {
-        document.dispatchEvent(new CustomEvent('haptic', { detail: { cue: 'tick', pattern: 6 } }));
-    }
+    const target = event.target instanceof Element ? event.target.closest('button, a, [role=button], label, input[type=checkbox], input[type=radio], summary') : null;
+    if (!target || target.closest('[disabled], .cg-wrap, [data-haptic="none"]')) return;
+    if (target.matches('label') && target.querySelector('input')) return; // the input inside answers
+    const cue = target.matches('input[type=checkbox]') ? 'toggle'
+        : target.matches('input[type=radio], .tabbar a, .segmented > *, .pill, [role=tab], .panel-tabs button') ? 'select'
+        : target.dataset.haptic || 'tick';
+    feedback().play(cue);
 }, true);

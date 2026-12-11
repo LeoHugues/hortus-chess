@@ -1,4 +1,4 @@
 {# A player's avatar: their piece on their colour. size: sm, md, lg (or none for 42 px). #}
-<span class="avatar {{ size is defined ? 'avatar-' ~ size }}" style="background: {{ user.avatarColor }}" aria-hidden="true">
+<span class="avatar {{ size is defined ? 'avatar-' ~ size }} {{ class|default('') }}" style="background: {{ user.avatarColor }}" aria-hidden="true">
     <span class="piece-img {{ piece_class(user.avatarPiece, 'black') }}"></span>
 </span>

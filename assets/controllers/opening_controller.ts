@@ -7,19 +7,25 @@ import { frenchSan } from '../chess/ui/MoveList.ts';
 import { postJson } from '../chess/ui/http.ts';
 import { celebrate, type Reward } from '../chess/ui/Celebration.ts';
 import type { Color, Uci } from '../chess/domain/types.ts';
+import { Coach } from '../chess/ui/Coach.ts';
+import { boardPill } from '../chess/ui/BoardPill.ts';
+import { confetti } from '../chess/ui/Celebration.ts';
+import { escapeHtml, type Mood } from '../chess/domain/Michel.ts';
 
 /**
  * Learning an opening: first the line is shown, then the player plays their side's moves until they
- * know it by heart (a run without a mistake).
+ * know it by heart (a run without a mistake). Michel tells the story of the line and corrects.
  */
 export default class extends Controller<HTMLElement> {
-    static targets = ['board', 'moves', 'title', 'text', 'progress', 'start', 'restart', 'hint'];
-    static values = { line: Array, color: String, doneUrl: String };
+    static targets = ['board', 'frame', 'moves', 'coach', 'progress', 'start', 'restart', 'hint', 'replay'];
+    static values = { line: Array, color: String, summary: String, doneUrl: String };
 
     declare readonly boardTarget: HTMLElement;
     declare readonly movesTarget: HTMLElement;
-    declare readonly titleTarget: HTMLElement;
-    declare readonly textTarget: HTMLElement;
+    declare readonly frameTarget: HTMLElement;
+    declare readonly coachTarget: HTMLElement;
+    declare readonly replayTarget: HTMLButtonElement;
+    declare readonly summaryValue: string;
     declare readonly progressTarget: HTMLElement;
     declare readonly startTarget: HTMLButtonElement;
     declare readonly restartTarget: HTMLButtonElement;
@@ -30,9 +36,11 @@ export default class extends Controller<HTMLElement> {
 
     private board: BoardView | null = null;
     private trainer: OpeningTrainer | null = null;
+    private coach!: Coach;
 
     connect(): void {
-        this.demo();
+        this.coach = new Coach(this.coachTarget);
+        void this.demo();
     }
 
     disconnect(): void {
@@ -42,8 +50,11 @@ export default class extends Controller<HTMLElement> {
     /** The whole line played on its own, slowly. */
     async demo(): Promise<void> {
         this.reset('none');
-        this.titleTarget.textContent = 'Regarde la ligne';
-        this.textTarget.textContent = 'Les coups défilent : repère les idées, puis ce sera à toi.';
+        this.trainer = null;
+        this.progressTarget.style.width = '0%';
+        this.say('Regarde la ligne', this.summaryValue || 'Les coups défilent : repère les idées, puis ce sera à toi.', 'happy');
+        this.startTarget.hidden = false;
+        this.startTarget.disabled = true;
         const trainer = new OpeningTrainer(this.lineValue, this.colorValue);
         const board = this.board!;
         for (const san of this.lineValue) {
@@ -53,7 +64,8 @@ export default class extends Controller<HTMLElement> {
             feedback().play(moveCue(move));
             this.renderMoves(trainer.chess.history());
         }
-        this.startTarget.hidden = false;
+        this.startTarget.disabled = false;
+        this.say('À toi maintenant !', `Tu as vu la ligne. Rejoue les coups des ${this.colorValue === 'white' ? 'Blancs' : 'Noirs'} de mémoire.`, 'cheer');
     }
 
     /** The player's turn to play the line. */
@@ -61,8 +73,8 @@ export default class extends Controller<HTMLElement> {
         this.reset(this.colorValue);
         this.trainer = new OpeningTrainer(this.lineValue, this.colorValue);
         for (const uci of this.trainer.advance()) this.board!.play(uci);
-        this.titleTarget.textContent = 'À toi';
-        this.textTarget.textContent = `Joue les coups des ${this.colorValue === 'white' ? 'Blancs' : 'Noirs'}.`;
+        this.say('À toi', `Joue les coups des ${this.colorValue === 'white' ? 'Blancs' : 'Noirs'}. Je te réponds avec l’autre camp.`, 'neutral');
+        this.startTarget.hidden = true;
         this.hintTarget.hidden = false;
         this.update();
     }
@@ -71,6 +83,7 @@ export default class extends Controller<HTMLElement> {
         const expected = this.trainer?.expected();
         if (expected && this.board) this.board.setShapes([this.board.arrow(expected, 'paleBlue')]);
         if (this.trainer) this.trainer.mistakes++;
+        this.say('Un coup de pouce', 'Suis la flèche. Mais pour valider la ligne, il faudra la rejouer sans aide !', 'think', false);
     }
 
     private async onMove(uci: Uci): Promise<void> {
@@ -81,7 +94,7 @@ export default class extends Controller<HTMLElement> {
         const verdict = trainer.tryMove(uci);
         if (verdict.kind === 'wrong') {
             feedback().play('error');
-            this.textTarget.textContent = `Pas dans la ligne. On joue ${frenchSan(verdict.expectedSan)} ici.`;
+            this.say('Pas dans la ligne', `Ici, on joue <strong>${frenchSan(verdict.expectedSan)}</strong>. Regarde la flèche.`, 'oops', true);
             await board.bounce(uci).catch(() => undefined);
             board.setPosition(trainer.chess.fen(), trainer.chess.history({ verbose: true }).at(-1)?.lan ?? null);
             board.setMovable(this.colorValue);
@@ -106,13 +119,13 @@ export default class extends Controller<HTMLElement> {
         this.restartTarget.hidden = false;
         if (trainer.mistakes > 0) {
             feedback().play('notify');
-            this.titleTarget.textContent = 'Presque !';
-            this.textTarget.textContent = `${trainer.mistakes} erreur${trainer.mistakes > 1 ? 's' : ''}. Rejoue la ligne sans faute pour la valider.`;
+            this.say('Presque !', `${trainer.mistakes} erreur${trainer.mistakes > 1 ? 's' : ''}. Rejoue la ligne sans faute pour la valider.`, 'think');
             return;
         }
         feedback().play('success');
-        this.titleTarget.textContent = 'Ligne apprise !';
-        this.textTarget.textContent = 'Sans une erreur. Elle rejoint ton répertoire.';
+        boardPill(this.frameTarget, 'Ligne apprise !', 'good', 1400);
+        confetti();
+        this.say('Ligne apprise !', 'Sans une erreur, bravo ! Elle rejoint ton répertoire.', 'cheer');
         const answer = await postJson<{ reward: Reward | null }>(this.doneUrlValue, {}).catch(() => null);
         celebrate(answer?.reward);
     }
@@ -126,10 +139,14 @@ export default class extends Controller<HTMLElement> {
             settings: playerSettings(),
             onMove: (uci) => void this.onMove(uci),
         });
-        this.startTarget.hidden = true;
         this.restartTarget.hidden = true;
         this.hintTarget.hidden = true;
         this.renderMoves([]);
+    }
+
+    /** Michel speaks: a short title, then the line (moves in bold are the app's own HTML). */
+    private say(title: string, html: string, mood: Mood, animate = true): void {
+        this.coach.say({ text: `<span class="lesson-title">${escapeHtml(title)}</span>${html === this.summaryValue ? escapeHtml(html) : html}`, mood }, { animate });
     }
 
     private update(): void {

@@ -3,10 +3,16 @@ import { PuzzleBoard } from '../chess/ui/PuzzleBoard.ts';
 import { RushSession, STRIKES } from '../chess/domain/RushSession.ts';
 import { formatClock } from '../chess/domain/Clock.ts';
 import { postJson } from '../chess/ui/http.ts';
-import { celebrate, type Reward } from '../chess/ui/Celebration.ts';
+import { celebrate, confetti, type Reward } from '../chess/ui/Celebration.ts';
 import { feedback } from '../chess/ui/page.ts';
+import { Coach } from '../chess/ui/Coach.ts';
+import { boardPill } from '../chess/ui/BoardPill.ts';
+import { rushEnd, rushSolved, rushStart, rushWrong } from '../chess/domain/Michel.ts';
 
-/** The puzzle rush: as many puzzles as possible before the time or the third mistake. */
+/**
+ * The puzzle rush: as many puzzles as possible before the time or the third mistake.
+ * The run takes the whole screen (no page scroll, no tab bar), Michel counts the points.
+ */
 interface RushPuzzle {
     id: string;
     fen: string;
@@ -15,40 +21,57 @@ interface RushPuzzle {
 }
 
 export default class extends Controller<HTMLElement> {
-    static targets = ['intro', 'game', 'board', 'clock', 'score', 'strikes', 'end', 'endScore', 'endText', 'endRecord'];
+    static targets = ['intro', 'game', 'board', 'frame', 'clock', 'score', 'strikes', 'turn', 'rating', 'timebar', 'coach', 'end', 'endScore', 'endText', 'endRecord', 'endCoach'];
     static values = { puzzles: Array, minutes: Number, resultUrl: String };
 
     declare readonly introTarget: HTMLElement;
     declare readonly gameTarget: HTMLElement;
     declare readonly boardTarget: HTMLElement;
+    declare readonly frameTarget: HTMLElement;
     declare readonly clockTarget: HTMLElement;
     declare readonly scoreTarget: HTMLElement;
     declare readonly strikesTarget: HTMLElement;
-    declare readonly endTarget: HTMLElement;
+    declare readonly turnTarget: HTMLElement;
+    declare readonly ratingTarget: HTMLElement;
+    declare readonly timebarTarget: HTMLElement;
+    declare readonly coachTarget: HTMLElement;
+    declare readonly endTarget: HTMLDialogElement;
     declare readonly endScoreTarget: HTMLElement;
     declare readonly endTextTarget: HTMLElement;
     declare readonly endRecordTarget: HTMLElement;
+    declare readonly endCoachTarget: HTMLElement;
     declare readonly puzzlesValue: RushPuzzle[];
     declare readonly minutesValue: number;
     declare readonly resultUrlValue: string;
 
     private rush: RushSession | null = null;
     private puzzle: PuzzleBoard | null = null;
+    private coach!: Coach;
     private index = 0;
+    private streak = 0;
     private ticker = 0;
     private ended = false;
 
     start(): void {
         this.introTarget.hidden = true;
         this.gameTarget.hidden = false;
+        document.body.classList.add('is-screen');
+        this.coach = new Coach(this.coachTarget);
+        this.coach.say(rushStart(this.minutesValue));
         this.rush = new RushSession(this.minutesValue * 60_000);
         this.ticker = window.setInterval(() => this.tick(), 100);
         this.load();
     }
 
+    /** The cross in the corner: the run ends now, and counts. */
+    stop(): void {
+        if (this.rush && !this.ended) void this.end();
+    }
+
     disconnect(): void {
         window.clearInterval(this.ticker);
         this.puzzle?.destroy();
+        document.body.classList.remove('is-screen');
     }
 
     private load(): void {
@@ -62,19 +85,39 @@ export default class extends Controller<HTMLElement> {
             onSolved: () => this.done(data.id, true),
             onWrong: () => this.done(data.id, false),
         }, 250);
+        const color = this.puzzle.session.playerColor;
+        this.turnTarget.textContent = color === 'white' ? 'Les Blancs jouent' : 'Les Noirs jouent';
+        this.ratingTarget.textContent = String(data.rating);
     }
 
     private done(id: string, solved: boolean): void {
-        this.rush?.record(id, solved);
+        if (!this.rush) return;
+        this.rush.record(id, solved);
+        this.streak = solved ? this.streak + 1 : 0;
+        this.coach.say(solved ? rushSolved(this.rush.score, this.streak) : rushWrong(this.rush.strikes, STRIKES), { animate: false });
+        if (solved) {
+            boardPill(this.frameTarget, `+1`, 'good', 600);
+            this.scoreTarget.classList.remove('is-bumped');
+            void this.scoreTarget.offsetWidth;
+            this.scoreTarget.classList.add('is-bumped');
+        } else {
+            this.frameTarget.classList.remove('is-shaken');
+            void this.frameTarget.offsetWidth;
+            this.frameTarget.classList.add('is-shaken');
+            feedback().play('warning');
+        }
         this.render();
         this.index++;
-        window.setTimeout(() => this.load(), solved ? 250 : 600);
+        window.setTimeout(() => this.load(), solved ? 250 : 700);
     }
 
     private tick(): void {
         if (!this.rush) return;
-        this.clockTarget.textContent = formatClock(this.rush.timeLeft());
-        this.clockTarget.classList.toggle('is-low', this.rush.timeLeft() < 20_000);
+        const left = this.rush.timeLeft();
+        this.clockTarget.textContent = formatClock(left);
+        this.clockTarget.classList.toggle('is-low', left < 20_000);
+        this.timebarTarget.style.transform = `scaleX(${left / (this.minutesValue * 60_000)})`;
+        this.timebarTarget.classList.toggle('is-low', left < 20_000);
         if (this.rush.isOver()) void this.end();
     }
 
@@ -90,12 +133,25 @@ export default class extends Controller<HTMLElement> {
         window.clearInterval(this.ticker);
         this.puzzle?.board.setMovable('none');
         feedback().play('end');
-        this.gameTarget.hidden = true;
-        this.endTarget.hidden = false;
         this.endScoreTarget.textContent = String(this.rush.score);
-        this.endTextTarget.textContent = this.rush.strikes >= STRIKES ? 'Trois erreurs : la course s’arrête.' : 'Le temps est écoulé.';
-        const answer = await postJson<{ record: boolean; best: number; reward: Reward }>(this.resultUrlValue, { minutes: this.minutesValue, results: this.rush.all() });
-        this.endRecordTarget.textContent = answer.record ? 'Nouveau record !' : `Record : ${answer.best}`;
-        celebrate(answer.reward);
+        this.endTextTarget.textContent = this.rush.strikes >= STRIKES
+            ? 'Trois erreurs : la course s’arrête.'
+            : this.rush.timeLeft() > 0 ? 'Course arrêtée.' : 'Le temps est écoulé.';
+        await new Promise((resolve) => setTimeout(resolve, 500));
+        this.endTarget.showModal();
+        const endCoach = new Coach(this.endCoachTarget);
+        endCoach.say(rushEnd(this.rush.score, false));
+        try {
+            const answer = await postJson<{ record: boolean; best: number; reward: Reward }>(this.resultUrlValue, { minutes: this.minutesValue, results: this.rush.all() });
+            this.endRecordTarget.textContent = answer.record ? 'Nouveau record !' : `Record : ${answer.best}`;
+            if (answer.record && this.rush.score > 0) {
+                endCoach.say(rushEnd(this.rush.score, true));
+                confetti();
+                feedback().play('success');
+            }
+            celebrate(answer.reward);
+        } catch {
+            this.endRecordTarget.textContent = 'Le score n’a pas pu être enregistré.';
+        }
     }
 }
