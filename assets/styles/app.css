@@ -415,6 +415,7 @@
   .badge-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
   .badge { display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center; font-size: 12.5px; font-weight: 600; }
   .badge .arch { width: 64px; height: 72px; }
+  .chart-dot { position: absolute; right: 0; width: 10px; height: 10px; margin: -5px -5px 0 0; border-radius: 50%; background: var(--color-clay); box-shadow: 0 0 0 3px var(--color-sheet); }
   .heat { display: grid; grid-template-columns: repeat(14, minmax(0, 1fr)); gap: 4px; }
   .heat span { aspect-ratio: 1; border-radius: 4px; background: var(--color-sheet-2); }
   .heat span[data-level="1"] { background: #46301F; }
@@ -622,6 +623,15 @@ body.is-screen .page > * { animation: none; transform: none; }
 .board-frame.is-shaken { animation: shake .45s ease; }
 @keyframes shake { 20%, 60% { transform: translateX(-6px); } 40%, 80% { transform: translateX(6px); } }
 .rush-dock { padding-top: 14px; }
+.rush-rules { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.rush-rules > div { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 12px 4px 10px; border-radius: 16px; background: var(--color-sheet-2); text-align: center; line-height: 1.15; }
+.rush-rules svg { color: var(--color-sun); height: 22px; }
+.rush-rules strong { font-size: 14px; font-weight: 800; margin-top: 2px; }
+.rush-rules > div > span:last-child { font-size: 12px; color: var(--color-muted); }
+.rush-rules-strikes { display: flex; gap: 3px; height: 22px; align-items: center; }
+.rush-rules-strikes i { width: 18px; height: 18px; border-radius: 6px; background: var(--color-coral); color: var(--color-ink); font-style: normal; font-size: 11px; font-weight: 800; display: inline-flex; align-items: center; justify-content: center; }
+.rush-record { display: flex; align-items: baseline; justify-content: space-between; padding: 10px 16px; border-radius: 16px; background: rgba(246, 196, 83, .1); }
+.rush-record strong { font-size: 30px; font-weight: 800; line-height: 1; color: var(--color-sun); font-variant-numeric: tabular-nums; }
 .rush-timebar { height: 8px; border-radius: 4px; background: rgba(255, 255, 255, .08); overflow: hidden; }
 .rush-timebar i { display: block; height: 100%; background: linear-gradient(90deg, var(--color-clay), var(--color-sun)); transform-origin: left; transition: transform .1s linear; border-radius: 4px; }
 .rush-timebar i.is-low { background: var(--color-red); animation: blink-low 1s steps(2) infinite; }

@@ -11,6 +11,14 @@
 
     {% set l = lesson_of_the_day %}
     {% set lp = progress['lesson:' ~ l.slug] ?? null %}
+    {# Michel, who gives the lessons, introduces the one of the day. #}
+    {% if lp and lp.completed %}
+        {{ include('_ui/coach.html.twig', {mood: 'cheer', tone: 'good', text: 'Leçon du jour bouclée, bravo ! Si tu as encore faim, apprends une ouverture plus bas.'}) }}
+    {% elseif lp and lp.step > 0 %}
+        {{ include('_ui/coach.html.twig', {mood: 'think', text: 'On reprend « ' ~ l.title ~ ' » là où on l’avait laissée ? Il te reste ' ~ (l.steps|length - lp.step) ~ ' étape' ~ (l.steps|length - lp.step > 1 ? 's') ~ '.'}) }}
+    {% else %}
+        {{ include('_ui/coach.html.twig', {mood: 'happy', text: 'Aujourd’hui, je t’apprends « ' ~ l.title ~ ' ». ' ~ l.minutes ~ ' minutes, et tu ne verras plus l’échiquier pareil.'}) }}
+    {% endif %}
     <a class="sheet flex flex-col gap-3" href="{{ path('learn_lesson', {slug: l.slug}) }}">
         <span class="label">Leçon du jour</span>
         <div class="flex items-center gap-4">

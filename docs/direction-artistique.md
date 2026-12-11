@@ -9,8 +9,11 @@ en bas, cartes de raccourcis, échiquier pleine largeur) sans leur identité, et
   en 22 px d’arrondi avec une ombre douce. Couleurs franches, sans dégradés.
 - **Une seule action terre cuite par écran** : `.btn-primary` `#E8692C`, texte encre `#2E1E14`, ourlet intérieur.
   Le reste en boutons de feuille (`.btn-sheet`) ou fantômes.
-- **Un échiquier en noyer**, dessiné sans image (`repeating-conic-gradient`) : clair `#EEDFC4`, foncé `#B5835A`.
-  Quatre autres bois au choix (sauge, ardoise, sable, terre cuite). Coordonnées dans la couleur de la case opposée.
+- **Une table plutôt qu’un échiquier** : le joueur choisit une ambiance (damier, jeu de pièces et couleur de la
+  pièce autour), voir « Tables » plus bas. Par défaut, le Café de la Régence : noyer clair `#EEDFC4`, foncé
+  `#B5835A`, pièces classiques. Coordonnées dans la couleur de la case opposée.
+- **Des écrans de jeu fixes** : là où l’on joue, rien ne défile et l’échiquier ne bouge jamais (voir « Écrans »).
+- **Michel, l’entraîneur** : un vieil amateur moustachu en casquette de tweed qui parle au joueur (voir « Michel »).
 - **Des arches** : chaque vignette (bots, leçons, badges, raccourcis) est une pièce dans une arche colorée,
   comme les cartes de tâches de Companero. Six tons : sauge, lilas, terre, soleil, corail, sable.
 - **Typographie** : Bricolage Grotesque, 500 par défaut, 700–800 pour les titres et les chiffres.
@@ -32,10 +35,66 @@ en bas, cartes de raccourcis, échiquier pleine largeur) sans leur identité, et
 | Corail (erreur, gaffe) | `#F0907A` |
 | Lilas, sable, pêche (avatars, arches) | `#CDB8F2`, `#D9B48C`, `#F2A27A` |
 
+## Tables
+
+Une table est une ambiance toute prête : un damier, un jeu de pièces et la couleur de la pièce autour de
+l’échiquier pendant une partie (`--room`). Changer seulement le damier ou les pièces fait passer la table
+en « sur mesure ». Tout est déclaré dans `App\Settings\Settings` (`TABLES`, `BOARDS`, `PIECES`).
+
+| Table | Damier | Pièces | Pièce autour |
+|---|---|---|---|
+| Café de la Régence | Noyer | Classique | `#1A1613` |
+| Club du dimanche | Tournoi | Mérida | `#131C16` |
+| Bibliothèque | Acajou | Celtique | `#1F1414` |
+| Grand large | Glacier | Chessnut | `#0F1820` |
+| Atelier | Kraft | Papier découpé | `#211B13` |
+| Jardin d’hiver | Sauge | Fantaisie | `#141B14` |
+| Palais | Marbre | Gravure | `#17171A` |
+| Minuit | Minuit | Spatial | `#0D0F16` |
+
+- **13 damiers** dessinés sans image (`repeating-conic-gradient`), avec une texture posée par-dessus en CSS :
+  bois (noyer, chêne, acajou), pierre (marbre, ardoise), papier (kraft), ou aplat (tournoi, glacier, sauge,
+  sable, terre cuite, lavande, minuit).
+- **12 jeux de pièces** sous licence libre, repris de Lichess (`public/pieces/`, licences dans
+  `public/pieces/LICENCES.md`). `scripts/build-piece-css.mjs` génère `assets/styles/piece-sets.css`.
+- Dans les réglages, l’aperçu change en direct, sans recharger ni remonter la page.
+
+## Écrans
+
+Les pages où l’on joue (partie contre un bot ou en ligne, problèmes, Rush, « Mes erreurs », leçons, ouvertures,
+analyse, TV) sont des `.screen` fixés à l’écran : en-tête, bandeau du joueur, échiquier, bandeau de l’adversaire,
+puis une zone d’actions (`.game-actions`, quatre boutons). Seule la zone `.screen-scroll` (liste des coups,
+commentaires) peut défiler. La page porte la classe `is-screen` (bloc `body_class`), qui masque la barre d’onglets.
+
+- **Pièces capturées** et différence de matériel sous le nom de chaque joueur.
+- **Indice** : une case dorée qui clignote doucement sur la pièce à jouer.
+- **Flèches** du moteur et des leçons plus épaisses et plus franches (vert, rouge, or), lisibles sur tous les damiers.
+- **Rush** en plein écran : barre de temps (terre cuite → soleil, rouge clignotant à la fin), score central qui
+  grossit à chaque réussite, échiquier qui tremble à chaque erreur.
+- **Partie en ligne** : les offres de l’adversaire (nulle, reprise) apparaissent par-dessus l’échiquier ; un
+  voyant « en direct » dans l’en-tête.
+- **Analyse** : une feuille de bilan qui monte (précision des deux camps, courbe, moments clés), des symboles
+  sur les coups (meilleur, excellent, imprécision, erreur, gaffe) et un mot de Michel à chaque coup.
+
+## Michel
+
+L’entraîneur de l’application, dessiné en SVG (`templates/_ui/michel.html.twig`) : casquette de tweed,
+moustache blanche, lunettes rondes, gilet sauge et nœud papillon terre cuite. Il a six humeurs (`data-mood`) :
+`neutral`, `happy`, `think`, `wow`, `oops`, `cheer`. Il respire, cligne des yeux, sa moustache bouge quand il
+parle ; il sautille de joie (`cheer`) et secoue la tête quand ça rate (`oops`).
+
+- **Sa voix** : il tutoie, phrases courtes, chaleureux, jamais méchant, un peu vieille France (« disait mon vieux
+  maître »). Les coups sont en gras. Toutes ses répliques sont dans `assets/chess/domain/Michel.ts`, testées.
+- **Où il parle** : consignes des problèmes, réactions dans le Rush, corrections dans « Mes erreurs » et les
+  ouvertures, la leçon entière, le bilan et chaque coup de l’analyse. Sur l’accueil, il salue selon l’heure et
+  donne un conseil quand on le touche.
+- **Bulle** : feuille claire, texte encre, teintée en sauge (réussite), corail (erreur) ou soleil.
+- Les noms de joueurs viennent des pseudos : ils sont échappés avant d’entrer dans ses bulles.
+
 ## Mouvement
 
 Apparitions en « pop » (380 ms, léger rebond) et feuilles qui montent (520 ms). Les gains d’XP flottent au centre,
 les badges et niveaux s’affichent dans une carte de célébration. Sons courts synthétisés (Web Audio), vibrations
-dans l’application native.
+dans l’application native, y compris dans les menus (onglets, choix, interrupteurs).
 
 Tout est défini dans `assets/styles/app.css` (jetons `@theme` et couche `components`).
