@@ -98,6 +98,21 @@ Tant que ces valeurs manquent, la CI passe et signale simplement que le déploie
 merging* et *Require status checks to pass* (`PHP`, `TypeScript`, `Image de production`). Une PR ouverte
 par une session Claude ne peut alors partir en production que tests au vert.
 
+### 5. Le compte partagé (Pocket ID)
+
+Les joueurs peuvent se connecter avec leur compte du serveur (https://id.thesweetspotgame.cloud) au lieu
+d'un mot de passe propre à Hortus Chess.
+
+1. **Pocket ID** → *Administration* → *OIDC Clients* → *Add OIDC Client* : nom `Hortus Chess`, *Callback
+   URL* `https://chess.thesweetspotgame.cloud/connexion/sso/retour`, cocher **Public Client** et **PKCE**.
+   Noter le *Client ID* (ce n'est pas un secret).
+2. **Coolify**, variables de l'application : `SSO_ISSUER=https://id.thesweetspotgame.cloud` et
+   `SSO_CLIENT_ID=<le Client ID>` (`SSO_NAME` vaut « The Sweet Spot » par défaut). Redéployer.
+
+Sans ces variables, la page de connexion n'affiche simplement pas le bouton. Une première connexion crée le
+joueur ; un joueur qui a déjà un mot de passe relie le compte depuis « Comptes liés » (jamais de rattachement
+automatique par l'adresse e-mail, qui se change dans Pocket ID).
+
 ## La vraie base de problèmes
 
 Les 250 problèmes fournis suffisent pour essayer. Pour ceux de Lichess (~1 million après filtrage, CC0),

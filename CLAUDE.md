@@ -41,3 +41,6 @@ la CI les rejouera de toute façon.
 - Variables d'environnement de production : dans Coolify, jamais dans un fichier versionné.
 - Lichess : chaque joueur relie son propre compte (OAuth PKCE, `src/Lichess/LichessOAuth.php`) ;
   l'application n'a ni secret ni token à elle.
+- Compte partagé du serveur (Pocket ID, OIDC client public avec PKCE, `src/Sso/SsoClient.php`) : bouton
+  « Se connecter avec The Sweet Spot » quand `SSO_ISSUER` et `SSO_CLIENT_ID` sont définis. Ne jamais relier un
+  compte existant par son adresse e-mail.

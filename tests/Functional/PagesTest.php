@@ -2,15 +2,10 @@
 
 namespace App\Tests\Functional;
 
-use App\DataFixtures\AppFixtures;
 use App\Entity\Game;
 use App\Entity\Puzzle;
 use App\Repository\UserRepository;
-use Doctrine\Common\DataFixtures\Executor\ORMExecutor;
-use Doctrine\Common\DataFixtures\Loader;
-use Doctrine\Common\DataFixtures\Purger\ORMPurger;
 use Doctrine\ORM\EntityManagerInterface;
-use Doctrine\ORM\Tools\SchemaTool;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
@@ -18,28 +13,12 @@ use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
 /** Every page opens for a signed-in player, and the JSON endpoints answer. */
 final class PagesTest extends WebTestCase
 {
-    private static bool $loaded = false;
-
     private KernelBrowser $client;
 
     protected function setUp(): void
     {
         $this->client = self::createClient();
-        $em = self::getContainer()->get(EntityManagerInterface::class);
-        if (!self::$loaded) {
-            // The schema and the demo data, once (DAMA rolls each test back to this state).
-            \DAMA\DoctrineTestBundle\Doctrine\DBAL\StaticDriver::setKeepStaticConnections(false);
-            // Doctrine ORM 3.8 deprecates building the schema without the schema editor API.
-            $em->getConfiguration()->setUseSchemaEditorApi(true);
-            $tool = new SchemaTool($em);
-            $tool->dropDatabase();
-            $tool->createSchema($em->getMetadataFactory()->getAllMetadata());
-            $loader = new Loader();
-            $loader->addFixture(self::getContainer()->get(AppFixtures::class));
-            (new ORMExecutor($em, new ORMPurger()))->execute($loader->getFixtures());
-            \DAMA\DoctrineTestBundle\Doctrine\DBAL\StaticDriver::setKeepStaticConnections(true);
-            self::$loaded = true;
-        }
+        DemoDatabase::ensure(self::getContainer());
     }
 
     public function testAnonymousVisitorsAreSentToTheLoginPage(): void

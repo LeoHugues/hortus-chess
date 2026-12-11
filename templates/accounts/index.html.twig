@@ -10,6 +10,25 @@
         <p class="feedback">Pour jouer en ligne, relie d’abord ton compte Lichess.</p>
     {% endif %}
 
+    {% if sso.enabled %}
+        <section class="sheet flex flex-col gap-4">
+            <div class="flex items-center gap-3">
+                {{ include('_ui/arch.html.twig', {piece: 'K', tone: 'clay', class: 'arch-sm'}) }}
+                <div class="row-main">
+                    <span class="row-title">{{ sso.name }}</span>
+                    <span class="meta">{{ app.user.ssoSubject ? 'Tu te connectes avec ton compte ' ~ sso.name ~ '.' : 'Un seul compte pour toutes les applis de ' ~ sso.name ~ '.' }}</span>
+                </div>
+                {% if app.user.ssoSubject %}<span class="tag tag-sage">Relié</span>{% endif %}
+            </div>
+            {% if not app.user.ssoSubject %}
+                <form method="post" action="{{ path('sso_link') }}" data-turbo="false">
+                    <input type="hidden" name="_token" value="{{ csrf_token('accounts') }}">
+                    <button class="btn btn-sheet w-full">{{ icon('link', 18) }} Relier mon compte {{ sso.name }}</button>
+                </form>
+            {% endif %}
+        </section>
+    {% endif %}
+
     <section class="sheet flex flex-col gap-4">
         <div class="flex items-center gap-3">
             {{ include('_ui/arch.html.twig', {piece: 'N', tone: 'sand', class: 'arch-sm'}) }}

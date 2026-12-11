@@ -103,6 +103,10 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
 
     // —— Linked accounts ——
 
+    /** The account's "sub" at the identity provider (see SsoClient): signing in without a password. */
+    #[ORM\Column(length: 255, unique: true, nullable: true)]
+    private ?string $ssoSubject = null;
+
     #[ORM\Column(length: 30, nullable: true)]
     private ?string $lichessUsername = null;
 
@@ -347,6 +351,18 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
         $this->bestRush = $score;
 
         return true;
+    }
+
+    public function getSsoSubject(): ?string
+    {
+        return $this->ssoSubject;
+    }
+
+    public function linkSso(string $subject): static
+    {
+        $this->ssoSubject = $subject;
+
+        return $this;
     }
 
     public function getLichessUsername(): ?string

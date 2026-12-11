@@ -1,4 +1,5 @@
 {% extends 'base.html.twig' %}
+{% from '_ui/icons.html.twig' import icon %}
 
 {% block title %}Connexion · Hortus Chess{% endblock %}
 {% block nav %}{% endblock %}
@@ -12,6 +13,11 @@
                 <p class="muted mt-1">Jouer, s’entraîner, progresser.</p>
             </div>
         </div>
+
+        {% if sso.enabled %}
+            <a class="btn btn-primary btn-lg w-full" href="{{ path('sso_login') }}" data-turbo="false">{{ icon('user', 20) }} Se connecter avec {{ sso.name }}</a>
+            <p class="text-center muted">ou avec ton compte Hortus Chess</p>
+        {% endif %}
 
         <form method="post" action="{{ path('app_login') }}" class="sheet flex flex-col gap-4">
             {% if error %}
@@ -28,7 +34,7 @@
                 <input class="input" type="password" id="password" name="_password" autocomplete="current-password" required>
             </div>
             <input type="hidden" name="_csrf_token" value="{{ csrf_token('authenticate') }}">
-            <button class="btn btn-primary btn-lg w-full" type="submit">Se connecter</button>
+            <button class="btn {{ sso.enabled ? 'btn-sheet' : 'btn-primary' }} btn-lg w-full" type="submit">Se connecter</button>
         </form>
 
         <p class="text-center muted">Pas encore de compte ? <a class="link" href="{{ path('app_register') }}">Créer un compte</a></p>

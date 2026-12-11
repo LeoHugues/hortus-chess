@@ -1,5 +1,8 @@
 twig:
     file_name_pattern: '*.twig'
+    globals:
+        # The server's shared account: sso.enabled, sso.name (see App\Sso\SsoClient).
+        sso: '@App\Sso\SsoClient'
 
 when@test:
     twig:
