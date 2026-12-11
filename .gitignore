@@ -25,3 +25,6 @@
 # Written by `bin/console ux:native:build-configs` at build time (docker/prod/Dockerfile)
 /public/native/
 ###< symfony/ux-native ###
+
+# Android app builds (scripts/build-apk.sh)
+/dist/

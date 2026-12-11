@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Hortus Chess</string>
+    <string name="error_title">L’échiquier ne répond pas</string>
+    <string name="error_detail">Impossible de joindre Hortus Chess. Vérifie ta connexion à Internet, puis réessaie.\n\n(%1$s)</string>
+    <string name="retry">Réessayer</string>
+    <string name="update_title">Une nouvelle version de Hortus Chess</string>
+    <string name="update_message">La version %1$s est prête. Elle s’installe par-dessus celle-ci : rien à désinstaller, rien de perdu.</string>
+    <string name="update_install">Mettre à jour</string>
+    <string name="update_later">Plus tard</string>
+    <string name="update_installing">Mise à jour de Hortus Chess…</string>
+</resources>

@@ -2,7 +2,8 @@
 
 Application d'échecs en français : Symfony 7.4 + Hotwire (Turbo, Stimulus), TypeScript servi par AssetMapper
 (sans bundler), Tailwind, SQLite. Le README décrit les fonctionnalités et l'architecture ;
-`docs/direction-artistique.md` le thème ; `docs/deploiement.md` la production.
+`docs/direction-artistique.md` le thème ; `docs/deploiement.md` la production ; `docs/android.md` l'appli Android
+(`android/`, Hotwire Native).
 
 ## Façon de travailler
 

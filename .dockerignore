@@ -9,3 +9,5 @@ node_modules
 public/bundles
 public/assets
 public/native
+android
+dist

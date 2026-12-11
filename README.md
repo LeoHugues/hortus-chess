@@ -85,7 +85,11 @@ https://chess.thesweetspotgame.cloud, sur le Coolify du VPS (image `docker/prod/
 
 La configuration des chemins est servie sur `/native/android_v1.json` et `/native/ios_v1.json`
 (`src/Native/NativeConfiguration.php`). Le contrôleur `haptics` relaie les vibrations au composant natif
-`haptics` (Bridge). Les coques Android / iOS restent à créer, sur le modèle de Companero.
+`haptics` (Bridge).
+
+L’appli Android (`android/`, sur le modèle de Companero) se télécharge depuis la dernière *release* GitHub
+et se met à jour seule : voir `docs/android.md` (compilation, clé de signature, publication). La coque iOS
+reste à créer.
 
 ## Licences
 
