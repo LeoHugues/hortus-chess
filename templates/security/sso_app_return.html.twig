@@ -1,0 +1,22 @@
+{# In the phone's browser, after signing in with the shared account for the Android app: back to the app,
+   with the ticket (see App\Sso\AppHandoff). The browser is sent there at once; the button is for a browser
+   that waits for a touch. #}
+{% extends 'base.html.twig' %}
+{% from '_ui/icons.html.twig' import icon %}
+
+{% block title %}Retour à l’appli · Hortus Chess{% endblock %}
+{% block nav %}{% endblock %}
+
+{% block body %}
+    <div class="flex flex-col gap-6 pt-16">
+        {% if error %}
+            {{ include('_ui/coach.html.twig', {mood: 'oops', tone: 'bad', text: error ~ ' Reviens dans l’appli pour réessayer.'}) }}
+        {% else %}
+            {{ include('_ui/coach.html.twig', {mood: 'cheer', tone: 'good', text: 'C’est bon, ton compte ' ~ sso_name ~ ' est reconnu ! Je te ramène dans l’appli.'}) }}
+        {% endif %}
+        <a class="btn btn-primary btn-lg w-full" href="{{ return_url }}" data-turbo="false" id="back-to-app">{{ icon('back', 20) }} Revenir à l’appli</a>
+    </div>
+    {% if not error %}
+        <script>window.location.replace(document.getElementById('back-to-app').href);</script>
+    {% endif %}
+{% endblock %}

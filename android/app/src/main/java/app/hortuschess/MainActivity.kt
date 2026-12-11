@@ -14,8 +14,8 @@ import dev.hotwire.navigation.activities.HotwireActivity
 import dev.hotwire.navigation.navigator.NavigatorConfiguration
 
 class MainActivity : HotwireActivity() {
-    /** Back from a sign-in page: the app opens the page it came back to, on its own server. */
-    private val signIn = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+    /** Back from Lichess's page: the app opens the page it came back to, on its own server. */
+    private val lichess = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         val location = result.data?.getStringExtra(AuthActivity.EXTRA_RETURN) ?: return@registerForActivityResult
         delegate.currentNavigator?.route(location)
     }
@@ -49,14 +49,21 @@ class MainActivity : HotwireActivity() {
         Updater.installIfReady(this)
     }
 
-    fun signIn(location: String) {
-        signIn.launch(Intent(this, AuthActivity::class.java).putExtra(AuthActivity.EXTRA_LOCATION, location))
+    /** Back from the browser with the shared account's sign-in (hortuschess://connexion): it is finished here. */
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        SignIn.finishingPage(intent)?.let { delegate.currentNavigator?.route(it) }
+    }
+
+    fun signInWithLichess(location: String) {
+        lichess.launch(Intent(this, AuthActivity::class.java).putExtra(AuthActivity.EXTRA_LOCATION, location))
     }
 
     override fun navigatorConfigurations() = listOf(
         NavigatorConfiguration(
             name = "main",
-            startLocation = "${BuildConfig.SERVER_URL}/",
+            // Started by the browser's return (the app had been closed meanwhile): the sign-in is finished first.
+            startLocation = SignIn.finishingPage(intent) ?: "${BuildConfig.SERVER_URL}/",
             navigatorHostId = R.id.main_nav_host,
         )
     )

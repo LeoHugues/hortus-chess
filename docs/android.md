@@ -8,10 +8,15 @@ Côté Symfony, Symfony UX Native sert les règles de navigation (`/native/andro
 - **Vibrations** : le composant `haptics` (`HapticsComponent.kt`) reçoit les signaux des pages
   (`assets/chess/infrastructure/WebFeedback.ts` : coup, prise, échec, réussite, erreur, menus…) et les joue
   avec les vibrations du téléphone. Le réglage « Vibrations » du joueur s’applique dans la page.
-- **Connexions** : les pages d’autorisation de Lichess (`lichess.org/oauth`) et du compte partagé
-  (`id.thesweetspotgame.cloud`) s’ouvrent dans l’appli (`AuthActivity.kt`) et non dans un onglet de
-  navigateur, qui n’aurait pas les cookies de la session : au retour vers Hortus Chess, l’appli reprend la
-  main et termine la connexion.
+- **Lichess** : sa page d’autorisation (`lichess.org/oauth`) s’ouvre dans l’appli (`AuthActivity.kt`) et
+  non dans un onglet de navigateur, qui n’aurait pas les cookies de la session : au retour vers Hortus
+  Chess, l’appli reprend la main et termine la liaison.
+- **Compte partagé (Pocket ID)** : il demande une *passkey*, qu’une WebView ne sait pas utiliser. Sa page
+  s’ouvre donc dans le navigateur du téléphone (onglet Chrome intégré, `SignIn.kt`), qui fait une connexion
+  à lui pour celle de l’appli (repérée par son `state`), puis rend la main à l’appli avec un ticket
+  (`hortuschess://connexion?ticket=…`). Le ticket ne sert qu’une fois, quelques minutes, et seulement dans
+  la session de l’appli qui a demandé la connexion (`src/Sso/AppHandoff.php`) : intercepté ou glissé dans
+  un lien, il n’ouvre rien.
 - **Mises à jour** : l’appli lit `hortus-chess-apk.json` dans la dernière *release* GitHub du dépôt ; si la
   version est plus récente, elle la télécharge, vérifie sa somme SHA-256 et l’installe par-dessus
   (`Updater.kt`). La première fois, Android demande d’autoriser l’installation ; ensuite (Android 12+), les

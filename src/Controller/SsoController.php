@@ -5,6 +5,7 @@ namespace App\Controller;
 use App\Entity\User;
 use App\Progress\PathPlan;
 use App\Repository\UserRepository;
+use App\Sso\AppHandoff;
 use App\Sso\SsoClient;
 use App\Sso\SsoException;
 use Doctrine\ORM\EntityManagerInterface;
@@ -12,6 +13,7 @@ use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Bundle\SecurityBundle\Security;
 use Symfony\Component\HttpFoundation\RedirectResponse;
 use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
 use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
 
@@ -19,10 +21,16 @@ use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
  * Signing in with the shared account of the server (see SsoClient): a first visit creates the player,
  * the next ones find them by the account's subject. A player who already has a password here links the
  * shared account from "Comptes liés", so that no one takes over an account by its e-mail address.
+ *
+ * In the Android app, the provider's page is opened in the phone's browser, which can use passkeys,
+ * and the sign-in comes back to the app with a ticket (see AppHandoff).
  */
 final class SsoController extends AbstractController
 {
-    public function __construct(private readonly SsoClient $sso)
+    /** In the browser's session: the state of the app's sign-in that this one is done for. */
+    private const APP_STATE = 'sso_app_state';
+
+    public function __construct(private readonly SsoClient $sso, private readonly AppHandoff $handoff)
     {
     }
 
@@ -35,6 +43,7 @@ final class SsoController extends AbstractController
         if ($this->getUser()) {
             return $this->redirectToRoute('app_home');
         }
+        $request->getSession()->remove(self::APP_STATE);
 
         return $this->redirect($this->sso->authorizationUrl($request->getSession(), $this->callbackUrl()));
     }
@@ -48,18 +57,54 @@ final class SsoController extends AbstractController
         if (!$this->isCsrfTokenValid('accounts', $request->request->getString('_token'))) {
             throw $this->createAccessDeniedException();
         }
+        $request->getSession()->remove(self::APP_STATE);
 
         return $this->redirect($this->sso->authorizationUrl($request->getSession(), $this->callbackUrl(), link: true));
     }
 
-    #[Route('/connexion/sso/retour', name: 'sso_callback', methods: ['GET'])]
-    public function callback(Request $request, UserRepository $users, EntityManagerInterface $em, Security $security): RedirectResponse
+    /** In the phone's browser, for the app: a sign-in of its own, done for the app's one (its state). */
+    #[Route('/connexion/sso/appli', name: 'sso_app_start', methods: ['GET'])]
+    public function appStart(Request $request): RedirectResponse
+    {
+        $state = $request->query->getString('state');
+        if (!$this->sso->isEnabled() || !AppHandoff::isToken($state)) {
+            throw $this->createNotFoundException();
+        }
+        $request->getSession()->set(self::APP_STATE, $state);
+
+        return $this->redirect($this->sso->authorizationUrl($request->getSession(), $this->callbackUrl()));
+    }
+
+    /** In the app, with the ticket from the browser: the sign-in is finished by the session that started it. */
+    #[Route('/connexion/sso/appli/retour', name: 'sso_app_finish', methods: ['GET'])]
+    public function appFinish(Request $request, UserRepository $users, EntityManagerInterface $em, Security $security): RedirectResponse
     {
         if (!$this->sso->isEnabled()) {
             throw $this->createNotFoundException();
         }
-        $current = $this->getUser();
-        $back = $current ? 'accounts_index' : 'app_login';
+        $back = $this->getUser() ? 'accounts_index' : 'app_login';
+        $handed = $this->handoff->take($request->query->getString('ticket'));
+        $link = $handed ? $this->sso->claim($request->getSession(), $handed['state']) : null;
+        if (null === $link) {
+            $this->addFlash('error', 'La connexion a expiré, recommence.');
+
+            return $this->redirectToRoute($back);
+        }
+
+        return $this->complete($handed['account'] + ['link' => $link], $users, $em, $security);
+    }
+
+    #[Route('/connexion/sso/retour', name: 'sso_callback', methods: ['GET'])]
+    public function callback(Request $request, UserRepository $users, EntityManagerInterface $em, Security $security): Response
+    {
+        if (!$this->sso->isEnabled()) {
+            throw $this->createNotFoundException();
+        }
+        $appState = $request->getSession()->remove(self::APP_STATE);
+        if (\is_string($appState)) {
+            return $this->handToTheApp($request, $appState);
+        }
+        $back = $this->getUser() ? 'accounts_index' : 'app_login';
         if ($request->query->has('error')) {
             $this->addFlash('error', 'Connexion annulée.');
 
@@ -76,6 +121,45 @@ final class SsoController extends AbstractController
 
             return $this->redirectToRoute($back);
         }
+
+        return $this->complete($account, $users, $em, $security);
+    }
+
+    /** Back in the browser from a sign-in done for the app: the account goes to the app with a ticket. */
+    private function handToTheApp(Request $request, string $appState): Response
+    {
+        $error = null;
+        $ticket = null;
+        if ($request->query->has('error')) {
+            $error = 'Connexion annulée.';
+        } else {
+            try {
+                $account = $this->sso->finish($request->getSession(), $request->query->getString('code'), $request->query->getString('state'), $this->callbackUrl());
+                unset($account['link']);
+                $ticket = $this->handoff->issue($account, $appState);
+            } catch (SsoException $e) {
+                $error = $e->getMessage();
+            } catch (\Throwable) {
+                $error = \sprintf('%s ne répond pas, réessaie dans un instant.', $this->sso->name());
+            }
+        }
+
+        return $this->render('security/sso_app_return.html.twig', [
+            'error' => $error,
+            'return_url' => AppHandoff::returnUrl($ticket),
+            'sso_name' => $this->sso->name(),
+        ]);
+    }
+
+    /**
+     * The account the provider vouched for: linked to the player signed in, or signed in with (a new
+     * player the first time).
+     *
+     * @param array{subject: string, email: ?string, username: ?string, name: ?string, link: bool} $account
+     */
+    private function complete(array $account, UserRepository $users, EntityManagerInterface $em, Security $security): RedirectResponse
+    {
+        $current = $this->getUser();
         $owner = $users->findOneBy(['ssoSubject' => $account['subject']]);
 
         if ($account['link']) {

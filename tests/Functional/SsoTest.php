@@ -118,6 +118,87 @@ final class SsoTest extends WebTestCase
         self::assertSame($count, $this->users()->count());
     }
 
+    public function testTheAppSignsInThroughThePhoneBrowser(): void
+    {
+        $this->client->request('GET', '/connexion/sso');
+        $ticket = $this->inThePhoneBrowser($this->stateFromTheRedirect());
+
+        $this->client->request('GET', '/connexion/sso/appli/retour?ticket='.$ticket);
+        self::assertResponseRedirects('/');
+        self::assertNotNull($this->users()->findOneBy(['ssoSubject' => $this->account['sub']]));
+    }
+
+    public function testTheAppLinksTheSharedAccountThroughThePhoneBrowser(): void
+    {
+        $this->client->loginUser($this->users()->findOneByUsername('nadia'));
+        $crawler = $this->client->request('GET', '/comptes');
+        $this->client->submit($crawler->selectButton('Relier mon compte The Sweet Spot')->form());
+        $ticket = $this->inThePhoneBrowser($this->stateFromTheRedirect());
+
+        $this->client->request('GET', '/connexion/sso/appli/retour?ticket='.$ticket);
+        self::assertResponseRedirects('/comptes');
+        self::assertSame($this->account['sub'], $this->users()->findOneByUsername('nadia')->getSsoSubject());
+    }
+
+    public function testATicketOpensOnlyTheSessionThatAskedForItAndOnlyOnce(): void
+    {
+        $this->client->request('GET', '/connexion/sso');
+        $appCookies = $this->client->getCookieJar()->all();
+        $ticket = $this->inThePhoneBrowser($this->stateFromTheRedirect());
+
+        // Another session (a link crafted with the ticket, a ticket caught on the way): nothing.
+        $this->client->getCookieJar()->clear();
+        $this->client->request('GET', '/connexion/sso/appli/retour?ticket='.$ticket);
+        self::assertResponseRedirects('/connexion');
+        self::assertNull($this->users()->findOneBy(['ssoSubject' => $this->account['sub']]));
+
+        // The ticket is spent, even for the app that asked for it.
+        foreach ($appCookies as $cookie) {
+            $this->client->getCookieJar()->set($cookie);
+        }
+        $this->client->request('GET', '/connexion/sso/appli/retour?ticket='.$ticket);
+        self::assertResponseRedirects('/connexion');
+        self::assertNull($this->users()->findOneBy(['ssoSubject' => $this->account['sub']]));
+    }
+
+    public function testACancelledSignInInThePhoneBrowserGoesBackToTheAppEmptyHanded(): void
+    {
+        $this->client->request('GET', '/connexion/sso');
+        $state = $this->stateFromTheRedirect();
+        $this->client->getCookieJar()->clear();
+        $this->client->request('GET', '/connexion/sso/appli?state='.$state);
+        $this->client->request('GET', '/connexion/sso/retour?error=access_denied&state='.$this->stateFromTheRedirect());
+        self::assertResponseIsSuccessful();
+        self::assertSame('hortuschess://connexion', $this->client->getCrawler()->filter('#back-to-app')->attr('href'));
+    }
+
+    /**
+     * The phone's browser, which has none of the app's cookies: signs in for the app's sign-in (its state)
+     * and comes back with the ticket for the app. The app's cookies are put back afterwards.
+     */
+    private function inThePhoneBrowser(string $appState): string
+    {
+        $jar = $this->client->getCookieJar();
+        $appCookies = $jar->all();
+        $jar->clear();
+
+        $this->client->request('GET', '/connexion/sso/appli?state='.$appState);
+        $this->client->request('GET', '/connexion/sso/retour?code=bon-code&state='.$this->stateFromTheRedirect());
+        self::assertResponseIsSuccessful();
+        $href = (string) $this->client->getCrawler()->filter('#back-to-app')->attr('href');
+        self::assertStringStartsWith('hortuschess://connexion?ticket=', $href);
+        // The browser signed no one in.
+        $this->client->request('GET', '/profil');
+        self::assertResponseRedirects('/connexion');
+
+        $jar->clear();
+        foreach ($appCookies as $cookie) {
+            $jar->set($cookie);
+        }
+
+        return substr($href, \strlen('hortuschess://connexion?ticket='));
+    }
+
     private function signInThroughTheProvider(string $code = 'bon-code'): void
     {
         $this->client->request('GET', '/connexion/sso');

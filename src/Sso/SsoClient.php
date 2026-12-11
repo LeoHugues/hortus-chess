@@ -105,6 +105,22 @@ class SsoClient
     }
 
     /**
+     * The sign-in this session started, claimed by its state when it was finished elsewhere (the Android
+     * app signs in with the provider in the phone's browser, see AppHandoff): whether it was to link the
+     * account, or null when the session started none with this state.
+     */
+    public function claim(SessionInterface $session, string $state): ?bool
+    {
+        $pending = $session->get(self::SESSION_KEY);
+        if (!\is_array($pending) || '' === $state || !hash_equals((string) $pending['state'], $state)) {
+            return null;
+        }
+        $session->remove(self::SESSION_KEY);
+
+        return (bool) $pending['link'];
+    }
+
+    /**
      * The provider's endpoints, from its discovery document (kept a day).
      *
      * @return array{authorization_endpoint: string, token_endpoint: string, userinfo_endpoint: string}

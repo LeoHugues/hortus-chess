@@ -16,18 +16,27 @@
         android:supportsRtl="true"
         android:theme="@style/Theme.Hortus">
 
+        <!-- singleTask: back from the browser (hortuschess://connexion), the app already open takes the
+             sign-in, and the browser tab above it closes. -->
         <activity
             android:name=".MainActivity"
             android:exported="true"
+            android:launchMode="singleTask"
             android:screenOrientation="portrait"
             android:windowSoftInputMode="adjustResize">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="hortuschess" android:host="connexion" />
+            </intent-filter>
         </activity>
 
-        <!-- Lichess and the shared account sign-in pages, inside the app (AuthActivity.kt). -->
+        <!-- Lichess's authorisation page, inside the app (AuthActivity.kt). -->
         <activity
             android:name=".AuthActivity"
             android:exported="false"
