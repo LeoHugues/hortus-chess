@@ -15,10 +15,13 @@ import dev.hotwire.navigation.routing.Router
  * The sign-ins that leave Hortus Chess's pages.
  *
  * - Lichess (linking an account): its authorisation page opens inside the app (AuthActivity).
- * - The server's shared account (Pocket ID) asks for a passkey, which a WebView cannot use: its page
- *   opens in the phone's browser (a Custom Tab). The browser signs in for the app's sign-in (its state)
- *   and comes back with a ticket (hortuschess://connexion?ticket=…) that only the app's session can use
- *   (see src/Sso/AppHandoff.php on the server).
+ * - The server's shared account (Pocket ID) asks for a passkey, which a WebView cannot use. In the app,
+ *   its button opens /connexion/sso/appli/preparer, which starts the sign-in in the app's session and
+ *   links to /connexion/sso/appli?state=…: that address is opened in the phone's browser (a Custom Tab),
+ *   which signs in for the app's sign-in and comes back with a ticket (hortuschess://connexion?ticket=…)
+ *   that only the app's session can use (see src/Sso/AppHandoff.php on the server).
+ *   The provider's own addresses are no use here: they do not carry the state (Pocket ID sends
+ *   /authorize on to /interaction), so one reaching the app sends it back to the preparing page.
  */
 object SignIn {
     private const val SHARED_ACCOUNT_HOST = "id.thesweetspotgame.cloud"
@@ -30,15 +33,22 @@ object SignIn {
 
     fun isSharedAccount(uri: Uri) = uri.host == SHARED_ACCOUNT_HOST
 
-    /** The provider's page asked by the app's session: the same sign-in, done in the browser. */
-    fun openInBrowser(context: Context, providerPage: Uri) {
-        val state = providerPage.getQueryParameter("state")?.takeIf { TOKEN.matches(it) } ?: return
+    /** The address that hands the app's sign-in (its state) to the browser. */
+    fun isBrowserStart(uri: Uri) =
+        AuthActivity.isServer(uri) && uri.path == BROWSER_START && uri.getQueryParameter("state")?.let { TOKEN.matches(it) } == true
+
+    const val PREPARE = "/connexion/sso/appli/preparer"
+    private const val BROWSER_START = "/connexion/sso/appli"
+
+    /** The app's sign-in, done in the phone's browser. */
+    fun openInBrowser(context: Context, start: Uri) {
+        val state = start.getQueryParameter("state")?.takeIf { TOKEN.matches(it) } ?: return
         val ground = ContextCompat.getColor(context, R.color.ground)
         CustomTabsIntent.Builder()
             .setDefaultColorSchemeParams(CustomTabColorSchemeParams.Builder().setToolbarColor(ground).build())
             .setShowTitle(true)
             .build()
-            .launchUrl(context, Uri.parse("${BuildConfig.SERVER_URL}/connexion/sso/appli?state=${Uri.encode(state)}"))
+            .launchUrl(context, Uri.parse("${BuildConfig.SERVER_URL}$BROWSER_START?state=${Uri.encode(state)}"))
     }
 
     /**
@@ -59,15 +69,16 @@ class SignInRouteDecisionHandler : Router.RouteDecisionHandler {
 
     override fun matches(proposal: VisitProposal, configuration: NavigatorConfiguration): Boolean {
         val uri = Uri.parse(proposal.location)
-        return SignIn.isLichess(uri) || SignIn.isSharedAccount(uri)
+        return SignIn.isLichess(uri) || SignIn.isBrowserStart(uri) || SignIn.isSharedAccount(uri)
     }
 
     override fun handle(proposal: VisitProposal, configuration: NavigatorConfiguration, activity: HotwireActivity): Router.Decision {
         val uri = Uri.parse(proposal.location)
-        if (SignIn.isSharedAccount(uri)) {
-            SignIn.openInBrowser(activity, uri)
-        } else {
-            (activity as? MainActivity)?.signInWithLichess(proposal.location)
+        when {
+            SignIn.isBrowserStart(uri) -> SignIn.openInBrowser(activity, uri)
+            SignIn.isLichess(uri) -> (activity as? MainActivity)?.signInWithLichess(proposal.location)
+            // A page of the provider reached otherwise (an older page's button): start over the app's way.
+            else -> activity.delegate.currentNavigator?.route("${BuildConfig.SERVER_URL}${SignIn.PREPARE}")
         }
         return Router.Decision.CANCEL
     }

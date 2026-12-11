@@ -16,6 +16,8 @@ use Symfony\Component\HttpClient\Response\JsonMockResponse;
 final class SsoTest extends WebTestCase
 {
     private const ISSUER = 'https://id.example.test';
+    /** The Android app, as Symfony UX Native recognises it. */
+    private const APP = ['HTTP_USER_AGENT' => 'HortusChess; Hotwire Native Android; Turbo Native Android'];
 
     private KernelBrowser $client;
 
@@ -116,6 +118,41 @@ final class SsoTest extends WebTestCase
         $this->signInThroughTheProvider();
         self::assertResponseRedirects('/');
         self::assertSame($count, $this->users()->count());
+    }
+
+    public function testInTheAppTheButtonsPrepareTheSignInForTheBrowser(): void
+    {
+        $this->client->request('GET', '/connexion', server: self::APP);
+        self::assertSelectorExists('a[href="/connexion/sso/appli/preparer"]');
+        $this->client->request('GET', '/connexion/sso/appli/preparer', server: self::APP);
+        self::assertResponseIsSuccessful();
+        $start = (string) $this->client->getCrawler()->filter('#open-browser')->attr('href');
+        self::assertMatchesRegularExpression('#^/connexion/sso/appli\?state=[A-Za-z0-9_-]{16,64}$#', $start);
+
+        $ticket = $this->inThePhoneBrowser(substr($start, \strlen('/connexion/sso/appli?state=')));
+        $this->client->request('GET', '/connexion/sso/appli/retour?ticket='.$ticket, server: self::APP);
+        self::assertResponseRedirects('/');
+        self::assertNotNull($this->users()->findOneBy(['ssoSubject' => $this->account['sub']]));
+    }
+
+    public function testInTheAppLinkingIsPreparedTheSameWay(): void
+    {
+        $this->client->loginUser($this->users()->findOneByUsername('theo.b'));
+        $this->client->request('GET', '/comptes', server: self::APP);
+        self::assertSelectorExists('a[href="/connexion/sso/appli/preparer"]');
+        $this->client->request('GET', '/connexion/sso/appli/preparer', server: self::APP);
+        $start = (string) $this->client->getCrawler()->filter('#open-browser')->attr('href');
+
+        $ticket = $this->inThePhoneBrowser(substr($start, \strlen('/connexion/sso/appli?state=')));
+        $this->client->request('GET', '/connexion/sso/appli/retour?ticket='.$ticket, server: self::APP);
+        self::assertResponseRedirects('/comptes');
+        self::assertSame($this->account['sub'], $this->users()->findOneByUsername('theo.b')->getSsoSubject());
+    }
+
+    public function testOutsideTheAppThePreparingPageIsTheUsualSignIn(): void
+    {
+        $this->client->request('GET', '/connexion/sso/appli/preparer');
+        self::assertResponseRedirects('/connexion/sso');
     }
 
     public function testTheAppSignsInThroughThePhoneBrowser(): void

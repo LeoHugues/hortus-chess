@@ -11,9 +11,12 @@ Côté Symfony, Symfony UX Native sert les règles de navigation (`/native/andro
 - **Lichess** : sa page d’autorisation (`lichess.org/oauth`) s’ouvre dans l’appli (`AuthActivity.kt`) et
   non dans un onglet de navigateur, qui n’aurait pas les cookies de la session : au retour vers Hortus
   Chess, l’appli reprend la main et termine la liaison.
-- **Compte partagé (Pocket ID)** : il demande une *passkey*, qu’une WebView ne sait pas utiliser. Sa page
-  s’ouvre donc dans le navigateur du téléphone (onglet Chrome intégré, `SignIn.kt`), qui fait une connexion
-  à lui pour celle de l’appli (repérée par son `state`), puis rend la main à l’appli avec un ticket
+- **Compte partagé (Pocket ID)** : il demande une *passkey*, qu’une WebView ne sait pas utiliser. Dans
+  l’appli, ses boutons mènent à `/connexion/sso/appli/preparer`, qui prépare la connexion dans la session de
+  l’appli et ouvre `/connexion/sso/appli?state=…` dans le navigateur par défaut du téléphone (onglet
+  intégré, `SignIn.kt`). Les adresses de Pocket ID ne servent pas à ça : elles ne portent pas le `state`
+  (`/authorize` renvoie aussitôt vers `/interaction`). Le navigateur fait une connexion à lui pour celle de
+  l’appli, puis rend la main à l’appli avec un ticket
   (`hortuschess://connexion?ticket=…`). Le ticket ne sert qu’une fois, quelques minutes, et seulement dans
   la session de l’appli qui a demandé la connexion (`src/Sso/AppHandoff.php`) : intercepté ou glissé dans
   un lien, il n’ouvre rien.

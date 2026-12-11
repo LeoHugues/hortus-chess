@@ -1,0 +1,25 @@
+{# In the Android app: the sign-in with the shared account is ready in the app's session; the phone's browser,
+   which can use passkeys, is opened at once on the link below (the app catches it, see android/…/SignIn.kt).
+   Opened once per sign-in: coming back to this page does not reopen it, the button does. #}
+{% extends 'base.html.twig' %}
+{% from '_ui/icons.html.twig' import icon %}
+
+{% block title %}Connexion avec {{ sso_name }} · Hortus Chess{% endblock %}
+{% block nav %}{% endblock %}
+
+{% block body %}
+    <div class="flex flex-col gap-6 pt-16">
+        {{ include('_ui/coach.html.twig', {mood: 'happy', text: 'Ta passkey t’attend dans ton navigateur : je l’ouvre pour toi, puis je te ramène ici.'}) }}
+        <a class="btn btn-primary btn-lg w-full" href="{{ start_url }}" id="open-browser">{{ icon('user', 20) }} Continuer avec {{ sso_name }}</a>
+        <a class="btn btn-ghost w-full" href="{{ back_url }}">Annuler</a>
+    </div>
+    <script>
+        (() => {
+            const link = document.getElementById('open-browser');
+            const key = 'sso-opened:' + link.getAttribute('href');
+            if (sessionStorage.getItem(key)) return;
+            sessionStorage.setItem(key, '1');
+            setTimeout(() => link.click(), 350);
+        })();
+    </script>
+{% endblock %}
