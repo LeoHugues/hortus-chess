@@ -20,3 +20,8 @@
 ###< phpunit/phpunit ###
 
 /node_modules/
+
+###> symfony/ux-native ###
+# Written by `bin/console ux:native:build-configs` at build time (docker/prod/Dockerfile)
+/public/native/
+###< symfony/ux-native ###

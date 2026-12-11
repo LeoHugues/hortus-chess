@@ -74,6 +74,11 @@ Architecture :
 - `content/` : leçons et ouvertures en YAML.
 - `docs/direction-artistique.md` : le thème.
 
+## Production
+
+https://chess.thesweetspotgame.cloud, sur le Coolify du VPS (image `docker/prod/Dockerfile`). Chaque fusion dans
+`main` passe les tests puis part en production : voir `docs/deploiement.md`.
+
 ## Hotwire Native
 
 La configuration des chemins est servie sur `/native/android_v1.json` et `/native/ios_v1.json`
@@ -84,4 +89,4 @@ La configuration des chemins est servie sur `/native/android_v1.json` et `/nativ
 
 Stockfish (`public/engine/`, GPL-3.0) et chessground (GPL-3.0) sont sous licence GPL : une version distribuée
 de l’application doit l’être aussi (ou remplacer ces briques). Les problèmes de Lichess sont sous CC0.
-En production, servir les fichiers `.wasm` avec le type `application/wasm`.
+En production, FrankenPHP sert les fichiers `.wasm` avec le type `application/wasm`.

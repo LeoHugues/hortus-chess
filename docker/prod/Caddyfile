@@ -1,0 +1,33 @@
+# FrankenPHP (production). Le HTTPS est géré par le proxy de Coolify (Traefik).
+{
+	frankenphp
+	auto_https off
+	admin off
+}
+
+:8080 {
+	root * /app/public
+	encode zstd gzip
+
+	header -Server
+
+	# Les assets compilés ont une empreinte dans leur nom : ils peuvent rester en cache longtemps.
+	@assets path /assets/*
+	header @assets Cache-Control "public, max-age=31536000, immutable"
+
+	# Stockfish (~7 Mo) : servi tel quel (le .wasm avec le type application/wasm), gardé en cache un jour.
+	@engine path /engine/*
+	header @engine Cache-Control "public, max-age=86400"
+
+	@hidden {
+		path */.*
+		not path /.well-known/*
+	}
+	respond @hidden 403
+
+	# Aucun fichier PHP accessible directement (index.php est appelé en interne par php_server)
+	@php path *.php /index.php/*
+	respond @php 404
+
+	php_server
+}

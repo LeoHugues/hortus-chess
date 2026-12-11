@@ -1,0 +1,137 @@
+# Tests à chaque push et pull request ; l'image de production est construite pour vérifier qu'elle
+# se construit. Sur main, une fois tout au vert, Coolify déploie (voir docs/deploiement.md).
+name: CI
+
+on:
+  push:
+    branches: ['**']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  php:
+    name: PHP
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: pdo_sqlite, intl, mbstring
+          coverage: none
+          tools: composer:v2
+
+      - name: Cache Composer
+        uses: actions/cache@v4
+        with:
+          path: ~/.composer/cache/files
+          key: composer-${{ hashFiles('composer.lock') }}
+          restore-keys: composer-
+
+      - name: Dépendances
+        run: |
+          composer install --no-interaction --no-progress
+          php bin/console importmap:install
+          php bin/console tailwind:build
+          php bin/console typescript:build
+
+      - name: Templates et configuration
+        run: |
+          php bin/console lint:twig templates
+          php bin/console lint:yaml config content --parse-tags
+          php bin/console lint:container
+
+      - name: PHPUnit
+        run: php bin/phpunit
+
+  js:
+    name: TypeScript
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+
+      - run: npm ci
+      - name: Types
+        run: npm run typecheck
+      - name: Vitest
+        run: npm test
+
+  image:
+    name: Image de production
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - name: Construction (sans publication)
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: docker/prod/Dockerfile
+          push: false
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+  deploy:
+    name: Mise en production
+    needs: [php, js, image]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    # Un déploiement à la fois, dans l'ordre des pushes.
+    concurrency:
+      group: production
+      cancel-in-progress: false
+    env:
+      COOLIFY_URL: ${{ vars.COOLIFY_URL }}
+      COOLIFY_APP_UUID: ${{ vars.COOLIFY_APP_UUID }}
+      COOLIFY_TOKEN: ${{ secrets.COOLIFY_TOKEN }}
+      APP_URL: ${{ vars.APP_URL }}
+    steps:
+      - name: Configuration
+        id: config
+        run: |
+          if [ -z "$COOLIFY_URL" ] || [ -z "$COOLIFY_APP_UUID" ] || [ -z "$COOLIFY_TOKEN" ]; then
+            echo "::warning::Déploiement automatique pas encore configuré (variables COOLIFY_URL, COOLIFY_APP_UUID, secret COOLIFY_TOKEN) : voir docs/deploiement.md."
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      # Coolify reconstruit l'image depuis main et remplace le conteneur ; on attend la fin pour que
+      # la CI dise si la production a vraiment changé.
+      - name: Déploiement par Coolify
+        if: steps.config.outputs.ready == 'true'
+        run: |
+          api() { curl -fsS --max-time 30 -H "Authorization: Bearer $COOLIFY_TOKEN" "$@"; }
+          deployment=$(api -X POST "$COOLIFY_URL/api/v1/deploy?uuid=$COOLIFY_APP_UUID" | jq -r '.deployments[0].deployment_uuid // empty')
+          if [ -z "$deployment" ]; then
+            echo "::error::Coolify n'a pas lancé de déploiement."
+            exit 1
+          fi
+          echo "Déploiement $deployment lancé : $COOLIFY_URL"
+          for i in $(seq 1 90); do
+            sleep 10
+            status=$(api "$COOLIFY_URL/api/v1/deployments/$deployment" | jq -r '.status // empty' || true)
+            echo "[$((i * 10)) s] $status"
+            case "$status" in
+              finished) exit 0 ;;
+              failed|cancelled*|skipped) echo "::error::Déploiement $status : voir les journaux dans Coolify."; exit 1 ;;
+            esac
+          done
+          echo "::error::Le déploiement n'est pas terminé après 15 minutes."
+          exit 1
+
+      - name: Le site répond
+        if: steps.config.outputs.ready == 'true' && env.APP_URL != ''
+        run: |
+          code=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 20 "$APP_URL/connexion")
+          echo "$APP_URL/connexion : $code"
+          [ "$code" = 200 ]
