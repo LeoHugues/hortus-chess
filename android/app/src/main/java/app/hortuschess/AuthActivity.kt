@@ -15,17 +15,13 @@ import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.updatePadding
-import dev.hotwire.core.turbo.visit.VisitProposal
-import dev.hotwire.navigation.activities.HotwireActivity
-import dev.hotwire.navigation.navigator.NavigatorConfiguration
-import dev.hotwire.navigation.routing.Router
 
 /**
- * Signing in with Lichess (linking an account) or with the server's shared account (Pocket ID) goes
- * through their own pages. Hotwire would open them in a browser tab, which has none of the app's cookies:
- * the sign-in could not come back to the session that started it. They open here instead, in a plain
- * WebView (the cookies are the app's, shared by every WebView); as soon as they send the player back to
- * Hortus Chess, the page is handed to the app, which opens it (and finishes the sign-in).
+ * Linking a Lichess account goes through Lichess's own authorisation page. Hotwire would open it in a
+ * browser tab, which has none of the app's cookies: the sign-in could not come back to the session that
+ * started it. It opens here instead, in a plain WebView (the cookies are the app's, shared by every
+ * WebView); as soon as Lichess sends the player back to Hortus Chess, the page is handed to the app,
+ * which opens it (and finishes the sign-in). The shared account needs a passkey: see SignIn.kt.
  */
 class AuthActivity : AppCompatActivity() {
     @SuppressLint("SetJavaScriptEnabled")
@@ -62,26 +58,6 @@ class AuthActivity : AppCompatActivity() {
         const val EXTRA_LOCATION = "location"
         const val EXTRA_RETURN = "return"
 
-        /** The sign-in pages kept in the app: Lichess's authorisation, and the shared account. */
-        fun isSignIn(uri: Uri): Boolean = when (uri.host) {
-            "lichess.org" -> uri.path.orEmpty().startsWith("/oauth")
-            "id.thesweetspotgame.cloud" -> true
-            else -> false
-        }
-
         fun isServer(uri: Uri): Boolean = uri.host == Uri.parse(BuildConfig.SERVER_URL).host
-    }
-}
-
-/** Sends the sign-in pages to [AuthActivity] instead of a browser tab. */
-class AuthRouteDecisionHandler : Router.RouteDecisionHandler {
-    override val name = "sign-in"
-
-    override fun matches(proposal: VisitProposal, configuration: NavigatorConfiguration): Boolean =
-        AuthActivity.isSignIn(Uri.parse(proposal.location))
-
-    override fun handle(proposal: VisitProposal, configuration: NavigatorConfiguration, activity: HotwireActivity): Router.Decision {
-        (activity as? MainActivity)?.signIn(proposal.location)
-        return Router.Decision.CANCEL
     }
 }

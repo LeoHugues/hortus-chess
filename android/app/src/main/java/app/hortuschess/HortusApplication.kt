@@ -26,9 +26,9 @@ class HortusApplication : Application() {
         Hotwire.registerFragmentDestinations(WebFragment::class)
         // The phone's vibrations for the boards' feedback (assets/controllers/haptics_controller.ts).
         Hotwire.registerBridgeComponents(BridgeComponentFactory("haptics", ::HapticsComponent))
-        // Sign-in pages first (kept in the app, with its cookies), then Hotwire's own routes.
+        // Sign-in pages first (Lichess in the app, the shared account in the browser), then Hotwire’s own routes.
         Hotwire.registerRouteDecisionHandlers(
-            AuthRouteDecisionHandler(),
+            SignInRouteDecisionHandler(),
             AppNavigationRouteDecisionHandler(),
             BrowserTabRouteDecisionHandler(),
             SystemNavigationRouteDecisionHandler(),
