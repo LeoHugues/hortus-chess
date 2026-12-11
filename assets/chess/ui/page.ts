@@ -8,6 +8,8 @@ import type { Feedback } from '../ports/Feedback.ts';
  */
 export interface PlayerSettings extends BoardSettings {
     board: string;
+    pieces: string;
+    table: string;
     sound: boolean;
     haptics: boolean;
     confirmResign: boolean;
@@ -16,7 +18,7 @@ export interface PlayerSettings extends BoardSettings {
 
 export function playerSettings(): PlayerSettings {
     const raw = document.querySelector<HTMLMetaElement>('meta[name="player-settings"]')?.content;
-    const defaults: PlayerSettings = { board: 'noyer', coordinates: true, legalMoves: true, lastMove: true, animation: true, autoQueen: false, premove: true, sound: true, haptics: true, confirmResign: true, zen: false };
+    const defaults: PlayerSettings = { board: 'noyer', pieces: 'cburnett', table: 'regence', coordinates: true, legalMoves: true, lastMove: true, animation: true, autoQueen: false, premove: true, sound: true, haptics: true, confirmResign: true, zen: false };
     try {
         return { ...defaults, ...(raw ? (JSON.parse(raw) as Partial<PlayerSettings>) : {}) };
     } catch {
@@ -24,14 +26,16 @@ export function playerSettings(): PlayerSettings {
     }
 }
 
-let shared: Feedback | null = null;
+let shared: { key: string; feedback: Feedback } | null = null;
 
+/** The sounds and vibrations, as the player set them (read again when the settings change). */
 export function feedback(): Feedback {
-    if (!shared) {
-        const settings = playerSettings();
-        shared = new WebFeedback({ sound: settings.sound, haptics: settings.haptics });
+    const settings = playerSettings();
+    const key = `${settings.sound}/${settings.haptics}`;
+    if (!shared || shared.key !== key) {
+        shared = { key, feedback: new WebFeedback({ sound: settings.sound, haptics: settings.haptics }) };
     }
-    return shared;
+    return shared.feedback;
 }
 
 /** The sound of a move, from chess.js's flags. */

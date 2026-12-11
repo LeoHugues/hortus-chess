@@ -29,7 +29,7 @@ final class SettingsController extends AbstractController
                     $input[$key] = isset($input[$key]);
                 }
             }
-            $user->setSettings(Settings::sanitize($input));
+            $user->setSettings(Settings::applyChange(Settings::of($user), $input));
             $em->flush();
 
             return $this->redirectToRoute('settings_index', status: Response::HTTP_SEE_OTHER);
@@ -38,6 +38,8 @@ final class SettingsController extends AbstractController
         return $this->render('settings/index.html.twig', [
             'settings' => Settings::of($user),
             'boards' => Settings::BOARDS,
+            'pieces' => Settings::PIECES,
+            'tables' => Settings::TABLES,
         ]);
     }
 

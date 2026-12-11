@@ -1,6 +1,6 @@
 {% extends 'base.html.twig' %}
 {% block title %}Analyse · Hortus Chess{% endblock %}
-{% block body %}
-    {{ include('_ui/header.html.twig', {title: 'Analyse', back: path('app_home')}) }}
-    {{ include('analysis/_analysis.html.twig', {pgn: pgn, fen: fen, orientation: orientation}) }}
+{% block body_class %}is-screen{% endblock %}
+{% block main %}
+    {{ include('analysis/_analysis.html.twig', {title: 'Analyse', subtitle: 'Moteur, ouvertures et tables de finales', back: path('app_home'), pgn: pgn, fen: fen, orientation: orientation}) }}
 {% endblock %}

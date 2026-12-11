@@ -31,6 +31,21 @@ export interface BoardOptions {
     onMove?: (uci: Uci, move: Move) => void;
 }
 
+/**
+ * The arrows and circles drawn on the board, in the app's colours and easy to see on every board theme:
+ * green for the best move, paleBlue for a hint or the engine's idea (warm and golden), red for a warning.
+ */
+const BRUSHES = {
+    green: { key: 'g', color: '#5FB04A', opacity: 0.9, lineWidth: 11 },
+    red: { key: 'r', color: '#E5533F', opacity: 0.9, lineWidth: 11 },
+    blue: { key: 'b', color: '#3F86D6', opacity: 0.9, lineWidth: 11 },
+    yellow: { key: 'y', color: '#F6C453', opacity: 0.95, lineWidth: 11 },
+    paleBlue: { key: 'pb', color: '#F2B43C', opacity: 0.88, lineWidth: 12 },
+    paleGreen: { key: 'pg', color: '#5FB04A', opacity: 0.55, lineWidth: 14 },
+    paleRed: { key: 'pr', color: '#E5533F', opacity: 0.5, lineWidth: 14 },
+    paleGrey: { key: 'pgr', color: '#4A4A4A', opacity: 0.35, lineWidth: 14 },
+};
+
 export class BoardView {
     readonly ground: Api;
     chess: Chess;
@@ -50,7 +65,7 @@ export class BoardView {
             animation: { enabled: this.settings.animation, duration: 180 },
             highlight: { lastMove: this.settings.lastMove, check: true },
             premovable: { enabled: this.settings.premove },
-            drawable: { enabled: true, visible: true },
+            drawable: { enabled: true, visible: true, brushes: BRUSHES },
             draggable: { showGhost: true },
             movable: { free: false, showDests: this.settings.legalMoves, events: { after: (orig, dest) => void this.userMove(orig, dest) } },
         } satisfies Config);
@@ -97,6 +112,12 @@ export class BoardView {
     /** Arrows and circles drawn by the page (the engine's best move, a hint, a lesson). */
     setShapes(shapes: DrawShape[]): void {
         this.ground.setAutoShapes(shapes);
+        if (this.ground.state.highlight.custom?.size) this.mark([]);
+    }
+
+    /** Lights squares up in gold, pulsing gently: "this piece" (a hint, a lesson's focus). */
+    mark(squares: string[]): void {
+        this.ground.set({ highlight: { custom: new Map(squares.map((square) => [square as Key, 'is-marked'])) } });
     }
 
     arrow(uci: Uci, brush = 'green'): DrawShape {

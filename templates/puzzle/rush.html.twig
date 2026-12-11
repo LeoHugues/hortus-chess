@@ -13,17 +13,29 @@
         {# —— Before —— #}
         <div class="flex flex-col gap-5" data-rush-target="intro">
             {{ include('_ui/header.html.twig', {title: 'Rush', back: path('puzzle_path')}) }}
-            <div class="sheet flex flex-col items-center text-center gap-3 py-6">
-                {{ include('_ui/arch.html.twig', {piece: 'R', tone: 'lilac', class: 'arch-lg'}) }}
-                <h2 class="section-title">{{ minutes }} minutes, trois erreurs</h2>
-                <p class="meta">Des problèmes de plus en plus durs. Résous-en le plus possible avant la fin du temps ou de la troisième erreur.</p>
-                <div class="segmented w-full mt-1">
+            {% if puzzles is empty %}
+                {{ include('_ui/coach.html.twig', {mood: 'oops', text: 'Plus un seul problème dans mon carton… Reviens quand la base sera remplie.'}) }}
+            {% elseif best %}
+                {{ include('_ui/coach.html.twig', {mood: 'cheer', tone: 'sun', text: 'Ton record en ' ~ minutes ~ ' minutes, c’est ' ~ best.score ~ '. Moi, je dis qu’on peut faire mieux !'}) }}
+            {% else %}
+                {{ include('_ui/coach.html.twig', {mood: 'happy', text: 'Ta première course ! Ne réfléchis pas trop : le premier coup qui te vient est souvent le bon.'}) }}
+            {% endif %}
+
+            <div class="sheet flex flex-col gap-4 py-5">
+                <div class="rush-rules">
+                    <div>{{ icon('clock', 22) }}<strong>{{ minutes }} min</strong><span>au chrono</span></div>
+                    <div><span class="rush-rules-strikes" aria-hidden="true"><i>✕</i><i>✕</i><i>✕</i></span><strong>3 erreurs</strong><span>et c’est fini</span></div>
+                    <div>{{ icon('chart', 22) }}<strong>Ça monte</strong><span>en difficulté</span></div>
+                </div>
+                <div class="segmented w-full">
                     {% for m in constant('App\\Controller\\PuzzleController::RUSH_MINUTES') %}
                         <a class="{{ m == minutes ? 'is-active' }}" href="{{ path('puzzle_rush', {minutes: m}) }}">{{ m }} min</a>
                     {% endfor %}
                 </div>
-                {% if best %}<p class="font-bold">Ton record : {{ best.score }}</p>{% endif %}
-                <button class="btn btn-primary btn-lg w-full" type="button" data-action="rush#start" {{ puzzles is empty ? 'disabled' }}>{{ icon('bolt', 22) }} Commencer</button>
+                {% if best %}
+                    <div class="rush-record"><span class="label">Ton record</span><strong>{{ best.score }}</strong></div>
+                {% endif %}
+                <button class="btn btn-primary btn-lg w-full" type="button" data-action="rush#start" {{ puzzles is empty ? 'disabled' }}>{{ icon('bolt', 22) }} Lancer la course</button>
             </div>
 
             {% if leaderboard|length > 1 %}
@@ -57,28 +69,51 @@
             {% endif %}
         </div>
 
-        {# —— During —— #}
-        <div class="flex flex-col gap-3 pt-4" data-rush-target="game" hidden>
-            <div class="flex items-center justify-between gap-3">
+        {# —— During: a fixed screen over the page —— #}
+        <section class="screen rush-screen" data-rush-target="game" hidden>
+            <header class="screen-header">
+                <button class="back" type="button" data-action="rush#stop" aria-label="Arrêter la course">{{ icon('close', 20) }}</button>
+                <div class="min-w-0">
+                    <p class="screen-title">Rush · {{ minutes }} min</p>
+                    <p class="screen-sub" data-rush-target="turn">Résous-en le plus possible</p>
+                </div>
+                <span class="rush-rating" data-rush-target="rating"></span>
+            </header>
+
+            <div class="rush-hud">
                 <span class="clock is-running" data-rush-target="clock">{{ minutes }}:00</span>
-                <span class="big-number !text-5xl" data-rush-target="score">0</span>
+                <span class="rush-score" data-rush-target="score">0</span>
                 <span class="strikes" data-rush-target="strikes" aria-label="Erreurs">
                     <span data-strike>✕</span><span data-strike>✕</span><span data-strike>✕</span>
                 </span>
             </div>
-            <div class="board-edge">
-                <div class="board-wrap" data-rush-target="board"></div>
+
+            <div class="coach-dock">
+                {{ include('_ui/coach.html.twig', {attrs: 'data-rush-target="coach"'}) }}
             </div>
-        </div>
+
+            <div class="board-stage">
+                <div class="board-frame" data-rush-target="frame">
+                    <div class="board-wrap" data-rush-target="board"></div>
+                </div>
+            </div>
+            <div class="board-dock rush-dock">
+                <div class="rush-timebar"><i data-rush-target="timebar"></i></div>
+            </div>
+        </section>
 
         {# —— After —— #}
-        <div class="flex flex-col items-center text-center gap-4 pt-16" data-rush-target="end" hidden>
-            <p class="label">Score</p>
-            <p class="big-number" data-rush-target="endScore">0</p>
-            <p class="muted" data-rush-target="endText"></p>
-            <p class="font-bold text-[var(--color-sun)]" data-rush-target="endRecord"></p>
-            <a class="btn btn-primary btn-lg w-full" href="{{ path('puzzle_rush', {minutes: minutes}) }}">Recommencer</a>
-            <a class="btn btn-ghost w-full" href="{{ path('puzzle_path') }}">Retour aux problèmes</a>
-        </div>
+        <dialog class="sheet-dialog" data-rush-target="end">
+            <div class="dialog-handle"></div>
+            <div class="flex flex-col items-center text-center gap-3">
+                <p class="label">Rush · {{ minutes }} min</p>
+                <p class="big-number" data-rush-target="endScore">0</p>
+                <p class="muted -mt-1" data-rush-target="endText"></p>
+                <p class="font-bold text-[var(--color-sun)]" data-rush-target="endRecord"></p>
+                {{ include('_ui/coach.html.twig', {class: 'coach-lg w-full text-left', attrs: 'data-rush-target="endCoach"'}) }}
+                <a class="btn btn-primary btn-lg w-full mt-2" href="{{ path('puzzle_rush', {minutes: minutes}) }}">{{ icon('bolt', 20) }} Recommencer</a>
+                <a class="btn btn-ghost w-full" href="{{ path('puzzle_path') }}">Retour aux problèmes</a>
+            </div>
+        </dialog>
     </div>
 {% endblock %}

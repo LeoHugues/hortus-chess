@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.Hortus" parent="Theme.Material3.Dark.NoActionBar">
+        <item name="colorPrimary">@color/clay</item>
+        <item name="colorOnPrimary">@color/ink</item>
+        <item name="colorSecondary">@color/sun</item>
+        <item name="colorOnSecondary">@color/ink</item>
+        <item name="colorSurface">@color/sheet</item>
+        <item name="colorSurfaceContainerHigh">@color/sheet</item>
+        <item name="colorOnSurface">@color/text</item>
+        <item name="android:colorBackground">@color/ground</item>
+        <item name="android:windowBackground">@color/ground</item>
+    </style>
+</resources>

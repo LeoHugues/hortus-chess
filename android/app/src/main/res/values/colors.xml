@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Design tokens from docs/direction-artistique.md (assets/styles/app.css). -->
+<resources>
+    <color name="ground">#1A1613</color>
+    <color name="sheet">#24201C</color>
+    <color name="text">#F5EDE2</color>
+    <color name="muted">#ADA193</color>
+    <color name="ink">#2E1E14</color>
+    <color name="clay">#E8692C</color>
+    <color name="sun">#F6C453</color>
+</resources>

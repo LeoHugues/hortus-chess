@@ -59,8 +59,8 @@
         <div class="grid grid-cols-2 gap-3">
             <div class="sheet flex flex-col gap-1">
                 <span class="label">Problèmes</span>
-                <strong class="text-2xl font-extrabold">{{ player.puzzleRating|round|fr_number }}{{ player.puzzleRatingProvisional ? ' ?' }}</strong>
-                <span class="meta">{{ puzzles.total|fr_number }} faits · parcours niv. {{ player.pathLevel }}</span>
+                <strong class="text-2xl font-extrabold">{{ player.puzzleRating|round|fr_number }}</strong>
+                <span class="meta">{{ player.puzzleRatingProvisional ? 'provisoire · ' }}{{ puzzles.total|fr_number }} faits · parcours niv. {{ player.pathLevel }}</span>
             </div>
             <div class="sheet flex flex-col gap-1">
                 <span class="label">Rush</span>
@@ -106,7 +106,8 @@
             <span class="meta">{{ earned|length }} / {{ badges|length }}</span>
         </div>
         <div class="sheet badge-grid py-5">
-            {% for badge in badges %}
+            {# The badges won first, in their usual order, then those still to win. #}
+            {% for badge in badges|filter(b => earned[b.value] is defined)|merge(badges|filter(b => earned[b.value] is not defined)) %}
                 {% set got = earned[badge.value] ?? null %}
                 <div class="badge {{ got ? '' : 'is-locked' }}" title="{{ badge.description }}{{ got ? ' · obtenu le ' ~ got.earnedAt|format_date('short', locale: 'fr') }}">
                     {{ include('_ui/arch.html.twig', {piece: badge.piece, tone: badge.tone}) }}
@@ -124,8 +125,12 @@
 
     {% if mine %}
         <div class="sheet sheet-list">
-            <a class="row" href="{{ path('accounts_index') }}">{{ icon('link', 20) }}<span class="row-main"><span class="row-title">Comptes liés</span><span class="meta">{{ [player.lichessUsername ? 'Lichess', player.chesscomUsername ? 'Chess.com']|filter(v => v)|join(' · ') ?: 'Lichess, Chess.com' }}</span></span><span class="chevron">{{ icon('chevron', 18) }}</span></a>
-            <a class="row" href="{{ path('settings_index') }}">{{ icon('settings', 20) }}<span class="row-main"><span class="row-title">Réglages</span></span><span class="chevron">{{ icon('chevron', 18) }}</span></a>
+            <a class="row" href="{{ path('accounts_index') }}">{{ icon('link', 20) }}<span class="row-main"><span class="row-title">Comptes liés</span><span class="meta">{{ [player.lichessUsername ? 'Lichess', player.chesscomUsername ? 'Chess.com']|filter(v => v)|join(' · ') ?: 'Aucun compte relié' }}</span></span><span class="chevron">{{ icon('chevron', 18) }}</span></a>
+            <a class="row" href="{{ path('settings_index') }}">{{ icon('settings', 20) }}<span class="row-main"><span class="row-title">Réglages</span><span class="meta">Table : {{ constant('App\\Settings\\Settings::TABLES')[board_settings.table].label ?? 'sur mesure' }}</span></span><span class="chevron">{{ icon('chevron', 18) }}</span></a>
+            {% if not ux_is_native() %}
+                {# The Android app, from the latest GitHub release (android/, docs/android.md). #}
+                <a class="row" href="https://github.com/LeoHugues/hortus-chess/releases/latest/download/hortus-chess.apk" data-turbo="false">{{ icon('download', 20) }}<span class="row-main"><span class="row-title">Appli Android</span><span class="meta">Télécharger Hortus Chess pour Android</span></span><span class="chevron">{{ icon('chevron', 18) }}</span></a>
+            {% endif %}
             <a class="row" href="{{ path('analysis_board') }}">{{ icon('engine', 20) }}<span class="row-main"><span class="row-title">Échiquier d’analyse</span></span><span class="chevron">{{ icon('chevron', 18) }}</span></a>
             <a class="row text-[var(--color-coral)]" href="{{ path('app_logout') }}" data-turbo="false">{{ icon('close', 20) }}<span class="row-main"><span class="row-title">Se déconnecter</span></span></a>
         </div>

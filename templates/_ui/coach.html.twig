@@ -1,0 +1,6 @@
+{# Michel speaking: his face and a speech bubble. assets/chess/ui/Coach.ts makes him talk from the page.
+   Parameters: text, mood (default "neutral"), tone ("good", "bad", "sun" or none), class, attrs (raw HTML attributes). #}
+<div class="coach {{ class|default('') }}" {{ attrs|default('')|raw }}>
+    <div class="coach-face">{{ include('_ui/michel.html.twig', {mood: mood|default('neutral')}) }}</div>
+    <p class="coach-bubble" {% if tone|default(false) %}data-tone="{{ tone }}"{% endif %} aria-live="polite"><span class="coach-name">Michel</span><span class="coach-text">{{ text|default('') }}</span></p>
+</div>

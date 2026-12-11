@@ -1,0 +1,63 @@
+package app.hortuschess
+
+import android.content.Intent
+import android.os.Bundle
+import android.view.View
+import androidx.activity.SystemBarStyle
+import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.ContextCompat
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.updatePadding
+import dev.hotwire.navigation.activities.HotwireActivity
+import dev.hotwire.navigation.navigator.NavigatorConfiguration
+
+class MainActivity : HotwireActivity() {
+    /** Back from a sign-in page: the app opens the page it came back to, on its own server. */
+    private val signIn = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        val location = result.data?.getStringExtra(AuthActivity.EXTRA_RETURN) ?: return@registerForActivityResult
+        delegate.currentNavigator?.route(location)
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        val ground = ContextCompat.getColor(this, R.color.ground)
+        enableEdgeToEdge(
+            statusBarStyle = SystemBarStyle.dark(ground),
+            navigationBarStyle = SystemBarStyle.dark(ground),
+        )
+        super.onCreate(savedInstanceState)
+        setContentView(R.layout.activity_main)
+
+        // Keep the pages clear of the status bar, the navigation bar and the keyboard.
+        ViewCompat.setOnApplyWindowInsetsListener(findViewById<View>(R.id.main_nav_host)) { view, insets ->
+            val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.ime())
+            view.updatePadding(bars.left, bars.top, bars.right, bars.bottom)
+            WindowInsetsCompat.CONSUMED
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        // A newer build published? It is downloaded, then installed (see Updater).
+        Updater.check(this)
+    }
+
+    override fun onStop() {
+        super.onStop()
+        // Leaving the app: the right moment for a silent update.
+        Updater.installIfReady(this)
+    }
+
+    fun signIn(location: String) {
+        signIn.launch(Intent(this, AuthActivity::class.java).putExtra(AuthActivity.EXTRA_LOCATION, location))
+    }
+
+    override fun navigatorConfigurations() = listOf(
+        NavigatorConfiguration(
+            name = "main",
+            startLocation = "${BuildConfig.SERVER_URL}/",
+            navigatorHostId = R.id.main_nav_host,
+        )
+    )
+}

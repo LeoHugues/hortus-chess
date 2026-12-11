@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The arch and the knight of public/icon.svg, centred in the adaptive icon's safe zone. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="512"
+    android:viewportHeight="512">
+    <group
+        android:scaleX="0.75"
+        android:scaleY="0.75"
+        android:pivotX="256"
+        android:pivotY="256"
+        android:translateY="-25">
+        <path
+            android:fillColor="#E8692C"
+            android:pathData="M136,448V250c0,-66 54,-120 120,-120s120,54 120,120v198z" />
+        <path
+            android:fillColor="#2E1E14"
+            android:pathData="M210,392h120l-14,-60c26,-14 42,-40 42,-72 0,-18 -6,-36 -16,-50l-38,-52 -10,28 -34,-18c-34,24 -58,60 -62,100l38,-6 -32,46c-6,10 2,22 14,22h22z" />
+        <path
+            android:fillColor="#2E1E14"
+            android:pathData="M206,392h128a10,10 0,0 1,10 10v10a10,10 0,0 1,-10 10h-128a10,10 0,0 1,-10 -10v-10a10,10 0,0 1,10 -10z" />
+    </group>
+</vector>

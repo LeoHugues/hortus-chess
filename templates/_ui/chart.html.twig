@@ -1,4 +1,5 @@
-{# A small line chart of a list of numbers (a rating over time), with its range written aside. #}
+{# A small line chart of a list of numbers (a rating over time), with its range written underneath and the
+   last value marked by a dot. #}
 {% if values|length >= 2 %}
     {% set lo = min(values) %}
     {% set hi = max(values) %}
@@ -9,13 +10,19 @@
     {% for v in values %}
         {% set points = points|merge([(loop.index0 / (values|length - 1) * w)|round(1) ~ ',' ~ (h - 10 - (v - lo) / span * (h - 20))|round(1)]) %}
     {% endfor %}
-    <div class="relative">
-        <svg class="chart" viewBox="0 0 {{ w }} {{ h }}" preserveAspectRatio="none" role="img" aria-label="De {{ values|first }} à {{ values|last }}">
-            <polygon class="chart-area" points="0,{{ h }} {{ points|join(' ') }} {{ w }},{{ h }}"/>
-            <polyline class="chart-line" vector-effect="non-scaling-stroke" points="{{ points|join(' ') }}"/>
-        </svg>
-        <span class="absolute top-0 right-0 meta">{{ hi|fr_number }}</span>
-        <span class="absolute bottom-0 right-0 meta">{{ lo|fr_number }}</span>
+    {% set last_y = (h - 10 - (values|last - lo) / span * (h - 20)) / h * 100 %}
+    <div class="flex flex-col gap-2">
+        <div class="relative">
+            <svg class="chart" viewBox="0 0 {{ w }} {{ h }}" preserveAspectRatio="none" role="img" aria-label="De {{ values|first }} à {{ values|last }}">
+                <polygon class="chart-area" points="0,{{ h }} {{ points|join(' ') }} {{ w }},{{ h }}"/>
+                <polyline class="chart-line" vector-effect="non-scaling-stroke" points="{{ points|join(' ') }}"/>
+            </svg>
+            <span class="chart-dot" style="top: {{ last_y|round(1) }}%"></span>
+        </div>
+        <div class="flex justify-between meta">
+            <span>Plus bas {{ lo|round|fr_number }}</span>
+            <span>Plus haut {{ hi|round|fr_number }}</span>
+        </div>
     </div>
 {% else %}
     <p class="meta">{{ empty|default('Pas encore assez de données.') }}</p>

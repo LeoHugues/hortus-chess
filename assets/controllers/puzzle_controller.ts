@@ -4,6 +4,9 @@ import { PuzzleBoard } from '../chess/ui/PuzzleBoard.ts';
 import { postJson } from '../chess/ui/http.ts';
 import { celebrate, type Reward } from '../chess/ui/Celebration.ts';
 import { toast } from '../chess/ui/Toast.ts';
+import { Coach } from '../chess/ui/Coach.ts';
+import { confetti } from '../chess/ui/Celebration.ts';
+import { puzzleCorrect, puzzleHint, puzzleRetry, puzzleSolution, puzzleSolved, puzzleStart, puzzleWrong } from '../chess/domain/Michel.ts';
 
 /**
  * One puzzle (of the path, the rated training, a theme, the day, or one to replay). The result is sent
@@ -19,12 +22,12 @@ interface ResultAnswer {
 }
 
 export default class extends Controller<HTMLElement> {
-    static targets = ['board', 'prompt', 'promptTitle', 'promptText', 'playing', 'failed', 'done', 'rating', 'ratingDiff', 'details', 'progress', 'progressBar'];
+    static targets = ['board', 'coach', 'playing', 'failed', 'done', 'rating', 'ratingDiff', 'details', 'progress', 'progressBar'];
     static values = { fen: String, moves: Array, resultUrl: String, nextUrl: String, puzzleRating: Number, rated: Boolean, perLevel: Number };
 
     declare readonly boardTarget: HTMLElement;
-    declare readonly promptTitleTarget: HTMLElement;
-    declare readonly promptTextTarget: HTMLElement;
+    declare readonly coachTarget: HTMLElement;
+    declare readonly hasRatingTarget: boolean;
     declare readonly playingTarget: HTMLElement;
     declare readonly failedTarget: HTMLElement;
     declare readonly doneTarget: HTMLElement;
@@ -42,25 +45,28 @@ export default class extends Controller<HTMLElement> {
     declare readonly perLevelValue: number;
 
     private puzzle!: PuzzleBoard;
+    private coach!: Coach;
     private recorded = false;
     private hints = 0;
 
     connect(): void {
+        this.coach = new Coach(this.coachTarget);
         this.puzzle = new PuzzleBoard(this.boardTarget, this.fenValue, this.movesValue, {
-            onCorrect: (progress) => this.say('Bien joué !', `Continue : ${progress.found} coup${progress.found > 1 ? 's' : ''} trouvé${progress.found > 1 ? 's' : ''} sur ${progress.total}.`, 'good'),
+            onCorrect: (progress) => this.coach.say(puzzleCorrect(progress.found, progress.total)),
             onWrong: () => {
-                this.say('Ce n’est pas le bon coup', 'Réessaie, ou regarde la solution.', 'bad');
+                this.coach.say(puzzleWrong());
                 this.show('failed');
                 void this.record(false);
             },
             onSolved: () => {
-                this.say('Résolu !', this.puzzle.session.wasHelped() ? 'Avec un peu d’aide : la prochaine fois sera la bonne.' : 'Du premier coup. Bravo !', 'good');
+                const clean = !this.puzzle.session.wasHelped();
+                this.coach.say(puzzleSolved(clean));
+                if (clean) confetti(40);
                 this.show('done');
                 void this.record(true);
             },
         });
-        const color = this.puzzle.session.playerColor === 'white' ? 'les Blancs' : 'les Noirs';
-        this.say('À toi de jouer', `Trouve le meilleur coup pour ${color}.`, 'neutral');
+        this.coach.say(puzzleStart(this.puzzle.session.playerColor), { animate: false });
     }
 
     disconnect(): void {
@@ -70,17 +76,18 @@ export default class extends Controller<HTMLElement> {
     hint(): void {
         this.hints = Math.min(2, this.hints + 1);
         this.puzzle.hint(this.hints as 1 | 2);
+        this.coach.say(puzzleHint(this.hints as 1 | 2));
     }
 
     retry(): void {
         this.puzzle.retry();
         this.show('playing');
-        this.say('À toi de jouer', 'Le coup précédent est repris.', 'neutral');
+        this.coach.say(puzzleRetry());
     }
 
     async solution(): Promise<void> {
         this.show('done');
-        this.say('La solution', 'Rejoue-la dans ta tête : elle reviendra.', 'neutral');
+        this.coach.say(puzzleSolution());
         if (!this.recorded) void this.record(false);
         await this.puzzle.showSolution();
     }
@@ -102,8 +109,8 @@ export default class extends Controller<HTMLElement> {
                 helped: this.puzzle.session.wasHelped(),
                 seconds: this.puzzle.seconds,
             });
-            this.ratingTarget.textContent = `${answer.rating}${answer.provisional ? ' ?' : ''}`;
-            if (answer.ratingDiff !== null) {
+            if (this.hasRatingTarget) this.ratingTarget.textContent = `${answer.rating}${answer.provisional ? ' ?' : ''}`;
+            if (this.hasRatingTarget && answer.ratingDiff !== null) {
                 this.ratingDiffTarget.textContent = `${answer.ratingDiff >= 0 ? '+' : '−'}${Math.abs(answer.ratingDiff)}`;
                 this.ratingDiffTarget.dataset.tone = answer.ratingDiff >= 0 ? 'up' : 'down';
                 this.ratingDiffTarget.hidden = false;
@@ -120,13 +127,8 @@ export default class extends Controller<HTMLElement> {
         }
     }
 
-    private say(title: string, text: string, tone: 'good' | 'bad' | 'neutral'): void {
-        this.promptTitleTarget.textContent = title;
-        this.promptTextTarget.textContent = text;
-        this.element.dataset.tone = tone;
-    }
-
     private show(which: 'playing' | 'failed' | 'done'): void {
+        this.element.dataset.state = which;
         this.playingTarget.hidden = which !== 'playing';
         this.failedTarget.hidden = which !== 'failed';
         this.doneTarget.hidden = which !== 'done';

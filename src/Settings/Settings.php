@@ -5,21 +5,68 @@ namespace App\Settings;
 use App\Entity\User;
 
 /**
- * The player's preferences, with their defaults: the board and pieces, the sounds, how moves are played.
- * They are sent as they are to the boards in the browser (data-board-settings).
+ * The player's preferences, with their defaults: the table (board, pieces, room), the sounds, how moves
+ * are played. They are sent as they are to the boards in the browser (<meta name="player-settings">).
+ *
+ * A table is a ready-made ambiance: a board, a set of pieces and the colour of the room around them.
+ * Changing the board or the pieces on their own makes the table "sur mesure".
  */
 final class Settings
 {
+    /** Boards drawn without images; a texture (wood, stone, paper) is laid over them in CSS. */
     public const BOARDS = [
-        'noyer' => ['label' => 'Noyer', 'light' => '#EEDFC4', 'dark' => '#B5835A'],
-        'sauge' => ['label' => 'Sauge', 'light' => '#E8E4D0', 'dark' => '#7C967F'],
-        'ardoise' => ['label' => 'Ardoise', 'light' => '#DCDCD6', 'dark' => '#6F7F8C'],
-        'sable' => ['label' => 'Sable', 'light' => '#F4E7CF', 'dark' => '#D3A86F'],
-        'terre' => ['label' => 'Terre cuite', 'light' => '#F2DDC8', 'dark' => '#C77B52'],
+        'noyer' => ['label' => 'Noyer', 'light' => '#EEDFC4', 'dark' => '#B5835A', 'texture' => 'wood'],
+        'chene' => ['label' => 'Chêne', 'light' => '#F0D9B5', 'dark' => '#B58863', 'texture' => 'wood'],
+        'acajou' => ['label' => 'Acajou', 'light' => '#E8C9A4', 'dark' => '#8E4F35', 'texture' => 'wood'],
+        'tournoi' => ['label' => 'Tournoi', 'light' => '#EEEED2', 'dark' => '#769656', 'texture' => null],
+        'glacier' => ['label' => 'Glacier', 'light' => '#DEE3E6', 'dark' => '#8CA2AD', 'texture' => null],
+        'sauge' => ['label' => 'Sauge', 'light' => '#E8E4D0', 'dark' => '#7C967F', 'texture' => null],
+        'marbre' => ['label' => 'Marbre', 'light' => '#ECEAE4', 'dark' => '#9B9A95', 'texture' => 'stone'],
+        'ardoise' => ['label' => 'Ardoise', 'light' => '#DCDCD6', 'dark' => '#6F7F8C', 'texture' => 'stone'],
+        'kraft' => ['label' => 'Kraft', 'light' => '#EADCC1', 'dark' => '#BC9C72', 'texture' => 'paper'],
+        'sable' => ['label' => 'Sable', 'light' => '#F4E7CF', 'dark' => '#D3A86F', 'texture' => null],
+        'terre' => ['label' => 'Terre cuite', 'light' => '#F2DDC8', 'dark' => '#C77B52', 'texture' => null],
+        'lavande' => ['label' => 'Lavande', 'light' => '#EAE3F2', 'dark' => '#9B88B8', 'texture' => null],
+        'minuit' => ['label' => 'Minuit', 'light' => '#9AA3B5', 'dark' => '#4A5366', 'texture' => null],
     ];
 
+    /**
+     * Piece sets from the open-source community (public/pieces/, see public/pieces/LICENCES.md), all under
+     * licences compatible with the GPL of the app.
+     */
+    public const PIECES = [
+        'cburnett' => ['label' => 'Classique'],
+        'merida' => ['label' => 'Mérida'],
+        'chessnut' => ['label' => 'Chessnut'],
+        'fantasy' => ['label' => 'Fantaisie'],
+        'celtic' => ['label' => 'Celtique'],
+        'spatial' => ['label' => 'Spatial'],
+        'mpchess' => ['label' => 'Gravure'],
+        'papercut' => ['label' => 'Papier découpé'],
+        'firi' => ['label' => 'Firi'],
+        'totoy' => ['label' => 'Totoy'],
+        'kiwen-suwi' => ['label' => 'Kiwen'],
+        'rhosgfx' => ['label' => 'Rhos'],
+    ];
+
+    /** Ready-made ambiances: a board, pieces, and the room (the colour around the board during a game). */
+    public const TABLES = [
+        'regence' => ['label' => 'Café de la Régence', 'text' => 'Noyer ciré, pièces de club', 'board' => 'noyer', 'pieces' => 'cburnett', 'room' => '#1A1613'],
+        'club' => ['label' => 'Club du dimanche', 'text' => 'Le vert des tournois', 'board' => 'tournoi', 'pieces' => 'merida', 'room' => '#131C16'],
+        'bibliotheque' => ['label' => 'Bibliothèque', 'text' => 'Acajou et cuir patiné', 'board' => 'acajou', 'pieces' => 'celtic', 'room' => '#1F1414'],
+        'large' => ['label' => 'Grand large', 'text' => 'Embruns et bois flotté', 'board' => 'glacier', 'pieces' => 'chessnut', 'room' => '#0F1820'],
+        'atelier' => ['label' => 'Atelier', 'text' => 'Kraft, ciseaux et colle', 'board' => 'kraft', 'pieces' => 'papercut', 'room' => '#211B13'],
+        'jardin' => ['label' => 'Jardin d’hiver', 'text' => 'Sauge et fer forgé', 'board' => 'sauge', 'pieces' => 'fantasy', 'room' => '#141B14'],
+        'palais' => ['label' => 'Palais', 'text' => 'Marbre et gravures', 'board' => 'marbre', 'pieces' => 'mpchess', 'room' => '#17171A'],
+        'minuit' => ['label' => 'Minuit', 'text' => 'Pour les parties tardives', 'board' => 'minuit', 'pieces' => 'spatial', 'room' => '#0D0F16'],
+    ];
+
+    public const CUSTOM_TABLE = 'sur-mesure';
+
     public const DEFAULTS = [
+        'table' => 'regence',
         'board' => 'noyer',
+        'pieces' => 'cburnett',
         'coordinates' => true,
         'legalMoves' => true,
         'lastMove' => true,
@@ -35,11 +82,9 @@ final class Settings
     /** @return array<string, mixed> */
     public static function of(User $user): array
     {
-        $settings = array_intersect_key($user->getSettings(), self::DEFAULTS) + self::DEFAULTS;
-        if (!isset(self::BOARDS[$settings['board']])) {
-            $settings['board'] = self::DEFAULTS['board'];
-        }
+        $settings = self::sanitize(array_intersect_key($user->getSettings(), self::DEFAULTS) + self::DEFAULTS);
         $settings['colors'] = self::BOARDS[$settings['board']];
+        $settings['room'] = self::TABLES[$settings['table']]['room'] ?? self::TABLES['regence']['room'];
 
         return $settings;
     }
@@ -55,10 +100,41 @@ final class Settings
     {
         $settings = [];
         foreach (self::DEFAULTS as $key => $default) {
-            if (\is_bool($default)) {
-                $settings[$key] = filter_var($input[$key] ?? false, \FILTER_VALIDATE_BOOL);
-            } else {
-                $settings[$key] = isset(self::BOARDS[$input[$key] ?? '']) ? $input[$key] : $default;
+            $value = $input[$key] ?? null;
+            $settings[$key] = match ($key) {
+                'board' => \is_string($value) && isset(self::BOARDS[$value]) ? $value : $default,
+                'pieces' => \is_string($value) && isset(self::PIECES[$value]) ? $value : $default,
+                'table' => \is_string($value) && (isset(self::TABLES[$value]) || self::CUSTOM_TABLE === $value) ? $value : $default,
+                default => \is_bool($default) ? filter_var($value ?? false, \FILTER_VALIDATE_BOOL) : $default,
+            };
+        }
+
+        return $settings;
+    }
+
+    /**
+     * The settings after a change from the form: a new table brings its board and pieces; a board or
+     * pieces of one's own make the table "sur mesure" (or the table they happen to match).
+     *
+     * @param array<string, mixed> $previous
+     * @param array<string, mixed> $input
+     *
+     * @return array<string, mixed>
+     */
+    public static function applyChange(array $previous, array $input): array
+    {
+        $settings = self::sanitize($input);
+        if ($settings['table'] !== ($previous['table'] ?? null) && isset(self::TABLES[$settings['table']])) {
+            $settings['board'] = self::TABLES[$settings['table']]['board'];
+            $settings['pieces'] = self::TABLES[$settings['table']]['pieces'];
+
+            return $settings;
+        }
+        $settings['table'] = self::CUSTOM_TABLE;
+        foreach (self::TABLES as $id => $table) {
+            if ($table['board'] === $settings['board'] && $table['pieces'] === $settings['pieces']) {
+                $settings['table'] = $id;
+                break;
             }
         }
 

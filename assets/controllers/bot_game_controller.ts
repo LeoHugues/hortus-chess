@@ -12,6 +12,11 @@ import { feedback, moveCue, playerSettings } from '../chess/ui/page.ts';
 import { postJson } from '../chess/ui/http.ts';
 import { celebrate, type Reward } from '../chess/ui/Celebration.ts';
 import { toast } from '../chess/ui/Toast.ts';
+import { renderCaptured } from '../chess/ui/Captured.ts';
+import { boardPill } from '../chess/ui/BoardPill.ts';
+import { Coach } from '../chess/ui/Coach.ts';
+import { confetti } from '../chess/ui/Celebration.ts';
+import { gameOver } from '../chess/domain/Michel.ts';
 
 /**
  * A game against one of the app's bots, played in the browser. The game in progress survives leaving
@@ -28,10 +33,20 @@ interface SavedGame {
 }
 
 export default class extends Controller<HTMLElement> {
-    static targets = ['board', 'moves', 'status', 'clockTop', 'clockBottom', 'result', 'resultTitle', 'resultText', 'reviewLink', 'thinking', 'takeback', 'hint', 'playerTop', 'playerBottom'];
+    static targets = ['board', 'frame', 'moves', 'status', 'clockTop', 'clockBottom', 'result', 'resultLabel', 'resultTitle', 'resultText', 'reviewLink', 'thinking', 'takeback', 'hint', 'playerTop', 'playerBottom', 'stripTop', 'stripBottom', 'turnChip', 'coach', 'resignButton', 'drawButton'];
     static values = { bot: String, botName: String, settings: Object, color: String, timeControl: String, saveUrl: String };
 
     declare readonly boardTarget: HTMLElement;
+    declare readonly frameTarget: HTMLElement;
+    declare readonly resultLabelTarget: HTMLElement;
+    declare readonly stripTopTarget: HTMLElement;
+    declare readonly stripBottomTarget: HTMLElement;
+    declare readonly turnChipTarget: HTMLElement;
+    declare readonly coachTarget: HTMLElement;
+    declare readonly takebackTarget: HTMLButtonElement;
+    declare readonly hintTarget: HTMLButtonElement;
+    declare readonly resignButtonTarget: HTMLButtonElement;
+    declare readonly drawButtonTarget: HTMLButtonElement;
     declare readonly movesTarget: HTMLElement;
     declare readonly statusTarget: HTMLElement;
     declare readonly clockTopTarget: HTMLElement;
@@ -72,6 +87,8 @@ export default class extends Controller<HTMLElement> {
             this.clock = new Clock(minutes! * 60_000, increment! * 1000);
             if (saved?.clock) this.clock.sync(saved.clock.white, saved.clock.black, null);
         }
+        this.element.querySelector<HTMLElement>('[data-captured="me"]')?.setAttribute('data-captured', this.color);
+        this.element.querySelector<HTMLElement>('[data-captured="bot"]')?.setAttribute('data-captured', opposite(this.color));
         this.engine = new StockfishEngine();
         this.bot = new BotPlayer(this.engine, this.settingsValue);
         this.board = new BoardView(this.boardTarget, {
@@ -101,6 +118,7 @@ export default class extends Controller<HTMLElement> {
     resign(): void {
         if (this.over) return;
         if (playerSettings().confirmResign && !window.confirm('Abandonner la partie ?')) return;
+        feedback().play('heavy');
         void this.finish(resignation(this.color));
     }
 
@@ -113,7 +131,8 @@ export default class extends Controller<HTMLElement> {
             if (level && this.game.history().length >= 40) {
                 void this.finish(agreedDraw());
             } else {
-                toast(`${this.botNameValue} refuse la nulle.`);
+                boardPill(this.frameTarget, `${this.botNameValue} refuse la nulle`);
+                feedback().play('warning');
             }
         });
     }
@@ -134,7 +153,10 @@ export default class extends Controller<HTMLElement> {
     async hint(): Promise<void> {
         if (this.over || this.turn() !== this.color) return;
         const result = await this.engine.search(this.game.fen(), { depth: 14 });
-        if (result.best) this.board.setShapes([this.board.arrow(result.best, 'paleBlue')]);
+        if (result.best) {
+            this.board.setShapes([this.board.arrow(result.best, 'paleBlue')]);
+            boardPill(this.frameTarget, 'Le conseil de Michel', 'sun');
+        }
     }
 
     flip(): void {
@@ -145,6 +167,7 @@ export default class extends Controller<HTMLElement> {
             this.playerBottomTarget.innerHTML = top;
         }
         this.renderClocks();
+        this.renderControls();
     }
 
     /** Browsing the moves played (the board shows the position, the game goes on once back). */
@@ -156,6 +179,8 @@ export default class extends Controller<HTMLElement> {
         this.board.setPosition(fen, ply > 0 ? history[ply - 1]!.lan : null);
         this.board.setMovable(this.viewing === null && !this.over ? this.color : 'none');
         this.renderMoves();
+        this.renderControls();
+        renderCaptured(this.element, fen);
     }
 
     previous(): void {
@@ -194,6 +219,7 @@ export default class extends Controller<HTMLElement> {
         const move = this.game.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] });
         if (this.viewing === null) this.board.play(uci);
         feedback().play(moveCue(move));
+        if (this.game.inCheck() && !this.game.isCheckmate()) boardPill(this.frameTarget, 'Échec !', 'check');
         if (this.clock) {
             if (this.game.history().length <= 2) this.clock.start(opposite(this.color));
             this.clock.press(opposite(this.color));
@@ -230,10 +256,18 @@ export default class extends Controller<HTMLElement> {
         this.game.setHeader('White', this.color === 'white' ? 'Moi' : this.botNameValue);
         this.game.setHeader('Black', this.color === 'black' ? 'Moi' : this.botNameValue);
         this.game.setHeader('Result', outcome.result);
-        this.resultTitleTarget.textContent = outcome.winner === null ? 'Nulle' : outcome.winner === this.color ? 'Victoire !' : 'Défaite';
+        const result = outcome.winner === null ? 'draw' : outcome.winner === this.color ? 'win' : 'loss';
+        this.resultLabelTarget.textContent = `Contre ${this.botNameValue}`;
+        this.resultTitleTarget.textContent = result === 'draw' ? 'Nulle' : result === 'win' ? 'Victoire !' : 'Défaite';
         this.resultTextTarget.textContent = describe(outcome, this.color);
         this.statusTarget.textContent = describe(outcome, this.color);
+        this.renderControls();
+        // A breath before the verdict: the last move is seen on the board first.
+        await new Promise((resolve) => setTimeout(resolve, 650));
         this.resultTarget.showModal();
+        new Coach(this.coachTarget).say(gameOver(result));
+        if (result === 'win') confetti();
+        feedback().play(result === 'win' ? 'success' : result === 'loss' ? 'error' : 'notify');
         try {
             const saved = await postJson<{ reviewUrl: string; reward: Reward }>(this.saveUrlValue, {
                 bot: this.botValue,
@@ -257,9 +291,25 @@ export default class extends Controller<HTMLElement> {
     private render(): void {
         this.renderMoves();
         this.renderClocks();
+        this.renderControls();
+        renderCaptured(this.element, this.game.fen());
         if (!this.over) {
             this.statusTarget.textContent = this.turn() === this.color ? (this.game.inCheck() ? 'Échec ! À toi de jouer' : 'À toi de jouer') : `${this.botNameValue} réfléchit…`;
         }
+    }
+
+    /** Whose turn it is around the board, and which buttons can be used now. */
+    private renderControls(): void {
+        const top = opposite(this.board.orientation);
+        const turn = this.over ? null : this.turn();
+        this.stripTopTarget.classList.toggle('is-turn', turn === top);
+        this.stripBottomTarget.classList.toggle('is-turn', turn === this.board.orientation);
+        this.turnChipTarget.hidden = turn !== this.color || this.board.orientation !== this.color || this.viewing !== null;
+        const myTurn = !this.over && turn === this.color;
+        this.takebackTarget.disabled = !myTurn || this.game.history().length < 2;
+        this.hintTarget.disabled = !myTurn;
+        this.resignButtonTarget.disabled = this.over;
+        this.drawButtonTarget.disabled = this.over;
     }
 
     private renderMoves(): void {

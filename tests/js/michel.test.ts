@@ -1,0 +1,90 @@
+import { describe, expect, it } from 'vitest';
+import { material } from '../../assets/chess/domain/Material.ts';
+import {
+    commentMove,
+    escapeHtml,
+    gameOver,
+    greeting,
+    mistakeStart,
+    puzzleCorrect,
+    puzzleStart,
+    reviewSummary,
+    rushEnd,
+    rushSolved,
+    rushWrong,
+    tip,
+    TIPS,
+} from '../../assets/chess/domain/Michel.ts';
+
+const first = () => 0;
+
+describe('Material', () => {
+    it('finds nothing taken at the start', () => {
+        const start = material('rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1');
+        expect(start.captured).toEqual({ white: [], black: [] });
+        expect(start.balance).toBe(0);
+    });
+
+    it('lists the taken pieces, weakest first, and the balance for White', () => {
+        // White took a black knight and a pawn; Black took a white pawn.
+        const { captured, balance } = material('r1bqkbnr/ppp2ppp/8/4p3/8/8/PPP2PPP/RNBQKBNR w KQkq - 0 5');
+        expect(captured.white).toEqual(['p', 'n']);
+        expect(captured.black).toEqual(['P', 'P']);
+        expect(balance).toBe(2);
+    });
+
+    it('never counts below zero after a promotion', () => {
+        const { captured } = material('QQ2k3/8/8/8/8/8/8/4K3 w - - 0 1');
+        expect(captured.black).not.toContain('Q');
+    });
+});
+
+describe('Michel', () => {
+    it('greets the player for the time of day, by name', () => {
+        expect(greeting(8, 'Léa', first).text).toContain('Léa');
+        expect(greeting(8, 'Léa', first).mood).toBe('happy');
+        expect(greeting(21, 'Léa', first).text).toMatch(/soir/i);
+    });
+
+    it('escapes the names: his lines are shown as HTML', () => {
+        expect(escapeHtml('<b>"x" & \'y\'</b>')).toBe('&lt;b&gt;&quot;x&quot; &amp; &#39;y&#39;&lt;/b&gt;');
+        expect(greeting(10, '<img src=x>', first).text).not.toContain('<img');
+        expect(mistakeStart('<script>', 'Cf3', first).text).not.toContain('<script>');
+    });
+
+    it('tells which side plays in a puzzle', () => {
+        expect(puzzleStart('black', first).text).toContain('les Noirs');
+        expect(puzzleCorrect(1, 3, first).text).toContain('(1/3)');
+    });
+
+    it('cheers a win and comforts a loss', () => {
+        expect(gameOver('win', first).mood).toBe('cheer');
+        expect(gameOver('loss', first).tone).toBe('bad');
+        expect(gameOver('draw', first).mood).toBe('neutral');
+    });
+
+    it('sums up a review from the accuracy', () => {
+        expect(reviewSummary(null, 0, 0, null).mood).toBe('neutral');
+        expect(reviewSummary(93, 0, 0, 'win', first).mood).toBe('cheer');
+        expect(reviewSummary(80, 1, 0, 'win', first).text).toContain('une gaffe');
+        expect(reviewSummary(40, 3, 2, 'loss', first).mood).toBe('oops');
+    });
+
+    it('comments a blunder with the better move', () => {
+        const line = commentMove('blunder', 'Dh5', 'Cf3', true, first);
+        expect(line.mood).toBe('oops');
+        expect(line.text).toContain('<strong>Cf3</strong>');
+    });
+
+    it('counts the rush', () => {
+        expect(rushSolved(10, 5, first).mood).toBe('cheer');
+        expect(rushWrong(2, 3).text).toContain('Plus qu’une vie');
+        expect(rushWrong(3, 3).text).toContain('fini');
+        expect(rushEnd(25, true).text).toContain('record');
+    });
+
+    it('has tips to give', () => {
+        expect(TIPS.length).toBeGreaterThan(5);
+        expect(TIPS).toContain(tip(first).text);
+    });
+});
