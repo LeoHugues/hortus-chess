@@ -37,7 +37,7 @@ la CI les rejouera de toute façon.
 ## Production
 
 - Image : `docker/prod/Dockerfile` (FrankenPHP). Toute nouvelle étape de compilation des assets
-  (`tailwind:build`, `typescript:build`, `asset-map:compile`, `ux:native:build-configs`) doit y figurer.
+  (`tailwind:build`, `typescript:build`, `asset-map:compile`, `ux-native:dump`) doit y figurer.
 - Variables d'environnement de production : dans Coolify, jamais dans un fichier versionné.
 - Lichess : chaque joueur relie son propre compte (OAuth PKCE, `src/Lichess/LichessOAuth.php`) ;
   l'application n'a ni secret ni token à elle.
