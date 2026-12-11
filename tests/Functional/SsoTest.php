@@ -1,0 +1,146 @@
+<?php
+
+namespace App\Tests\Functional;
+
+use App\Entity\User;
+use App\Repository\UserRepository;
+use App\Sso\SsoClient;
+use Doctrine\ORM\EntityManagerInterface;
+use Symfony\Bundle\FrameworkBundle\KernelBrowser;
+use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
+use Symfony\Component\Cache\Adapter\ArrayAdapter;
+use Symfony\Component\HttpClient\MockHttpClient;
+use Symfony\Component\HttpClient\Response\JsonMockResponse;
+
+/** Signing in with the server's shared account, against a fake provider. */
+final class SsoTest extends WebTestCase
+{
+    private const ISSUER = 'https://id.example.test';
+
+    private KernelBrowser $client;
+
+    /** What the fake provider says of the account signing in: a new one for each test (nothing is rolled back). */
+    private array $account;
+
+    protected function setUp(): void
+    {
+        $this->client = self::createClient();
+        $this->client->disableReboot();
+        $id = bin2hex(random_bytes(4));
+        $this->account = ['sub' => 'sub-'.$id, 'email' => 'margaux-'.$id.'@example.org', 'preferred_username' => 'margaux_'.$id];
+        $provider = new MockHttpClient(function (string $method, string $url, array $options) {
+            return match (true) {
+                str_ends_with($url, '/.well-known/openid-configuration') => new JsonMockResponse([
+                    'issuer' => self::ISSUER,
+                    'authorization_endpoint' => self::ISSUER.'/authorize',
+                    'token_endpoint' => self::ISSUER.'/api/oidc/token',
+                    'userinfo_endpoint' => self::ISSUER.'/api/oidc/userinfo',
+                ]),
+                str_ends_with($url, '/api/oidc/token') => str_contains($options['body'], 'code=bon-code')
+                    ? new JsonMockResponse(['access_token' => 'jeton', 'token_type' => 'Bearer'])
+                    : new JsonMockResponse(['error' => 'invalid_grant'], ['http_code' => 400]),
+                str_ends_with($url, '/api/oidc/userinfo') => new JsonMockResponse($this->account),
+            };
+        });
+        self::getContainer()->set(SsoClient::class, new SsoClient($provider, new ArrayAdapter(), self::ISSUER, 'hortus-chess', 'The Sweet Spot'));
+        DemoDatabase::ensure(self::getContainer());
+    }
+
+    public function testTheLoginPageOffersTheSharedAccount(): void
+    {
+        $this->client->request('GET', '/connexion');
+        self::assertSelectorTextContains('a[href="/connexion/sso"]', 'Se connecter avec The Sweet Spot');
+    }
+
+    public function testAFirstVisitCreatesThePlayerAndTheNextOneFindsThem(): void
+    {
+        $this->signInThroughTheProvider();
+        self::assertResponseRedirects('/');
+        $user = $this->users()->findOneBy(['ssoSubject' => $this->account['sub']]);
+        self::assertSame($this->account['preferred_username'], $user->getUsername());
+        self::assertSame($this->account['email'], $user->getEmail());
+        $this->client->followRedirect();
+        self::assertResponseIsSuccessful();
+
+        $this->client->request('GET', '/deconnexion');
+        $count = $this->users()->count();
+        $this->signInThroughTheProvider();
+        self::assertResponseRedirects('/');
+        self::assertSame($count, $this->users()->count());
+    }
+
+    public function testATakenPseudoGetsANumber(): void
+    {
+        $this->account['preferred_username'] = 'demo';
+        $this->signInThroughTheProvider();
+        self::assertSame('demo2', $this->users()->findOneBy(['ssoSubject' => $this->account['sub']])->getUsername());
+    }
+
+    public function testAnAccountWithAPasswordIsNotTakenOverByItsEmail(): void
+    {
+        $this->account['email'] = 'demo@hortus.chess';
+        $this->signInThroughTheProvider();
+        self::assertResponseRedirects('/connexion');
+        self::assertNull($this->users()->findOneBy(['ssoSubject' => $this->account['sub']]));
+        self::assertNull($this->users()->findOneByUsername('demo')->getSsoSubject());
+    }
+
+    public function testATamperedStateIsRefused(): void
+    {
+        $this->client->request('GET', '/connexion/sso');
+        $this->client->request('GET', '/connexion/sso/retour?code=bon-code&state=autre-chose');
+        self::assertResponseRedirects('/connexion');
+        self::assertNull($this->users()->findOneBy(['ssoSubject' => $this->account['sub']]));
+    }
+
+    public function testARefusedCodeIsRefused(): void
+    {
+        $this->signInThroughTheProvider('mauvais-code');
+        self::assertResponseRedirects('/connexion');
+        self::assertNull($this->users()->findOneBy(['ssoSubject' => $this->account['sub']]));
+    }
+
+    public function testAPlayerLinksTheSharedAccountFromTheirAccounts(): void
+    {
+        $this->client->loginUser($this->users()->findOneByUsername('margot_k'));
+        $crawler = $this->client->request('GET', '/comptes');
+        $this->client->submit($crawler->selectButton('Relier mon compte The Sweet Spot')->form());
+        $state = $this->stateFromTheRedirect();
+        $this->client->request('GET', '/connexion/sso/retour?code=bon-code&state='.$state);
+        self::assertResponseRedirects('/comptes');
+        self::assertSame($this->account['sub'], $this->users()->findOneByUsername('margot_k')->getSsoSubject());
+
+        // Signing in with it now opens the same account: no new player.
+        $this->client->request('GET', '/deconnexion');
+        $count = $this->users()->count();
+        $this->signInThroughTheProvider();
+        self::assertResponseRedirects('/');
+        self::assertSame($count, $this->users()->count());
+    }
+
+    private function signInThroughTheProvider(string $code = 'bon-code'): void
+    {
+        $this->client->request('GET', '/connexion/sso');
+        $state = $this->stateFromTheRedirect();
+        $this->client->request('GET', '/connexion/sso/retour?code='.$code.'&state='.$state);
+    }
+
+    private function stateFromTheRedirect(): string
+    {
+        $location = (string) $this->client->getResponse()->headers->get('Location');
+        self::assertStringStartsWith(self::ISSUER.'/authorize?', $location);
+        parse_str((string) parse_url($location, \PHP_URL_QUERY), $query);
+        self::assertSame('S256', $query['code_challenge_method']);
+        self::assertSame('hortus-chess', $query['client_id']);
+
+        return $query['state'];
+    }
+
+    private function users(): UserRepository
+    {
+        $em = self::getContainer()->get(EntityManagerInterface::class);
+        $em->clear();
+
+        return $em->getRepository(User::class);
+    }
+}

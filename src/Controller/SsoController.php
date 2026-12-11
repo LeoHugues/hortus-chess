@@ -1,0 +1,153 @@
+<?php
+
+namespace App\Controller;
+
+use App\Entity\User;
+use App\Progress\PathPlan;
+use App\Repository\UserRepository;
+use App\Sso\SsoClient;
+use App\Sso\SsoException;
+use Doctrine\ORM\EntityManagerInterface;
+use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
+use Symfony\Bundle\SecurityBundle\Security;
+use Symfony\Component\HttpFoundation\RedirectResponse;
+use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\Routing\Attribute\Route;
+use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
+
+/**
+ * Signing in with the shared account of the server (see SsoClient): a first visit creates the player,
+ * the next ones find them by the account's subject. A player who already has a password here links the
+ * shared account from "Comptes liés", so that no one takes over an account by its e-mail address.
+ */
+final class SsoController extends AbstractController
+{
+    public function __construct(private readonly SsoClient $sso)
+    {
+    }
+
+    #[Route('/connexion/sso', name: 'sso_login', methods: ['GET'])]
+    public function login(Request $request): RedirectResponse
+    {
+        if (!$this->sso->isEnabled()) {
+            throw $this->createNotFoundException();
+        }
+        if ($this->getUser()) {
+            return $this->redirectToRoute('app_home');
+        }
+
+        return $this->redirect($this->sso->authorizationUrl($request->getSession(), $this->callbackUrl()));
+    }
+
+    #[Route('/comptes/sso', name: 'sso_link', methods: ['POST'])]
+    public function link(Request $request): RedirectResponse
+    {
+        if (!$this->sso->isEnabled()) {
+            throw $this->createNotFoundException();
+        }
+        if (!$this->isCsrfTokenValid('accounts', $request->request->getString('_token'))) {
+            throw $this->createAccessDeniedException();
+        }
+
+        return $this->redirect($this->sso->authorizationUrl($request->getSession(), $this->callbackUrl(), link: true));
+    }
+
+    #[Route('/connexion/sso/retour', name: 'sso_callback', methods: ['GET'])]
+    public function callback(Request $request, UserRepository $users, EntityManagerInterface $em, Security $security): RedirectResponse
+    {
+        if (!$this->sso->isEnabled()) {
+            throw $this->createNotFoundException();
+        }
+        $current = $this->getUser();
+        $back = $current ? 'accounts_index' : 'app_login';
+        if ($request->query->has('error')) {
+            $this->addFlash('error', 'Connexion annulée.');
+
+            return $this->redirectToRoute($back);
+        }
+        try {
+            $account = $this->sso->finish($request->getSession(), $request->query->getString('code'), $request->query->getString('state'), $this->callbackUrl());
+        } catch (SsoException $e) {
+            $this->addFlash('error', $e->getMessage());
+
+            return $this->redirectToRoute($back);
+        } catch (\Throwable) {
+            $this->addFlash('error', \sprintf('%s ne répond pas, réessaie dans un instant.', $this->sso->name()));
+
+            return $this->redirectToRoute($back);
+        }
+        $owner = $users->findOneBy(['ssoSubject' => $account['subject']]);
+
+        if ($account['link']) {
+            if (!$current instanceof User) {
+                return $this->redirectToRoute('app_login');
+            }
+            if ($owner && $owner !== $current) {
+                $this->addFlash('error', \sprintf('Ce compte %s est déjà relié à un autre joueur.', $this->sso->name()));
+            } else {
+                $current->linkSso($account['subject']);
+                $em->flush();
+                $this->addFlash('success', \sprintf('Compte %s relié : tu peux maintenant te connecter avec lui.', $this->sso->name()));
+            }
+
+            return $this->redirectToRoute('accounts_index');
+        }
+
+        $user = $owner;
+        if (!$user) {
+            if ($account['email'] && $users->findOneBy(['email' => $account['email']])) {
+                $this->addFlash('error', \sprintf(
+                    'Un compte Hortus Chess utilise déjà l’adresse %s : connecte-toi avec ton mot de passe, puis relie ton compte %s depuis « Comptes liés ».',
+                    $account['email'],
+                    $this->sso->name(),
+                ));
+
+                return $this->redirectToRoute('app_login');
+            }
+            $user = $this->newPlayer($account, $users);
+            $em->persist($user);
+            $em->flush();
+            $this->addFlash('success', \sprintf('Bienvenue, %s !', $user->getUsername()));
+        }
+        $security->login($user, 'form_login', 'main');
+
+        return $this->redirectToRoute('app_home');
+    }
+
+    /** @param array{subject: string, email: ?string, username: ?string, name: ?string} $account */
+    private function newPlayer(array $account, UserRepository $users): User
+    {
+        $start = PathPlan::STARTS['debutant'];
+        $user = (new User())
+            ->linkSso($account['subject'])
+            // No password of its own: the form never accepts an empty one, so only the provider signs it in.
+            ->setPassword('')
+            ->setEmail($account['email'] ?? substr(hash('sha256', $account['subject']), 0, 32).'@sso.invalid')
+            ->setUsername($this->freeUsername($account['username'] ?? $account['name'] ?? strstr((string) $account['email'], '@', true) ?: 'joueur', $users))
+            ->setAvatarColor(User::AVATAR_COLORS[array_rand(User::AVATAR_COLORS)])
+            ->setAvatarPiece(User::AVATAR_PIECES[array_rand(User::AVATAR_PIECES)]);
+        $user->setPath($start['level'], 0);
+        $user->setPuzzleRating($start['rating'], 350, 0.09);
+
+        return $user;
+    }
+
+    /** The name from the provider, made to fit the rules of a pseudo here, with a number if it is taken. */
+    private function freeUsername(string $wanted, UserRepository $users): string
+    {
+        $base = mb_substr((string) preg_replace('/[^\p{L}0-9_.-]+/u', '', str_replace(' ', '_', $wanted)), 0, 20);
+        if (mb_strlen($base) < 3) {
+            $base = 'joueur';
+        }
+        for ($n = 1, $name = $base; $users->findOneBy(['username' => $name]); ++$n) {
+            $name = $base.($n + 1);
+        }
+
+        return $name;
+    }
+
+    private function callbackUrl(): string
+    {
+        return $this->generateUrl('sso_callback', [], UrlGeneratorInterface::ABSOLUTE_URL);
+    }
+}
