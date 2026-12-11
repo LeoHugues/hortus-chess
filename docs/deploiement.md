@@ -17,6 +17,8 @@ Traefik de Coolify qui gère le HTTPS.
 
 L'auto-deploy de Coolify reste **coupé** : c'est la CI qui déclenche, seulement quand les tests passent.
 
+Pour redéployer `main` sans nouveau commit : *Actions* → *CI* → *Run workflow* sur `main`.
+
 ## Mise en place (une seule fois)
 
 ### 1. Coolify : l'application
