@@ -83,7 +83,8 @@ jobs:
   deploy:
     name: Mise en production
     needs: [php, js, image]
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    # Sur main seulement : à chaque push, ou à la main (Actions → CI → Run workflow) pour redéployer.
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
     runs-on: ubuntu-latest
     # Un déploiement à la fois, dans l'ordre des pushes.
     concurrency:
