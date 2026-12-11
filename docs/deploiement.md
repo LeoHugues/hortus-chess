@@ -16,6 +16,7 @@ Traefik de Coolify qui gère le HTTPS.
 3. Fusion dans `main` : la CI relance tout, puis demande à Coolify de déployer et attend qu'il ait fini.
 
 L'auto-deploy de Coolify reste **coupé** : c'est la CI qui déclenche, seulement quand les tests passent.
+
 Pour redéployer `main` sans nouveau commit : *Actions* → *CI* → *Run workflow* sur `main`.
 
 ## Mise en place (une seule fois)
