@@ -15,7 +15,12 @@
         </div>
 
         {% if sso.enabled %}
-            <a class="btn btn-primary btn-lg w-full" href="{{ path('sso_login') }}" data-turbo="false">{{ icon('user', 20) }} Se connecter avec {{ sso.name }}</a>
+            {# In the Android app, the provider's passkey needs the phone's browser: see SsoController::appPrepare. #}
+            {% if ux_is_native() %}
+                <a class="btn btn-primary btn-lg w-full" href="{{ path('sso_app_prepare') }}">{{ icon('user', 20) }} Se connecter avec {{ sso.name }}</a>
+            {% else %}
+                <a class="btn btn-primary btn-lg w-full" href="{{ path('sso_login') }}" data-turbo="false">{{ icon('user', 20) }} Se connecter avec {{ sso.name }}</a>
+            {% endif %}
             <p class="text-center muted">ou avec ton compte Hortus Chess</p>
         {% endif %}
 

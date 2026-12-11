@@ -62,6 +62,31 @@ final class SsoController extends AbstractController
         return $this->redirect($this->sso->authorizationUrl($request->getSession(), $this->callbackUrl(), link: true));
     }
 
+    /**
+     * In the app: the sign-in starts in the app's session (its state), then the page sends the phone's
+     * browser to sso_app_start with that state. The app catches that address before anything else: the
+     * provider's own addresses do not carry the state (Pocket ID sends /authorize on to /interaction).
+     * Signed in, it is to link the account ("Comptes liés"); signed out, to sign in.
+     */
+    #[Route('/connexion/sso/appli/preparer', name: 'sso_app_prepare', methods: ['GET'])]
+    public function appPrepare(Request $request): Response
+    {
+        if (!$this->sso->isEnabled()) {
+            throw $this->createNotFoundException();
+        }
+        $signedIn = null !== $this->getUser();
+        if (!$request->attributes->getBoolean('_ux_is_native')) {
+            return $this->redirectToRoute($signedIn ? 'accounts_index' : 'sso_login');
+        }
+        $this->sso->authorizationUrl($request->getSession(), $this->callbackUrl(), link: $signedIn);
+
+        return $this->render('security/sso_app_prepare.html.twig', [
+            'start_url' => $this->generateUrl('sso_app_start', ['state' => $this->sso->pendingState($request->getSession())]),
+            'sso_name' => $this->sso->name(),
+            'back_url' => $this->generateUrl($signedIn ? 'accounts_index' : 'app_login'),
+        ]);
+    }
+
     /** In the phone's browser, for the app: a sign-in of its own, done for the app's one (its state). */
     #[Route('/connexion/sso/appli', name: 'sso_app_start', methods: ['GET'])]
     public function appStart(Request $request): RedirectResponse

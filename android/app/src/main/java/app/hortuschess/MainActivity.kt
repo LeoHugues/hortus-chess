@@ -10,6 +10,8 @@ import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.updatePadding
+import dev.hotwire.core.turbo.visit.VisitAction
+import dev.hotwire.core.turbo.visit.VisitOptions
 import dev.hotwire.navigation.activities.HotwireActivity
 import dev.hotwire.navigation.navigator.NavigatorConfiguration
 
@@ -52,7 +54,8 @@ class MainActivity : HotwireActivity() {
     /** Back from the browser with the shared account's sign-in (hortuschess://connexion): it is finished here. */
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        SignIn.finishingPage(intent)?.let { delegate.currentNavigator?.route(it) }
+        // In place of the preparing page, so that going back does not lead to it.
+        SignIn.finishingPage(intent)?.let { delegate.currentNavigator?.route(it, VisitOptions(action = VisitAction.REPLACE)) }
     }
 
     fun signInWithLichess(location: String) {

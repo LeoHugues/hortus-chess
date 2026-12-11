@@ -20,7 +20,10 @@
                 </div>
                 {% if app.user.ssoSubject %}<span class="tag tag-sage">Relié</span>{% endif %}
             </div>
-            {% if not app.user.ssoSubject %}
+            {% if not app.user.ssoSubject and ux_is_native() %}
+                {# In the Android app, the provider's passkey needs the phone's browser: see SsoController::appPrepare. #}
+                <a class="btn btn-sheet w-full" href="{{ path('sso_app_prepare') }}">{{ icon('link', 18) }} Relier mon compte {{ sso.name }}</a>
+            {% elseif not app.user.ssoSubject %}
                 <form method="post" action="{{ path('sso_link') }}" data-turbo="false">
                     <input type="hidden" name="_token" value="{{ csrf_token('accounts') }}">
                     <button class="btn btn-sheet w-full">{{ icon('link', 18) }} Relier mon compte {{ sso.name }}</button>

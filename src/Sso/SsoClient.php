@@ -104,6 +104,14 @@ class SsoClient
         ];
     }
 
+    /** The state of the sign-in this session started, if any. */
+    public function pendingState(SessionInterface $session): ?string
+    {
+        $pending = $session->get(self::SESSION_KEY);
+
+        return \is_array($pending) ? (string) $pending['state'] : null;
+    }
+
     /**
      * The sign-in this session started, claimed by its state when it was finished elsewhere (the Android
      * app signs in with the provider in the phone's browser, see AppHandoff): whether it was to link the

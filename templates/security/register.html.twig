@@ -7,7 +7,7 @@
     {{ include('_ui/header.html.twig', {title: 'Créer un compte', back: path('app_login')}) }}
 
     {% if sso.enabled %}
-        <p class="feedback">Tu as un compte {{ sso.name }} ? Pas besoin d’en créer un : <a class="link" href="{{ path('sso_login') }}" data-turbo="false">connecte-toi avec</a>.</p>
+        <p class="feedback">Tu as un compte {{ sso.name }} ? Pas besoin d’en créer un : {% if ux_is_native() %}<a class="link" href="{{ path('sso_app_prepare') }}">connecte-toi avec</a>{% else %}<a class="link" href="{{ path('sso_login') }}" data-turbo="false">connecte-toi avec</a>{% endif %}.</p>
     {% endif %}
 
     {{ form_start(form, {attr: {class: 'flex flex-col gap-5', novalidate: 'novalidate'}}) }}
