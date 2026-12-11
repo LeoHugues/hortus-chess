@@ -1,0 +1,22 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}Modifier le profil · Hortus Chess{% endblock %}
+
+{% block body %}
+    {{ include('_ui/header.html.twig', {title: 'Modifier le profil', back: path('profile_me')}) }}
+    {{ form_start(form, {attr: {class: 'flex flex-col gap-5', novalidate: 'novalidate'}}) }}
+        <section class="sheet flex flex-col gap-4">
+            {{ include('security/_avatar_fields.html.twig') }}
+        </section>
+        <section class="sheet flex flex-col gap-4">
+            {% for field in [form.username, form.country, form.bio] %}
+                <div class="field">
+                    {{ form_label(field) }}
+                    {{ form_widget(field, {attr: {class: 'input'}}) }}
+                    <div class="field-error">{{ form_errors(field) }}</div>
+                </div>
+            {% endfor %}
+        </section>
+        <button class="btn btn-primary btn-lg w-full" type="submit">Enregistrer</button>
+    {{ form_end(form) }}
+{% endblock %}

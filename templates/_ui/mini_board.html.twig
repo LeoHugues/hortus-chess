@@ -1,0 +1,2 @@
+{# A position shown small (data-controller="board-preview"). #}
+<div class="cg-wrap-host {{ class|default('') }}" data-controller="board-preview" data-board-preview-fen-value="{{ fen }}" data-board-preview-orientation-value="{{ orientation|default('white') }}" {% if last_move is defined and last_move %}data-board-preview-last-move-value="{{ last_move }}"{% endif %} style="width: 100%; aspect-ratio: 1"></div>

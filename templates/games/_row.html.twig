@@ -1,0 +1,18 @@
+{# One game in a list: the result, the opponent, the cadence and the source, the accuracy once reviewed. #}
+{% from '_ui/icons.html.twig' import icon %}
+<a class="row" href="{{ path('games_show', {id: game.id}) }}">
+    <span class="result-dot" data-result="{{ game.result.value }}" title="{{ game.result.label }}"></span>
+    {{ include('_ui/initials.html.twig', {name: game.opponent, size: 'sm'}) }}
+    <span class="row-main">
+        <span class="row-title">{{ game.opponent }}{% if game.opponentRating %} <span class="player-rating">{{ game.opponentRating }}</span>{% endif %}</span>
+        <span class="meta truncate">
+            {{ game.result.label }} · {{ game.termination|termination }} · {{ game.timeControl|time_control }}
+            {%- if game.source.value != 'bot' %} · {{ game.source.label }}{% endif %} · {{ game.playedAt|ago }}
+        </span>
+    </span>
+    {% if game.accuracy is not null %}
+        <span class="tag tag-sage" title="Précision">{{ game.accuracy|round }} %</span>
+    {% else %}
+        <span class="chevron">{{ icon('chevron', 18) }}</span>
+    {% endif %}
+</a>

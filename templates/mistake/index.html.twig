@@ -1,0 +1,52 @@
+{% extends 'base.html.twig' %}
+{% from '_ui/icons.html.twig' import icon %}
+
+{% block title %}Mes erreurs · Hortus Chess{% endblock %}
+
+{% block body %}
+    {{ include('_ui/header.html.twig', {title: 'Mes erreurs', back: path('puzzle_path'), subtitle: pending ? pending ~ ' position' ~ (pending > 1 ? 's') ~ ' à revoir' : null}) }}
+
+    <div class="sheet flex items-center gap-4">
+        {{ include('_ui/arch.html.twig', {piece: 'P', tone: 'coral', class: 'arch-sm !w-14 !h-16'}) }}
+        <p class="meta flex-1">Chaque partie analysée ajoute ici tes erreurs et tes gaffes. Trouve le bon coup deux fois de suite : l’erreur est corrigée.</p>
+    </div>
+
+    {% if mistakes %}
+        <a class="btn btn-primary btn-lg w-full" href="{{ path('mistake_train') }}">{{ icon('target', 22) }} S’entraîner</a>
+        <div class="sheet sheet-list">
+            {% for mistake in mistakes %}
+                <a class="row" href="{{ path('games_show', {id: mistake.game.id}) }}">
+                    <div class="board-thumb">{{ include('_ui/mini_board.html.twig', {fen: mistake.fen, orientation: mistake.game.color}) }}</div>
+                    <span class="row-main">
+                        <span class="row-title">{{ mistake.moveLabel|french_san }} <span class="tag {{ mistake.severity == 'blunder' ? 'tag-coral' : 'tag-clay' }} align-middle ml-1">{{ mistake.severity == 'blunder' ? 'Gaffe' : 'Erreur' }}</span></span>
+                        <span class="meta truncate">Contre {{ mistake.game.opponent }} · {{ mistake.game.playedAt|ago }}</span>
+                        {% if mistake.tries %}<span class="meta">{{ mistake.streak }}/2 · {{ mistake.tries }} essai{{ mistake.tries > 1 ? 's' }}</span>{% endif %}
+                    </span>
+                </a>
+            {% endfor %}
+        </div>
+    {% else %}
+        <div class="sheet flex flex-col items-center gap-3 text-center py-6">
+            <p class="font-bold">Aucune erreur à revoir</p>
+            <p class="meta">{{ unreviewed ? 'Analyse tes parties pour trouver les coups à revoir.' : 'Joue ou importe des parties, puis analyse-les.' }}</p>
+        </div>
+    {% endif %}
+
+    {% if unreviewed %}
+        <section class="flex flex-col gap-3">
+            <h2 class="section-title">Parties à analyser</h2>
+            <div class="sheet sheet-list">
+                {% for game in unreviewed %}
+                    <a class="row" href="{{ path('games_show', {id: game.id, revoir: 1}) }}">
+                        <span class="result-dot" data-result="{{ game.result.value }}"></span>
+                        <span class="row-main">
+                            <span class="row-title">Contre {{ game.opponent }}</span>
+                            <span class="meta">{{ game.result.label }} · {{ game.timeControl|time_control }} · {{ game.playedAt|ago }}</span>
+                        </span>
+                        <span class="tag tag-clay">Analyser</span>
+                    </a>
+                {% endfor %}
+            </div>
+        </section>
+    {% endif %}
+{% endblock %}

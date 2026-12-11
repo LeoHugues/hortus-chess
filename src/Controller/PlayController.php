@@ -1,0 +1,84 @@
+<?php
+
+namespace App\Controller;
+
+use App\Entity\User;
+use App\Play\BotGameRecorder;
+use App\Play\BotRoster;
+use App\Play\TimeControl;
+use App\Repository\FriendshipRepository;
+use App\Repository\GameRepository;
+use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
+use Symfony\Component\HttpFoundation\JsonResponse;
+use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\Routing\Attribute\Route;
+use Symfony\Component\Security\Http\Attribute\CurrentUser;
+
+#[Route('/jouer')]
+final class PlayController extends AbstractController
+{
+    use JsonApi;
+
+    #[Route('', name: 'play_index')]
+    public function index(#[CurrentUser] User $user, GameRepository $games, FriendshipRepository $friendships): Response
+    {
+        $record = [];
+        foreach (BotRoster::all() as $bot) {
+            $record[$bot->id] = $games->record($user, $bot->name);
+        }
+
+        return $this->render('play/index.html.twig', [
+            'bots' => BotRoster::all(),
+            'record' => $record,
+            'presets' => TimeControl::presets(),
+            'friends' => array_filter($friendships->friendsOf($user), fn (User $f) => null !== $f->getLichessUsername()),
+        ]);
+    }
+
+    /** The form of the "Jouer" page: a bot, a colour, a cadence. */
+    #[Route('/bot', name: 'play_bot_start', methods: ['GET'])]
+    public function start(Request $request): Response
+    {
+        $bot = BotRoster::find($request->query->getString('bot')) ?? throw $this->createNotFoundException();
+
+        return $this->redirectToRoute('play_bot', array_filter([
+            'id' => $bot->id,
+            'couleur' => $request->query->getString('couleur', 'random'),
+            'cadence' => TimeControl::fromString($request->query->getString('cadence'))?->key(),
+        ]));
+    }
+
+    #[Route('/bot/{id}', name: 'play_bot', requirements: ['id' => '[a-z]+'], methods: ['GET'])]
+    public function bot(string $id, Request $request): Response
+    {
+        $bot = BotRoster::find($id) ?? throw $this->createNotFoundException();
+        $color = $request->query->getString('couleur', 'white');
+        if ('random' === $color || !\in_array($color, ['white', 'black'], true)) {
+            $color = random_int(0, 1) ? 'white' : 'black';
+        }
+        $timeControl = TimeControl::fromString($request->query->getString('cadence'));
+
+        return $this->render('play/bot.html.twig', [
+            'bot' => $bot,
+            'color' => $color,
+            'time_control' => $timeControl,
+            'resume' => $request->query->getBoolean('reprendre'),
+        ]);
+    }
+
+    #[Route('/bot/enregistrer', name: 'play_bot_save', methods: ['POST'], priority: 10)]
+    public function save(#[CurrentUser] User $user, Request $request, BotGameRecorder $recorder): JsonResponse
+    {
+        try {
+            $saved = $recorder->record($user, $this->readJson($request));
+        } catch (\InvalidArgumentException $e) {
+            return $this->jsonError($e->getMessage());
+        }
+
+        return new JsonResponse([
+            'reviewUrl' => $this->generateUrl('games_show', ['id' => $saved['game']->getId(), 'revoir' => 1]),
+            'reward' => $saved['reward'],
+        ]);
+    }
+}

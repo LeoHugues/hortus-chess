@@ -1,0 +1,133 @@
+{% extends 'base.html.twig' %}
+{% from '_ui/icons.html.twig' import icon, flame, flag %}
+
+{% block title %}{{ player.username }} · Hortus Chess{% endblock %}
+
+{% block body %}
+    <div class="banner">
+        <div class="absolute z-10 inset-x-5 top-[max(16px,env(safe-area-inset-top))] flex justify-between">
+            {% if not mine %}<a class="back" href="{{ path('friends_index') }}" aria-label="Retour">{{ icon('back', 20) }}</a>{% else %}<span></span>{% endif %}
+            {% if mine %}
+                <div class="flex gap-2">
+                    <a class="btn-icon-sm" href="{{ path('friends_index') }}" aria-label="Amis">{{ icon('friends', 20) }}</a>
+                    <a class="btn-icon-sm" href="{{ path('settings_index') }}" aria-label="Réglages">{{ icon('settings', 20) }}</a>
+                </div>
+            {% endif %}
+        </div>
+    </div>
+
+    <section class="-mt-16 relative z-10 flex flex-col items-center text-center gap-2">
+        {{ include('_ui/avatar.html.twig', {user: player, size: 'lg'}) }}
+        <h1 class="page-title flex items-center gap-2">{{ player.username }} {{ flag(player.country) }}</h1>
+        <p class="meta">Niveau {{ level.number }} · {{ level.title }} · membre depuis {{ player.createdAt|format_date(pattern: 'MMMM y', locale: 'fr') }}</p>
+        {% if player.bio %}<p class="muted max-w-xs">{{ player.bio }}</p>{% endif %}
+        {% if mine %}
+            <a class="btn btn-sheet btn-sm mt-1" href="{{ path('profile_edit') }}">Modifier le profil</a>
+        {% elseif friendship is null %}
+            <form method="post" action="{{ path('friends_request', {username: player.username}) }}">
+                <input type="hidden" name="_token" value="{{ csrf_token('friends') }}">
+                <input type="hidden" name="back" value="{{ app.request.pathInfo }}">
+                <button class="btn btn-primary btn-sm mt-1">{{ icon('plus', 18) }} Ajouter en ami</button>
+            </form>
+        {% elseif not friendship.accepted %}
+            <span class="tag mt-1">Demande en attente</span>
+        {% else %}
+            <span class="tag tag-sage mt-1">Ami</span>
+        {% endif %}
+    </section>
+
+    <section class="sheet stat-row py-4">
+        <div class="stat"><strong class="flex items-center gap-1">{{ flame(streak_lit(player), 18) }}{{ streak(player) }}</strong><span class="meta">Série</span></div>
+        <div class="stat"><strong>{{ player.xp|fr_number }}</strong><span class="meta">XP</span></div>
+        <div class="stat"><strong>{{ earned|length }}</strong><span class="meta">Badges</span></div>
+    </section>
+
+    <section class="sheet flex flex-col gap-2">
+        <div class="flex items-baseline justify-between">
+            <span class="font-bold">Niveau {{ level.number }}</span>
+            <span class="meta">{{ level.xpIntoLevel|fr_number }} / {{ level.xpForLevel|fr_number }} XP</span>
+        </div>
+        <div class="bar"><span style="width: {{ (level.progress * 100)|round }}%"></span></div>
+        <span class="label mt-2">Les 4 dernières semaines</span>
+        <div class="heat">
+            {% for day in heat %}<span data-level="{{ day.level }}" title="{{ day.day }} · {{ day.xp }} XP"></span>{% endfor %}
+        </div>
+    </section>
+
+    <section class="flex flex-col gap-3">
+        <h2 class="section-title">Classements</h2>
+        <div class="grid grid-cols-2 gap-3">
+            <div class="sheet flex flex-col gap-1">
+                <span class="label">Problèmes</span>
+                <strong class="text-2xl font-extrabold">{{ player.puzzleRating|round|fr_number }}{{ player.puzzleRatingProvisional ? ' ?' }}</strong>
+                <span class="meta">{{ puzzles.total|fr_number }} faits · parcours niv. {{ player.pathLevel }}</span>
+            </div>
+            <div class="sheet flex flex-col gap-1">
+                <span class="label">Rush</span>
+                <strong class="text-2xl font-extrabold">{{ player.bestRush }}</strong>
+                <span class="meta">meilleur score</span>
+            </div>
+            {% for speed, rating in ratings %}
+                <div class="sheet flex flex-col gap-1">
+                    <span class="label">{{ enum('App\\Enum\\Speed').from(speed).label }}</span>
+                    <strong class="text-2xl font-extrabold">{{ rating|fr_number }}</strong>
+                    <span class="meta">dernière partie classée</span>
+                </div>
+            {% endfor %}
+        </div>
+        {% if history|length > 1 %}
+            <div class="sheet">{{ include('_ui/chart.html.twig', {values: history|map(h => h.rating)}) }}</div>
+        {% endif %}
+    </section>
+
+    <section class="flex flex-col gap-3">
+        <div class="section-head">
+            <h2 class="section-title">Parties</h2>
+            {% if mine %}<a class="section-link" href="{{ path('games_index') }}">Tout voir</a>{% endif %}
+        </div>
+        <div class="sheet flex justify-around py-3">
+            <div class="stat"><strong class="text-[var(--color-sage-soft)]">{{ record.win }}</strong><span class="meta">Victoires</span></div>
+            <div class="stat"><strong>{{ record.draw }}</strong><span class="meta">Nulles</span></div>
+            <div class="stat"><strong class="text-[var(--color-coral)]">{{ record.loss }}</strong><span class="meta">Défaites</span></div>
+        </div>
+        {% if head_to_head and head_to_head.win + head_to_head.loss + head_to_head.draw > 0 %}
+            <p class="meta text-center">Toi contre {{ player.username }} : {{ head_to_head.win }} V · {{ head_to_head.draw }} N · {{ head_to_head.loss }} D</p>
+        {% endif %}
+        {% if recent %}
+            <div class="sheet sheet-list">
+                {% for game in recent %}{{ include('games/_row.html.twig', {game: game}) }}{% endfor %}
+            </div>
+        {% endif %}
+    </section>
+
+    <section class="flex flex-col gap-3">
+        <div class="section-head">
+            <h2 class="section-title">Badges</h2>
+            <span class="meta">{{ earned|length }} / {{ badges|length }}</span>
+        </div>
+        <div class="sheet badge-grid py-5">
+            {% for badge in badges %}
+                {% set got = earned[badge.value] ?? null %}
+                <div class="badge {{ got ? '' : 'is-locked' }}" title="{{ badge.description }}{{ got ? ' · obtenu le ' ~ got.earnedAt|format_date('short', locale: 'fr') }}">
+                    {{ include('_ui/arch.html.twig', {piece: badge.piece, tone: badge.tone}) }}
+                    <span>{{ badge.title }}</span>
+                </div>
+            {% endfor %}
+        </div>
+    </section>
+
+    <section class="sheet stat-row py-4">
+        <div class="stat"><strong>{{ lessons_done }}</strong><span class="meta">Leçons</span></div>
+        <div class="stat"><strong>{{ openings_done }}</strong><span class="meta">Ouvertures</span></div>
+        <div class="stat"><strong>{{ friends|length }}</strong><span class="meta">Amis</span></div>
+    </section>
+
+    {% if mine %}
+        <div class="sheet sheet-list">
+            <a class="row" href="{{ path('accounts_index') }}">{{ icon('link', 20) }}<span class="row-main"><span class="row-title">Comptes liés</span><span class="meta">{{ [player.lichessUsername ? 'Lichess', player.chesscomUsername ? 'Chess.com']|filter(v => v)|join(' · ') ?: 'Lichess, Chess.com' }}</span></span><span class="chevron">{{ icon('chevron', 18) }}</span></a>
+            <a class="row" href="{{ path('settings_index') }}">{{ icon('settings', 20) }}<span class="row-main"><span class="row-title">Réglages</span></span><span class="chevron">{{ icon('chevron', 18) }}</span></a>
+            <a class="row" href="{{ path('analysis_board') }}">{{ icon('engine', 20) }}<span class="row-main"><span class="row-title">Échiquier d’analyse</span></span><span class="chevron">{{ icon('chevron', 18) }}</span></a>
+            <a class="row text-[var(--color-coral)]" href="{{ path('app_logout') }}" data-turbo="false">{{ icon('close', 20) }}<span class="row-main"><span class="row-title">Se déconnecter</span></span></a>
+        </div>
+    {% endif %}
+{% endblock %}

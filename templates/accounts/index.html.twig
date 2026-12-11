@@ -1,0 +1,77 @@
+{% extends 'base.html.twig' %}
+{% from '_ui/icons.html.twig' import icon %}
+
+{% block title %}Comptes liés · Hortus Chess{% endblock %}
+
+{% block body %}
+    {{ include('_ui/header.html.twig', {title: 'Comptes liés', back: path('profile_me')}) }}
+
+    {% if need == 'lichess' %}
+        <p class="feedback">Pour jouer en ligne, relie d’abord ton compte Lichess.</p>
+    {% endif %}
+
+    <section class="sheet flex flex-col gap-4">
+        <div class="flex items-center gap-3">
+            {{ include('_ui/arch.html.twig', {piece: 'N', tone: 'sand', class: 'arch-sm'}) }}
+            <div class="row-main">
+                <span class="row-title">Lichess</span>
+                <span class="meta">
+                    {%- if app.user.canPlayOnline %}Relié à <strong class="text-[var(--color-text)]">{{ app.user.lichessUsername }}</strong> · jeu en ligne et import
+                    {%- elseif app.user.lichessUsername %}{{ app.user.lichessUsername }} · import seulement
+                    {%- else %}Jouer en ligne, importer tes parties{% endif -%}
+                </span>
+            </div>
+            {% if app.user.canPlayOnline %}<span class="tag tag-sage">Relié</span>{% endif %}
+        </div>
+        {% if app.user.canPlayOnline %}
+            <div class="grid grid-cols-2 gap-2">
+                <form method="post" action="{{ path('accounts_lichess_disconnect') }}">
+                    <input type="hidden" name="_token" value="{{ csrf_token('accounts') }}">
+                    <button class="btn btn-sheet btn-sm w-full">Déconnecter</button>
+                </form>
+                <form method="post" action="{{ path('accounts_lichess_disconnect') }}">
+                    <input type="hidden" name="_token" value="{{ csrf_token('accounts') }}">
+                    <input type="hidden" name="forget" value="1">
+                    <button class="btn btn-ghost btn-sm w-full">Tout oublier</button>
+                </form>
+            </div>
+        {% else %}
+            <form method="post" action="{{ path('accounts_lichess_connect') }}" data-turbo="false">
+                <input type="hidden" name="_token" value="{{ csrf_token('accounts') }}">
+                <button class="btn btn-primary w-full">{{ icon('link', 18) }} Se connecter avec Lichess</button>
+            </form>
+            <p class="meta">Tu te connectes sur lichess.org : Hortus Chess ne voit jamais ton mot de passe, et tu peux révoquer l’accès à tout moment.</p>
+        {% endif %}
+    </section>
+
+    <section class="sheet flex flex-col gap-4">
+        <div class="flex items-center gap-3">
+            {{ include('_ui/arch.html.twig', {piece: 'P', tone: 'sage', class: 'arch-sm'}) }}
+            <div class="row-main">
+                <span class="row-title">Chess.com</span>
+                <span class="meta">{{ app.user.chesscomUsername ? 'Relié à ' ~ app.user.chesscomUsername ~ ' · import de tes parties publiques' : 'Importer tes parties (données publiques)' }}</span>
+            </div>
+            {% if app.user.chesscomUsername %}<span class="tag tag-sage">Relié</span>{% endif %}
+        </div>
+        <form method="post" action="{{ path('accounts_chesscom') }}" class="flex gap-2">
+            <input type="hidden" name="_token" value="{{ csrf_token('accounts') }}">
+            <input class="input flex-1" type="text" name="username" value="{{ app.user.chesscomUsername }}" placeholder="Ton pseudo Chess.com" autocapitalize="off" autocomplete="off">
+            <button class="btn btn-sheet">{{ app.user.chesscomUsername ? 'Changer' : 'Relier' }}</button>
+        </form>
+        <p class="meta">Laisse vide et valide pour retirer le compte.</p>
+    </section>
+
+    {% if app.user.lichessUsername or app.user.chesscomUsername %}
+        <section class="sheet flex flex-col gap-3">
+            <div class="flex items-baseline justify-between">
+                <span class="font-bold">Importer mes parties</span>
+                <span class="meta">{{ games }} partie{{ games > 1 ? 's' }} ici</span>
+            </div>
+            <p class="meta">{{ app.user.gamesImportedAt ? 'Dernier import ' ~ app.user.gamesImportedAt|ago ~ '.' : 'Le premier import reprend les trois derniers mois.' }}</p>
+            <form method="post" action="{{ path('games_import') }}" data-turbo-submits-with="Import en cours…">
+                <input type="hidden" name="_token" value="{{ csrf_token('import') }}">
+                <button class="btn btn-primary w-full">{{ icon('download', 18) }} Importer maintenant</button>
+            </form>
+        </section>
+    {% endif %}
+{% endblock %}

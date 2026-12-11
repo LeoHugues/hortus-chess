@@ -1,0 +1,15 @@
+{% from '_ui/icons.html.twig' import icon %}
+{% set route = app.request.attributes.get('_route') ?? '' %}
+{% set tabs = [
+    {route: 'app_home', label: 'Accueil', icon: 'home', match: ['app_home', 'play_', 'online_', 'games_', 'analysis_']},
+    {route: 'puzzle_path', label: 'Problèmes', icon: 'puzzle', match: ['puzzle_', 'mistake_']},
+    {route: 'learn_index', label: 'Apprendre', icon: 'learn', match: ['learn_']},
+    {route: 'watch_index', label: 'Regarder', icon: 'watch', match: ['watch_']},
+    {route: 'profile_me', label: 'Profil', icon: 'user', match: ['profile_', 'friends_', 'settings_', 'accounts_']},
+] %}
+<nav class="tabbar" aria-label="Navigation principale">
+    {% for tab in tabs %}
+        {% set current = tab.match|filter(prefix => route starts with prefix)|length > 0 %}
+        <a href="{{ path(tab.route) }}" {% if current %}aria-current="page"{% endif %}>{{ icon(tab.icon, 24) }}{{ tab.label }}</a>
+    {% endfor %}
+</nav>

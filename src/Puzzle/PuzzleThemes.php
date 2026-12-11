@@ -1,0 +1,122 @@
+<?php
+
+namespace App\Puzzle;
+
+/**
+ * The puzzle themes of the Lichess database, named in French and grouped as on the training page.
+ * The keys are the database's own tags.
+ */
+final class PuzzleThemes
+{
+    /** @var array<string, array<string, array{0: string, 1: string}>> group => tag => [name, description] */
+    public const GROUPS = [
+        'Motifs' => [
+            'fork' => ['Fourchette', 'Une pièce en attaque deux à la fois.'],
+            'pin' => ['Clouage', 'Une pièce ne peut bouger sans exposer plus précieux derrière elle.'],
+            'skewer' => ['Enfilade', 'Une pièce de valeur attaquée doit s’écarter et découvre celle derrière.'],
+            'discoveredAttack' => ['Attaque à la découverte', 'Une pièce bouge et démasque l’attaque d’une autre.'],
+            'doubleCheck' => ['Échec double', 'Deux pièces donnent échec en même temps.'],
+            'hangingPiece' => ['Pièce en prise', 'Une pièce laissée sans défense.'],
+            'trappedPiece' => ['Pièce piégée', 'Une pièce qui n’a plus de case où fuir.'],
+            'deflection' => ['Déviation', 'Écarter une pièce de son rôle de défense.'],
+            'attraction' => ['Attraction', 'Attirer une pièce sur une case fatale.'],
+            'interference' => ['Interception', 'Couper une ligne de défense en y plaçant une pièce.'],
+            'clearance' => ['Dégagement', 'Libérer une case ou une ligne pour une autre pièce.'],
+            'xRayAttack' => ['Rayons X', 'Une pièce attaque ou défend à travers une autre.'],
+            'zugzwang' => ['Zugzwang', 'L’adversaire n’a que de mauvais coups.'],
+            'intermezzo' => ['Coup intermédiaire', 'Un coup inattendu glissé avant la suite attendue.'],
+            'quietMove' => ['Coup tranquille', 'Un coup sans échec ni prise qui prépare l’inévitable.'],
+            'sacrifice' => ['Sacrifice', 'Donner du matériel pour un gain plus grand.'],
+            'capturingDefender' => ['Éliminer le défenseur', 'Prendre la pièce qui en protège une autre.'],
+            'defensiveMove' => ['Coup défensif', 'Le seul coup qui évite de perdre.'],
+            'exposedKing' => ['Roi exposé', 'Un roi sans abri, à attaquer.'],
+            'kingsideAttack' => ['Attaque à l’aile roi', 'L’assaut du roi roqué.'],
+            'queensideAttack' => ['Attaque à l’aile dame', 'L’assaut du roi roqué côté dame.'],
+            'promotion' => ['Promotion', 'Un pion qui devient dame (ou autre).'],
+            'underPromotion' => ['Sous-promotion', 'Promouvoir en cavalier, fou ou tour.'],
+            'advancedPawn' => ['Pion avancé', 'Un pion tout près de la promotion.'],
+            'enPassant' => ['Prise en passant', 'La règle méconnue, au bon moment.'],
+            'castling' => ['Roque', 'Roquer pour mettre le roi à l’abri… ou attaquer.'],
+        ],
+        'Mats' => [
+            'mate' => ['Mat', 'Gagner la partie avec style.'],
+            'mateIn1' => ['Mat en 1', 'Un coup pour finir.'],
+            'mateIn2' => ['Mat en 2', 'Deux coups pour finir.'],
+            'mateIn3' => ['Mat en 3', 'Trois coups pour finir.'],
+            'mateIn4' => ['Mat en 4', 'Quatre coups pour finir.'],
+            'mateIn5' => ['Mat en 5 ou plus', 'Une longue séquence jusqu’au mat.'],
+            'backRankMate' => ['Mat du couloir', 'Le roi enfermé derrière ses pions.'],
+            'smotheredMate' => ['Mat à l’étouffée', 'Le cavalier mate un roi entouré des siens.'],
+            'anastasiaMate' => ['Mat d’Anastasia', 'Cavalier et tour contre le roi sur la bande.'],
+            'arabianMate' => ['Mat arabe', 'Cavalier et tour dans le coin.'],
+            'bodenMate' => ['Mat de Boden', 'Deux fous croisés.'],
+            'doubleBishopMate' => ['Mat des deux fous', 'Deux fous côte à côte.'],
+            'dovetailMate' => ['Mat en queue d’aronde', 'La dame colle le roi, ses propres pièces le bloquent.'],
+            'hookMate' => ['Mat de l’hameçon', 'Tour, cavalier et pion.'],
+            'killBoxMate' => ['Mat de la boîte', 'Tour et dame enferment le roi.'],
+            'vukovicMate' => ['Mat de Vuković', 'Tour et cavalier, le roi au bord.'],
+        ],
+        'Phases' => [
+            'opening' => ['Ouverture', 'Les premiers coups de la partie.'],
+            'middlegame' => ['Milieu de partie', 'Quand toutes les pièces sont en jeu.'],
+            'endgame' => ['Finale', 'Peu de pièces, chaque tempo compte.'],
+            'pawnEndgame' => ['Finale de pions', 'Rois et pions seulement.'],
+            'rookEndgame' => ['Finale de tours', 'Les finales les plus fréquentes.'],
+            'bishopEndgame' => ['Finale de fous', 'Fous et pions.'],
+            'knightEndgame' => ['Finale de cavaliers', 'Cavaliers et pions.'],
+            'queenEndgame' => ['Finale de dames', 'Dames et pions.'],
+            'queenRookEndgame' => ['Finale dame et tour', 'Dame et tour de chaque côté.'],
+        ],
+        'Objectifs' => [
+            'crushing' => ['Écrasant', 'Gagner beaucoup de matériel ou la partie.'],
+            'advantage' => ['Avantage', 'Prendre un avantage net.'],
+            'equality' => ['Égalité', 'Sauver une position perdue.'],
+            'oneMove' => ['Un coup', 'Un seul coup à trouver.'],
+            'short' => ['Court', 'Deux coups à trouver.'],
+            'long' => ['Long', 'Trois coups à trouver.'],
+            'veryLong' => ['Très long', 'Quatre coups ou plus.'],
+            'master' => ['Parties de maîtres', 'Tirés de parties de joueurs titrés.'],
+        ],
+    ];
+
+    public static function name(string $tag): string
+    {
+        foreach (self::GROUPS as $themes) {
+            if (isset($themes[$tag])) {
+                return $themes[$tag][0];
+            }
+        }
+
+        return $tag;
+    }
+
+    public static function exists(string $tag): bool
+    {
+        foreach (self::GROUPS as $themes) {
+            if (isset($themes[$tag])) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * The themes worth naming under a puzzle (not the phase or the length).
+     *
+     * @param list<string> $tags
+     *
+     * @return list<string> French names
+     */
+    public static function motifs(array $tags): array
+    {
+        $names = [];
+        foreach ($tags as $tag) {
+            if (isset(self::GROUPS['Motifs'][$tag]) || isset(self::GROUPS['Mats'][$tag])) {
+                $names[] = self::name($tag);
+            }
+        }
+
+        return $names;
+    }
+}

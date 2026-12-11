@@ -1,0 +1,76 @@
+{% extends 'base.html.twig' %}
+{% from '_ui/icons.html.twig' import icon %}
+
+{% block title %}{{ bot.name }} · Hortus Chess{% endblock %}
+{% block nav %}{% endblock %}
+
+{% block body %}
+    <div class="flex flex-col gap-3"
+         data-controller="bot-game"
+         data-bot-game-bot-value="{{ bot.id }}"
+         data-bot-game-bot-name-value="{{ bot.name }}"
+         data-bot-game-settings-value="{{ bot.engineSettings|json_encode }}"
+         data-bot-game-color-value="{{ color }}"
+         data-bot-game-time-control-value="{{ time_control ? time_control.key : '' }}"
+         data-bot-game-save-url-value="{{ path('play_bot_save') }}">
+
+        <header class="page-header">
+            <div class="flex items-center gap-3 min-w-0">
+                <a class="back" href="{{ path('play_index') }}" aria-label="Retour">{{ icon('back', 20) }}</a>
+                <div class="min-w-0">
+                    <h1 class="font-bold text-lg truncate">Contre {{ bot.name }}</h1>
+                    <p class="meta">{{ time_control ? time_control.label : 'Sans pendule' }} · amicale</p>
+                </div>
+            </div>
+            <button class="btn-icon-sm" type="button" data-action="bot-game#flip" aria-label="Retourner l’échiquier">{{ icon('flip', 20) }}</button>
+        </header>
+
+        <div class="player-bar">
+            <div class="flex items-center gap-2.5 flex-1 min-w-0" data-bot-game-target="playerTop">
+                {{ include('_ui/arch.html.twig', {piece: bot.piece, tone: bot.tone, class: 'arch-sm !w-10 !h-11'}) }}
+                <span class="player-name">{{ bot.name }}<span class="player-rating">{{ bot.elo }}</span></span>
+            </div>
+            <span class="thinking" data-bot-game-target="thinking" hidden aria-label="Réfléchit"><i></i><i></i><i></i></span>
+            {% if time_control %}<span class="clock" data-bot-game-target="clockTop">{{ time_control.minutes }}:00</span>{% endif %}
+        </div>
+
+        <div class="board-edge">
+            <div class="board-wrap" data-bot-game-target="board"></div>
+        </div>
+
+        <div class="player-bar">
+            <div class="flex items-center gap-2.5 flex-1 min-w-0" data-bot-game-target="playerBottom">
+                {{ include('_ui/avatar.html.twig', {user: app.user, size: 'sm'}) }}
+                <span class="player-name">{{ app.user.username }}</span>
+            </div>
+            {% if time_control %}<span class="clock" data-bot-game-target="clockBottom">{{ time_control.minutes }}:00</span>{% endif %}
+        </div>
+
+        <p class="status-line" data-bot-game-target="status" aria-live="polite"></p>
+
+        <div class="flex items-center gap-2">
+            <button class="btn-icon-sm" type="button" data-action="bot-game#previous" aria-label="Coup précédent">{{ icon('prev', 18) }}</button>
+            <div class="moves flex-1" data-bot-game-target="moves"></div>
+            <button class="btn-icon-sm" type="button" data-action="bot-game#next" aria-label="Coup suivant">{{ icon('next', 18) }}</button>
+        </div>
+
+        <div class="game-actions">
+            <button class="game-action" type="button" data-action="bot-game#resign">{{ icon('flag', 20) }}Abandonner</button>
+            <button class="game-action" type="button" data-action="bot-game#offerDraw">{{ icon('handshake', 20) }}Nulle</button>
+            <button class="game-action" type="button" data-action="bot-game#takeback" data-bot-game-target="takeback">{{ icon('undo', 20) }}Reprendre</button>
+            <button class="game-action" type="button" data-action="bot-game#hint" data-bot-game-target="hint">{{ icon('bulb', 20) }}Indice</button>
+        </div>
+
+        <dialog class="sheet-dialog" data-bot-game-target="result">
+            <div class="dialog-handle"></div>
+            <div class="flex flex-col items-center text-center gap-3">
+                {{ include('_ui/arch.html.twig', {piece: bot.piece, tone: bot.tone, class: 'arch-lg'}) }}
+                <h2 class="page-title" data-bot-game-target="resultTitle"></h2>
+                <p class="muted" data-bot-game-target="resultText"></p>
+                <a class="btn btn-primary btn-lg w-full mt-2" data-bot-game-target="reviewLink" href="#" hidden>{{ icon('chart', 20) }} Analyser la partie</a>
+                <button class="btn btn-sheet w-full" type="button" data-action="bot-game#newGame">Rejouer contre {{ bot.name }}</button>
+                <a class="btn btn-ghost w-full" href="{{ path('play_index') }}">Choisir un autre bot</a>
+            </div>
+        </dialog>
+    </div>
+{% endblock %}

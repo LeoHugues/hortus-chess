@@ -1,0 +1,301 @@
+import { Controller } from '@hotwired/stimulus';
+import { Chess } from 'chess.js';
+import { BoardView } from '../chess/ui/BoardView.ts';
+import { renderMoveList } from '../chess/ui/MoveList.ts';
+import { StockfishEngine } from '../chess/infrastructure/StockfishEngine.ts';
+import { BotPlayer, type BotSettings } from '../chess/domain/BotPlayer.ts';
+import { Clock, formatClock } from '../chess/domain/Clock.ts';
+import { agreedDraw, boardOutcome, describe, resignation, timeout, type Outcome } from '../chess/domain/Outcome.ts';
+import { opposite, type Color, type Uci } from '../chess/domain/types.ts';
+import { winPercent } from '../chess/domain/WinningChances.ts';
+import { feedback, moveCue, playerSettings } from '../chess/ui/page.ts';
+import { postJson } from '../chess/ui/http.ts';
+import { celebrate, type Reward } from '../chess/ui/Celebration.ts';
+import { toast } from '../chess/ui/Toast.ts';
+
+/**
+ * A game against one of the app's bots, played in the browser. The game in progress survives leaving
+ * the page (it is kept in localStorage); once over it is sent to the server and can be reviewed.
+ */
+const STORAGE_KEY = 'hortus.bot-game';
+
+interface SavedGame {
+    bot: string;
+    color: Color;
+    timeControl: string;
+    pgn: string;
+    clock: { white: number; black: number } | null;
+}
+
+export default class extends Controller<HTMLElement> {
+    static targets = ['board', 'moves', 'status', 'clockTop', 'clockBottom', 'result', 'resultTitle', 'resultText', 'reviewLink', 'thinking', 'takeback', 'hint', 'playerTop', 'playerBottom'];
+    static values = { bot: String, botName: String, settings: Object, color: String, timeControl: String, saveUrl: String };
+
+    declare readonly boardTarget: HTMLElement;
+    declare readonly movesTarget: HTMLElement;
+    declare readonly statusTarget: HTMLElement;
+    declare readonly clockTopTarget: HTMLElement;
+    declare readonly clockBottomTarget: HTMLElement;
+    declare readonly resultTarget: HTMLDialogElement;
+    declare readonly resultTitleTarget: HTMLElement;
+    declare readonly resultTextTarget: HTMLElement;
+    declare readonly reviewLinkTarget: HTMLAnchorElement;
+    declare readonly thinkingTarget: HTMLElement;
+    declare readonly hasClockTopTarget: boolean;
+    declare readonly playerTopTarget: HTMLElement;
+    declare readonly playerBottomTarget: HTMLElement;
+    declare readonly hasPlayerTopTarget: boolean;
+    declare readonly hasPlayerBottomTarget: boolean;
+    declare readonly botValue: string;
+    declare readonly botNameValue: string;
+    declare readonly settingsValue: BotSettings;
+    declare readonly colorValue: Color;
+    declare readonly timeControlValue: string;
+    declare readonly saveUrlValue: string;
+
+    private board!: BoardView;
+    private engine!: StockfishEngine;
+    private bot!: BotPlayer;
+    private game = new Chess();
+    private color: Color = 'white';
+    private clock: Clock | null = null;
+    private ticker = 0;
+    private over = false;
+    private viewing: number | null = null;
+
+    connect(): void {
+        const saved = this.restore();
+        this.color = saved?.color ?? this.colorValue;
+        if (saved) this.game.loadPgn(saved.pgn);
+        const [minutes, increment] = this.timeControlValue ? this.timeControlValue.split('+').map(Number) : [0, 0];
+        if (minutes) {
+            this.clock = new Clock(minutes! * 60_000, increment! * 1000);
+            if (saved?.clock) this.clock.sync(saved.clock.white, saved.clock.black, null);
+        }
+        this.engine = new StockfishEngine();
+        this.bot = new BotPlayer(this.engine, this.settingsValue);
+        this.board = new BoardView(this.boardTarget, {
+            fen: this.game.fen(),
+            orientation: this.color,
+            movable: this.color,
+            settings: playerSettings(),
+            onMove: (uci) => this.onPlayerMove(uci),
+        });
+        const last = this.game.history({ verbose: true }).at(-1);
+        if (last) this.board.setPosition(this.game.fen(), last.lan);
+        this.render();
+        if (this.clock) this.ticker = window.setInterval(() => this.tick(), 100);
+        if (this.turn() !== this.color) void this.botMove();
+        else if (this.game.history().length > 0) this.clock?.start(this.color);
+    }
+
+    disconnect(): void {
+        window.clearInterval(this.ticker);
+        this.engine?.terminate();
+        this.board?.destroy();
+        if (!this.over) this.save();
+    }
+
+    // —— Actions ——
+
+    resign(): void {
+        if (this.over) return;
+        if (playerSettings().confirmResign && !window.confirm('Abandonner la partie ?')) return;
+        void this.finish(resignation(this.color));
+    }
+
+    offerDraw(): void {
+        if (this.over) return;
+        // The bot accepts when the game is level and long enough, as a reasonable opponent would.
+        void this.engine.search(this.game.fen(), { depth: 12 }).then((result) => {
+            const evaluation = result.lines[0];
+            const level = evaluation ? Math.abs(winPercent(evaluation) - 50) < 8 : false;
+            if (level && this.game.history().length >= 40) {
+                void this.finish(agreedDraw());
+            } else {
+                toast(`${this.botNameValue} refuse la nulle.`);
+            }
+        });
+    }
+
+    /** Takes back the player's last move (and the bot's answer). */
+    takeback(): void {
+        if (this.over || this.turn() !== this.color || this.game.history().length < 2) return;
+        this.game.undo();
+        this.game.undo();
+        const last = this.game.history({ verbose: true }).at(-1);
+        this.board.setPosition(this.game.fen(), last?.lan ?? null);
+        this.viewing = null;
+        this.render();
+        this.save();
+    }
+
+    /** The engine's best move, as an arrow. */
+    async hint(): Promise<void> {
+        if (this.over || this.turn() !== this.color) return;
+        const result = await this.engine.search(this.game.fen(), { depth: 14 });
+        if (result.best) this.board.setShapes([this.board.arrow(result.best, 'paleBlue')]);
+    }
+
+    flip(): void {
+        this.board.flip();
+        if (this.hasPlayerTopTarget && this.hasPlayerBottomTarget) {
+            const top = this.playerTopTarget.innerHTML;
+            this.playerTopTarget.innerHTML = this.playerBottomTarget.innerHTML;
+            this.playerBottomTarget.innerHTML = top;
+        }
+        this.renderClocks();
+    }
+
+    /** Browsing the moves played (the board shows the position, the game goes on once back). */
+    select(ply: number): void {
+        const history = this.game.history({ verbose: true });
+        const total = history.length;
+        this.viewing = ply >= total ? null : ply;
+        const fen = ply === 0 ? (history[0]?.before ?? this.game.fen()) : history[ply - 1]!.after;
+        this.board.setPosition(fen, ply > 0 ? history[ply - 1]!.lan : null);
+        this.board.setMovable(this.viewing === null && !this.over ? this.color : 'none');
+        this.renderMoves();
+    }
+
+    previous(): void {
+        this.select(Math.max(0, (this.viewing ?? this.game.history().length) - 1));
+    }
+
+    next(): void {
+        this.select(Math.min(this.game.history().length, (this.viewing ?? this.game.history().length) + 1));
+    }
+
+    newGame(): void {
+        localStorage.removeItem(STORAGE_KEY);
+        window.location.reload();
+    }
+
+    // —— The game ——
+
+    private onPlayerMove(uci: Uci): void {
+        this.board.setShapes([]);
+        const move = this.game.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] });
+        feedback().play(moveCue(move));
+        this.clock?.press(this.color);
+        this.afterMove();
+        if (!this.over) void this.botMove();
+    }
+
+    private async botMove(): Promise<void> {
+        this.thinkingTarget.hidden = false;
+        const fen = this.game.fen();
+        const started = performance.now();
+        const uci = await this.bot.choose(fen);
+        const wait = this.bot.thinkingTime(fen) - (performance.now() - started);
+        if (wait > 0) await new Promise((resolve) => setTimeout(resolve, wait));
+        this.thinkingTarget.hidden = true;
+        if (this.over || this.game.fen() !== fen) return;
+        const move = this.game.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] });
+        if (this.viewing === null) this.board.play(uci);
+        feedback().play(moveCue(move));
+        if (this.clock) {
+            if (this.game.history().length <= 2) this.clock.start(opposite(this.color));
+            this.clock.press(opposite(this.color));
+        }
+        this.afterMove();
+    }
+
+    private afterMove(): void {
+        this.render();
+        this.save();
+        const outcome = boardOutcome(this.game);
+        if (outcome) void this.finish(outcome);
+    }
+
+    private tick(): void {
+        if (!this.clock || this.over) return;
+        this.renderClocks();
+        const flagged = this.clock.flagged();
+        if (flagged) void this.finish(timeout(flagged, this.game));
+    }
+
+    private async finish(outcome: Outcome): Promise<void> {
+        if (this.over) return;
+        this.over = true;
+        this.clock?.stop();
+        this.engine.stop();
+        this.board.setMovable('none');
+        this.thinkingTarget.hidden = true;
+        localStorage.removeItem(STORAGE_KEY);
+        feedback().play('end');
+        this.game.setHeader('Event', `Partie contre ${this.botNameValue}`);
+        this.game.setHeader('Site', 'Hortus Chess');
+        this.game.setHeader('Date', new Date().toISOString().slice(0, 10).replaceAll('-', '.'));
+        this.game.setHeader('White', this.color === 'white' ? 'Moi' : this.botNameValue);
+        this.game.setHeader('Black', this.color === 'black' ? 'Moi' : this.botNameValue);
+        this.game.setHeader('Result', outcome.result);
+        this.resultTitleTarget.textContent = outcome.winner === null ? 'Nulle' : outcome.winner === this.color ? 'Victoire !' : 'Défaite';
+        this.resultTextTarget.textContent = describe(outcome, this.color);
+        this.statusTarget.textContent = describe(outcome, this.color);
+        this.resultTarget.showModal();
+        try {
+            const saved = await postJson<{ reviewUrl: string; reward: Reward }>(this.saveUrlValue, {
+                bot: this.botValue,
+                color: this.color,
+                pgn: this.game.pgn(),
+                result: outcome.result,
+                termination: outcome.termination,
+                fen: this.game.fen(),
+                timeControl: this.timeControlValue,
+            });
+            this.reviewLinkTarget.href = saved.reviewUrl;
+            this.reviewLinkTarget.hidden = false;
+            celebrate(saved.reward);
+        } catch (error) {
+            toast(error instanceof Error ? error.message : 'La partie n’a pas pu être enregistrée.', 'error');
+        }
+    }
+
+    // —— Display ——
+
+    private render(): void {
+        this.renderMoves();
+        this.renderClocks();
+        if (!this.over) {
+            this.statusTarget.textContent = this.turn() === this.color ? (this.game.inCheck() ? 'Échec ! À toi de jouer' : 'À toi de jouer') : `${this.botNameValue} réfléchit…`;
+        }
+    }
+
+    private renderMoves(): void {
+        const history = this.game.history();
+        renderMoveList(this.movesTarget, history.map((san) => ({ san })), this.viewing ?? history.length, (ply) => this.select(ply));
+    }
+
+    private renderClocks(): void {
+        if (!this.clock || !this.hasClockTopTarget) return;
+        const state = this.clock.state();
+        const top = opposite(this.board.orientation);
+        const bottom = this.board.orientation;
+        this.clockTopTarget.textContent = formatClock(state[top]);
+        this.clockBottomTarget.textContent = formatClock(state[bottom]);
+        this.clockTopTarget.classList.toggle('is-running', state.running === top);
+        this.clockBottomTarget.classList.toggle('is-running', state.running === bottom);
+        this.clockBottomTarget.classList.toggle('is-low', state[bottom] < 20_000);
+    }
+
+    private turn(): Color {
+        return this.game.turn() === 'w' ? 'white' : 'black';
+    }
+
+    private save(): void {
+        if (this.game.history().length === 0) return;
+        const state = this.clock?.state();
+        const saved: SavedGame = { bot: this.botValue, color: this.color, timeControl: this.timeControlValue, pgn: this.game.pgn(), clock: state ? { white: state.white, black: state.black } : null };
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(saved));
+    }
+
+    private restore(): SavedGame | null {
+        try {
+            const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? 'null') as SavedGame | null;
+            return saved && saved.bot === this.botValue && saved.timeControl === this.timeControlValue ? saved : null;
+        } catch {
+            return null;
+        }
+    }
+}

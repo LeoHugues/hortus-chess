@@ -1,0 +1,16 @@
+{% extends 'base.html.twig' %}
+{% block title %}Problèmes · Hortus Chess{% endblock %}
+{% block body %}
+    {{ include('_ui/header.html.twig', {title: 'Problèmes', back: path('puzzle_path')}) }}
+    <div class="sheet flex flex-col items-center text-center gap-3 py-8">
+        {{ include('_ui/arch.html.twig', {piece: 'N', tone: 'sand', class: 'arch-lg'}) }}
+        {% if total == 0 %}
+            <h2 class="section-title">La base de problèmes est vide</h2>
+            <p class="meta">Charge les problèmes fournis avec <code>php bin/console app:puzzles:import data/puzzles/seed.csv</code>, ou la base de Lichess (voir le README).</p>
+        {% else %}
+            <h2 class="section-title">Tu as tout résolu ici !</h2>
+            <p class="meta">Plus aucun problème nouveau dans cette sélection. Essaie un autre thème ou l’entraînement classé.</p>
+            <a class="btn btn-primary w-full" href="{{ path('puzzle_rated') }}">Entraînement classé</a>
+        {% endif %}
+    </div>
+{% endblock %}

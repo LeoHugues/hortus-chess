@@ -1,0 +1,29 @@
+{% extends 'base.html.twig' %}
+{% from '_ui/icons.html.twig' import icon %}
+
+{% block title %}Thèmes · Problèmes{% endblock %}
+
+{% block body %}
+    {{ include('_ui/header.html.twig', {title: 'Par thème', back: path('puzzle_path')}) }}
+
+    {% for group, themes in groups %}
+        <section class="flex flex-col gap-3">
+            <h2 class="section-title">{{ group }}</h2>
+            <div class="sheet sheet-list">
+                {% for tag, theme in themes %}
+                    {% set stat = stats[tag] ?? null %}
+                    <a class="row" href="{{ path('puzzle_theme', {theme: tag}) }}">
+                        <span class="row-main">
+                            <span class="row-title">{{ theme[0] }}</span>
+                            <span class="meta leading-snug whitespace-normal">{{ theme[1] }}</span>
+                        </span>
+                        {% if stat and stat.total %}
+                            <span class="tag {{ stat.rate >= 0.7 ? 'tag-sage' : (stat.rate >= 0.5 ? 'tag-sun' : 'tag-coral') }}" title="{{ stat.solved }} réussis sur {{ stat.total }}">{{ (stat.rate * 100)|round }} %</span>
+                        {% endif %}
+                        <span class="chevron">{{ icon('chevron', 18) }}</span>
+                    </a>
+                {% endfor %}
+            </div>
+        </section>
+    {% endfor %}
+{% endblock %}

@@ -1,0 +1,52 @@
+{% extends 'base.html.twig' %}
+{% from '_ui/icons.html.twig' import icon %}
+
+{% block title %}Regarder · Hortus Chess{% endblock %}
+
+{% block body %}
+    <header class="page-header"><h1 class="page-title">Regarder</h1></header>
+
+    <a class="sheet flex flex-col gap-3" href="{{ path('watch_tv', {channel: 'best'}) }}">
+        <div class="flex items-center justify-between">
+            <span class="section-title">{{ icon('tv', 22) }} Lichess TV</span>
+            <span class="tag tag-coral">En direct</span>
+        </div>
+        <p class="meta">La partie la mieux classée qui se joue en ce moment, coup par coup.</p>
+    </a>
+
+    <section class="flex flex-col gap-3">
+        <h2 class="section-title">Chaînes</h2>
+        <div class="sheet sheet-list">
+            {% for id, channel in channels|filter((c, id) => id != 'best') %}
+                <a class="row" href="{{ path('watch_tv', {channel: id}) }}">
+                    <span class="row-main"><span class="row-title">{{ channel[0] }}</span><span class="meta">{{ channel[1] }}</span></span>
+                    <span class="chevron">{{ icon('chevron', 18) }}</span>
+                </a>
+            {% endfor %}
+        </div>
+    </section>
+
+    <section class="flex flex-col gap-3">
+        <h2 class="section-title">Parties de tes amis</h2>
+        {% if friend_games %}
+            <div class="sheet sheet-list">
+                {% for game in friend_games %}
+                    <a class="row" href="{{ path('games_show', {id: game.id}) }}">
+                        {{ include('_ui/avatar.html.twig', {user: game.player, size: 'sm'}) }}
+                        <span class="row-main">
+                            <span class="row-title">{{ game.player.username }} contre {{ game.opponent }}</span>
+                            <span class="meta">{{ game.result.label }} · {{ game.timeControl|time_control }} · {{ game.playedAt|ago }}</span>
+                        </span>
+                        <span class="result-dot" data-result="{{ game.result.value }}"></span>
+                    </a>
+                {% endfor %}
+            </div>
+        {% else %}
+            <div class="sheet flex flex-col items-center gap-2 text-center py-5">
+                <p class="font-bold">Rien à regarder pour l’instant</p>
+                <p class="meta">Les parties de tes amis apparaîtront ici.</p>
+                <a class="btn btn-sheet btn-sm mt-1" href="{{ path('friends_index') }}">{{ icon('friends', 18) }} Trouver des amis</a>
+            </div>
+        {% endif %}
+    </section>
+{% endblock %}

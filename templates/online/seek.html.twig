@@ -1,0 +1,37 @@
+{% extends 'base.html.twig' %}
+{% from '_ui/icons.html.twig' import icon %}
+
+{% block title %}Trouver un adversaire · Hortus Chess{% endblock %}
+
+{% block body %}
+    {{ include('_ui/header.html.twig', {title: 'Trouver un adversaire', back: path('play_index') ~ '#en-ligne', subtitle: 'Sur Lichess, avec ton compte ' ~ app.user.lichessUsername}) }}
+
+    <div class="flex flex-col gap-5" data-controller="seek" data-seek-game-url-value="{{ path('online_game', {id: 'GAMEIDXX'})|replace({GAMEIDXX: '__ID__'}) }}">
+        <p class="feedback" data-tone="bad" data-seek-target="error" hidden></p>
+
+        <div class="flex flex-col gap-4" data-seek-target="choices">
+            <div class="grid grid-cols-2 gap-3">
+                {% for tc in seeks %}
+                    <button class="sheet flex flex-col items-start gap-1 text-left" type="button" data-action="seek#seek" data-time-control="{{ tc.key }}" data-label="{{ tc.label }}">
+                        <span class="text-2xl font-extrabold">{{ tc.label }}</span>
+                        <span class="meta">{{ tc.speed.label }}</span>
+                    </button>
+                {% endfor %}
+            </div>
+            <label class="sheet switch-row !py-3">
+                <span class="flex flex-col"><span class="font-bold">Partie classée</span><span class="meta">Ton classement Lichess bouge</span></span>
+                <input class="switch" type="checkbox" data-seek-target="rated" checked>
+            </label>
+            <p class="meta">Lichess ne permet aux applications que les parties de 10 minutes ou plus. Pour le blitz, défie un ami depuis l’onglet « En ligne ».</p>
+        </div>
+
+        <div class="sheet flex flex-col items-center gap-4 text-center py-8" data-seek-target="waiting" hidden>
+            {{ include('_ui/arch.html.twig', {piece: 'N', tone: 'sun', class: 'arch-lg animate-pulse'}) }}
+            <div>
+                <p class="section-title justify-center">Recherche d’un adversaire…</p>
+                <p class="meta mt-1" data-seek-target="waitingLabel"></p>
+            </div>
+            <button class="btn btn-sheet" type="button" data-action="seek#cancel">Annuler</button>
+        </div>
+    </div>
+{% endblock %}

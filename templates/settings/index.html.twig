@@ -1,0 +1,85 @@
+{% extends 'base.html.twig' %}
+{% from '_ui/icons.html.twig' import icon %}
+
+{% block title %}Réglages · Hortus Chess{% endblock %}
+
+{% block body %}
+    {{ include('_ui/header.html.twig', {title: 'Réglages', back: path('profile_me')}) }}
+
+    <form method="post" class="flex flex-col gap-5" data-controller="autosubmit" data-action="change->autosubmit#submit">
+        <input type="hidden" name="_token" value="{{ csrf_token('settings') }}">
+
+        <section class="flex flex-col gap-3">
+            <h2 class="section-title">Échiquier</h2>
+            <div class="grid grid-cols-5 gap-2">
+                {% for id, board in boards %}
+                    <label class="flex flex-col items-center gap-1.5 cursor-pointer">
+                        <span class="swatch !w-full !h-auto aspect-square !rounded-xl overflow-hidden" style="background: repeating-conic-gradient({{ board.dark }} 0 25%, {{ board.light }} 0 50%) 0 0 / 50% 50%">
+                            <input type="radio" name="settings[board]" value="{{ id }}" {{ settings.board == id ? 'checked' }}>
+                        </span>
+                        <span class="text-xs font-semibold {{ settings.board == id ? '' : 'muted' }}">{{ board.label }}</span>
+                    </label>
+                {% endfor %}
+            </div>
+            <div class="sheet sheet-list">
+                {% for key, label in {
+                    coordinates: ['Coordonnées', 'Les lettres et chiffres au bord'],
+                    legalMoves: ['Coups possibles', 'Des points sur les cases accessibles'],
+                    lastMove: ['Dernier coup', 'Les deux cases surlignées'],
+                    animation: ['Animations', 'Les pièces glissent'],
+                } %}
+                    <label class="switch-row">
+                        <span class="flex flex-col"><span class="font-bold">{{ label[0] }}</span><span class="meta">{{ label[1] }}</span></span>
+                        <input class="switch" type="checkbox" name="settings[{{ key }}]" value="1" {{ settings[key] ? 'checked' }}>
+                    </label>
+                {% endfor %}
+            </div>
+        </section>
+
+        <section class="flex flex-col gap-3">
+            <h2 class="section-title">Jeu</h2>
+            <div class="sheet sheet-list">
+                {% for key, label in {
+                    premove: ['Coups anticipés', 'Jouer pendant le tour de l’adversaire'],
+                    autoQueen: ['Promotion en dame', 'Sans demander la pièce'],
+                    confirmResign: ['Confirmer l’abandon', 'Une question avant d’abandonner'],
+                    zen: ['Mode zen', 'Masquer les classements pendant la partie'],
+                } %}
+                    <label class="switch-row">
+                        <span class="flex flex-col"><span class="font-bold">{{ label[0] }}</span><span class="meta">{{ label[1] }}</span></span>
+                        <input class="switch" type="checkbox" name="settings[{{ key }}]" value="1" {{ settings[key] ? 'checked' }}>
+                    </label>
+                {% endfor %}
+            </div>
+        </section>
+
+        <section class="flex flex-col gap-3">
+            <h2 class="section-title">Sons et vibrations</h2>
+            <div class="sheet sheet-list">
+                {% for key, label in {sound: ['Sons', 'Coups, prises, fin de partie'], haptics: ['Vibrations', 'Dans l’application mobile']} %}
+                    <label class="switch-row">
+                        <span class="flex flex-col"><span class="font-bold">{{ label[0] }}</span><span class="meta">{{ label[1] }}</span></span>
+                        <input class="switch" type="checkbox" name="settings[{{ key }}]" value="1" {{ settings[key] ? 'checked' }}>
+                    </label>
+                {% endfor %}
+            </div>
+        </section>
+    </form>
+
+    <section class="flex flex-col gap-3">
+        <h2 class="section-title">Compte</h2>
+        <div class="sheet sheet-list">
+            <a class="row" href="{{ path('profile_edit') }}"><span class="row-main"><span class="row-title">Profil et avatar</span></span><span class="chevron">{{ icon('chevron', 18) }}</span></a>
+            <a class="row" href="{{ path('accounts_index') }}"><span class="row-main"><span class="row-title">Comptes liés</span><span class="meta">Lichess, Chess.com</span></span><span class="chevron">{{ icon('chevron', 18) }}</span></a>
+            <div class="row"><span class="row-main"><span class="row-title">E-mail</span><span class="meta">{{ app.user.email }}</span></span></div>
+        </div>
+        <form method="post" action="{{ path('settings_password') }}" class="sheet flex flex-col gap-3">
+            <input type="hidden" name="_token" value="{{ csrf_token('settings') }}">
+            <p class="font-bold">Changer de mot de passe</p>
+            <input class="input" type="password" name="current" placeholder="Mot de passe actuel" autocomplete="current-password" required>
+            <input class="input" type="password" name="new" placeholder="Nouveau mot de passe (8 caractères ou plus)" autocomplete="new-password" minlength="8" required>
+            <button class="btn btn-sheet w-full" type="submit">Changer</button>
+        </form>
+        <a class="btn btn-ghost w-full !text-[var(--color-coral)]" href="{{ path('app_logout') }}" data-turbo="false">Se déconnecter</a>
+    </section>
+{% endblock %}

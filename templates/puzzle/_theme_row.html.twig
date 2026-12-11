@@ -1,0 +1,9 @@
+{% from '_ui/icons.html.twig' import icon %}
+<a class="row" href="{{ path('puzzle_theme', {theme: row.theme}) }}">
+    <span class="row-main">
+        <span class="row-title">{{ theme_name(row.theme) }}</span>
+        <span class="meta">{{ row.solved }} sur {{ row.total }}</span>
+    </span>
+    <div class="bar {{ row.rate >= 0.7 ? 'bar-sage' : 'bar-clay' }} w-20"><span style="width: {{ (row.rate * 100)|round }}%"></span></div>
+    <strong class="w-12 text-right">{{ (row.rate * 100)|round }} %</strong>
+</a>

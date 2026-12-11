@@ -1,0 +1,6 @@
+sensiolabs_typescript:
+    # The TypeScript sources: the chess code (domain, ports, infrastructure, ui) and the Stimulus controllers.
+    # Imports name the .ts file itself (`import { Clock } from './Clock.ts'`); AssetMapper serves it as JavaScript.
+    source_dir:
+        - '%kernel.project_dir%/assets/chess'
+        - '%kernel.project_dir%/assets/controllers'

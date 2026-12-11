@@ -1,0 +1,36 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}Connexion · Hortus Chess{% endblock %}
+{% block nav %}{% endblock %}
+
+{% block body %}
+    <div class="flex flex-col gap-6 pt-16">
+        <div class="flex flex-col items-center gap-4 text-center">
+            {{ include('_ui/arch.html.twig', {piece: 'N', tone: 'clay', class: 'arch-lg'}) }}
+            <div>
+                <h1 class="page-title">Hortus Chess</h1>
+                <p class="muted mt-1">Jouer, s’entraîner, progresser.</p>
+            </div>
+        </div>
+
+        <form method="post" action="{{ path('app_login') }}" class="sheet flex flex-col gap-4">
+            {% if error %}
+                <p class="field-error" role="alert">
+                    {{ error.messageKey == 'Invalid credentials.' ? 'E-mail ou mot de passe incorrect.' : error.messageKey|trans(error.messageData, 'security') }}
+                </p>
+            {% endif %}
+            <div class="field">
+                <label for="username">E-mail</label>
+                <input class="input" type="email" id="username" name="_username" value="{{ last_username }}" autocomplete="email" required autofocus>
+            </div>
+            <div class="field">
+                <label for="password">Mot de passe</label>
+                <input class="input" type="password" id="password" name="_password" autocomplete="current-password" required>
+            </div>
+            <input type="hidden" name="_csrf_token" value="{{ csrf_token('authenticate') }}">
+            <button class="btn btn-primary btn-lg w-full" type="submit">Se connecter</button>
+        </form>
+
+        <p class="text-center muted">Pas encore de compte ? <a class="link" href="{{ path('app_register') }}">Créer un compte</a></p>
+    </div>
+{% endblock %}

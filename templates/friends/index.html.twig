@@ -1,0 +1,122 @@
+{% extends 'base.html.twig' %}
+{% from '_ui/icons.html.twig' import icon %}
+
+{% block title %}Amis · Hortus Chess{% endblock %}
+
+{% macro friend_form(route, params, label, class, back) %}
+    <form method="post" action="{{ path(route, params) }}">
+        <input type="hidden" name="_token" value="{{ csrf_token('friends') }}">
+        <input type="hidden" name="back" value="{{ back }}">
+        <button class="{{ class }}">{{ label|raw }}</button>
+    </form>
+{% endmacro %}
+
+{% block body %}
+    {% set back = app.request.requestUri %}
+    {{ include('_ui/header.html.twig', {title: 'Amis', back: path('profile_me')}) }}
+
+    <form method="get" class="relative">
+        <span class="absolute left-3.5 top-3.5 muted">{{ icon('search', 20) }}</span>
+        <input class="input !pl-11" type="search" name="q" value="{{ query }}" placeholder="Chercher un joueur" autocapitalize="off" autocomplete="off">
+    </form>
+
+    {% if query %}
+        <section class="flex flex-col gap-3">
+            <h2 class="section-title">Résultats</h2>
+            {% if results %}
+                <div class="sheet sheet-list">
+                    {% for user in results %}
+                        <div class="row">
+                            <a class="flex items-center gap-3 flex-1 min-w-0" href="{{ path('profile_show', {username: user.username}) }}">
+                                {{ include('_ui/avatar.html.twig', {user: user, size: 'sm'}) }}
+                                <span class="row-main"><span class="row-title">{{ user.username }}</span><span class="meta">Niveau {{ level(user).number }}</span></span>
+                            </a>
+                            {% if user in friends %}
+                                <span class="tag tag-sage">Ami</span>
+                            {% else %}
+                                {{ _self.friend_form('friends_request', {username: user.username}, 'Ajouter', 'btn btn-sheet btn-sm', back) }}
+                            {% endif %}
+                        </div>
+                    {% endfor %}
+                </div>
+            {% else %}
+                <p class="meta">Aucun joueur ne correspond à « {{ query }} ».</p>
+            {% endif %}
+        </section>
+    {% endif %}
+
+    {% if incoming %}
+        <section class="flex flex-col gap-3">
+            <h2 class="section-title">Demandes reçues <span class="count">{{ incoming|length }}</span></h2>
+            <div class="sheet sheet-list">
+                {% for f in incoming %}
+                    <div class="row">
+                        {{ include('_ui/avatar.html.twig', {user: f.requester, size: 'sm'}) }}
+                        <span class="row-main"><span class="row-title">{{ f.requester.username }}</span><span class="meta">{{ f.createdAt|ago }}</span></span>
+                        {{ _self.friend_form('friends_remove', {id: f.id}, icon('close', 18), 'btn-icon-sm', back) }}
+                        {{ _self.friend_form('friends_accept', {id: f.id}, 'Accepter', 'btn btn-primary btn-sm', back) }}
+                    </div>
+                {% endfor %}
+            </div>
+        </section>
+    {% endif %}
+
+    {% if league|length > 1 %}
+        <section class="flex flex-col gap-3">
+            <div class="section-head">
+                <h2 class="section-title">Ligue de la semaine</h2>
+                <span class="meta">jusqu’à dimanche soir</span>
+            </div>
+            <div class="sheet sheet-list">
+                {% for entry in league %}
+                    <a class="row" href="{{ entry.player == app.user ? path('profile_me') : path('profile_show', {username: entry.player.username}) }}">
+                        <span class="w-6 text-center font-extrabold {{ loop.index == 1 ? 'text-[var(--color-sun)]' : 'muted' }}">{{ loop.index }}</span>
+                        {{ include('_ui/avatar.html.twig', {user: entry.player, size: 'sm'}) }}
+                        <span class="row-main"><span class="row-title">{{ entry.player.username }}{{ entry.player == app.user ? ' (toi)' }}</span></span>
+                        <strong>{{ entry.xp|fr_number }} XP</strong>
+                    </a>
+                {% endfor %}
+            </div>
+        </section>
+    {% endif %}
+
+    <section class="flex flex-col gap-3">
+        <h2 class="section-title">Mes amis <span class="count">{{ friends|length }}</span></h2>
+        {% if friends %}
+            <div class="sheet sheet-list">
+                {% for friend in friends %}
+                    <div class="row">
+                        <a class="flex items-center gap-3 flex-1 min-w-0" href="{{ path('profile_show', {username: friend.username}) }}">
+                            {{ include('_ui/avatar.html.twig', {user: friend, size: 'sm'}) }}
+                            <span class="row-main">
+                                <span class="row-title">{{ friend.username }}</span>
+                                <span class="meta">Niveau {{ level(friend).number }} · série {{ streak(friend) }}{{ friend.lichessUsername ? ' · Lichess' }}</span>
+                            </span>
+                        </a>
+                        <span class="chevron">{{ icon('chevron', 18) }}</span>
+                    </div>
+                {% endfor %}
+            </div>
+        {% else %}
+            <div class="sheet text-center py-5 flex flex-col gap-1">
+                <p class="font-bold">Pas encore d’amis</p>
+                <p class="meta">Cherche un joueur par son pseudo : vous comparerez vos progrès chaque semaine.</p>
+            </div>
+        {% endif %}
+    </section>
+
+    {% if outgoing %}
+        <section class="flex flex-col gap-3">
+            <h2 class="section-title">Demandes envoyées</h2>
+            <div class="sheet sheet-list">
+                {% for f in outgoing %}
+                    <div class="row">
+                        {{ include('_ui/avatar.html.twig', {user: f.addressee, size: 'sm'}) }}
+                        <span class="row-main"><span class="row-title">{{ f.addressee.username }}</span><span class="meta">En attente · {{ f.createdAt|ago }}</span></span>
+                        {{ _self.friend_form('friends_remove', {id: f.id}, 'Annuler', 'btn btn-ghost btn-sm', back) }}
+                    </div>
+                {% endfor %}
+            </div>
+        </section>
+    {% endif %}
+{% endblock %}

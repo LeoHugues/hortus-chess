@@ -1,0 +1,18 @@
+framework:
+    http_client:
+        default_options:
+            headers:
+                'User-Agent': '%env(APP_USER_AGENT)%'
+            timeout: 15
+        scoped_clients:
+            # https://lichess.org/api — the online games, the account, the puzzles of the day, the TV.
+            lichess.client:
+                base_uri: '%env(LICHESS_URL)%'
+                headers:
+                    'User-Agent': '%env(APP_USER_AGENT)%'
+            # https://www.chess.com/news/view/published-data-api — public data only, no account needed.
+            # Chess.com asks for one request at a time (in parallel they answer 429).
+            chesscom.client:
+                base_uri: 'https://api.chess.com'
+                headers:
+                    'User-Agent': '%env(APP_USER_AGENT)%'

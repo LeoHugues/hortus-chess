@@ -1,0 +1,49 @@
+{% extends 'base.html.twig' %}
+{% from '_ui/icons.html.twig' import icon %}
+
+{% block title %}{{ opening.name }} · Apprendre{% endblock %}
+{% block nav %}{% endblock %}
+
+{% block body %}
+    <div class="flex flex-col gap-4"
+         data-controller="opening"
+         data-opening-line-value="{{ opening.moves|json_encode }}"
+         data-opening-color-value="{{ opening.color }}"
+         data-opening-done-url-value="{{ path('learn_opening_done', {slug: opening.slug}) }}">
+
+        <header class="page-header">
+            <div class="flex items-center gap-3 min-w-0">
+                <a class="back" href="{{ path('learn_index') }}#{{ opening.color == 'white' ? 'blancs' : 'noirs' }}" aria-label="Retour">{{ icon('back', 20) }}</a>
+                <div class="min-w-0">
+                    <h1 class="font-bold text-lg truncate">{{ opening.name }}</h1>
+                    <p class="meta">{{ opening.eco }} · avec les {{ opening.color == 'white' ? 'Blancs' : 'Noirs' }}{{ learnt ? ' · apprise ✓' }}</p>
+                </div>
+            </div>
+        </header>
+
+        <p class="muted">{{ opening.summary }}</p>
+
+        <div class="bar bar-sage"><span data-opening-target="progress" style="width: 0%"></span></div>
+
+        <div>
+            <p class="font-bold" data-opening-target="title"></p>
+            <p class="meta" data-opening-target="text"></p>
+        </div>
+
+        <div class="board-edge">
+            <div class="board-wrap" data-opening-target="board"></div>
+        </div>
+
+        <div class="moves" data-opening-target="moves"></div>
+
+        <div class="flex flex-col gap-2">
+            <button class="btn btn-primary btn-lg w-full" type="button" data-action="opening#practise" data-opening-target="start" hidden>À moi de jouer</button>
+            <button class="btn btn-sheet w-full" type="button" data-action="opening#hint" data-opening-target="hint" hidden>{{ icon('bulb', 20) }} Indice</button>
+            <div class="grid grid-cols-2 gap-2" >
+                <button class="btn btn-primary" type="button" data-action="opening#practise" data-opening-target="restart" hidden>{{ icon('undo', 20) }} Rejouer</button>
+                <button class="btn btn-ghost" type="button" data-action="opening#demo">Revoir la ligne</button>
+            </div>
+            <a class="btn btn-ghost w-full" href="{{ path('analysis_board', {pgn: opening.moves|join(' ')}) }}">{{ icon('engine', 18) }} Explorer dans l’analyse</a>
+        </div>
+    </div>
+{% endblock %}

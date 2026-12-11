@@ -1,0 +1,116 @@
+<?php
+
+namespace App\Controller;
+
+use App\Entity\Friendship;
+use App\Entity\User;
+use App\Progress\BadgeAwarder;
+use App\Repository\FriendshipRepository;
+use App\Repository\RushRunRepository;
+use App\Repository\UserRepository;
+use App\Repository\XpEntryRepository;
+use Doctrine\ORM\EntityManagerInterface;
+use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
+use Symfony\Component\HttpFoundation\RedirectResponse;
+use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\Routing\Attribute\Route;
+use Symfony\Component\Security\Http\Attribute\CurrentUser;
+
+/** Friends: requests, the list, and the league of the week (the XP earned since Monday). */
+#[Route('/amis')]
+final class FriendsController extends AbstractController
+{
+    public function __construct(
+        private readonly FriendshipRepository $friendships,
+        private readonly EntityManagerInterface $em,
+    ) {
+    }
+
+    #[Route('', name: 'friends_index', methods: ['GET'])]
+    public function index(#[CurrentUser] User $user, Request $request, UserRepository $users, XpEntryRepository $xp, RushRunRepository $rushes): Response
+    {
+        $friends = $this->friendships->friendsOf($user);
+        $query = trim($request->query->getString('q'));
+        $monday = new \DateTimeImmutable('monday this week');
+
+        return $this->render('friends/index.html.twig', [
+            'friends' => $friends,
+            'incoming' => $this->friendships->incoming($user),
+            'outgoing' => $this->friendships->outgoing($user),
+            'query' => $query,
+            'results' => mb_strlen($query) >= 2 ? $users->search($query, $user) : [],
+            'league' => $xp->ranking([$user, ...$friends], $monday),
+            'rush' => $rushes->leaderboard([$user, ...$friends], 3),
+            'week_ends' => $monday->modify('+7 days'),
+        ]);
+    }
+
+    #[Route('/demander/{username}', name: 'friends_request', methods: ['POST'])]
+    public function request(#[CurrentUser] User $user, string $username, Request $request, UserRepository $users, BadgeAwarder $awarder): RedirectResponse
+    {
+        $this->checkToken($request);
+        $other = $users->findOneByUsername($username) ?? throw $this->createNotFoundException();
+        $existing = $this->friendships->between($user, $other);
+        if ($other === $user) {
+            return $this->back($request);
+        }
+        if (null === $existing) {
+            $this->em->persist(new Friendship($user, $other));
+            $this->addFlash('success', \sprintf('Demande envoyée à %s.', $other->getUsername()));
+        } elseif (!$existing->isAccepted() && $existing->getAddressee() === $user) {
+            // They had asked first: asking back is accepting.
+            $existing->accept();
+            $this->addFlash('success', \sprintf('%s et toi êtes maintenant amis.', $other->getUsername()));
+        }
+        $this->em->flush();
+        $awarder->check($user);
+        $awarder->check($other);
+
+        return $this->back($request);
+    }
+
+    #[Route('/{id}/accepter', name: 'friends_accept', requirements: ['id' => '\d+'], methods: ['POST'])]
+    public function accept(#[CurrentUser] User $user, Friendship $friendship, Request $request, BadgeAwarder $awarder): RedirectResponse
+    {
+        $this->checkToken($request);
+        if ($friendship->getAddressee() !== $user) {
+            throw $this->createNotFoundException();
+        }
+        $friendship->accept();
+        $this->em->flush();
+        $awarder->check($user);
+        $awarder->check($friendship->getRequester());
+        $this->addFlash('success', \sprintf('%s et toi êtes maintenant amis.', $friendship->getRequester()->getUsername()));
+
+        return $this->back($request);
+    }
+
+    /** Declining a request, cancelling one's own, or removing a friend. */
+    #[Route('/{id}/retirer', name: 'friends_remove', requirements: ['id' => '\d+'], methods: ['POST'])]
+    public function remove(#[CurrentUser] User $user, Friendship $friendship, Request $request): RedirectResponse
+    {
+        $this->checkToken($request);
+        if ($friendship->getAddressee() !== $user && $friendship->getRequester() !== $user) {
+            throw $this->createNotFoundException();
+        }
+        $this->em->remove($friendship);
+        $this->em->flush();
+
+        return $this->back($request);
+    }
+
+    private function checkToken(Request $request): void
+    {
+        if (!$this->isCsrfTokenValid('friends', $request->request->getString('_token'))) {
+            throw $this->createAccessDeniedException();
+        }
+    }
+
+    private function back(Request $request): RedirectResponse
+    {
+        $back = $request->request->getString('back');
+
+        return str_starts_with($back, '/') && !str_starts_with($back, '//') ? $this->redirect($back) : $this->redirectToRoute('friends_index');
+    }
+}

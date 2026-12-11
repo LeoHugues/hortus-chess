@@ -1,0 +1,6 @@
+{% extends 'base.html.twig' %}
+{% block title %}Analyse · Hortus Chess{% endblock %}
+{% block body %}
+    {{ include('_ui/header.html.twig', {title: 'Analyse', back: path('app_home')}) }}
+    {{ include('analysis/_analysis.html.twig', {pgn: pgn, fen: fen, orientation: orientation}) }}
+{% endblock %}

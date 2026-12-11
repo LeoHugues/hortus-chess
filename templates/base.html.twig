@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="fr">
+    <head>
+        <meta charset="UTF-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+        <meta name="theme-color" content="#1A1613">
+        <meta name="turbo-refresh-method" content="morph">
+        <meta name="csrf-token" content="{{ csrf_token('api') }}">
+        {% if app.user %}
+            {% set board_settings = player_settings(app.user) %}
+            <meta name="player-settings" content="{{ board_settings|json_encode }}">
+            {% if app.user.lichessToken and include_lichess_token|default(false) %}
+                {# The player's own token, for the live parts that talk to Lichess from the browser. #}
+                <meta name="lichess-token" content="{{ app.user.lichessToken }}">
+            {% endif %}
+        {% endif %}
+        <title>{% block title %}Hortus Chess{% endblock %}</title>
+        <link rel="manifest" href="/manifest.webmanifest">
+        <link rel="icon" href="/icon.svg" type="image/svg+xml">
+        <link rel="apple-touch-icon" href="/icon.svg">
+        <link rel="preconnect" href="https://fonts.googleapis.com">
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..800&display=swap" rel="stylesheet">
+        {% block stylesheets %}
+            <link rel="stylesheet" href="{{ asset('styles/app.css') }}">
+        {% endblock %}
+        {% block javascripts %}
+            {% block importmap %}{{ importmap('app') }}{% endblock %}
+        {% endblock %}
+    </head>
+    <body{% if board_settings is defined %} style="--board-light: {{ board_settings.colors.light }}; --board-dark: {{ board_settings.colors.dark }}"{% endif %}>
+        <div data-controller="haptics" hidden></div>
+        <main class="page {% block page_class %}{% endblock %}">
+            {% for type, messages in app.flashes(['success', 'error']) %}
+                {% for message in messages %}
+                    <p class="flash {{ type == 'error' ? 'flash-error' }} mt-4" role="status" data-controller="dismiss">{{ message }}</p>
+                {% endfor %}
+            {% endfor %}
+            {% block body %}{% endblock %}
+        </main>
+        {% block nav %}{{ include('_ui/nav.html.twig') }}{% endblock %}
+    </body>
+</html>

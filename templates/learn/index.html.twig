@@ -1,0 +1,81 @@
+{% extends 'base.html.twig' %}
+{% from '_ui/icons.html.twig' import icon %}
+
+{% block title %}Apprendre · Hortus Chess{% endblock %}
+
+{% block body %}
+    <header class="page-header">
+        <h1 class="page-title">Apprendre</h1>
+        <span class="chip">{{ icon('learn', 18) }}{{ done }} / {{ lessons|length }}</span>
+    </header>
+
+    {% set l = lesson_of_the_day %}
+    {% set lp = progress['lesson:' ~ l.slug] ?? null %}
+    <a class="sheet flex flex-col gap-3" href="{{ path('learn_lesson', {slug: l.slug}) }}">
+        <span class="label">Leçon du jour</span>
+        <div class="flex items-center gap-4">
+            {{ include('_ui/arch.html.twig', {piece: l.piece, tone: l.tone, class: 'arch-sm !w-16 !h-[76px] !rounded-[32px_32px_12px_12px]'}) }}
+            <div class="flex-1 min-w-0">
+                <p class="section-title">{{ l.title }}</p>
+                <p class="meta mt-0.5">{{ l.summary }}</p>
+                <p class="meta mt-1">{{ l.steps|length }} étapes · {{ l.minutes }} min{% if lp and lp.completed %} · <span class="text-[var(--color-sage-soft)]">terminée ✓</span>{% endif %}</p>
+            </div>
+        </div>
+        <span class="btn btn-primary w-full">{{ lp and lp.completed ? 'Revoir' : (lp and lp.step > 0 ? 'Reprendre' : 'Commencer') }}</span>
+    </a>
+
+    <section class="flex flex-col gap-3">
+        <h2 class="section-title">Leçons</h2>
+        <div class="grid grid-cols-2 gap-3">
+            {% for lesson in lessons %}
+                {% set p = progress['lesson:' ~ lesson.slug] ?? null %}
+                {% set ratio = p ? (p.completed ? 1 : (p.step + 1) / lesson.steps|length) : 0 %}
+                <a class="sheet sheet-tight flex flex-col gap-2" href="{{ path('learn_lesson', {slug: lesson.slug}) }}">
+                    {{ include('_ui/arch.html.twig', {piece: lesson.piece, tone: lesson.tone, class: 'arch-card'}) }}
+                    <span class="font-bold px-0.5 leading-tight">{{ lesson.title }}</span>
+                    <span class="meta px-0.5 leading-snug">{{ lesson.summary }}</span>
+                    <div class="flex items-center gap-2 px-0.5 mt-auto">
+                        <div class="bar bar-sage flex-1 !h-1.5"><span style="width: {{ (ratio * 100)|round }}%"></span></div>
+                        {% if p and p.completed %}<span class="text-[var(--color-sage-soft)]">{{ icon('check', 16) }}</span>{% else %}<span class="meta">{{ lesson.minutes }} min</span>{% endif %}
+                    </div>
+                </a>
+            {% endfor %}
+        </div>
+    </section>
+
+    <section class="flex flex-col gap-3" data-controller="segmented">
+        <div class="section-head">
+            <h2 class="section-title">Ouvertures</h2>
+        </div>
+        <div class="segmented" role="tablist">
+            <button type="button" role="tab" data-segmented-target="tab" data-panel="blancs" data-action="segmented#choose">Avec les Blancs</button>
+            <button type="button" role="tab" data-segmented-target="tab" data-panel="noirs" data-action="segmented#choose">Avec les Noirs</button>
+        </div>
+        {% for panel, openings in {blancs: openings_white, noirs: openings_black} %}
+            {% set played = panel == 'blancs' ? played_white : played_black %}
+            <div class="flex flex-col gap-3" data-segmented-target="panel" data-panel="{{ panel }}" {{ not loop.first ? 'hidden' }}>
+                <div class="sheet sheet-list">
+                    {% for opening in openings %}
+                        {% set learnt = (progress['opening:' ~ opening.slug] ?? null) and progress['opening:' ~ opening.slug].completed %}
+                        <a class="row" href="{{ path('learn_opening', {slug: opening.slug}) }}">
+                            <div class="board-thumb">{{ include('learn/_opening_board.html.twig', {opening: opening}) }}</div>
+                            <span class="row-main">
+                                <span class="row-title">{{ opening.name }}</span>
+                                <span class="meta truncate">{{ opening.eco }} · {{ opening.moves|length }} demi-coups</span>
+                            </span>
+                            {% if learnt %}<span class="tag tag-sage">Apprise</span>{% else %}<span class="chevron">{{ icon('chevron', 18) }}</span>{% endif %}
+                        </a>
+                    {% endfor %}
+                </div>
+                {% if played %}
+                    <div class="sheet flex flex-col gap-2">
+                        <span class="label">Ce que tu joues le plus</span>
+                        {% for name, count in played %}
+                            <div class="flex justify-between gap-3"><span class="truncate">{{ name }}</span><span class="meta shrink-0">{{ count }} partie{{ count > 1 ? 's' }}</span></div>
+                        {% endfor %}
+                    </div>
+                {% endif %}
+            </div>
+        {% endfor %}
+    </section>
+{% endblock %}

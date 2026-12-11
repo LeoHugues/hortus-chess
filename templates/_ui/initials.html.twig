@@ -1,0 +1,4 @@
+{# An opponent who is not a player of the app: their initials on a colour picked from their name. #}
+{% set palette = ['#F6C453', '#D9B48C', '#F2A27A', '#93C06E', '#CDB8F2', '#8FC1E3'] %}
+{% set index = (name|length + (name|first|default('a')|lower in 'aeiou' ? 1 : 0)) % palette|length %}
+<span class="avatar {{ size is defined ? 'avatar-' ~ size }}" style="background: {{ palette[index] }}" aria-hidden="true">{{ name|replace({'_': ' ', '.': ' ', '-': ' '})|split(' ')|filter(p => p)|slice(0, 2)|map(p => p|first|upper)|join ?: '?' }}</span>

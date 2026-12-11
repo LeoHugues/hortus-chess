@@ -1,0 +1,125 @@
+{% extends 'base.html.twig' %}
+{% from '_ui/icons.html.twig' import icon %}
+
+{% block title %}Jouer · Hortus Chess{% endblock %}
+
+{% block body %}
+    {{ include('_ui/header.html.twig', {title: 'Jouer', back: path('app_home')}) }}
+
+    <div class="flex flex-col gap-5" data-controller="segmented">
+        <div class="segmented" role="tablist">
+            <button type="button" role="tab" data-segmented-target="tab" data-panel="bots" data-action="segmented#choose">Contre un bot</button>
+            <button type="button" role="tab" data-segmented-target="tab" data-panel="en-ligne" data-action="segmented#choose">En ligne</button>
+        </div>
+
+        {# —— Bots —— #}
+        <form class="flex flex-col gap-5" method="get" action="{{ path('play_bot_start') }}" data-segmented-target="panel" data-panel="bots">
+            <div class="grid grid-cols-2 gap-3">
+                {% for bot in bots %}
+                    {% set r = record[bot.id] %}
+                    <label class="choice-card sheet sheet-tight flex flex-col gap-2 cursor-pointer">
+                        <input type="radio" name="bot" value="{{ bot.id }}" class="sr-only" {{ loop.first ? 'checked' }} required>
+                        {{ include('_ui/arch.html.twig', {piece: bot.piece, tone: bot.tone, class: 'arch-card'}) }}
+                        <span class="flex items-baseline justify-between gap-2 px-0.5">
+                            <span class="font-bold">{{ bot.name }}</span>
+                            <span class="meta font-semibold">{{ bot.elo|fr_number }}</span>
+                        </span>
+                        <span class="meta px-0.5 leading-snug">{{ bot.bio }}</span>
+                        {% if r.win + r.loss + r.draw > 0 %}
+                            <span class="meta px-0.5"><span class="text-[var(--color-sage-soft)]">{{ r.win }} V</span> · {{ r.draw }} N · <span class="text-[var(--color-coral)]">{{ r.loss }} D</span></span>
+                        {% endif %}
+                    </label>
+                {% endfor %}
+            </div>
+
+            <fieldset class="field">
+                <legend class="label mb-1">Couleur</legend>
+                <div class="pills">
+                    {% for value, label in {white: 'Blancs', random: 'Au hasard', black: 'Noirs'} %}
+                        <label class="pill relative"><input type="radio" name="couleur" value="{{ value }}" {{ value == 'random' ? 'checked' }}>{{ label }}</label>
+                    {% endfor %}
+                </div>
+            </fieldset>
+
+            <fieldset class="field">
+                <legend class="label mb-1">Cadence</legend>
+                <div class="pills">
+                    <label class="pill relative"><input type="radio" name="cadence" value="" checked>Sans pendule</label>
+                    {% for tc in presets|filter(tc => tc.minutes >= 3) %}
+                        <label class="pill relative"><input type="radio" name="cadence" value="{{ tc.key }}">{{ tc.label }}</label>
+                    {% endfor %}
+                </div>
+            </fieldset>
+
+            <div class="bottom-cta">
+                <button class="btn btn-primary btn-lg w-full" type="submit">{{ icon('swords', 22) }} Jouer</button>
+            </div>
+        </form>
+
+        {# —— Online, through Lichess —— #}
+        <div class="flex flex-col gap-5" data-segmented-target="panel" data-panel="en-ligne" hidden>
+            {% if app.user.canPlayOnline %}
+                <a class="sheet flex items-center gap-3" href="{{ path('online_seek') }}">
+                    {{ include('_ui/arch.html.twig', {piece: 'K', tone: 'clay', class: 'arch-sm'}) }}
+                    <span class="row-main">
+                        <span class="row-title">Trouver un adversaire</span>
+                        <span class="meta">Une partie contre un joueur de ton niveau, sur Lichess</span>
+                    </span>
+                    <span class="chevron">{{ icon('chevron', 18) }}</span>
+                </a>
+
+                <form class="sheet flex flex-col gap-4" method="post" action="{{ path('online_challenge') }}">
+                    <h2 class="section-title">Défier quelqu’un</h2>
+                    <input type="hidden" name="_token" value="{{ csrf_token('challenge') }}">
+                    {% if friends %}
+                        <div class="pills">
+                            {% for friend in friends %}
+                                <label class="pill relative gap-2"><input type="radio" name="username" value="{{ friend.lichessUsername }}" {{ loop.first ? 'checked' }}>{{ friend.username }}</label>
+                            {% endfor %}
+                        </div>
+                        <p class="meta -mt-2">Ou un autre joueur Lichess :</p>
+                    {% endif %}
+                    <input class="input" type="text" name="other" placeholder="Nom sur Lichess" autocapitalize="off" autocomplete="off" {{ friends ? '' : 'required' }}>
+                    <div class="pills">
+                        {% for tc in presets|filter(tc => tc.minutes >= 3) %}
+                            <label class="pill relative"><input type="radio" name="cadence" value="{{ tc.key }}" {{ tc.key == '10+0' ? 'checked' }}>{{ tc.label }}</label>
+                        {% endfor %}
+                    </div>
+                    <div class="pills">
+                        {% for value, label in {white: 'Blancs', random: 'Au hasard', black: 'Noirs'} %}
+                            <label class="pill relative"><input type="radio" name="couleur" value="{{ value }}" {{ value == 'random' ? 'checked' }}>{{ label }}</label>
+                        {% endfor %}
+                    </div>
+                    <label class="switch-row !py-0"><span>Partie classée</span><input class="switch" type="checkbox" name="rated" value="1"></label>
+                    <button class="btn btn-primary w-full" type="submit">Envoyer le défi</button>
+                </form>
+
+                <form class="sheet flex flex-col gap-4" method="post" action="{{ path('online_ai') }}">
+                    <div>
+                        <h2 class="section-title">Stockfish de Lichess</h2>
+                        <p class="meta mt-1">Le moteur de Lichess, du niveau 1 (débutant) au niveau 8 (imbattable).</p>
+                    </div>
+                    <input type="hidden" name="_token" value="{{ csrf_token('challenge') }}">
+                    <div class="grid grid-cols-8 gap-1.5">
+                        {% for level in 1..8 %}
+                            <label class="pill relative justify-center !px-0"><input type="radio" name="level" value="{{ level }}" {{ level == 3 ? 'checked' }}>{{ level }}</label>
+                        {% endfor %}
+                    </div>
+                    <div class="pills">
+                        {% for tc in presets|filter(tc => tc.minutes >= 5) %}
+                            <label class="pill relative"><input type="radio" name="cadence" value="{{ tc.key }}" {{ tc.key == '10+0' ? 'checked' }}>{{ tc.label }}</label>
+                        {% endfor %}
+                    </div>
+                    <button class="btn btn-sheet w-full" type="submit">Lancer la partie</button>
+                </form>
+            {% else %}
+                <div class="sheet flex flex-col items-center text-center gap-3 py-6">
+                    {{ include('_ui/arch.html.twig', {piece: 'K', tone: 'clay', class: 'arch-lg'}) }}
+                    <h2 class="section-title">Jouer contre de vraies personnes</h2>
+                    <p class="meta">Les parties en ligne se jouent avec ton compte Lichess (gratuit). Relie-le une fois, et joue d’ici.</p>
+                    <a class="btn btn-primary w-full" href="{{ path('accounts_index') }}">{{ icon('link', 18) }} Relier Lichess</a>
+                </div>
+            {% endif %}
+        </div>
+    </div>
+{% endblock %}

@@ -1,0 +1,45 @@
+{# Loaded apart in the home page: the games in progress on Lichess, the challenges received. #}
+{% from '_ui/icons.html.twig' import icon %}
+<turbo-frame id="home-online" target="_top">
+    {% if challenges %}
+        <section class="flex flex-col gap-3 mb-5">
+            <h2 class="section-title">Défis reçus <span class="count">{{ challenges|length }}</span></h2>
+            <div class="sheet sheet-list">
+                {% for challenge in challenges %}
+                    {% set from = challenge.challenger.name ?? challenge.challenger.id ?? '?' %}
+                    <div class="row">
+                        {{ include('_ui/initials.html.twig', {name: from}) }}
+                        <div class="row-main">
+                            <span class="row-title">{{ from }}{% if challenge.challenger.rating is defined %} <span class="player-rating">{{ challenge.challenger.rating }}</span>{% endif %}</span>
+                            <span class="meta">{{ challenge.timeControl.show ?? 'Correspondance' }} · {{ challenge.rated ? 'classée' : 'amicale' }}</span>
+                        </div>
+                        <form method="post" action="{{ path('online_challenge_answer', {id: challenge.id, answer: 'refuser'}) }}">
+                            <input type="hidden" name="_token" value="{{ csrf_token('challenge') }}">
+                            <button class="btn-icon-sm" aria-label="Refuser">{{ icon('close', 18) }}</button>
+                        </form>
+                        <form method="post" action="{{ path('online_challenge_answer', {id: challenge.id, answer: 'accepter'}) }}">
+                            <input type="hidden" name="_token" value="{{ csrf_token('challenge') }}">
+                            <button class="btn btn-primary btn-sm">Accepter</button>
+                        </form>
+                    </div>
+                {% endfor %}
+            </div>
+        </section>
+    {% endif %}
+    {% if playing %}
+        <section class="flex flex-col gap-3">
+            <h2 class="section-title">En cours sur Lichess <span class="count">{{ playing|length }}</span></h2>
+            <div class="scroller">
+                {% for game in playing %}
+                    <a class="mini-board {{ game.isMyTurn ? 'is-your-turn' }}" href="{{ path('online_game', {id: game.gameId}) }}">
+                        {{ include('_ui/mini_board.html.twig', {fen: game.fen, orientation: game.color, last_move: game.lastMove ?? ''}) }}
+                        <span class="flex flex-col">
+                            <span class="font-bold truncate">{{ game.opponent.username ?? ('Stockfish ' ~ (game.opponent.ai ?? '')) }}</span>
+                            <span class="meta">{{ game.isMyTurn ? 'À toi de jouer' : 'Son tour' }}{% if game.secondsLeft is defined and game.secondsLeft %} · {{ (game.secondsLeft / 60)|round(0, 'floor') }} min{% endif %}</span>
+                        </span>
+                    </a>
+                {% endfor %}
+            </div>
+        </section>
+    {% endif %}
+</turbo-frame>

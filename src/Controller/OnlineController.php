@@ -1,0 +1,143 @@
+<?php
+
+namespace App\Controller;
+
+use App\Entity\User;
+use App\Lichess\LichessApi;
+use App\Lichess\LichessException;
+use App\Play\OnlineGameRecorder;
+use App\Play\TimeControl;
+use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
+use Symfony\Component\HttpFoundation\JsonResponse;
+use Symfony\Component\HttpFoundation\RedirectResponse;
+use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\Routing\Attribute\Route;
+use Symfony\Component\Security\Http\Attribute\CurrentUser;
+
+/**
+ * Playing real people, through the player's own Lichess account (Board API). The pages talk to
+ * Lichess from the browser with the player's token; the server only sends challenges and keeps
+ * the games once they are over.
+ */
+#[Route('/jouer/en-ligne')]
+final class OnlineController extends AbstractController
+{
+    use JsonApi;
+
+    /** The cadences one may seek: the Board API only pairs rapid and classical games. */
+    public const SEEKS = ['10+0', '10+5', '15+10', '30+0', '30+20'];
+
+    #[Route('', name: 'online_seek', methods: ['GET'])]
+    public function seek(#[CurrentUser] User $user): Response
+    {
+        if (!$user->canPlayOnline()) {
+            return $this->redirectToRoute('accounts_index', ['besoin' => 'lichess']);
+        }
+
+        return $this->render('online/seek.html.twig', [
+            'include_lichess_token' => true,
+            'seeks' => array_map(fn (string $tc) => TimeControl::fromString($tc), self::SEEKS),
+        ]);
+    }
+
+    #[Route('/partie/{id}', name: 'online_game', requirements: ['id' => '[A-Za-z0-9]{8,12}'], methods: ['GET'])]
+    public function game(#[CurrentUser] User $user, string $id): Response
+    {
+        if (!$user->canPlayOnline()) {
+            return $this->redirectToRoute('accounts_index', ['besoin' => 'lichess']);
+        }
+
+        return $this->render('online/game.html.twig', ['game_id' => substr($id, 0, 8), 'include_lichess_token' => true]);
+    }
+
+    #[Route('/partie/{id}/fin', name: 'online_finished', requirements: ['id' => '[A-Za-z0-9]{8}'], methods: ['POST'])]
+    public function finished(#[CurrentUser] User $user, string $id, Request $request, OnlineGameRecorder $recorder): JsonResponse
+    {
+        $this->readJson($request);
+        $saved = $recorder->record($user, $id);
+
+        return new JsonResponse([
+            'reviewUrl' => $saved['game'] ? $this->generateUrl('games_show', ['id' => $saved['game']->getId(), 'revoir' => 1]) : null,
+            'reward' => $saved['reward']->toArray(),
+        ]);
+    }
+
+    /** Challenging someone on Lichess: a friend, or any player by their Lichess name. */
+    #[Route('/defi', name: 'online_challenge', methods: ['POST'])]
+    public function challenge(#[CurrentUser] User $user, Request $request, LichessApi $lichess): RedirectResponse
+    {
+        if (!$this->isCsrfTokenValid('challenge', $request->request->getString('_token'))) {
+            throw $this->createAccessDeniedException();
+        }
+        $username = trim($request->request->getString('other')) ?: trim($request->request->getString('username'));
+        $tc = TimeControl::fromString($request->request->getString('cadence')) ?? new TimeControl(10, 0);
+        $color = \in_array($request->request->getString('couleur'), ['white', 'black'], true) ? $request->request->getString('couleur') : 'random';
+        if (!preg_match('/^[A-Za-z0-9_-]{2,30}$/', $username)) {
+            $this->addFlash('error', 'Ce nom Lichess n’est pas valide.');
+
+            return $this->redirectToRoute('play_index');
+        }
+        try {
+            $challenge = $lichess->challenge($user, $username, $tc->minutes, $tc->increment, $request->request->getBoolean('rated'), $color);
+        } catch (LichessException $e) {
+            $this->addFlash('error', $e->getMessage());
+
+            return $this->redirectToRoute('play_index');
+        }
+
+        return $this->redirectToRoute('online_challenge_wait', ['id' => $challenge['id'] ?? $challenge['challenge']['id'] ?? '', 'adversaire' => $username]);
+    }
+
+    #[Route('/defi/{id}', name: 'online_challenge_wait', requirements: ['id' => '[A-Za-z0-9]{8}'], methods: ['GET'])]
+    public function challengeWait(string $id, Request $request): Response
+    {
+        return $this->render('online/challenge.html.twig', [
+            'challenge_id' => $id,
+            'opponent' => $request->query->getString('adversaire'),
+            'include_lichess_token' => true,
+        ]);
+    }
+
+    /** A game against Lichess's own Stockfish (levels 1 to 8): it starts at once. */
+    #[Route('/ordinateur', name: 'online_ai', methods: ['POST'])]
+    public function ai(#[CurrentUser] User $user, Request $request, LichessApi $lichess): RedirectResponse
+    {
+        if (!$this->isCsrfTokenValid('challenge', $request->request->getString('_token'))) {
+            throw $this->createAccessDeniedException();
+        }
+        $level = max(1, min(8, $request->request->getInt('level', 3)));
+        $tc = TimeControl::fromString($request->request->getString('cadence')) ?? new TimeControl(10, 0);
+        $color = \in_array($request->request->getString('couleur'), ['white', 'black'], true) ? $request->request->getString('couleur') : 'random';
+        try {
+            $game = $lichess->challengeAi($user, $level, $tc->minutes, $tc->increment, $color);
+        } catch (LichessException $e) {
+            $this->addFlash('error', $e->getMessage());
+
+            return $this->redirectToRoute('play_index');
+        }
+
+        return $this->redirectToRoute('online_game', ['id' => $game['id'] ?? '']);
+    }
+
+    #[Route('/defi/{id}/{answer}', name: 'online_challenge_answer', requirements: ['id' => '[A-Za-z0-9]{8}', 'answer' => 'accepter|refuser|annuler'], methods: ['POST'])]
+    public function answer(#[CurrentUser] User $user, string $id, string $answer, Request $request, LichessApi $lichess): RedirectResponse
+    {
+        if (!$this->isCsrfTokenValid('challenge', $request->request->getString('_token'))) {
+            throw $this->createAccessDeniedException();
+        }
+        try {
+            match ($answer) {
+                'accepter' => $lichess->acceptChallenge($user, $id),
+                'refuser' => $lichess->declineChallenge($user, $id),
+                default => $lichess->cancelChallenge($user, $id),
+            };
+        } catch (LichessException $e) {
+            $this->addFlash('error', $e->getMessage());
+
+            return $this->redirectToRoute('app_home');
+        }
+
+        return 'accepter' === $answer ? $this->redirectToRoute('online_game', ['id' => $id]) : $this->redirectToRoute('app_home');
+    }
+}

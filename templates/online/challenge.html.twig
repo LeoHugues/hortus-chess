@@ -1,0 +1,26 @@
+{% extends 'base.html.twig' %}
+{% from '_ui/icons.html.twig' import icon %}
+
+{% block title %}Défi envoyé · Hortus Chess{% endblock %}
+
+{% block body %}
+    {{ include('_ui/header.html.twig', {title: 'Défi envoyé', back: path('play_index') ~ '#en-ligne'}) }}
+
+    <div class="sheet flex flex-col items-center gap-4 text-center py-8"
+         data-controller="challenge-wait"
+         data-challenge-wait-challenge-id-value="{{ challenge_id }}"
+         data-challenge-wait-game-url-value="{{ path('online_game', {id: 'GAMEIDXX'})|replace({GAMEIDXX: '__ID__'}) }}">
+        {{ include('_ui/arch.html.twig', {piece: 'R', tone: 'sun', class: 'arch-lg animate-pulse'}) }}
+        <div>
+            <p class="section-title justify-center">{{ opponent ? 'En attente de ' ~ opponent : 'En attente de réponse' }}</p>
+            <p class="meta mt-1" data-challenge-wait-target="status">La partie commencera dès que le défi sera accepté.</p>
+        </div>
+        <div class="flex gap-2">
+            <button class="btn btn-sheet btn-sm" type="button" data-controller="clipboard" data-clipboard-text-value="https://lichess.org/{{ challenge_id }}" data-action="clipboard#copy">{{ icon('copy', 16) }} Copier le lien</button>
+            <form method="post" action="{{ path('online_challenge_answer', {id: challenge_id, answer: 'annuler'}) }}">
+                <input type="hidden" name="_token" value="{{ csrf_token('challenge') }}">
+                <button class="btn btn-ghost btn-sm" type="submit">Annuler le défi</button>
+            </form>
+        </div>
+    </div>
+{% endblock %}

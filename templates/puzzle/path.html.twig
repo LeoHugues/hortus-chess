@@ -1,0 +1,108 @@
+{% extends 'base.html.twig' %}
+{% from '_ui/icons.html.twig' import icon %}
+
+{% block title %}Problèmes · Hortus Chess{% endblock %}
+
+{% block body %}
+    <header class="page-header">
+        <h1 class="page-title">Problèmes</h1>
+        <a class="chip" href="{{ path('puzzle_dashboard') }}" title="Classement problèmes">
+            {{ icon('puzzle', 18) }}{{ app.user.puzzleRating|round|fr_number }}{{ app.user.puzzleRatingProvisional ? ' ?' }}
+        </a>
+    </header>
+
+    <a class="sheet flex items-center gap-3" href="{{ path('puzzle_path_play') }}">
+        {% set ms = milestone %}
+        {{ include('_ui/arch.html.twig', {piece: ms.piece, tone: 'sun', class: 'arch-sm'}) }}
+        <div class="flex-1 min-w-0 flex flex-col gap-1.5">
+            <div class="flex items-baseline justify-between gap-2">
+                <span class="font-bold">Niveau {{ level }}</span>
+                <span class="meta">{{ progress }} / {{ per_level }}</span>
+            </div>
+            <div class="bar bar-clay"><span style="width: {{ (progress / per_level * 100)|round }}%"></span></div>
+            <span class="meta">Palier du {{ ms.name }} au niveau {{ next_milestone }}</span>
+        </div>
+    </a>
+
+    {# The path: the next levels above, the ones done below, in a zigzag on a faint board. #}
+    {% set n = levels|length %}
+    {% set step = 96 %}
+    {% set height = n * step + 40 %}
+    {% set xs = [50, 74, 50, 26] %}
+    <div class="path" style="height: {{ height }}px">
+        <svg viewBox="0 0 100 {{ height }}" preserveAspectRatio="none" aria-hidden="true">
+            <polyline fill="none" stroke="#3A332C" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke"
+                      points="{% for l in levels %}{{ xs[l.level % 4] }},{{ 60 + loop.index0 * step }} {% endfor %}"/>
+        </svg>
+        {% for l in levels %}
+            {% set x = xs[l.level % 4] %}
+            {% set y = 60 + loop.index0 * step %}
+            {% set classes = 'path-node is-' ~ l.state ~ (l.milestone ? ' is-milestone') %}
+            {% if l.state == 'current' %}
+                <span class="path-callout" style="left: calc({{ x }}% - 24px); top: {{ y - 84 }}px">{{ progress ? 'Continuer' : 'Commencer' }}</span>
+                <a class="{{ classes }}" style="left: {{ x }}%; top: {{ y }}px" href="{{ path('puzzle_path_play') }}" aria-label="Niveau {{ l.level }}">
+            {% else %}
+                <span class="{{ classes }}" style="left: {{ x }}%; top: {{ y }}px" aria-label="Niveau {{ l.level }}{{ l.state == 'done' ? ', terminé' }}">
+            {% endif %}
+                {% if l.milestone %}
+                    <span class="piece-img {{ piece_class(path_milestone(l.level).piece, 'black') }}"></span>
+                    <span class="text-xs font-extrabold">{{ l.level }}</span>
+                {% elseif l.state == 'done' %}
+                    {{ icon('check', 26) }}
+                {% else %}
+                    {{ l.level }}
+                {% endif %}
+            {% if l.state == 'current' %}</a>{% else %}</span>{% endif %}
+        {% endfor %}
+    </div>
+
+    <section class="flex flex-col gap-3">
+        <h2 class="section-title">S’entraîner autrement</h2>
+        <div class="sheet sheet-list">
+            {% if daily %}
+                <a class="row" href="{{ path('puzzle_daily') }}">
+                    {{ include('_ui/arch.html.twig', {piece: 'Q', tone: 'sun', class: 'arch-sm'}) }}
+                    <span class="row-main"><span class="row-title">Problème du jour</span><span class="meta">{{ daily_solved ? 'Résolu aujourd’hui ✓' : 'Le même pour tous · +20 XP' }}</span></span>
+                    <span class="chevron">{{ icon('chevron', 18) }}</span>
+                </a>
+            {% endif %}
+            <a class="row" href="{{ path('puzzle_rated') }}">
+                {{ include('_ui/arch.html.twig', {piece: 'B', tone: 'clay', class: 'arch-sm'}) }}
+                <span class="row-main"><span class="row-title">Entraînement classé</span><span class="meta">Sans fin, à ton niveau</span></span>
+                <span class="chevron">{{ icon('chevron', 18) }}</span>
+            </a>
+            <a class="row" href="{{ path('puzzle_themes') }}">
+                {{ include('_ui/arch.html.twig', {piece: 'N', tone: 'sage', class: 'arch-sm'}) }}
+                <span class="row-main"><span class="row-title">Par thème</span><span class="meta">Fourchettes, clouages, mats en 2…</span></span>
+                <span class="chevron">{{ icon('chevron', 18) }}</span>
+            </a>
+            <a class="row" href="{{ path('puzzle_rush') }}">
+                {{ include('_ui/arch.html.twig', {piece: 'R', tone: 'lilac', class: 'arch-sm'}) }}
+                <span class="row-main"><span class="row-title">Rush</span><span class="meta">{{ best_rush ? 'Record : ' ~ best_rush : 'Le plus possible en 3 minutes' }}</span></span>
+                <span class="chevron">{{ icon('chevron', 18) }}</span>
+            </a>
+            <a class="row" href="{{ path('mistake_index') }}">
+                {{ include('_ui/arch.html.twig', {piece: 'P', tone: 'coral', class: 'arch-sm'}) }}
+                <span class="row-main"><span class="row-title">Mes erreurs</span><span class="meta">Les positions ratées de tes parties</span></span>
+                {% if mistakes %}<span class="count">{{ mistakes }}</span>{% endif %}
+                <span class="chevron">{{ icon('chevron', 18) }}</span>
+            </a>
+            {% if failed %}
+                <a class="row" href="{{ path('puzzle_replay') }}">
+                    {{ include('_ui/arch.html.twig', {piece: 'K', tone: 'sand', class: 'arch-sm'}) }}
+                    <span class="row-main"><span class="row-title">À refaire</span><span class="meta">Les problèmes manqués</span></span>
+                    <span class="count">{{ failed }}</span>
+                    <span class="chevron">{{ icon('chevron', 18) }}</span>
+                </a>
+            {% endif %}
+            <a class="row" href="{{ path('puzzle_dashboard') }}">
+                <span class="arch arch-sm tone-sand !items-center text-[var(--color-soft)]">{{ icon('chart', 22) }}</span>
+                <span class="row-main"><span class="row-title">Tableau de bord</span><span class="meta">Ta progression, tes points forts et faibles</span></span>
+                <span class="chevron">{{ icon('chevron', 18) }}</span>
+            </a>
+        </div>
+        {% if total < 1000 %}
+            <p class="meta">{{ total|fr_number }} problèmes dans la base. Pour la base complète de Lichess, voir le README (<code>app:puzzles:import</code>).</p>
+        {% endif %}
+    </section>
+{% endblock %}

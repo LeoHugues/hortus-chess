@@ -1,0 +1,84 @@
+{% extends 'base.html.twig' %}
+{% from '_ui/icons.html.twig' import icon %}
+
+{% block title %}Rush · Problèmes{% endblock %}
+
+{% block body %}
+    <div class="flex flex-col gap-5"
+         data-controller="rush"
+         data-rush-puzzles-value="{{ puzzles|json_encode }}"
+         data-rush-minutes-value="{{ minutes }}"
+         data-rush-result-url-value="{{ path('puzzle_rush_result') }}">
+
+        {# —— Before —— #}
+        <div class="flex flex-col gap-5" data-rush-target="intro">
+            {{ include('_ui/header.html.twig', {title: 'Rush', back: path('puzzle_path')}) }}
+            <div class="sheet flex flex-col items-center text-center gap-3 py-6">
+                {{ include('_ui/arch.html.twig', {piece: 'R', tone: 'lilac', class: 'arch-lg'}) }}
+                <h2 class="section-title">{{ minutes }} minutes, trois erreurs</h2>
+                <p class="meta">Des problèmes de plus en plus durs. Résous-en le plus possible avant la fin du temps ou de la troisième erreur.</p>
+                <div class="segmented w-full mt-1">
+                    {% for m in constant('App\\Controller\\PuzzleController::RUSH_MINUTES') %}
+                        <a class="{{ m == minutes ? 'is-active' }}" href="{{ path('puzzle_rush', {minutes: m}) }}">{{ m }} min</a>
+                    {% endfor %}
+                </div>
+                {% if best %}<p class="font-bold">Ton record : {{ best.score }}</p>{% endif %}
+                <button class="btn btn-primary btn-lg w-full" type="button" data-action="rush#start" {{ puzzles is empty ? 'disabled' }}>{{ icon('bolt', 22) }} Commencer</button>
+            </div>
+
+            {% if leaderboard|length > 1 %}
+                <section class="flex flex-col gap-3">
+                    <h2 class="section-title">Entre amis · {{ minutes }} min</h2>
+                    <div class="sheet sheet-list">
+                        {% for entry in leaderboard %}
+                            <div class="row">
+                                <span class="w-6 text-center font-extrabold muted">{{ loop.index }}</span>
+                                {{ include('_ui/avatar.html.twig', {user: entry.player, size: 'sm'}) }}
+                                <span class="row-main"><span class="row-title">{{ entry.player.username }}</span></span>
+                                <strong>{{ entry.score }}</strong>
+                            </div>
+                        {% endfor %}
+                    </div>
+                </section>
+            {% endif %}
+
+            {% if recent %}
+                <section class="flex flex-col gap-3">
+                    <h2 class="section-title">Tes dernières courses</h2>
+                    <div class="sheet sheet-list">
+                        {% for run in recent %}
+                            <div class="row">
+                                <span class="row-main"><span class="row-title">{{ run.score }} problème{{ run.score > 1 ? 's' }}</span><span class="meta">{{ run.minutes }} min · {{ run.createdAt|ago }}</span></span>
+                                {% if run.highestRating %}<span class="tag">jusqu’à {{ run.highestRating }}</span>{% endif %}
+                            </div>
+                        {% endfor %}
+                    </div>
+                </section>
+            {% endif %}
+        </div>
+
+        {# —— During —— #}
+        <div class="flex flex-col gap-3 pt-4" data-rush-target="game" hidden>
+            <div class="flex items-center justify-between gap-3">
+                <span class="clock is-running" data-rush-target="clock">{{ minutes }}:00</span>
+                <span class="big-number !text-5xl" data-rush-target="score">0</span>
+                <span class="strikes" data-rush-target="strikes" aria-label="Erreurs">
+                    <span data-strike>✕</span><span data-strike>✕</span><span data-strike>✕</span>
+                </span>
+            </div>
+            <div class="board-edge">
+                <div class="board-wrap" data-rush-target="board"></div>
+            </div>
+        </div>
+
+        {# —— After —— #}
+        <div class="flex flex-col items-center text-center gap-4 pt-16" data-rush-target="end" hidden>
+            <p class="label">Score</p>
+            <p class="big-number" data-rush-target="endScore">0</p>
+            <p class="muted" data-rush-target="endText"></p>
+            <p class="font-bold text-[var(--color-sun)]" data-rush-target="endRecord"></p>
+            <a class="btn btn-primary btn-lg w-full" href="{{ path('puzzle_rush', {minutes: minutes}) }}">Recommencer</a>
+            <a class="btn btn-ghost w-full" href="{{ path('puzzle_path') }}">Retour aux problèmes</a>
+        </div>
+    </div>
+{% endblock %}

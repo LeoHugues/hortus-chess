@@ -1,0 +1,46 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}Créer un compte · Hortus Chess{% endblock %}
+{% block nav %}{% endblock %}
+
+{% block body %}
+    {{ include('_ui/header.html.twig', {title: 'Créer un compte', back: path('app_login')}) }}
+
+    {{ form_start(form, {attr: {class: 'flex flex-col gap-5', novalidate: 'novalidate'}}) }}
+        {{ form_errors(form) }}
+        <section class="sheet flex flex-col gap-4">
+            {% for field in [form.username, form.email, form.plainPassword] %}
+                <div class="field">
+                    {{ form_label(field) }}
+                    {{ form_widget(field, {attr: {class: 'input'}}) }}
+                    <div class="field-error">{{ form_errors(field) }}</div>
+                </div>
+            {% endfor %}
+        </section>
+
+        <section class="sheet flex flex-col gap-4">
+            <h2 class="section-title">Ton avatar</h2>
+            {{ include('security/_avatar_fields.html.twig') }}
+        </section>
+
+        <section class="flex flex-col gap-3">
+            <h2 class="section-title">Ton niveau</h2>
+            <p class="meta -mt-1">Pour démarrer le parcours de problèmes au bon endroit.</p>
+            <div class="sheet sheet-list">
+                {% for choice in form.start %}
+                    {% set start = constant('App\\Progress\\PathPlan::STARTS')[choice.vars.value] %}
+                    <label class="row cursor-pointer">
+                        {{ form_widget(choice, {attr: {class: 'accent-[var(--color-clay)] w-5 h-5'}}) }}
+                        <span class="row-main">
+                            <span class="row-title">{{ start.label }}</span>
+                            <span class="meta">{{ start.detail }} · niveau {{ start.level }} du parcours</span>
+                        </span>
+                    </label>
+                {% endfor %}
+            </div>
+        </section>
+
+        <button class="btn btn-primary btn-lg w-full" type="submit">C’est parti</button>
+        <p class="text-center meta">Tes parties et ton compte restent chez toi : rien n’est partagé sans ton accord.</p>
+    {{ form_end(form) }}
+{% endblock %}

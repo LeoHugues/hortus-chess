@@ -1,0 +1,17 @@
+# Les ouvertures à apprendre (onglet « Apprendre »). "color" est le camp que l'on joue ; l'entraîneur
+# joue l'autre. Les coups sont en notation algébrique anglaise (SAN), comme les donne chess.js.
+- { slug: italienne, name: Partie italienne, eco: C54, color: white, moves: [e4, e5, Nf3, Nc6, Bc4, Bc5, c3, Nf6, d4], summary: "Le fou vise f7, le pion c3 prépare d4 : le centre et l'initiative." }
+- { slug: espagnole, name: Partie espagnole, eco: C88, color: white, moves: [e4, e5, Nf3, Nc6, Bb5, a6, Ba4, Nf6, O-O, Be7, Re1, b5, Bb3, d6, c3, O-O], summary: "La plus classique des ouvertures : une pression lente sur le cavalier c6 et le pion e5." }
+- { slug: ecossaise, name: Partie écossaise, eco: C45, color: white, moves: [e4, e5, Nf3, Nc6, d4, exd4, Nxd4, Nf6, Nxc6, bxc6, e5, Qe7, Qe2, Nd5, c4], summary: "Ouvrir le centre tout de suite et chasser les pièces noires." }
+- { slug: gambit-dame, name: Gambit dame refusé, eco: D55, color: white, moves: [d4, d5, c4, e6, Nc3, Nf6, Bg5, Be7, e3, O-O, Nf3], summary: "Le pion c4 conteste le centre ; les Noirs le refusent et tiennent d5." }
+- { slug: londonienne, name: Système de Londres, eco: D02, color: white, moves: [d4, d5, Bf4, Nf6, e3, c5, c3, Nc6, Nd2, e6, Ngf3, Bd6, Bg3], summary: "Une structure solide qu'on joue contre presque tout." }
+- { slug: anglaise, name: Partie anglaise, eco: A29, color: white, moves: [c4, e5, Nc3, Nf6, g3, d5, cxd5, Nxd5, Bg2, Nb6, Nf3, Nc6], summary: "Une sicilienne avec les Blancs : le fou g2 domine la grande diagonale." }
+- { slug: sicilienne-najdorf, name: Sicilienne Najdorf, eco: B90, color: black, moves: [e4, c5, Nf3, d6, d4, cxd4, Nxd4, Nf6, Nc3, a6], summary: "La défense combative par excellence : a6 prépare e5 ou b5." }
+- { slug: francaise, name: Défense française, eco: C13, color: black, moves: [e4, e6, d4, d5, Nc3, Nf6, Bg5, Be7, e5, Nfd7], summary: "Une chaîne de pions solide ; on attaque la base d4 ensuite." }
+- { slug: caro-kann, name: Défense Caro-Kann, eco: B19, color: black, moves: [e4, c6, d4, d5, Nc3, dxe4, Nxe4, Bf5, Ng3, Bg6, h4, h6, Nf3, Nd7], summary: "Solide et saine : le fou sort avant de fermer la chaîne." }
+- { slug: scandinave, name: Défense scandinave, eco: B01, color: black, moves: [e4, d5, exd5, Qxd5, Nc3, Qa5, d4, Nf6, Nf3, c6], summary: "On conteste e4 dès le premier coup ; la dame se réfugie en a5." }
+- { slug: petrov, name: Défense Petrov, eco: C42, color: black, moves: [e4, e5, Nf3, Nf6, Nxe5, d6, Nf3, Nxe4, d4, d5, Bd3], summary: "La symétrie, et un piège à connaître : ne pas reprendre e4 trop vite." }
+- { slug: est-indienne, name: Défense est-indienne, eco: E92, color: black, moves: [d4, Nf6, c4, g6, Nc3, Bg7, e4, d6, Nf3, O-O, Be2, e5], summary: "Laisser le centre aux Blancs pour mieux le frapper ensuite." }
+- { slug: nimzo-indienne, name: Défense nimzo-indienne, eco: E53, color: black, moves: [d4, Nf6, c4, e6, Nc3, Bb4, e3, O-O, Bd3, d5, Nf3, c5], summary: "Le fou cloue le cavalier c3 et empêche e4." }
+- { slug: slave, name: Défense slave, eco: D17, color: black, moves: [d4, d5, c4, c6, Nf3, Nf6, Nc3, dxc4, a4, Bf5], summary: "Tenir d5 avec c6, puis sortir le fou dame avant e6." }
+- { slug: hollandaise, name: Défense hollandaise, eco: A90, color: black, moves: [d4, f5, g3, Nf6, Bg2, e6, Nf3, Be7, O-O, O-O, c4, d6], summary: "Le pion f5 contrôle e4 et prépare une attaque à l'aile roi." }

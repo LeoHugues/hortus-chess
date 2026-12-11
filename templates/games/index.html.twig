@@ -1,0 +1,75 @@
+{% extends 'base.html.twig' %}
+{% from '_ui/icons.html.twig' import icon %}
+
+{% block title %}Mes parties · Hortus Chess{% endblock %}
+
+{% block body %}
+    {% set import_button %}
+        {% if app.user.lichessUsername or app.user.chesscomUsername %}
+            <form method="post" action="{{ path('games_import') }}" data-turbo-submits-with="…">
+                <input type="hidden" name="_token" value="{{ csrf_token('import') }}">
+                <button class="btn-icon-sm" aria-label="Importer mes nouvelles parties" title="Importer mes nouvelles parties">{{ icon('download', 20) }}</button>
+            </form>
+        {% endif %}
+    {% endset %}
+    {{ include('_ui/header.html.twig', {title: 'Mes parties', back: path('app_home'), subtitle: total ~ ' partie' ~ (total > 1 ? 's'), actions: import_button}) }}
+
+    {% set filters = {source: source ? source.value, cadence: speed ? speed.value, resultat: result ? result.value}|filter(v => v) %}
+    <div class="flex flex-col gap-2">
+        <div class="pills !flex-nowrap overflow-x-auto -mx-5 px-5 pb-1">
+            <a class="pill shrink-0 {{ not source ? 'is-active' }}" href="{{ path('games_index', filters|filter((v, k) => k != 'source')) }}">Toutes</a>
+            {% for s in enum('App\\Enum\\GameSource').cases() %}
+                <a class="pill shrink-0 {{ source == s ? 'is-active' }}" href="{{ path('games_index', filters|merge({source: s.value})) }}">{{ s.value == 'bot' ? 'Bots' : s.label }}</a>
+            {% endfor %}
+        </div>
+        <div class="pills !flex-nowrap overflow-x-auto -mx-5 px-5 pb-1">
+            <a class="pill shrink-0 {{ not speed ? 'is-active' }}" href="{{ path('games_index', filters|filter((v, k) => k != 'cadence')) }}">Toutes cadences</a>
+            {% for s in enum('App\\Enum\\Speed').cases()|filter(s => s.value != 'ultraBullet') %}
+                <a class="pill shrink-0 {{ speed == s ? 'is-active' }}" href="{{ path('games_index', filters|merge({cadence: s.value})) }}">{{ s.label }}</a>
+            {% endfor %}
+        </div>
+        <div class="segmented">
+            {% for value, label in {'': 'Tout', win: 'Victoires', draw: 'Nulles', loss: 'Défaites'} %}
+                <a class="{{ (result ? result.value : '') == value ? 'is-active' }}" href="{{ path('games_index', value ? filters|merge({resultat: value}) : filters|filter((v, k) => k != 'resultat')) }}">{{ label }}</a>
+            {% endfor %}
+        </div>
+    </div>
+
+    {% if record.win + record.loss + record.draw > 0 %}
+        {% set n = record.win + record.loss + record.draw %}
+        <div class="sheet flex flex-col gap-2">
+            <div class="flex h-2.5 rounded-full overflow-hidden bg-[var(--color-line)]">
+                <span style="width: {{ record.win / n * 100 }}%" class="bg-[var(--color-sage)]"></span>
+                <span style="width: {{ record.draw / n * 100 }}%" class="bg-[var(--color-faint)]"></span>
+                <span style="width: {{ record.loss / n * 100 }}%" class="bg-[var(--color-coral)]"></span>
+            </div>
+            <p class="meta">{{ record.win }} victoires · {{ record.draw }} nulles · {{ record.loss }} défaites</p>
+        </div>
+    {% endif %}
+
+    {% if unreviewed|length and not result and not source %}
+        <a class="sheet flex items-center gap-3" href="{{ path('games_show', {id: (unreviewed|first).id, revoir: 1}) }}">
+            <span class="arch arch-sm tone-clay !items-center text-[var(--color-clay-soft)]">{{ icon('chart', 22) }}</span>
+            <span class="row-main"><span class="row-title">{{ unreviewed|length }} partie{{ unreviewed|length > 1 ? 's' }} à analyser</span><span class="meta">Le moteur trouve tes erreurs, à revoir ensuite</span></span>
+            <span class="chevron">{{ icon('chevron', 18) }}</span>
+        </a>
+    {% endif %}
+
+    {% if games %}
+        <div class="sheet sheet-list">
+            {% for game in games %}{{ include('games/_row.html.twig', {game: game}) }}{% endfor %}
+        </div>
+        <div class="flex justify-between">
+            {% if page > 1 %}<a class="btn btn-sheet btn-sm" href="{{ path('games_index', filters|merge({page: page - 1})) }}">{{ icon('prev', 18) }} Plus récentes</a>{% else %}<span></span>{% endif %}
+            {% if has_more %}<a class="btn btn-sheet btn-sm" href="{{ path('games_index', filters|merge({page: page + 1})) }}">Plus anciennes {{ icon('next', 18) }}</a>{% endif %}
+        </div>
+    {% else %}
+        <div class="sheet flex flex-col items-center gap-3 text-center py-6">
+            <p class="font-bold">Aucune partie{{ filters ? ' avec ces filtres' }}</p>
+            {% if not app.user.lichessUsername and not app.user.chesscomUsername %}
+                <p class="meta">Relie Lichess ou Chess.com pour importer tes parties.</p>
+                <a class="btn btn-sheet btn-sm" href="{{ path('accounts_index') }}">{{ icon('link', 18) }} Relier mes comptes</a>
+            {% endif %}
+        </div>
+    {% endif %}
+{% endblock %}

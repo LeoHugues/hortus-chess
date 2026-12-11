@@ -1,0 +1,39 @@
+{% extends 'base.html.twig' %}
+{% from '_ui/icons.html.twig' import icon %}
+
+{% block title %}{{ game.result.label }} contre {{ game.opponent }} · Hortus Chess{% endblock %}
+
+{% block body %}
+    {% set me = mine ? 'Toi' : game.player.username %}
+    {% set white = game.color == 'white' ? me : game.opponent %}
+    {% set black = game.color == 'black' ? me : game.opponent %}
+    {% set link %}{% if game.url %}<a class="btn-icon-sm" href="{{ game.url }}" target="_blank" rel="noopener" aria-label="Voir sur {{ game.source.label }}">{{ icon('link', 18) }}</a>{% endif %}{% endset %}
+    {{ include('_ui/header.html.twig', {
+        title: game.result.label ~ ' contre ' ~ game.opponent,
+        back: mine ? path('games_index') : path('watch_index'),
+        subtitle: game.termination|termination ~ ' · ' ~ game.timeControl|time_control ~ (game.source.value != 'bot' ? ' · ' ~ game.source.label) ~ ' · ' ~ game.playedAt|ago,
+        actions: link,
+    }) }}
+
+    <div class="sheet sheet-tight flex items-center gap-3">
+        <span class="result-dot" data-result="{{ game.result.value }}"></span>
+        <div class="flex-1 min-w-0">
+            <p class="font-bold truncate">{{ white }}{% if (game.color == 'white' ? game.playerRating : game.opponentRating) %} <span class="player-rating">{{ game.color == 'white' ? game.playerRating : game.opponentRating }}</span>{% endif %}
+                <span class="muted font-medium">–</span>
+                {{ black }}{% if (game.color == 'black' ? game.playerRating : game.opponentRating) %} <span class="player-rating">{{ game.color == 'black' ? game.playerRating : game.opponentRating }}</span>{% endif %}</p>
+            {% if game.openingName %}<p class="meta truncate">{{ game.eco }} · {{ game.openingName }}</p>{% endif %}
+        </div>
+    </div>
+
+    {{ include('analysis/_analysis.html.twig', {
+        pgn: game.pgn,
+        orientation: game.color,
+        analysis: game.analysis ?? [],
+        accuracy: {(game.color): game.accuracy, (game.color == 'white' ? 'black' : 'white'): game.opponentAccuracy},
+        save_url: mine ? path('games_review', {id: game.id}) : '',
+        player: game.color,
+        auto_review: auto_review,
+        white: white,
+        black: black,
+    }) }}
+{% endblock %}

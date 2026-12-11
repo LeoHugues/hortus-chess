@@ -1,0 +1,56 @@
+{% extends 'base.html.twig' %}
+{% from '_ui/icons.html.twig' import icon %}
+
+{% block title %}{{ lesson.title }} · Apprendre{% endblock %}
+{% block nav %}{% endblock %}
+
+{% block body %}
+    <div class="flex flex-col gap-4"
+         data-controller="lesson"
+         data-lesson-steps-value="{{ lesson.steps|json_encode }}"
+         data-lesson-progress-url-value="{{ path('learn_lesson_progress', {slug: lesson.slug}) }}"
+         data-lesson-start-at-value="{{ start_at }}">
+
+        <header class="page-header">
+            <div class="flex items-center gap-3 min-w-0">
+                <a class="back" href="{{ path('learn_index') }}" aria-label="Retour">{{ icon('back', 20) }}</a>
+                <div class="min-w-0">
+                    <h1 class="font-bold text-lg truncate">{{ lesson.title }}</h1>
+                    <p class="meta">Leçon · {{ lesson.minutes }} min{{ completed ? ' · terminée ✓' }}</p>
+                </div>
+            </div>
+        </header>
+
+        <div class="stepper" data-lesson-target="stepper"></div>
+
+        <div>
+            <h2 class="section-title" data-lesson-target="title"></h2>
+            <p class="muted mt-1" data-lesson-target="body"></p>
+        </div>
+
+        <div class="board-edge">
+            <div class="board-wrap" data-lesson-target="board"></div>
+        </div>
+
+        <p class="feedback" data-lesson-target="feedback" hidden></p>
+
+        <div class="flex gap-2">
+            <button class="btn-icon" type="button" data-action="lesson#previous" data-lesson-target="previous" aria-label="Étape précédente">{{ icon('prev', 20) }}</button>
+            <button class="btn btn-sheet flex-1" type="button" data-action="lesson#hint" data-lesson-target="hint">{{ icon('bulb', 20) }} Indice</button>
+            <button class="btn btn-sheet flex-1" type="button" data-action="lesson#retry" data-lesson-target="retry" hidden>{{ icon('undo', 20) }} Recommencer</button>
+            <button class="btn btn-primary flex-1" type="button" data-action="lesson#next" data-lesson-target="next">Suivant {{ icon('next', 20) }}</button>
+        </div>
+
+        <div class="sheet flex flex-col items-center text-center gap-3" data-lesson-target="finish" hidden>
+            {{ include('_ui/arch.html.twig', {piece: lesson.piece, tone: lesson.tone, class: 'arch-lg'}) }}
+            <p class="section-title">Leçon terminée !</p>
+            {% if next %}
+                <a class="btn btn-primary w-full" href="{{ path('learn_lesson', {slug: next.slug}) }}">Leçon suivante : {{ next.title }}</a>
+            {% endif %}
+            {% if lesson.theme is defined and lesson.theme %}
+                <a class="btn btn-sheet w-full" href="{{ path('puzzle_theme', {theme: lesson.theme}) }}">S’entraîner : problèmes de {{ theme_name(lesson.theme)|lower }}</a>
+            {% endif %}
+            <a class="btn btn-ghost w-full" href="{{ path('learn_index') }}">Toutes les leçons</a>
+        </div>
+    </div>
+{% endblock %}

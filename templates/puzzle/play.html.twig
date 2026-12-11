@@ -1,0 +1,88 @@
+{% extends 'base.html.twig' %}
+{% from '_ui/icons.html.twig' import icon %}
+
+{% block title %}{{ context.title }} · Problèmes{% endblock %}
+{% block nav %}{% endblock %}
+
+{% block body %}
+    {% set rated = mode.rated %}
+    <div class="flex flex-col gap-4"
+         data-controller="puzzle"
+         data-tone="neutral"
+         data-puzzle-fen-value="{{ puzzle.fen }}"
+         data-puzzle-moves-value="{{ puzzle.moves|json_encode }}"
+         data-puzzle-result-url-value="{{ result_url }}"
+         data-puzzle-next-url-value="{{ next_url }}"
+         data-puzzle-rated-value="{{ rated ? 'true' : 'false' }}"
+         data-puzzle-per-level-value="{{ per_level }}">
+
+        <header class="page-header">
+            <div class="flex items-center gap-3 min-w-0">
+                <a class="back" href="{{ path(mode.value == 'theme' ? 'puzzle_themes' : 'puzzle_path') }}" aria-label="Retour">{{ icon('back', 20) }}</a>
+                <div class="min-w-0">
+                    <h1 class="font-bold text-lg truncate">{{ context.title }}</h1>
+                    <p class="meta">
+                        {%- if mode.value == 'daily' %}{{ 'now'|format_date(pattern: 'd MMMM', locale: 'fr') }} · non classé
+                        {%- elseif mode.value == 'replay' %}{{ context.remaining is defined ? context.remaining ~ ' à refaire · ' }}non classé
+                        {%- else %}Classé · {{ app.user.puzzleRating|round|fr_number }}{% endif -%}
+                    </p>
+                </div>
+            </div>
+            <button class="btn-icon-sm" type="button" data-action="puzzle#flip" aria-label="Retourner l’échiquier">{{ icon('flip', 20) }}</button>
+        </header>
+
+        {% if mode.value == 'path' %}
+            <div class="flex items-center gap-3">
+                <div class="bar bar-clay flex-1"><span data-puzzle-target="progressBar" style="width: {{ (context.progress / per_level * 100)|round }}%"></span></div>
+                <span class="meta font-bold" data-puzzle-target="progress">{{ context.progress }} / {{ per_level }}</span>
+            </div>
+        {% endif %}
+
+        <div class="prompt" data-puzzle-target="prompt">
+            <span class="prompt-dot" style="{{ puzzle.playerColor == 'black' ? 'background: #0E0C0A; box-shadow: 0 0 0 2px var(--color-line)' }}"></span>
+            <div class="min-w-0">
+                <p class="font-bold" data-puzzle-target="promptTitle">À toi de jouer</p>
+                <p class="meta" data-puzzle-target="promptText">Trouve le meilleur coup pour {{ puzzle.playerColor == 'white' ? 'les Blancs' : 'les Noirs' }}.</p>
+            </div>
+        </div>
+
+        <div class="board-edge">
+            <div class="board-wrap" data-puzzle-target="board"></div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2" data-puzzle-target="playing">
+            <button class="btn btn-sheet" type="button" data-action="puzzle#hint">{{ icon('bulb', 20) }} Indice</button>
+            <button class="btn btn-sheet" type="button" data-action="puzzle#solution">Solution</button>
+        </div>
+        <div class="grid grid-cols-2 gap-2" data-puzzle-target="failed" hidden>
+            <button class="btn btn-primary" type="button" data-action="puzzle#retry">{{ icon('undo', 20) }} Réessayer</button>
+            <button class="btn btn-sheet" type="button" data-action="puzzle#solution">Solution</button>
+        </div>
+        <div class="flex flex-col gap-2" data-puzzle-target="done" hidden>
+            <button class="btn btn-primary btn-lg w-full" type="button" data-action="puzzle#next">Problème suivant {{ icon('next', 20) }}</button>
+            <a class="btn btn-ghost w-full" href="{{ path('analysis_board', {fen: puzzle.fen, orientation: puzzle.playerColor}) }}">{{ icon('engine', 18) }} Analyser la position</a>
+        </div>
+
+        <div class="sheet flex flex-col gap-3" data-puzzle-target="details" hidden>
+            <div class="flex items-center justify-between">
+                <span class="label">Ton classement</span>
+                <span class="flex items-baseline gap-2">
+                    <strong class="text-xl font-extrabold" data-puzzle-target="rating">{{ app.user.puzzleRating|round }}</strong>
+                    <span class="rating-diff font-bold" data-puzzle-target="ratingDiff" hidden></span>
+                </span>
+            </div>
+            <div class="flex items-center justify-between">
+                <span class="label">Problème</span>
+                <span class="font-bold">{{ puzzle.rating|fr_number }} · {{ (puzzle.length / 2)|round(0, 'floor') }} coup{{ puzzle.length > 3 ? 's' }}</span>
+            </div>
+            {% if motifs %}
+                <div class="flex flex-wrap gap-1.5">
+                    {% for motif in motifs %}<span class="tag tag-clay">{{ motif }}</span>{% endfor %}
+                </div>
+            {% endif %}
+            {% if puzzle.gameUrl %}
+                <a class="link text-sm" href="{{ puzzle.gameUrl }}" target="_blank" rel="noopener">Voir la partie d’origine {{ icon('link', 14) }}</a>
+            {% endif %}
+        </div>
+    </div>
+{% endblock %}

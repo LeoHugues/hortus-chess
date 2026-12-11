@@ -1,0 +1,225 @@
+<?php
+
+namespace App\Lichess;
+
+use App\Entity\User;
+use Symfony\Component\DependencyInjection\Attribute\Autowire;
+use Symfony\Contracts\HttpClient\Exception\ExceptionInterface;
+use Symfony\Contracts\HttpClient\HttpClientInterface;
+
+/**
+ * What the server asks Lichess (https://lichess.org/api). The live parts (a game being played, the
+ * seek, the TV) go from the browser straight to Lichess: a stream held open would tie up PHP.
+ */
+final readonly class LichessApi
+{
+    public function __construct(
+        #[Autowire(service: 'lichess.client')]
+        private HttpClientInterface $lichess,
+    ) {
+    }
+
+    /**
+     * The player's public profile: ratings by speed, counts.
+     *
+     * @return array<string, mixed>|null null when the account does not exist or Lichess cannot be reached
+     */
+    public function user(string $username): ?array
+    {
+        return $this->getJson('/api/user/'.rawurlencode($username));
+    }
+
+    /**
+     * The games the account is playing right now (correspondence included), the most urgent first.
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function playing(User $player): array
+    {
+        if (!$player->canPlayOnline()) {
+            return [];
+        }
+        $answer = $this->getJson('/api/account/playing?nb=20', $player->getLichessToken());
+
+        return array_values($answer['nowPlaying'] ?? []);
+    }
+
+    /**
+     * Challenges the account received or sent and that wait for an answer.
+     *
+     * @return array{in: list<array<string, mixed>>, out: list<array<string, mixed>>}
+     */
+    public function challenges(User $player): array
+    {
+        if (!$player->canPlayOnline()) {
+            return ['in' => [], 'out' => []];
+        }
+        $answer = $this->getJson('/api/challenge', $player->getLichessToken()) ?? [];
+
+        return ['in' => array_values($answer['in'] ?? []), 'out' => array_values($answer['out'] ?? [])];
+    }
+
+    /**
+     * Challenges another Lichess player.
+     *
+     * @return array<string, mixed> the challenge (its "id" and "url")
+     */
+    public function challenge(User $player, string $username, int $minutes, int $increment, bool $rated, string $color, ?int $days = null): array
+    {
+        $body = ['rated' => $rated ? 'true' : 'false', 'color' => $color, 'variant' => 'standard'];
+        if (null !== $days) {
+            $body['days'] = $days;
+        } else {
+            $body['clock.limit'] = $minutes * 60;
+            $body['clock.increment'] = $increment;
+        }
+        $answer = $this->post('/api/challenge/'.rawurlencode($username), $player, $body);
+
+        return $answer['challenge'] ?? $answer;
+    }
+
+    /**
+     * Challenges Lichess's own AI (Stockfish, levels 1 to 8): the game starts at once.
+     *
+     * @return array<string, mixed> the game (its "id")
+     */
+    public function challengeAi(User $player, int $level, int $minutes, int $increment, string $color): array
+    {
+        return $this->post('/api/challenge/ai', $player, [
+            'level' => max(1, min(8, $level)),
+            'clock.limit' => $minutes * 60,
+            'clock.increment' => $increment,
+            'color' => $color,
+            'variant' => 'standard',
+        ]);
+    }
+
+    public function acceptChallenge(User $player, string $challengeId): void
+    {
+        $this->post('/api/challenge/'.rawurlencode($challengeId).'/accept', $player);
+    }
+
+    public function declineChallenge(User $player, string $challengeId): void
+    {
+        $this->post('/api/challenge/'.rawurlencode($challengeId).'/decline', $player, ['reason' => 'generic']);
+    }
+
+    public function cancelChallenge(User $player, string $challengeId): void
+    {
+        $this->post('/api/challenge/'.rawurlencode($challengeId).'/cancel', $player);
+    }
+
+    /**
+     * One game, finished or not, as the game export gives it.
+     *
+     * @return array<string, mixed>|null
+     */
+    public function game(string $gameId): ?array
+    {
+        return $this->getJson('/game/export/'.rawurlencode($gameId).'?pgnInJson=true&opening=true&clocks=false&evals=false&lastFen=true');
+    }
+
+    /**
+     * The player's games, newest first, as JSON lines.
+     *
+     * @return iterable<array<string, mixed>>
+     */
+    public function games(string $username, ?\DateTimeImmutable $since = null, int $max = 300): iterable
+    {
+        $query = ['max' => $max, 'pgnInJson' => 'true', 'opening' => 'true', 'clocks' => 'false', 'evals' => 'false', 'lastFen' => 'true', 'finished' => 'true'];
+        if ($since) {
+            $query['since'] = $since->getTimestamp() * 1000;
+        }
+        $response = $this->lichess->request('GET', '/api/games/user/'.rawurlencode($username), [
+            'query' => $query,
+            'headers' => ['Accept' => 'application/x-ndjson'],
+            'timeout' => 60,
+        ]);
+        if (200 !== $response->getStatusCode()) {
+            throw new LichessException(\sprintf('Lichess ne donne pas les parties de %s.', $username));
+        }
+        $buffer = '';
+        foreach ($this->lichess->stream($response) as $chunk) {
+            $buffer .= $chunk->getContent();
+            while (false !== ($newline = strpos($buffer, "\n"))) {
+                $line = trim(substr($buffer, 0, $newline));
+                $buffer = substr($buffer, $newline + 1);
+                if ('' !== $line) {
+                    yield json_decode($line, true, flags: \JSON_THROW_ON_ERROR);
+                }
+            }
+        }
+        if ('' !== trim($buffer)) {
+            yield json_decode(trim($buffer), true, flags: \JSON_THROW_ON_ERROR);
+        }
+    }
+
+    /** @return array<string, mixed>|null the puzzle of the day on Lichess, with its game */
+    public function dailyPuzzle(): ?array
+    {
+        return $this->getJson('/api/puzzle/daily');
+    }
+
+    /** @return list<string> the Lichess usernames the account follows */
+    public function following(User $player): array
+    {
+        if (!$player->canPlayOnline()) {
+            return [];
+        }
+        try {
+            $response = $this->lichess->request('GET', '/api/rel/following', [
+                'auth_bearer' => $player->getLichessToken(),
+                'headers' => ['Accept' => 'application/x-ndjson'],
+            ]);
+            $names = [];
+            foreach (explode("\n", $response->getContent()) as $line) {
+                $user = json_decode($line, true);
+                if (\is_array($user) && isset($user['username'])) {
+                    $names[] = (string) $user['username'];
+                }
+            }
+
+            return $names;
+        } catch (ExceptionInterface) {
+            return [];
+        }
+    }
+
+    /** @return array<string, mixed>|null */
+    private function getJson(string $path, ?string $token = null): ?array
+    {
+        try {
+            $response = $this->lichess->request('GET', $path, array_filter(['auth_bearer' => $token, 'headers' => ['Accept' => 'application/json']]));
+            if (200 !== $response->getStatusCode()) {
+                return null;
+            }
+
+            return $response->toArray();
+        } catch (ExceptionInterface) {
+            return null;
+        }
+    }
+
+    /**
+     * @param array<string, scalar> $body
+     *
+     * @return array<string, mixed>
+     */
+    private function post(string $path, User $player, array $body = []): array
+    {
+        if (!$player->canPlayOnline()) {
+            throw new LichessException('Relie d’abord ton compte Lichess.');
+        }
+        try {
+            $response = $this->lichess->request('POST', $path, ['auth_bearer' => $player->getLichessToken(), 'body' => $body]);
+            $answer = $response->toArray(false);
+            if ($response->getStatusCode() >= 400) {
+                throw new LichessException(\is_string($answer['error'] ?? null) ? $answer['error'] : 'Lichess a refusé la demande.');
+            }
+
+            return $answer;
+        } catch (ExceptionInterface) {
+            throw new LichessException('Lichess ne répond pas, réessaie dans un instant.');
+        }
+    }
+}

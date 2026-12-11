@@ -1,0 +1,142 @@
+<?php
+
+namespace App\Repository;
+
+use App\Entity\Game;
+use App\Entity\User;
+use App\Enum\GameResult;
+use App\Enum\GameSource;
+use App\Enum\Speed;
+use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
+use Doctrine\Persistence\ManagerRegistry;
+
+/** @extends ServiceEntityRepository<Game> */
+class GameRepository extends ServiceEntityRepository
+{
+    public function __construct(ManagerRegistry $registry)
+    {
+        parent::__construct($registry, Game::class);
+    }
+
+    /** @return list<Game> */
+    public function findRecent(User $player, int $limit = 20, int $offset = 0, ?GameSource $source = null, ?Speed $speed = null, ?GameResult $result = null): array
+    {
+        $qb = $this->createQueryBuilder('g')
+            ->where('g.player = :player')->setParameter('player', $player)
+            ->orderBy('g.playedAt', 'DESC')->addOrderBy('g.id', 'DESC')
+            ->setFirstResult($offset)->setMaxResults($limit);
+        if ($source) {
+            $qb->andWhere('g.source = :source')->setParameter('source', $source);
+        }
+        if ($speed) {
+            $qb->andWhere('g.speed = :speed')->setParameter('speed', $speed);
+        }
+        if ($result) {
+            $qb->andWhere('g.result = :result')->setParameter('result', $result);
+        }
+
+        return $qb->getQuery()->getResult();
+    }
+
+    public function countFor(User $player): int
+    {
+        return $this->count(['player' => $player]);
+    }
+
+    public function exists(User $player, GameSource $source, string $externalId): bool
+    {
+        return null !== $this->findOneBy(['player' => $player, 'source' => $source, 'externalId' => $externalId]);
+    }
+
+    /**
+     * Wins, losses and draws, overall or against one opponent (case-insensitive).
+     *
+     * @return array{win: int, loss: int, draw: int}
+     */
+    public function record(User $player, ?string $opponent = null, ?Speed $speed = null): array
+    {
+        $qb = $this->createQueryBuilder('g')
+            ->select('g.result AS result, COUNT(g.id) AS n')
+            ->where('g.player = :player')->setParameter('player', $player)
+            ->groupBy('g.result');
+        if (null !== $opponent) {
+            $qb->andWhere('LOWER(g.opponent) = :opponent')->setParameter('opponent', mb_strtolower($opponent));
+        }
+        if (null !== $speed) {
+            $qb->andWhere('g.speed = :speed')->setParameter('speed', $speed);
+        }
+        $record = ['win' => 0, 'loss' => 0, 'draw' => 0];
+        foreach ($qb->getQuery()->getArrayResult() as $row) {
+            $result = $row['result'] instanceof GameResult ? $row['result']->value : (string) $row['result'];
+            if (isset($record[$result])) {
+                $record[$result] = (int) $row['n'];
+            }
+        }
+
+        return $record;
+    }
+
+    /**
+     * The latest rating the player had at each speed, from their imported games.
+     *
+     * @return array<string, int> speed value => rating
+     */
+    public function latestRatings(User $player): array
+    {
+        $ratings = [];
+        $games = $this->createQueryBuilder('g')
+            ->where('g.player = :player')->andWhere('g.playerRating IS NOT NULL')->andWhere('g.rated = true')
+            ->setParameter('player', $player)
+            ->orderBy('g.playedAt', 'DESC')->setMaxResults(400)
+            ->getQuery()->getResult();
+        foreach ($games as $game) {
+            $ratings[$game->getSpeed()->value] ??= $game->getPlayerRating();
+        }
+
+        return $ratings;
+    }
+
+    /**
+     * The opponents faced the most, with the record against each.
+     *
+     * @return list<array{opponent: string, games: int}>
+     */
+    public function frequentOpponents(User $player, int $limit = 5): array
+    {
+        $rows = $this->createQueryBuilder('g')
+            ->select('g.opponent AS opponent, COUNT(g.id) AS games')
+            ->where('g.player = :player')->andWhere('g.source != :bot')
+            ->setParameter('player', $player)->setParameter('bot', GameSource::Bot)
+            ->groupBy('g.opponent')->orderBy('games', 'DESC')
+            ->setMaxResults($limit)->getQuery()->getArrayResult();
+
+        return array_map(static fn (array $r) => ['opponent' => $r['opponent'], 'games' => (int) $r['games']], $rows);
+    }
+
+    /** @return list<Game> games played but not reviewed yet, newest first */
+    public function findUnreviewed(User $player, int $limit = 10): array
+    {
+        return $this->createQueryBuilder('g')
+            ->where('g.player = :player')->andWhere('g.analysis IS NULL')
+            ->setParameter('player', $player)
+            ->orderBy('g.playedAt', 'DESC')->setMaxResults($limit)
+            ->getQuery()->getResult();
+    }
+
+    /** @return array<string, int> the openings played the most, name => count */
+    public function favouriteOpenings(User $player, string $color, int $limit = 5): array
+    {
+        $rows = $this->createQueryBuilder('g')
+            ->select('g.openingName AS name, COUNT(g.id) AS n')
+            ->where('g.player = :player')->andWhere('g.color = :color')->andWhere('g.openingName IS NOT NULL')
+            ->setParameter('player', $player)->setParameter('color', $color)
+            ->groupBy('g.openingName')->orderBy('n', 'DESC')->setMaxResults($limit)
+            ->getQuery()->getArrayResult();
+        $openings = [];
+        foreach ($rows as $row) {
+            $openings[(string) $row['name']] = (int) $row['n'];
+        }
+
+        return $openings;
+    }
+}

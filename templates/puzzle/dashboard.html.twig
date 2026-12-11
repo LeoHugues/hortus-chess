@@ -1,0 +1,66 @@
+{% extends 'base.html.twig' %}
+{% from '_ui/icons.html.twig' import icon %}
+
+{% block title %}Tableau de bord · Problèmes{% endblock %}
+
+{% block body %}
+    {{ include('_ui/header.html.twig', {title: 'Tableau de bord', back: path('puzzle_path')}) }}
+
+    <section class="sheet flex flex-col gap-3">
+        <div class="flex items-baseline justify-between">
+            <span class="label">Classement problèmes</span>
+            <span class="text-2xl font-extrabold">{{ app.user.puzzleRating|round|fr_number }}{{ app.user.puzzleRatingProvisional ? ' ?' }}</span>
+        </div>
+        {{ include('_ui/chart.html.twig', {values: history|map(h => h.rating), empty: 'Résous quelques problèmes classés pour voir ta courbe.'}) }}
+        {% if app.user.puzzleRatingProvisional %}<p class="meta">Le « ? » disparaîtra après quelques problèmes classés : ton classement sera alors fiable.</p>{% endif %}
+    </section>
+
+    <section class="grid grid-cols-2 gap-3">
+        {% for label, t in {'Cette semaine': week, 'Depuis le début': totals} %}
+            <div class="sheet flex flex-col gap-1">
+                <span class="label">{{ label }}</span>
+                <strong class="text-2xl font-extrabold">{{ t.total|fr_number }}</strong>
+                <span class="meta">{{ t.total ? (t.solved / t.total * 100)|round ~ ' % réussis' : 'aucun problème' }}{% if t.total %} · {{ t.clean }} du premier coup{% endif %}</span>
+            </div>
+        {% endfor %}
+    </section>
+
+    {% if weakest %}
+        <section class="flex flex-col gap-3">
+            <h2 class="section-title">À travailler</h2>
+            <div class="sheet sheet-list">
+                {% for row in weakest %}
+                    {{ include('puzzle/_theme_row.html.twig', {row: row}) }}
+                {% endfor %}
+            </div>
+        </section>
+        <section class="flex flex-col gap-3">
+            <h2 class="section-title">Tes points forts</h2>
+            <div class="sheet sheet-list">
+                {% for row in strongest %}
+                    {{ include('puzzle/_theme_row.html.twig', {row: row}) }}
+                {% endfor %}
+            </div>
+        </section>
+    {% endif %}
+
+    {% if recent %}
+        <section class="flex flex-col gap-3">
+            <h2 class="section-title">Derniers problèmes</h2>
+            <div class="sheet sheet-list">
+                {% for attempt in recent %}
+                    <a class="row" href="{{ path('puzzle_show', {id: attempt.puzzle.id}) }}">
+                        <span class="result-dot" data-result="{{ attempt.clean ? 'win' : (attempt.solved ? 'draw' : 'loss') }}"></span>
+                        <span class="row-main">
+                            <span class="row-title">{{ attempt.puzzle.rating|fr_number }} · {{ puzzle_motifs(attempt.puzzle.themes)|first|default('Problème') }}</span>
+                            <span class="meta">{{ attempt.clean ? 'Réussi' : (attempt.solved ? 'Avec aide' : 'Manqué') }} · {{ attempt.createdAt|ago }}</span>
+                        </span>
+                        {% if attempt.ratingDiff is not null %}
+                            <span class="rating-diff font-bold" data-tone="{{ attempt.ratingDiff >= 0 ? 'up' : 'down' }}">{{ attempt.ratingDiff >= 0 ? '+' : '−' }}{{ attempt.ratingDiff|abs }}</span>
+                        {% endif %}
+                    </a>
+                {% endfor %}
+            </div>
+        </section>
+    {% endif %}
+{% endblock %}

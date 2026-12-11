@@ -1,0 +1,193 @@
+# Les leçons de l'onglet « Apprendre ». Chaque étape est :
+#  - text     : une explication sur une position (flèches et cases mises en valeur facultatives) ;
+#  - move     : un coup (ou une suite) à trouver. "solution" alterne les coups du joueur et les réponses ;
+#  - practice : finir la position contre le moteur (goal: mate) en un nombre de coups maximal.
+# Les coups sont en UCI (e2e4, e7e8q). tests/js/content.test.ts vérifie qu'ils sont tous légaux,
+# scripts/check-lessons.mjs que Stockfish trouve bien les mêmes.
+- slug: la-fourchette
+  title: La fourchette
+  summary: Attaquer deux pièces d'un seul coup.
+  piece: N
+  tone: sage
+  minutes: 5
+  theme: fork
+  steps:
+    - type: text
+      title: Deux cibles, un seul coup
+      body: Le cavalier blanc attaque à la fois le roi et la tour noirs. Le roi doit fuir… et la tour tombe. C'est une fourchette.
+      fen: r3k3/2N5/8/8/8/8/8/4K3 b - - 0 1
+      arrows: [c7e8, c7a8]
+    - type: move
+      title: À toi
+      body: Trouve le coup de cavalier qui attaque le roi et la tour.
+      fen: r3k3/pp3ppp/8/3N4/8/8/PP3PPP/4K3 w - - 0 1
+      solution: [d5c7]
+      hint: Cherche la case d'où le cavalier touche e8 et a8.
+      success: Échec et fourchette ! La tour a8 est perdue.
+    - type: move
+      title: Le pion aussi
+      body: Même un pion peut faire une fourchette. Trouve-la.
+      fen: 5rk1/pp3ppp/2n1b3/8/3P4/2N5/PP3PPP/R5K1 w - - 0 1
+      solution: [d4d5]
+      hint: Un pion prend en diagonale, des deux côtés.
+      success: "Le pion attaque le cavalier et le fou : l’un des deux tombera."
+
+- slug: le-clouage
+  title: Le clouage
+  summary: Une pièce qui ne peut plus bouger.
+  piece: B
+  tone: lilac
+  minutes: 6
+  theme: pin
+  steps:
+    - type: text
+      title: Cloué au roi
+      body: Le fou b5 vise le roi e8 à travers le cavalier c6. Si le cavalier bougeait, son roi serait en échec. Il est cloué.
+      fen: r1bqkbnr/ppp2ppp/2np4/1B2p3/4P3/5N2/PPPP1PPP/RNBQK2R w KQkq - 0 4
+      arrows: [b5e8]
+      highlights: [c6]
+    - type: move
+      title: Profite du clouage
+      body: Le cavalier e5 est cloué par la tour. Attaque-le avec moins précieux que lui.
+      fen: 4k3/8/5p2/4n3/8/8/3P4/4R1K1 w - - 0 1
+      solution: [d2d4]
+      hint: Un simple pion suffit.
+      success: Le cavalier ne peut pas fuir. Il tombe au coup suivant.
+    - type: move
+      title: Crée le clouage
+      body: La dame noire et son roi sont sur la même diagonale. Cloue la dame !
+      fen: 6k1/pp4pp/8/3q4/8/1P6/P4PPP/5BK1 w - - 0 1
+      solution: [f1c4]
+      hint: Le fou peut se placer entre les deux… protégé par un pion.
+      success: La dame est clouée au roi et attaquée. Elle est perdue contre un fou.
+
+- slug: l-enfilade
+  title: L'enfilade
+  summary: Le clouage à l'envers.
+  piece: R
+  tone: sun
+  minutes: 4
+  theme: skewer
+  steps:
+    - type: text
+      title: Devant, la pièce la plus précieuse
+      body: Dans une enfilade, la pièce attaquée est la plus précieuse. Elle s'écarte… et découvre celle qui était derrière.
+      fen: 4q3/p5pp/8/4k3/8/8/PP3PPP/4R1K1 b - - 0 1
+      arrows: [e1e8]
+    - type: move
+      title: À toi
+      body: Le roi et la dame noirs sont sur la même colonne. Donne l'échec qui les met en enfilade.
+      fen: 4q3/p5pp/8/4k3/8/8/PP3PPP/R5K1 w - - 0 1
+      solution: [a1e1]
+      hint: La tour sur la colonne e.
+      success: Le roi doit s'écarter, et la tour prend la dame.
+
+- slug: l-attaque-a-la-decouverte
+  title: L'attaque à la découverte
+  summary: Une pièce bouge, une autre frappe.
+  piece: Q
+  tone: coral
+  minutes: 5
+  theme: discoveredAttack
+  steps:
+    - type: text
+      title: Démasquer
+      body: Le fou d3 cache la dame d1 à la dame d8. Dès qu'il bouge, les deux dames se font face. S'il bouge avec échec, l'adversaire n'a pas le temps de sauver la sienne.
+      fen: rn1q2k1/5ppp/8/8/8/3B3P/5PP1/3Q2K1 w - - 0 1
+      arrows: [d1d8]
+      highlights: [d3]
+    - type: move
+      title: À toi
+      body: Bouge le fou avec échec.
+      fen: rn1q2k1/5ppp/8/8/8/3B3P/5PP1/3Q2K1 w - - 0 1
+      solution: [d3h7, g8h7, d1d8]
+      hint: Un échec en prenant un pion devant le roi.
+      success: Le roi devait répondre à l'échec ; la dame d8 tombe.
+
+- slug: le-mat-du-couloir
+  title: Le mat du couloir
+  summary: Le roi enfermé derrière ses pions.
+  piece: R
+  tone: clay
+  minutes: 5
+  theme: backRankMate
+  steps:
+    - type: text
+      title: Un roi sans sortie
+      body: Le roi noir a roqué, ses trois pions devant lui. Une tour ou une dame sur la dernière rangée, et il n'a nulle part où aller.
+      fen: 3R2k1/5ppp/8/8/8/8/5PPP/6K1 b - - 0 1
+      arrows: [d8g8]
+    - type: move
+      title: À toi
+      body: Mate en un coup.
+      fen: 6k1/5ppp/8/8/8/8/5PPP/3R2K1 w - - 0 1
+      solution: [d1d8]
+      success: Mat ! Les pions noirs bloquent leur propre roi.
+    - type: move
+      title: Éliminer le gardien
+      body: La tour e8 garde la dernière rangée. Mate en deux coups.
+      fen: 3qr1k1/5ppp/8/8/8/8/4QPPP/4R1K1 w - - 0 1
+      solution: [e2e8, d8e8, e1e8]
+      hint: Sacrifie la dame pour attirer la défense.
+      success: Mat du couloir, après un sacrifice de dame.
+
+- slug: le-mat-a-l-etouffee
+  title: Le mat à l'étouffée
+  summary: Le cavalier mate un roi entouré des siens.
+  piece: N
+  tone: sand
+  minutes: 4
+  theme: smotheredMate
+  steps:
+    - type: text
+      title: Étouffé par ses propres pièces
+      body: Le roi noir est entouré de ses pièces. Seul un cavalier peut l'atteindre, et rien ne peut s'interposer.
+      fen: 6rk/5Npp/8/8/8/8/6PP/6K1 b - - 0 1
+      arrows: [f7h8]
+    - type: move
+      title: Le mat de Philidor
+      body: Sacrifie la dame pour boucher la dernière case du roi, puis mate avec le cavalier.
+      fen: 5r1k/6pp/7N/3Q4/8/8/6PP/6K1 w - - 0 1
+      solution: [d5g8, f8g8, h6f7]
+      hint: La dame en g8 est protégée par le cavalier.
+      success: Mat à l'étouffée, le plus élégant des mats.
+
+- slug: mater-avec-la-dame
+  title: Mater avec la dame
+  summary: Roi et dame contre roi seul.
+  piece: Q
+  tone: sun
+  minutes: 8
+  theme: queenEndgame
+  steps:
+    - type: text
+      title: Repousser le roi vers le bord
+      body: La dame se place à un saut de cavalier du roi adverse et réduit sa cage. Quand il est au bord, ton roi vient en renfort. Attention au pat !
+      fen: 8/8/8/4k3/8/8/8/3QK3 w - - 0 1
+    - type: practice
+      title: À toi
+      body: Mate le roi noir en moins de 20 coups.
+      fen: 8/8/8/4k3/8/8/8/3QK3 w - - 0 1
+      goal: mate
+      moves: 20
+      success: Mat ! Tu sais gagner avec une dame de plus.
+
+- slug: mater-avec-la-tour
+  title: Mater avec la tour
+  summary: Roi et tour contre roi seul.
+  piece: R
+  tone: sage
+  minutes: 10
+  theme: rookEndgame
+  steps:
+    - type: text
+      title: La boîte
+      body: La tour coupe le roi adverse et rétrécit son espace rangée après rangée, avec l'aide de ton roi. Le mat se donne sur le bord, les deux rois face à face.
+      fen: 8/8/8/4k3/8/8/8/R3K3 w - - 0 1
+    - type: practice
+      title: À toi
+      body: Mate le roi noir en moins de 30 coups.
+      fen: 8/8/8/4k3/8/8/8/R3K3 w - - 0 1
+      goal: mate
+      moves: 30
+      success: Mat ! La finale la plus utile à connaître.
