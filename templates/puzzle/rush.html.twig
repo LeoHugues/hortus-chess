@@ -24,7 +24,7 @@
             <div class="sheet flex flex-col gap-4 py-5">
                 <div class="rush-rules">
                     <div>{{ icon('clock', 22) }}<strong>{{ minutes }} min</strong><span>au chrono</span></div>
-                    <div><span class="rush-rules-strikes" aria-hidden="true"><i>✕</i><i>✕</i><i>✕</i></span><strong>3 erreurs</strong><span>et c’est fini</span></div>
+                    <div><span class="rush-rules-strikes" aria-hidden="true"><i>{{ icon('close', 14) }}</i><i>{{ icon('close', 14) }}</i><i>{{ icon('close', 14) }}</i></span><strong>3 erreurs</strong><span>et c’est fini</span></div>
                     <div>{{ icon('chart', 22) }}<strong>Ça monte</strong><span>en difficulté</span></div>
                 </div>
                 <div class="segmented w-full">
@@ -77,28 +77,28 @@
                     <p class="screen-title">Rush · {{ minutes }} min</p>
                     <p class="screen-sub" data-rush-target="turn">Résous-en le plus possible</p>
                 </div>
-                <span class="rush-rating" data-rush-target="rating"></span>
+                <span class="screen-count" data-rush-target="rating"></span>
             </header>
 
             <div class="rush-hud">
                 <span class="clock is-running" data-rush-target="clock">{{ minutes }}:00</span>
                 <span class="rush-score" data-rush-target="score">0</span>
                 <span class="strikes" data-rush-target="strikes" aria-label="Erreurs">
-                    <span data-strike>✕</span><span data-strike>✕</span><span data-strike>✕</span>
+                    <span data-strike>{{ icon('close', 14) }}</span><span data-strike>{{ icon('close', 14) }}</span><span data-strike>{{ icon('close', 14) }}</span>
                 </span>
             </div>
 
-            <div class="coach-dock">
-                {{ include('_ui/coach.html.twig', {attrs: 'data-rush-target="coach"'}) }}
-            </div>
+            {{ include('_ui/coach.html.twig', {size: 'dock', attrs: 'data-rush-target="coach"'}) }}
 
-            <div class="board-stage">
-                <div class="board-frame" data-rush-target="frame">
-                    <div class="board-wrap" data-rush-target="board"></div>
+            <div class="board-area">
+                <div class="board-stage">
+                    <div class="board-frame" data-rush-target="frame">
+                        <div class="board-wrap" data-rush-target="board"></div>
+                    </div>
                 </div>
-            </div>
-            <div class="board-dock rush-dock">
-                <div class="rush-timebar"><i data-rush-target="timebar"></i></div>
+                <div class="board-rest">
+                    <div class="rush-timebar"><i data-rush-target="timebar"></i></div>
+                </div>
             </div>
         </section>
 

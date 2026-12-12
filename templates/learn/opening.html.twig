@@ -16,27 +16,26 @@
             <a class="back" href="{{ path('learn_index') }}#{{ opening.color == 'white' ? 'blancs' : 'noirs' }}" aria-label="Retour">{{ icon('back', 20) }}</a>
             <div class="min-w-0">
                 <p class="screen-title">{{ opening.name }}</p>
-                <p class="screen-sub">{{ opening.eco }} · avec les {{ opening.color == 'white' ? 'Blancs' : 'Noirs' }}{{ learnt ? ' · apprise ✓' }}</p>
+                <p class="screen-sub">{{ opening.eco }} · avec les {{ opening.color == 'white' ? 'Blancs' : 'Noirs' }}{% if learnt %} · apprise <span class="inline-flex align-[-2px] text-[var(--color-sage)]">{{ icon('check', 14) }}</span>{% endif %}</p>
             </div>
             <div class="screen-actions">
                 <a class="btn-icon-sm" href="{{ path('analysis_board', {pgn: opening.moves|join(' ')}) }}" aria-label="Explorer dans l’analyse">{{ icon('engine', 20) }}</a>
             </div>
+            <div class="screen-progress is-sage"><span data-opening-target="progress" style="width: 0%"></span></div>
         </header>
-        <div class="flex items-center gap-3 px-4 pb-1">
-            <div class="bar bar-sage flex-1"><span data-opening-target="progress" style="width: 0%"></span></div>
-        </div>
 
-        <div class="coach-dock">
-            {{ include('_ui/coach.html.twig', {class: 'coach-lesson', attrs: 'data-opening-target="coach"'}) }}
-        </div>
+        {{ include('_ui/coach.html.twig', {size: 'dock', heading: '', attrs: 'data-opening-target="coach"'}) }}
 
-        <div class="move-strip">
-            <div class="moves" data-opening-target="moves"></div>
-        </div>
-
-        <div class="board-stage">
-            <div class="board-frame" data-opening-target="frame">
-                <div class="board-wrap" data-opening-target="board"></div>
+        <div class="board-area" style="--rest-min: 44px">
+            <div class="board-stage">
+                <div class="board-frame" data-opening-target="frame">
+                    <div class="board-wrap" data-opening-target="board"></div>
+                </div>
+            </div>
+            <div class="board-rest">
+                <div class="move-strip">
+                    <div class="moves" data-opening-target="moves"></div>
+                </div>
             </div>
         </div>
 
