@@ -59,10 +59,13 @@ en « sur mesure ». Tout est déclaré dans `App\Settings\Settings` (`TABLES`, 
 - **Le jeu Hortus**, dessiné pour l’appli (`public/pieces/hortus/`), puis **12 jeux de pièces** sous licence
   libre repris de Lichess (licences dans `public/pieces/LICENCES.md`). `scripts/build-piece-css.mjs` génère
   `assets/styles/piece-sets.css`. Les arches, avatars et jalons du parcours montrent toujours le jeu Hortus.
-- **Le jeu Hortus** : Staunton simplifié, viewBox 100 × 100, ligne de base à 89, contour de 3,4 aux jointures
-  rondes. Blancs crème `#F6EAD4`, ombre `#DFC7A1`, contour encre `#2E1E14` ; noirs `#34281F`, ombre `#211913`,
-  contour `#120C09` avec un liseré clair `#A08670` à l’intérieur et des détails `#E8D6BA`. L’ombre est un aplat
-  à droite et en bas de chaque volume. Hauteurs : pion < tour < fou ≈ cavalier < dame < roi.
+- **Le jeu Hortus** : Staunton trapu et doux, viewBox 100 × 100, ligne de base à 90 (marge basse ~8 %),
+  contour de 3,6 aux jointures rondes. Les pièces remplissent leur case comme un jeu classique : dame et roi
+  ~80 % de large, pion ~64 %, roi ~91 % de haut. Socle en une seule forme à gradin, collerette, corps galbé.
+  Blancs crème `#F6EAD4`, ombre `#E0C9A3`, contour encre `#2E1E14` ; noirs `#2F251E`, ombre `#221A15`,
+  contour `#140E0A` avec un liseré clair `#C9AE90` à l’intérieur (lisible sur le fond sombre) et des détails
+  `#E8D6BA`. Crinière du cavalier en aplat (`#E0C9A3` / `#4C3B2F`). L’ombre est un aplat à droite et en bas de
+  chaque volume. Hauteurs : pion < tour < fou ≈ cavalier < dame < roi.
 - **Marques** : dernier coup soleil, sélection terre cuite cerclée, destinations et prises à l’encre, échec
   corail, prémouvements sauge ; toutes translucides pour s’accorder à chaque damier.
 - Dans les réglages, l’aperçu change en direct, sans recharger ni remonter la page.
