@@ -7,6 +7,7 @@ use App\Entity\User;
 use App\Enum\GameResult;
 use App\Enum\GameSource;
 use App\Enum\Speed;
+use App\Play\BotRoster;
 use App\Repository\FriendshipRepository;
 use App\Repository\GameRepository;
 use App\Review\ReviewRecorder;
@@ -60,6 +61,7 @@ final class GamesController extends AbstractController
         return $this->render('games/show.html.twig', [
             'game' => $game,
             'mine' => $mine,
+            'bot' => null !== $game->getBot() ? BotRoster::find($game->getBot()) : null,
             'auto_review' => $mine && !$game->isReviewed() && $request->query->getBoolean('revoir'),
             'include_lichess_token' => true,
         ]);

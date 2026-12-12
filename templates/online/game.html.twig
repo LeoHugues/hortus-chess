@@ -15,23 +15,18 @@
             <a class="back" href="{{ path('app_home') }}" aria-label="Retour">{{ icon('back', 20) }}</a>
             <div class="min-w-0">
                 <p class="screen-title">Partie en ligne</p>
-                <p class="screen-sub">Sur Lichess · <a class="link" href="https://lichess.org/{{ game_id }}" target="_blank" rel="noopener">lichess.org/{{ game_id }}</a></p>
+                <p class="screen-sub"><span class="screen-cadence" data-online-game-target="cadence">{% for speed in enum('App\\Enum\\Speed').cases() %}<span data-speed="{{ speed.value }}" hidden>{{ include('_ui/cadence.html.twig', {speed: speed, size: 16}) }} · </span>{% endfor %}</span>Sur Lichess · <a class="link" href="https://lichess.org/{{ game_id }}" target="_blank" rel="noopener">lichess.org/{{ game_id }}</a></p>
             </div>
             <div class="screen-actions">
                 <button class="btn-icon-sm" type="button" data-action="online-game#flip" aria-label="Retourner l’échiquier">{{ icon('flip', 20) }}</button>
             </div>
         </header>
 
-        <div class="move-strip">
-            <span class="live-dot" data-online-game-target="live" aria-hidden="true"></span>
-            <div class="moves" data-online-game-target="moves"></div>
-        </div>
-
-        <div class="board-stage">
-            <div class="board-column">
+        <div class="board-area" style="--rest-min: 64px">
+            <div class="board-stage has-strips">
                 <div class="player-strip" data-online-game-target="stripTop">
                     <div class="who">
-                        <span class="player-portrait"><span class="avatar avatar-sm !w-10 !h-10 bg-[var(--color-line)] text-[var(--color-soft)]">{{ icon('user', 18) }}</span></span>
+                        <span class="player-portrait"><span class="avatar avatar-sm !w-9 !h-9 bg-[var(--color-line)] text-[var(--color-soft)]">{{ icon('user', 18) }}</span></span>
                         <span class="who-text">
                             <span class="player-name"><span data-online-game-target="nameTop">…</span><span class="player-rating" data-online-game-target="ratingTop"></span></span>
                             <span class="captured" data-online-game-target="capturedTop"></span>
@@ -44,31 +39,37 @@
                 </div>
                 <div class="player-strip" data-online-game-target="stripBottom">
                     <div class="who">
-                        <span class="player-portrait">{{ include('_ui/avatar.html.twig', {user: app.user, size: 'sm', class: '!w-10 !h-10'}) }}</span>
+                        <span class="player-portrait">{{ include('_ui/avatar.html.twig', {user: app.user, size: 'sm', class: '!w-9 !h-9'}) }}</span>
                         <span class="who-text">
                             <span class="player-name"><span data-online-game-target="nameBottom">{{ app.user.lichessUsername }}</span><span class="player-rating" data-online-game-target="ratingBottom"></span></span>
                             <span class="captured" data-online-game-target="capturedBottom"></span>
                         </span>
                     </div>
-                    <span class="turn-chip" data-online-game-target="turnChip" hidden>À toi</span>
+                    <span class="strip-slot"><span class="turn-chip" data-online-game-target="turnChip" hidden>À toi</span></span>
                     <span class="clock" data-online-game-target="clockBottom">–:––</span>
                 </div>
-            </div>
 
-            <div class="offer" data-online-game-target="drawOffer" hidden>
-                <span class="offer-icon">{{ icon('handshake', 20) }}</span>
-                <span class="offer-text">L’adversaire propose la nulle</span>
-                <button class="btn btn-sm btn-ghost" type="button" data-action="online-game#declineDraw">Refuser</button>
-                <button class="btn btn-sm btn-primary" type="button" data-action="online-game#acceptDraw">Accepter</button>
+                <div class="offer" data-online-game-target="drawOffer" hidden>
+                    <span class="offer-icon">{{ icon('handshake', 20) }}</span>
+                    <span class="offer-text">L’adversaire propose la nulle</span>
+                    <button class="btn btn-sm btn-ghost" type="button" data-action="online-game#declineDraw">Refuser</button>
+                    <button class="btn btn-sm btn-primary" type="button" data-action="online-game#acceptDraw">Accepter</button>
+                </div>
+                <div class="offer" data-online-game-target="takebackOffer" hidden>
+                    <span class="offer-icon">{{ icon('undo', 20) }}</span>
+                    <span class="offer-text">L’adversaire veut reprendre son coup</span>
+                    <button class="btn btn-sm btn-ghost" type="button" data-action="online-game#declineTakeback">Refuser</button>
+                    <button class="btn btn-sm btn-primary" type="button" data-action="online-game#acceptTakeback">Accepter</button>
+                </div>
             </div>
-            <div class="offer" data-online-game-target="takebackOffer" hidden>
-                <span class="offer-icon">{{ icon('undo', 20) }}</span>
-                <span class="offer-text">L’adversaire veut reprendre son coup</span>
-                <button class="btn btn-sm btn-ghost" type="button" data-action="online-game#declineTakeback">Refuser</button>
-                <button class="btn btn-sm btn-primary" type="button" data-action="online-game#acceptTakeback">Accepter</button>
+            <div class="board-rest">
+                <div class="move-strip">
+                    <span class="live-dot" data-online-game-target="live" aria-hidden="true"></span>
+                    <div class="moves" data-online-game-target="moves"></div>
+                </div>
+                <p class="status-note" data-online-game-target="status" aria-live="polite">Connexion à la partie…</p>
             </div>
         </div>
-        <p class="status-note" data-online-game-target="status" aria-live="polite">Connexion à la partie…</p>
 
         <div class="board-dock">
             <div class="game-actions">

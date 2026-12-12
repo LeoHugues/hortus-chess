@@ -34,9 +34,11 @@ const STATUS_TEXT: Record<string, string> = {
 };
 
 export default class extends Controller<HTMLElement> {
-    static targets = ['board', 'frame', 'moves', 'status', 'clockTop', 'clockBottom', 'nameTop', 'nameBottom', 'ratingTop', 'ratingBottom', 'capturedTop', 'capturedBottom', 'stripTop', 'stripBottom', 'turnChip', 'live', 'drawOffer', 'takebackOffer', 'abort', 'resign', 'drawButton', 'takebackButton', 'claim', 'result', 'resultTitle', 'resultText', 'reviewLink', 'coach'];
+    static targets = ['board', 'frame', 'moves', 'status', 'clockTop', 'clockBottom', 'nameTop', 'nameBottom', 'ratingTop', 'ratingBottom', 'capturedTop', 'capturedBottom', 'stripTop', 'stripBottom', 'turnChip', 'live', 'drawOffer', 'takebackOffer', 'abort', 'resign', 'drawButton', 'takebackButton', 'claim', 'result', 'resultTitle', 'resultText', 'reviewLink', 'coach', 'cadence'];
     static values = { gameId: String, username: String, finishedUrl: String };
 
+    declare readonly hasCadenceTarget: boolean;
+    declare readonly cadenceTarget: HTMLElement;
     declare readonly boardTarget: HTMLElement;
     declare readonly frameTarget: HTMLElement;
     declare readonly capturedTopTarget: HTMLElement;
@@ -156,6 +158,12 @@ export default class extends Controller<HTMLElement> {
 
     private onFull(game: OnlineGameFull): void {
         this.game = game;
+        // The game's cadence, in the header (its logo is drawn for each speed, the right one is shown).
+        if (this.hasCadenceTarget) {
+            for (const slot of this.cadenceTarget.children) {
+                if (slot instanceof HTMLElement) slot.hidden = slot.dataset.speed !== game.speed;
+            }
+        }
         const me = this.usernameValue.toLowerCase();
         this.color = game.black.name.toLowerCase() === me ? 'black' : 'white';
         if (game.clock) {

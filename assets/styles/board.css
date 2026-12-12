@@ -47,13 +47,17 @@
 .cg-wrap piece.bishop.black, .piece-img.bishop.black, .promotion-piece.bishop.black { background-image: var(--piece-bB); }
 .cg-wrap piece.knight.black, .piece-img.knight.black, .promotion-piece.knight.black { background-image: var(--piece-bN); }
 .cg-wrap piece.pawn.black, .piece-img.pawn.black, .promotion-piece.pawn.black { background-image: var(--piece-bP); }
-/* The arches and avatars keep the classic set: they are the app's characters, not the board's pieces. */
-.arch .piece-img, .avatar .piece-img, .path-node .piece-img { --piece-wK: url("/pieces/cburnett/wK.svg"); --piece-wQ: url("/pieces/cburnett/wQ.svg"); --piece-wR: url("/pieces/cburnett/wR.svg"); --piece-wB: url("/pieces/cburnett/wB.svg"); --piece-wN: url("/pieces/cburnett/wN.svg"); --piece-wP: url("/pieces/cburnett/wP.svg"); --piece-bK: url("/pieces/cburnett/bK.svg"); --piece-bQ: url("/pieces/cburnett/bQ.svg"); --piece-bR: url("/pieces/cburnett/bR.svg"); --piece-bB: url("/pieces/cburnett/bB.svg"); --piece-bN: url("/pieces/cburnett/bN.svg"); --piece-bP: url("/pieces/cburnett/bP.svg"); }
+/* The arches, avatars and path milestones always show the Hortus set, whatever the board's: they are the
+   app's characters. Black pieces off the board (captured, on a dark ground) get a thin light edge. */
+.arch .piece-img, .avatar .piece-img, .path-node .piece-img { --piece-wK: url("/pieces/hortus/wK.svg"); --piece-wQ: url("/pieces/hortus/wQ.svg"); --piece-wR: url("/pieces/hortus/wR.svg"); --piece-wB: url("/pieces/hortus/wB.svg"); --piece-wN: url("/pieces/hortus/wN.svg"); --piece-wP: url("/pieces/hortus/wP.svg"); --piece-bK: url("/pieces/hortus/bK.svg"); --piece-bQ: url("/pieces/hortus/bQ.svg"); --piece-bR: url("/pieces/hortus/bR.svg"); --piece-bB: url("/pieces/hortus/bB.svg"); --piece-bN: url("/pieces/hortus/bN.svg"); --piece-bP: url("/pieces/hortus/bP.svg"); }
+.captured .piece-img.black { filter: drop-shadow(0 0 1px rgba(245, 230, 205, .9)); }
 
 /* —— Boards (Settings::BOARDS), drawn without images, with a texture laid over —— */
 :root {
   --tex-wood: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='400' height='400'%3E%3Cfilter id='w'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.006 0.18' numOctaves='3' seed='4'/%3E%3CfeColorMatrix values='0 0 0 0 0.25 0 0 0 0 0.15 0 0 0 0 0.08 0 0 0 1.2 -0.35'/%3E%3C/filter%3E%3Crect width='400' height='400' filter='url(%23w)'/%3E%3C/svg%3E");
   --tex-stone: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='400' height='400'%3E%3Cfilter id='s'%3E%3CfeTurbulence type='turbulence' baseFrequency='0.012' numOctaves='5' seed='9'/%3E%3CfeColorMatrix values='0 0 0 0 0.2 0 0 0 0 0.2 0 0 0 0 0.22 0 0 0 1.6 -0.9'/%3E%3C/filter%3E%3Crect width='400' height='400' filter='url(%23s)'/%3E%3C/svg%3E");
+  /* Hortus: a fine, even grain, like a matte lacquer. */
+  --tex-grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.75' numOctaves='2' seed='7' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.32 0 0 0 0 0.18 0 0 0 0 0.1 0 0 0 0.9 -0.3'/%3E%3C/filter%3E%3Crect width='240' height='240' filter='url(%23g)'/%3E%3C/svg%3E");
   --tex-paper: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='300'%3E%3Cfilter id='p'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' seed='2'/%3E%3CfeColorMatrix values='0 0 0 0 0.3 0 0 0 0 0.22 0 0 0 0 0.12 0 0 0 0.9 -0.25'/%3E%3C/filter%3E%3Crect width='300' height='300' filter='url(%23p)'/%3E%3C/svg%3E");
 }
 
@@ -71,20 +75,32 @@ cg-board::before, .option-board::before { content: ""; position: absolute; inset
   background-image: var(--tex-stone);
   mix-blend-mode: multiply; opacity: .5;
 }
+[data-texture="grain"] cg-board::before, .option-board[data-texture="grain"]::before {
+  background-image: var(--tex-grain);
+  background-size: 240px 240px; mix-blend-mode: multiply; opacity: .2;
+}
 [data-texture="paper"] cg-board::before, .option-board[data-texture="paper"]::before {
   background-image: var(--tex-paper);
   background-size: 50% 50%; mix-blend-mode: multiply; opacity: .45;
 }
 .cg-wrap { border-radius: 4px; }
 .board-edge .cg-wrap { border-radius: 0; }
-cg-board square.last-move { background-color: rgba(246, 196, 83, .42); }
-cg-board square.selected { background-color: rgba(232, 105, 44, .45); }
-cg-board square.move-dest { background: radial-gradient(rgba(46, 30, 20, .32) 22%, transparent 23%); }
-cg-board square.oc.move-dest { background: radial-gradient(transparent 0%, transparent 79%, rgba(46, 30, 20, .32) 80%); }
-cg-board square.move-dest:hover { background: rgba(232, 105, 44, .35); }
-cg-board square.check { background: radial-gradient(ellipse at center, rgba(240, 70, 50, 1) 0%, rgba(231, 0, 0, 1) 25%, rgba(169, 0, 0, 0) 89%, rgba(158, 0, 0, 0) 100%); }
+/*
+ * Marks on the board, in the palette: sun for the last move, terracotta for the selection, ink for the
+ * destinations (dots, and rings around what can be taken), coral for a king in check, sage for premoves.
+ * Translucent, so that they take the colour of every board.
+ */
+cg-board square.last-move { background-color: rgba(246, 196, 83, .44); }
+cg-board square.selected { background-color: rgba(232, 105, 44, .36); box-shadow: inset 0 0 0 3px rgba(232, 105, 44, .8); }
+cg-board square.move-dest { background-image: radial-gradient(circle, rgba(52, 30, 16, .3) 0 17%, transparent 18.5%); }
+cg-board square.oc.move-dest { background-image: radial-gradient(circle, transparent 0 67%, rgba(52, 30, 16, .3) 68.5% 86%, transparent 87.5%); }
+cg-board square.move-dest:hover { background-color: rgba(232, 105, 44, .3); }
+cg-board square.premove-dest { background-image: radial-gradient(circle, rgba(84, 120, 58, .5) 0 17%, transparent 18.5%); }
+cg-board square.oc.premove-dest { background-image: radial-gradient(circle, transparent 0 67%, rgba(84, 120, 58, .5) 68.5% 86%, transparent 87.5%); }
 cg-board square.current-premove { background-color: rgba(147, 192, 110, .5); }
-cg-board piece.dragging { filter: drop-shadow(0 10px 8px rgba(0, 0, 0, .35)); }
+cg-board square.check { background: radial-gradient(circle, rgba(255, 104, 72, 1) 0, rgba(240, 72, 48, .85) 28%, rgba(214, 48, 32, .35) 56%, rgba(214, 48, 32, 0) 76%); }
+cg-board piece.dragging { filter: drop-shadow(0 12px 9px rgba(20, 12, 6, .42)); }
+.cg-wrap piece.ghost { opacity: .35; }
 coords { font-family: var(--font-sans); font-weight: 700; font-size: 10px; opacity: 1 !important; }
 .cg-wrap coords.ranks { left: auto; right: 3px; top: 0; height: 100%; }
 .cg-wrap coords.ranks coord { transform: none; padding-top: 2px; text-align: right; }

@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+  <!-- Hortus · cavalier noir. Jeu original de Hortus Chess, même licence que l’application. -->
+  <defs>
+    <path id="p0" d="M78.88 78.35C84.72 58.92 83.45 38.94 70.12 22.85C68.21 16.74 65.67 10.75 61.61 4.53C58.56 6.53 55.77 10.3 54.24 13.63C46.62 13.85 39.76 16.52 34.43 20.74C29.35 24.73 26.3 28.95 23.25 32.5C18.17 36.05 13.09 40.49 13.86 46.27C14.62 52.26 20.71 55.81 27.83 55.37C34.94 54.92 42.3 52.26 48.15 48.04C47.38 58.48 34.68 65.14 30.62 78.35Z"/><!-- tête et encolure -->
+    <clipPath id="c0"><use href="#p0"/></clipPath>
+    <path id="p1" d="M50 77L76.9 77Q79.5 77 80.04 79.54L80.11 79.83Q80.4 81.2 81.79 81.36L81.81 81.37Q83.8 81.6 84.08 83.58L84.6 87.23Q85 90 82.2 90L50 90L17.8 90Q15 90 15.4 87.23L15.92 83.58Q16.2 81.6 18.19 81.37L18.21 81.36Q19.6 81.2 19.89 79.83L19.96 79.54Q20.5 77 23.1 77L50 77Z"/><!-- socle -->
+    <clipPath id="c1"><use href="#p1"/></clipPath>
+  </defs>
+  <g stroke="#140E0A" stroke-width="3.6" stroke-linejoin="round" stroke-linecap="round">
+    <!-- tête et encolure : ombre propre à droite, liseré clair, contour -->
+    <g clip-path="url(#c0)">
+      <use href="#p0" fill="#221A15" stroke="none"/>
+      <use href="#p0" x="-6.5" y="-2.6" fill="#2F251E" stroke="none"/>
+      <path d="M68.97 20.74C66.43 24.29 62.62 26.73 58.56 27.84C64.4 29.39 68.47 32.5 70.24 36.5C69.23 40.49 65.93 43.6 62.12 45.16C68.21 46.71 72.53 50.04 74.56 54.26C74.05 58.48 71.01 61.81 67.45 63.58C73.29 65.14 78.12 68.69 80.4 73.79L93.61 77.79L93.61 1.2Z" fill="#4C3B2F" stroke="none"/><!-- crinière -->
+      <use href="#p0" fill="none" stroke="#C9AE90" stroke-width="7.8"/>
+    </g>
+    <use href="#p0" fill="none"/>
+    <!-- socle : ombre propre à droite, liseré clair, contour -->
+    <g clip-path="url(#c1)">
+      <use href="#p1" fill="#221A15" stroke="none"/>
+      <use href="#p1" x="-6.5" y="-2.6" fill="#2F251E" stroke="none"/>
+      <use href="#p1" fill="none" stroke="#C9AE90" stroke-width="7.8"/>
+    </g>
+    <use href="#p1" fill="none"/>
+    <path d="M20.46 40.72C22.24 40.05 24.02 40.72 24.52 42.27" fill="none" stroke="#E8D6BA" stroke-width="3.2"/>
+    <circle cx="43.07" cy="24.95" r="3.2" fill="#E8D6BA" stroke="none"/><!-- œil -->
+  </g>
+</svg>

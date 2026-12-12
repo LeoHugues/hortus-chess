@@ -5,7 +5,7 @@ import { formatClock } from '../chess/domain/Clock.ts';
 import { postJson } from '../chess/ui/http.ts';
 import { celebrate, confetti, type Reward } from '../chess/ui/Celebration.ts';
 import { feedback } from '../chess/ui/page.ts';
-import { Coach } from '../chess/ui/Coach.ts';
+import { Coach, REACTION_DELAY } from '../chess/ui/Coach.ts';
 import { boardPill } from '../chess/ui/BoardPill.ts';
 import { rushEnd, rushSolved, rushStart, rushWrong } from '../chess/domain/Michel.ts';
 
@@ -94,7 +94,7 @@ export default class extends Controller<HTMLElement> {
         if (!this.rush) return;
         this.rush.record(id, solved);
         this.streak = solved ? this.streak + 1 : 0;
-        this.coach.say(solved ? rushSolved(this.rush.score, this.streak) : rushWrong(this.rush.strikes, STRIKES), { animate: false });
+        this.coach.say(solved ? rushSolved(this.rush.score, this.streak) : rushWrong(this.rush.strikes, STRIKES), { delay: REACTION_DELAY });
         if (solved) {
             boardPill(this.frameTarget, `+1`, 'good', 600);
             this.scoreTarget.classList.remove('is-bumped');
