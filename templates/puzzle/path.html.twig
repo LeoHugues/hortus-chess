@@ -62,7 +62,7 @@
             {% if daily %}
                 <a class="row" href="{{ path('puzzle_daily') }}">
                     {{ include('_ui/arch.html.twig', {piece: 'Q', tone: 'sun', class: 'arch-sm'}) }}
-                    <span class="row-main"><span class="row-title">Problème du jour</span><span class="meta">{{ daily_solved ? 'Résolu aujourd’hui ✓' : 'Le même pour tous · +20 XP' }}</span></span>
+                    <span class="row-main"><span class="row-title">Problème du jour</span>{% if daily_solved %}<span class="meta inline-flex items-center gap-1 text-[var(--color-sage-soft)]">{{ icon('check', 14) }} Résolu aujourd’hui</span>{% else %}<span class="meta">Le même pour tous · +20 XP</span>{% endif %}</span>
                     <span class="chevron">{{ icon('chevron', 18) }}</span>
                 </a>
             {% endif %}

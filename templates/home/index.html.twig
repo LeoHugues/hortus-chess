@@ -45,7 +45,7 @@
                     {{ include('_ui/arch.html.twig', {piece: 'Q', tone: 'sun', class: 'arch-card'}) }}
                     <span class="shortcut-title">Problème du jour</span>
                     {% if daily_solved %}
-                        <span class="shortcut-meta is-done">Résolu ✓</span>
+                        <span class="shortcut-meta is-done inline-flex items-center gap-1">{{ icon('check', 14) }} Résolu</span>
                     {% else %}
                         <span class="shortcut-meta">{{ daily.rating|fr_number }} · +20 XP</span>
                     {% endif %}

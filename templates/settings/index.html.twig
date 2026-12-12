@@ -4,14 +4,14 @@
 {% block title %}Réglages · Hortus Chess{% endblock %}
 
 {% block body %}
-    {{ include('_ui/header.html.twig', {title: 'Réglages', back: path('profile_me')}) }}
+    {{ include('_ui/header.html.twig', {title: 'Réglages', back: path('profile_me'), subtitle: 'Chaque choix est enregistré aussitôt'}) }}
 
     <form method="post" class="flex flex-col gap-5" data-controller="autosubmit" data-action="change->autosubmit#submit">
         <input type="hidden" name="_token" value="{{ csrf_token('settings') }}">
 
         {# —— The table: a ready-made ambiance, or a board and pieces of one's own —— #}
         <section class="flex flex-col gap-3">
-            <h2 class="section-title">Ta table</h2>
+            <h2 class="section-title">{{ icon('palette', 22) }} Ta table</h2>
             <div class="theme-preview" id="theme-preview" data-turbo-permanent>
                 <div class="board-wrap mx-auto w-[min(100%,224px)] aspect-square" data-controller="board-preview" data-board-preview-fen-value="r1bqk2r/pppp1ppp/2n2n2/2b1p3/2B1P3/2N2N2/PPPP1PPP/R1BQK2R w KQkq - 6 5" data-board-preview-last-move-value="g8f6"></div>
             </div>
@@ -45,7 +45,7 @@
         </section>
 
         <section class="flex flex-col gap-3">
-            <h2 class="section-title">Damier</h2>
+            <h2 class="section-title">{{ icon('board', 22) }} Damier</h2>
             <div class="option-grid">
                 {% for id, board in boards %}
                     <label class="option">
@@ -58,7 +58,7 @@
         </section>
 
         <section class="flex flex-col gap-3">
-            <h2 class="section-title">Pièces</h2>
+            <h2 class="section-title">{{ icon('pawn', 22) }} Pièces</h2>
             <div class="option-grid">
                 {% for id, set in pieces %}
                     <label class="option">
@@ -70,11 +70,11 @@
                     </label>
                 {% endfor %}
             </div>
-            <p class="meta">Pièces de la communauté open source (Lichess), sous licences libres.</p>
+            <p class="meta text-pretty">Hortus est le jeu maison de l’appli, dessiné pour elle ; les autres viennent de la communauté open source (Lichess), sous licences libres.</p>
         </section>
 
         <section class="flex flex-col gap-3">
-            <h2 class="section-title">Affichage</h2>
+            <h2 class="section-title">{{ icon('eye', 22) }} Affichage</h2>
             <div class="sheet sheet-list">
                 {% for key, label in {
                     coordinates: ['Coordonnées', 'Les lettres et chiffres au bord'],
@@ -91,7 +91,7 @@
         </section>
 
         <section class="flex flex-col gap-3">
-            <h2 class="section-title">Jeu</h2>
+            <h2 class="section-title">{{ icon('swords', 22) }} Jeu</h2>
             <div class="sheet sheet-list">
                 {% for key, label in {
                     premove: ['Coups anticipés', 'Jouer pendant le tour de l’adversaire'],
@@ -108,7 +108,7 @@
         </section>
 
         <section class="flex flex-col gap-3">
-            <h2 class="section-title">Sons et vibrations</h2>
+            <h2 class="section-title">{{ icon('volume', 22) }} Sons et vibrations</h2>
             <div class="sheet sheet-list">
                 {% for key, label in {sound: ['Sons', 'Coups, prises, fin de partie'], haptics: ['Vibrations', 'Dans l’application mobile']} %}
                     <label class="switch-row">
@@ -123,17 +123,23 @@
     <section class="flex flex-col gap-3">
         <h2 class="section-title">Compte</h2>
         <div class="sheet sheet-list">
-            <a class="row" href="{{ path('profile_edit') }}"><span class="row-main"><span class="row-title">Profil et avatar</span></span><span class="chevron">{{ icon('chevron', 18) }}</span></a>
-            <a class="row" href="{{ path('accounts_index') }}"><span class="row-main"><span class="row-title">Comptes liés</span><span class="meta">Lichess, Chess.com</span></span><span class="chevron">{{ icon('chevron', 18) }}</span></a>
-            <div class="row"><span class="row-main"><span class="row-title">E-mail</span><span class="meta">{{ app.user.email }}</span></span></div>
+            <a class="row" href="{{ path('profile_edit') }}"><span class="row-icon">{{ icon('edit', 20) }}</span><span class="row-main"><span class="row-title">Profil et avatar</span><span class="meta">Pseudo, pays, présentation</span></span><span class="chevron">{{ icon('chevron', 18) }}</span></a>
+            <a class="row" href="{{ path('accounts_index') }}"><span class="row-icon">{{ icon('link', 20) }}</span><span class="row-main"><span class="row-title">Comptes liés</span><span class="meta">Lichess, Chess.com</span></span><span class="chevron">{{ icon('chevron', 18) }}</span></a>
+            <div class="row"><span class="row-icon">{{ icon('mail', 20) }}</span><span class="row-main"><span class="row-title">E-mail</span><span class="meta truncate selectable">{{ app.user.email }}</span></span></div>
         </div>
-        <form method="post" action="{{ path('settings_password') }}" class="sheet flex flex-col gap-3">
+        <form method="post" action="{{ path('settings_password') }}" class="sheet flex flex-col gap-4">
             <input type="hidden" name="_token" value="{{ csrf_token('settings') }}">
-            <p class="font-bold">Changer de mot de passe</p>
-            <input class="input" type="password" name="current" placeholder="Mot de passe actuel" autocomplete="current-password" required>
-            <input class="input" type="password" name="new" placeholder="Nouveau mot de passe (8 caractères ou plus)" autocomplete="new-password" minlength="8" required>
-            <button class="btn btn-sheet w-full" type="submit">Changer</button>
+            <p class="title flex items-center gap-2">{{ icon('lock', 18) }} Changer de mot de passe</p>
+            <div class="field">
+                <label for="password-current">Mot de passe actuel</label>
+                <input class="input" id="password-current" type="password" name="current" autocomplete="current-password" required>
+            </div>
+            <div class="field">
+                <label for="password-new">Nouveau mot de passe</label>
+                <input class="input" id="password-new" type="password" name="new" placeholder="8 caractères ou plus" autocomplete="new-password" minlength="8" required>
+            </div>
+            <button class="btn btn-sheet w-full" type="submit">Changer le mot de passe</button>
         </form>
-        <a class="btn btn-ghost w-full !text-[var(--color-coral)]" href="{{ path('app_logout') }}" data-turbo="false">Se déconnecter</a>
+        <a class="btn btn-ghost btn-danger w-full" href="{{ path('app_logout') }}" data-turbo="false">{{ icon('logout', 18) }} Se déconnecter</a>
     </section>
 {% endblock %}

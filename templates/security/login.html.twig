@@ -5,12 +5,12 @@
 {% block nav %}{% endblock %}
 
 {% block body %}
-    <div class="flex flex-col gap-6 pt-16">
-        <div class="flex flex-col items-center gap-4 text-center">
+    <div class="flex flex-col gap-6 pt-[calc(env(safe-area-inset-top)+56px)]">
+        <div class="flex flex-col items-center gap-5 text-center">
             {{ include('_ui/arch.html.twig', {piece: 'N', tone: 'clay', class: 'arch-lg'}) }}
             <div>
                 <h1 class="page-title">Hortus Chess</h1>
-                <p class="muted mt-1">Jouer, s’entraîner, progresser.</p>
+                <p class="text-[var(--color-soft)] mt-2">Jouer, s’entraîner, progresser.</p>
             </div>
         </div>
 
@@ -21,12 +21,12 @@
             {% else %}
                 <a class="btn btn-primary btn-lg w-full" href="{{ path('sso_login') }}" data-turbo="false">{{ icon('user', 20) }} Se connecter avec {{ sso.name }}</a>
             {% endif %}
-            <p class="text-center muted">ou avec ton compte Hortus Chess</p>
+            <p class="divider">ou avec ton compte Hortus Chess</p>
         {% endif %}
 
         <form method="post" action="{{ path('app_login') }}" class="sheet flex flex-col gap-4">
             {% if error %}
-                <p class="field-error" role="alert">
+                <p class="notice notice-coral" role="alert">
                     {{ error.messageKey == 'Invalid credentials.' ? 'E-mail ou mot de passe incorrect.' : error.messageKey|trans(error.messageData, 'security') }}
                 </p>
             {% endif %}
@@ -42,6 +42,6 @@
             <button class="btn {{ sso.enabled ? 'btn-sheet' : 'btn-primary' }} btn-lg w-full" type="submit">Se connecter</button>
         </form>
 
-        <p class="text-center muted">Pas encore de compte ? <a class="link" href="{{ path('app_register') }}">Créer un compte</a></p>
+        <p class="text-center muted pb-6">Pas encore de compte ? <a class="link" href="{{ path('app_register') }}">Créer un compte</a></p>
     </div>
 {% endblock %}

@@ -89,9 +89,9 @@
 
 :root {
   color-scheme: dark;
-  --board-light: #EEDFC4;
-  --board-dark: #B5835A;
-  --room: #1A1613;
+  --board-light: #F2E3CA;
+  --board-dark: #B97B58;
+  --room: #1C1612;
 
   /* Depth: a light edge on top, a shadow under. --depth-N = edge + shadow of plane N, ready to use. */
   --edge-1: inset 0 1px 0 rgba(255, 236, 214, .05);

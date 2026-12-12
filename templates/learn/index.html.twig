@@ -28,7 +28,7 @@
                 <p class="meta">{{ l.summary }}</p>
             </div>
         </div>
-        <p class="meta num -mt-1">{{ l.steps|length }} étapes · {{ l.minutes }} min{% if lp and lp.completed %} · <span class="text-[var(--color-sage-soft)] font-semibold">terminée ✓</span>{% elseif lp and lp.step > 0 %} · <span class="text-[var(--color-soft)] font-semibold">étape {{ lp.step + 1 }} sur {{ l.steps|length }}</span>{% endif %}</p>
+        <p class="meta num -mt-1">{{ l.steps|length }} étapes · {{ l.minutes }} min{% if lp and lp.completed %} · <span class="text-[var(--color-sage-soft)] font-semibold inline-flex items-center gap-1 align-[-2px]">{{ icon('check', 14) }} terminée</span>{% elseif lp and lp.step > 0 %} · <span class="text-[var(--color-soft)] font-semibold">étape {{ lp.step + 1 }} sur {{ l.steps|length }}</span>{% endif %}</p>
         <span class="btn btn-primary w-full">{{ lp and lp.completed ? 'Revoir' : (lp and lp.step > 0 ? 'Reprendre' : 'Commencer') }}</span>
     </a>
 
