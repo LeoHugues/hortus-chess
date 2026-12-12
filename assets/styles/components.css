@@ -65,6 +65,7 @@
   a.row:focus-visible, button.row:focus-visible { outline-offset: -2px; border-radius: 6px; }
   .row-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
   .row-title { font-weight: 700; font-size: var(--text-body); line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .row-icon { width: 40px; height: 40px; border-radius: var(--radius-control); background: var(--color-raised); color: var(--color-soft); display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; box-shadow: var(--edge-2); }
   .row-value { font-weight: 800; font-variant-numeric: tabular-nums; flex-shrink: 0; }
   .chevron { color: var(--color-faint); flex-shrink: 0; display: inline-flex; transition: transform var(--dur-fast) var(--ease-out), color var(--dur-fast) ease; }
   .row-danger, .row-danger .row-title { color: var(--color-coral); }
@@ -122,6 +123,8 @@
   .tag-clay { background: var(--color-clay-tint); color: var(--color-clay-soft); }
   .tag-sun { background: var(--color-sun-tint); color: var(--color-sun); }
   .tag-coral { background: var(--color-coral-tint); color: var(--color-coral); }
+  .live-tag-dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; animation: live-blink 1.6s ease-in-out infinite; }
+  @keyframes live-blink { 50% { opacity: .35; } }
   .tag-lilac { background: var(--color-lilac-tint); color: var(--color-lilac); }
 
   /* —— Pills: a choice among a few (colour, cadence, filter) —— */

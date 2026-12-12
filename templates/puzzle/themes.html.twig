@@ -15,10 +15,10 @@
                     <a class="row" href="{{ path('puzzle_theme', {theme: tag}) }}">
                         <span class="row-main">
                             <span class="row-title">{{ theme[0] }}</span>
-                            <span class="meta leading-snug whitespace-normal">{{ theme[1] }}</span>
+                            <span class="meta">{{ theme[1] }}</span>
                         </span>
                         {% if stat and stat.total %}
-                            <span class="tag {{ stat.rate >= 0.7 ? 'tag-sage' : (stat.rate >= 0.5 ? 'tag-sun' : 'tag-coral') }}" title="{{ stat.solved }} réussis sur {{ stat.total }}">{{ (stat.rate * 100)|round }} %</span>
+                            <span class="tag num {{ stat.rate >= 0.7 ? 'tag-sage' : (stat.rate >= 0.5 ? 'tag-sun' : 'tag-coral') }}" title="{{ stat.solved }} réussis sur {{ stat.total }}">{{ (stat.rate * 100)|round }} %</span>
                         {% endif %}
                         <span class="chevron">{{ icon('chevron', 18) }}</span>
                     </a>

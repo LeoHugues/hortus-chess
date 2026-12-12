@@ -6,10 +6,13 @@
 {% block body %}
     {{ include('_ui/header.html.twig', {title: 'Tableau de bord', back: path('puzzle_path')}) }}
 
-    <section class="sheet flex flex-col gap-3">
-        <div class="flex items-baseline justify-between">
-            <span class="label">Classement problèmes</span>
-            <span class="text-2xl font-extrabold">{{ app.user.puzzleRating|round|fr_number }}{{ app.user.puzzleRatingProvisional ? ' ?' }}</span>
+    <section class="sheet flex flex-col gap-4">
+        <div class="flex items-end justify-between gap-3">
+            <div class="flex flex-col gap-2">
+                <span class="label">Classement problèmes</span>
+                <span class="figure">{{ app.user.puzzleRating|round|fr_number }}{% if app.user.puzzleRatingProvisional %}<span class="muted text-section align-top ml-1" title="Provisoire">?</span>{% endif %}</span>
+            </div>
+            <a class="btn btn-sheet btn-sm" href="{{ path('puzzle_rated') }}">S’entraîner</a>
         </div>
         {{ include('_ui/chart.html.twig', {values: history|map(h => h.rating), empty: 'Résous quelques problèmes classés pour voir ta courbe.'}) }}
         {% if app.user.puzzleRatingProvisional %}<p class="meta">Le « ? » disparaîtra après quelques problèmes classés : ton classement sera alors fiable.</p>{% endif %}
@@ -17,10 +20,10 @@
 
     <section class="grid grid-cols-2 gap-3">
         {% for label, t in {'Cette semaine': week, 'Depuis le début': totals} %}
-            <div class="sheet flex flex-col gap-1">
+            <div class="sheet flex flex-col gap-1.5">
                 <span class="label">{{ label }}</span>
-                <strong class="text-2xl font-extrabold">{{ t.total|fr_number }}</strong>
-                <span class="meta">{{ t.total ? (t.solved / t.total * 100)|round ~ ' % réussis' : 'aucun problème' }}{% if t.total %} · {{ t.clean }} du premier coup{% endif %}</span>
+                <strong class="stat-value">{{ t.total|fr_number }}</strong>
+                <span class="meta num">{{ t.total ? (t.solved / t.total * 100)|round ~ ' % réussis' : 'Aucun problème' }}{% if t.total %} · {{ t.clean }} du premier coup{% endif %}</span>
             </div>
         {% endfor %}
     </section>
@@ -56,7 +59,7 @@
                             <span class="meta">{{ attempt.clean ? 'Réussi' : (attempt.solved ? 'Avec aide' : 'Manqué') }} · {{ attempt.createdAt|ago }}</span>
                         </span>
                         {% if attempt.ratingDiff is not null %}
-                            <span class="rating-diff font-bold" data-tone="{{ attempt.ratingDiff >= 0 ? 'up' : 'down' }}">{{ attempt.ratingDiff >= 0 ? '+' : '−' }}{{ attempt.ratingDiff|abs }}</span>
+                            <span class="rating-diff font-bold num" data-tone="{{ attempt.ratingDiff >= 0 ? 'up' : 'down' }}">{{ attempt.ratingDiff >= 0 ? '+' : '−' }}{{ attempt.ratingDiff|abs }}</span>
                         {% endif %}
                     </a>
                 {% endfor %}
