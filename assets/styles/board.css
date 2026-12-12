@@ -98,7 +98,7 @@ cg-board square.move-dest:hover { background-color: rgba(232, 105, 44, .3); }
 cg-board square.premove-dest { background-image: radial-gradient(circle, rgba(84, 120, 58, .5) 0 17%, transparent 18.5%); }
 cg-board square.oc.premove-dest { background-image: radial-gradient(circle, transparent 0 67%, rgba(84, 120, 58, .5) 68.5% 86%, transparent 87.5%); }
 cg-board square.current-premove { background-color: rgba(147, 192, 110, .5); }
-cg-board square.check { background: radial-gradient(circle, rgba(255, 112, 80, .95) 0, rgba(232, 72, 48, .7) 30%, rgba(214, 48, 32, 0) 72%); }
+cg-board square.check { background: radial-gradient(circle, rgba(255, 104, 72, 1) 0, rgba(240, 72, 48, .85) 28%, rgba(214, 48, 32, .35) 56%, rgba(214, 48, 32, 0) 76%); }
 cg-board piece.dragging { filter: drop-shadow(0 12px 9px rgba(20, 12, 6, .42)); }
 .cg-wrap piece.ghost { opacity: .35; }
 coords { font-family: var(--font-sans); font-weight: 700; font-size: 10px; opacity: 1 !important; }
