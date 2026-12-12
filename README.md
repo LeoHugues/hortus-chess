@@ -16,7 +16,7 @@ Web (Symfony + Hotwire) et prête pour les coques natives Hotwire Native.
 | **Apprendre** | 8 leçons interactives (explications, coups à trouver, finales à gagner contre le moteur), 15 ouvertures à apprendre coup par coup |
 | **Regarder** | Lichess TV en direct (8 chaînes), parties de tes amis |
 | **Profil** | Avatar (pièce + couleur), niveau, série, carte d’activité, classements, bilan, 25 badges, amis et ligue de la semaine, réglages (8 tables toutes prêtes, 13 damiers, 12 jeux de pièces libres, sons, vibrations, aides au jeu), comptes liés |
-| **Parties** | Toutes les parties (bots, Lichess, Chess.com) avec filtres, import, **analyse** : feuille de bilan (précision, courbe, moments clés), un mot de Michel à chaque coup, coups classés (meilleur → gaffe), lignes du moteur, explorateur d’ouvertures (Lichess / maîtres), tables de finales, import PGN / FEN |
+| **Parties** | Toutes les parties (bots, Lichess, Chess.com) avec filtres, import, **analyse** : page de bilan (précision par camp et par phase, courbe, moments clés, suites), un mot de Michel à chaque coup, coups classés (meilleur → gaffe), lignes du moteur, explorateur d’ouvertures (Lichess / maîtres), tables de finales, import PGN / FEN |
 
 ## Installation
 

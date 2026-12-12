@@ -249,9 +249,9 @@ export function reviewUnanalysed(): Line {
 
 /** A move of the player's own, off the game: a variation, which the engine judges. */
 export function reviewVariation(san: string): Line {
-    return { text: `<strong>${san}</strong>, une idée à toi ? Le moteur te dit ce qu’il en pense. Reviens à la partie quand tu veux.`, mood: 'think' };
+    return { text: `Et avec <strong>${san}</strong> ? Voyons la suite : le moteur juge, et « Partie » te ramène au jeu.`, mood: 'think' };
 }
 
 function frenchPercent(value: number): string {
-    return `${value.toFixed(1).replace('.', ',')} %`;
+    return value >= 99.95 ? '100 %' : `${value.toFixed(1).replace('.', ',')} %`;
 }

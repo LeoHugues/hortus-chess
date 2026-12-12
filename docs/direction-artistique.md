@@ -88,8 +88,12 @@ l’échiquier y reste centré. La page porte la classe `is-screen` (bloc `body_
   grossit à chaque réussite, échiquier qui tremble à chaque erreur.
 - **Partie en ligne** : les offres de l’adversaire (nulle, reprise) apparaissent par-dessus l’échiquier ; un
   voyant « en direct » dans l’en-tête.
-- **Analyse** : une feuille de bilan qui monte (précision des deux camps, courbe, moments clés), des symboles
-  sur les coups (meilleur, excellent, imprécision, erreur, gaffe) et un mot de Michel à chaque coup.
+- **Analyse** : deux vues sous un même en-tête (« Bilan » | « Coup par coup ») et un même Michel. Le bilan est une
+  page : le résultat, la précision des deux camps et par phase, une courbe à toucher, les moments clés en cartes
+  (la position, le coup joué en rouge, le bon en vert), les coups par classe, les suites (Mes erreurs, un thème de
+  problèmes, rejouer le bot). La revue : l’échiquier fixe avec l’évaluation en bande sur son bord haut, un symbole
+  par classe de coup (★ meilleur, ! excellent, ✓ bon, ?! imprécision, ? erreur, ?? gaffe) partout de la même
+  couleur, et un mot de Michel à chaque coup.
 
 ## Michel
 
