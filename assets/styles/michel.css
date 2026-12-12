@@ -1,0 +1,55 @@
+/*
+ * Michel, the coach: his drawing's moods and animations, his face and his speech bubble (.coach),
+ * and the docks that hold him on the screens.
+ */
+
+/* —— Lessons: Michel teaches —— */
+.coach-lesson .coach-bubble { min-height: 74px; }
+.coach .lesson-title { display: block; font-weight: 800; color: var(--color-ink); margin-bottom: 2px; }
+.coach .lesson-feedback { display: block; margin-top: 6px; padding-top: 6px; border-top: 1px dashed rgba(46, 30, 20, .22); font-weight: 800; }
+.coach .lesson-feedback[data-tone="good"] { color: #3F7A2A; }
+.coach .lesson-feedback[data-tone="bad"] { color: #B23F2C; }
+.stepper-dot.is-current { animation: step-glow 1.6s ease-in-out infinite; }
+@keyframes step-glow { 50% { opacity: .65; } }
+
+/* —— Michel, the coach —— */
+.michel { display: block; width: 100%; height: 100%; overflow: visible; }
+.michel .m { display: none; }
+.michel[data-mood="neutral"] .m-neutral, .michel[data-mood="happy"] .m-happy, .michel[data-mood="think"] .m-think,
+.michel[data-mood="wow"] .m-wow, .michel[data-mood="oops"] .m-oops, .michel[data-mood="cheer"] .m-cheer { display: inline; }
+.michel .head { transform-box: view-box; transform-origin: 60px 110px; animation: michel-breathe 4s ease-in-out infinite; }
+.michel .eyes { transform-box: fill-box; transform-origin: center; animation: michel-blink 5.5s infinite; }
+.michel .mustache { transform-box: fill-box; transform-origin: 50% 30%; transition: transform .3s var(--ease-spring); }
+.michel .brows { transform-box: fill-box; transform-origin: center; transition: transform .3s var(--ease-spring); }
+.michel.is-talking .mustache { animation: michel-talk .22s ease-in-out infinite alternate; }
+.michel[data-mood="wow"] .brows { transform: translateY(-3px); }
+.michel[data-mood="think"] .brows { transform: translateY(-1px) rotate(-3deg); }
+.michel[data-mood="cheer"] .mustache, .michel[data-mood="happy"] .mustache { transform: translateY(-1px) scaleX(1.05); }
+.michel[data-mood="cheer"] .head { animation: michel-cheer .7s var(--ease-spring) 2, michel-breathe 4s 1.4s ease-in-out infinite; }
+.michel[data-mood="oops"] .head { animation: michel-shake .5s ease-in-out 1, michel-breathe 4s .5s ease-in-out infinite; }
+@keyframes michel-breathe { 50% { transform: translateY(1.2px); } }
+@keyframes michel-blink { 0%, 92%, 100% { transform: scaleY(1); } 95% { transform: scaleY(.1); } }
+@keyframes michel-talk { from { transform: rotate(-2.5deg) scaleY(1); } to { transform: rotate(2.5deg) scaleY(.94); } }
+@keyframes michel-cheer { 40% { transform: translateY(-7px) rotate(-3deg); } 70% { transform: translateY(0) rotate(2deg); } }
+@keyframes michel-shake { 25% { transform: rotate(-4deg); } 75% { transform: rotate(4deg); } }
+
+.coach { display: flex; align-items: flex-end; gap: 10px; }
+.coach-face { position: relative; flex-shrink: 0; width: 58px; height: 58px; border-radius: 20px; background: #4A3B1C; overflow: hidden; box-shadow: inset 0 -3px 0 rgba(0, 0, 0, .2); }
+.coach-face .michel { position: absolute; inset: 4px 0 -6px; width: 100%; height: calc(100% + 2px); }
+.coach-lg .coach-face { width: 76px; height: 76px; border-radius: 26px; }
+.coach-bubble { position: relative; flex: 1; min-width: 0; padding: 10px 14px; border-radius: 18px 18px 18px 6px; background: var(--color-text); color: var(--color-ink); font-weight: 600; font-size: 14.5px; line-height: 1.35; box-shadow: 0 6px 16px rgba(0, 0, 0, .22); transition: background-color .3s ease, color .3s ease; }
+.coach-bubble::before { content: ""; position: absolute; left: -6px; bottom: 0; width: 14px; height: 14px; background: inherit; clip-path: polygon(100% 0, 100% 100%, 0 100%); }
+.coach-bubble.is-new { animation: bubble-in .45s var(--ease-spring) both; }
+@keyframes bubble-in { from { opacity: 0; transform: translateX(-8px) scale(.92); transform-origin: left bottom; } }
+.coach-name { display: block; font-size: 10.5px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; opacity: .55; margin-bottom: 1px; }
+.coach-text strong { font-weight: 800; }
+.coach-bubble[data-tone="good"] { background: #DCEBC9; }
+.coach-bubble[data-tone="bad"] { background: #F8D3C8; }
+.coach-bubble[data-tone="sun"] { background: #FBE6B0; }
+.coach-caret { display: inline-block; width: 2px; height: 1em; margin-left: 1px; vertical-align: -2px; background: currentColor; animation: caret .7s steps(1) infinite; }
+@keyframes caret { 50% { opacity: 0; } }
+.coach-dock { padding: 4px 14px 6px; }
+.coach-home { width: 100%; text-align: left; padding: 0; background: none; border: 0; color: inherit; cursor: pointer; transition: var(--press); }
+.coach-home:active { transform: scale(.98); }
+.coach-home .coach-face { width: 68px; height: 68px; border-radius: 24px; }
+.coach-home .coach-bubble { min-height: 68px; }
