@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+  <!-- Hortus · roi blanc. Jeu original de Hortus Chess, même licence que l’application. -->
+  <defs>
+    <path id="p0" d="M50 50.5L60.5 50.5C60.9 59.5 65 70 70 75.5L50 75.5L30 75.5C35 70 39.1 59.5 39.5 50.5L50 50.5Z"/><!-- fût -->
+    <clipPath id="c0"><use href="#p0"/></clipPath>
+    <path id="p1" d="M50 4.4L51.9 4.4Q53.4 4.4 53.4 5.9L53.4 8.2Q53.4 9.2 54.4 9.2L56.7 9.2Q58.2 9.2 58.2 10.7L58.2 14.3Q58.2 15.8 56.7 15.8L54.4 15.8Q53.4 15.8 53.4 16.8L53.4 26L50 26L46.6 26L46.6 16.8Q46.6 15.8 45.6 15.8L43.3 15.8Q41.8 15.8 41.8 14.3L41.8 10.7Q41.8 9.2 43.3 9.2L45.6 9.2Q46.6 9.2 46.6 8.2L46.6 5.9Q46.6 4.4 48.1 4.4L50 4.4Z"/><!-- croix -->
+    <clipPath id="c1"><use href="#p1"/></clipPath>
+    <path id="p2" d="M50 22.6C58 22.6 64.6 23.2 68 25.2Q69.8 26.4 69.3 28.4C67.6 35.6 63 41.6 61 47.6L50 47.6L39 47.6C37 41.6 32.4 35.6 30.7 28.4Q30.2 26.4 32 25.2C35.4 23.2 42 22.6 50 22.6Z"/><!-- couronne -->
+    <clipPath id="c2"><use href="#p2"/></clipPath>
+    <path id="p3" d="M50 45.5L64.25 45.5Q67.5 45.5 67.5 48.75L67.5 48.75Q67.5 52 64.25 52L50 52L35.75 52Q32.5 52 32.5 48.75L32.5 48.75Q32.5 45.5 35.75 45.5L50 45.5Z"/><!-- collerette -->
+    <clipPath id="c3"><use href="#p3"/></clipPath>
+    <path id="p4" d="M50 73.5L69.9 73.5Q72.5 73.5 72.5 76.1L72.5 77.4Q72.5 80 69.9 80L50 80L30.1 80Q27.5 80 27.5 77.4L27.5 76.1Q27.5 73.5 30.1 73.5L50 73.5Z"/><!-- anneau -->
+    <clipPath id="c4"><use href="#p4"/></clipPath>
+    <path id="p5" d="M50 79.5L74 79.5Q77.4 79.5 77.96 82.85L78.53 86.24Q79 89 76.2 89L50 89L23.8 89Q21 89 21.47 86.24L22.04 82.85Q22.6 79.5 26 79.5L50 79.5Z"/><!-- socle -->
+    <clipPath id="c5"><use href="#p5"/></clipPath>
+  </defs>
+  <g stroke="#2E1E14" stroke-width="3.4" stroke-linejoin="round" stroke-linecap="round">
+    <!-- fût : ombre propre à droite, contour -->
+    <g clip-path="url(#c0)">
+      <use href="#p0" fill="#DFC7A1" stroke="none"/>
+      <use href="#p0" x="-5" y="-2.2" fill="#F6EAD4" stroke="none"/>
+    </g>
+    <use href="#p0" fill="none"/>
+    <!-- croix : ombre propre à droite, contour -->
+    <g clip-path="url(#c1)">
+      <use href="#p1" fill="#DFC7A1" stroke="none"/>
+      <use href="#p1" x="-5" y="-2.2" fill="#F6EAD4" stroke="none"/>
+    </g>
+    <use href="#p1" fill="none"/>
+    <!-- couronne : ombre propre à droite, contour -->
+    <g clip-path="url(#c2)">
+      <use href="#p2" fill="#DFC7A1" stroke="none"/>
+      <use href="#p2" x="-5" y="-2.2" fill="#F6EAD4" stroke="none"/>
+    </g>
+    <use href="#p2" fill="none"/>
+    <!-- collerette : ombre propre à droite, contour -->
+    <g clip-path="url(#c3)">
+      <use href="#p3" fill="#DFC7A1" stroke="none"/>
+      <use href="#p3" x="-5" y="-2.2" fill="#F6EAD4" stroke="none"/>
+    </g>
+    <use href="#p3" fill="none"/>
+    <!-- anneau : ombre propre à droite, contour -->
+    <g clip-path="url(#c4)">
+      <use href="#p4" fill="#DFC7A1" stroke="none"/>
+      <use href="#p4" x="-5" y="-2.2" fill="#F6EAD4" stroke="none"/>
+    </g>
+    <use href="#p4" fill="none"/>
+    <!-- socle : ombre propre à droite, contour -->
+    <g clip-path="url(#c5)">
+      <use href="#p5" fill="#DFC7A1" stroke="none"/>
+      <use href="#p5" x="-5" y="-2.2" fill="#F6EAD4" stroke="none"/>
+    </g>
+    <use href="#p5" fill="none"/>
+    <path d="M34.6 32.2C44.4 30.2 55.6 30.2 65.4 32.2" fill="none" stroke="#2E1E14" stroke-width="3"/>
+  </g>
+</svg>

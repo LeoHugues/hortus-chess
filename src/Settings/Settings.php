@@ -15,6 +15,7 @@ final class Settings
 {
     /** Boards drawn without images; a texture (wood, stone, paper) is laid over them in CSS. */
     public const BOARDS = [
+        'hortus' => ['label' => 'Hortus', 'light' => '#F2E3CA', 'dark' => '#B97B58', 'texture' => 'grain'],
         'noyer' => ['label' => 'Noyer', 'light' => '#EEDFC4', 'dark' => '#B5835A', 'texture' => 'wood'],
         'chene' => ['label' => 'Chêne', 'light' => '#F0D9B5', 'dark' => '#B58863', 'texture' => 'wood'],
         'acajou' => ['label' => 'Acajou', 'light' => '#E8C9A4', 'dark' => '#8E4F35', 'texture' => 'wood'],
@@ -31,10 +32,11 @@ final class Settings
     ];
 
     /**
-     * Piece sets from the open-source community (public/pieces/, see public/pieces/LICENCES.md), all under
-     * licences compatible with the GPL of the app.
+     * Our own set first (drawn for the app), then sets from the open-source community (public/pieces/, see
+     * public/pieces/LICENCES.md), all under licences compatible with the GPL of the app.
      */
     public const PIECES = [
+        'hortus' => ['label' => 'Hortus'],
         'cburnett' => ['label' => 'Classique'],
         'merida' => ['label' => 'Mérida'],
         'chessnut' => ['label' => 'Chessnut'],
@@ -51,6 +53,7 @@ final class Settings
 
     /** Ready-made ambiances: a board, pieces, and the room (the colour around the board during a game). */
     public const TABLES = [
+        'hortus' => ['label' => 'Hortus', 'text' => 'Nos pièces, notre damier', 'board' => 'hortus', 'pieces' => 'hortus', 'room' => '#1C1612'],
         'regence' => ['label' => 'Café de la Régence', 'text' => 'Noyer ciré, pièces de club', 'board' => 'noyer', 'pieces' => 'cburnett', 'room' => '#1A1613'],
         'club' => ['label' => 'Club du dimanche', 'text' => 'Le vert des tournois', 'board' => 'tournoi', 'pieces' => 'merida', 'room' => '#131C16'],
         'bibliotheque' => ['label' => 'Bibliothèque', 'text' => 'Acajou et cuir patiné', 'board' => 'acajou', 'pieces' => 'celtic', 'room' => '#1F1414'],
@@ -64,9 +67,9 @@ final class Settings
     public const CUSTOM_TABLE = 'sur-mesure';
 
     public const DEFAULTS = [
-        'table' => 'regence',
-        'board' => 'noyer',
-        'pieces' => 'cburnett',
+        'table' => 'hortus',
+        'board' => 'hortus',
+        'pieces' => 'hortus',
         'coordinates' => true,
         'legalMoves' => true,
         'lastMove' => true,
@@ -84,7 +87,7 @@ final class Settings
     {
         $settings = self::sanitize(array_intersect_key($user->getSettings(), self::DEFAULTS) + self::DEFAULTS);
         $settings['colors'] = self::BOARDS[$settings['board']];
-        $settings['room'] = self::TABLES[$settings['table']]['room'] ?? self::TABLES['regence']['room'];
+        $settings['room'] = self::TABLES[$settings['table']]['room'] ?? self::TABLES[self::DEFAULTS['table']]['room'];
 
         return $settings;
     }

@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+  <!-- Hortus · cavalier blanc. Jeu original de Hortus Chess, même licence que l’application. -->
+  <defs>
+    <path id="p0" d="M74.3 75.61C79.8 60.16 78.7 41.62 67.15 26.68C65.5 21.02 63.3 15.46 59.78 9.69C57.14 11.54 54.72 15.05 53.4 18.14C46.8 18.34 40.86 20.81 36.24 24.73C31.84 28.44 29.2 32.56 27 35.85C23.26 38.94 18.64 42.65 19.08 47.8C19.52 52.95 24.36 55.83 30.08 55.42C36.24 55.01 42.4 52.95 47.68 49.65C47.02 59.13 36.02 64.9 33.16 75.61Z"/><!-- tête et encolure -->
+    <clipPath id="c0"><use href="#p0"/></clipPath>
+    <path id="p1" d="M50 73.5L69.9 73.5Q72.5 73.5 72.5 76.1L72.5 77.4Q72.5 80 69.9 80L50 80L30.1 80Q27.5 80 27.5 77.4L27.5 76.1Q27.5 73.5 30.1 73.5L50 73.5Z"/><!-- anneau -->
+    <clipPath id="c1"><use href="#p1"/></clipPath>
+    <path id="p2" d="M50 79.5L73.5 79.5Q76.9 79.5 77.46 82.85L78.03 86.24Q78.5 89 75.7 89L50 89L24.3 89Q21.5 89 21.97 86.24L22.54 82.85Q23.1 79.5 26.5 79.5L50 79.5Z"/><!-- socle -->
+    <clipPath id="c2"><use href="#p2"/></clipPath>
+  </defs>
+  <g stroke="#2E1E14" stroke-width="3.4" stroke-linejoin="round" stroke-linecap="round">
+    <!-- tête et encolure : ombre propre à droite, contour -->
+    <g clip-path="url(#c0)">
+      <use href="#p0" fill="#DFC7A1" stroke="none"/>
+      <use href="#p0" x="-5" y="-2.2" fill="#F6EAD4" stroke="none"/>
+      <path d="M66.16 24.73C63.96 28.02 60.66 30.29 57.14 31.32C62.2 32.76 65.72 35.65 67.26 39.35C66.38 43.06 63.52 45.95 60.22 47.39C65.5 48.83 69.24 51.92 71 55.83C70.56 59.75 67.92 62.84 64.84 64.49C69.9 65.93 74.08 69.22 76.06 73.96L87.5 75.61L87.5 6.6Z" fill="#DFC7A1" stroke="none"/><!-- crinière -->
+      <path d="M66.16 24.73C63.96 28.02 60.66 30.29 57.14 31.32C62.2 32.76 65.72 35.65 67.26 39.35C66.38 43.06 63.52 45.95 60.22 47.39C65.5 48.83 69.24 51.92 71 55.83C70.56 59.75 67.92 62.84 64.84 64.49C69.9 65.93 74.08 69.22 76.06 73.96" fill="none" stroke="#2E1E14" stroke-width="3"/>
+    </g>
+    <use href="#p0" fill="none"/>
+    <!-- anneau : ombre propre à droite, contour -->
+    <g clip-path="url(#c1)">
+      <use href="#p1" fill="#DFC7A1" stroke="none"/>
+      <use href="#p1" x="-5" y="-2.2" fill="#F6EAD4" stroke="none"/>
+    </g>
+    <use href="#p1" fill="none"/>
+    <!-- socle : ombre propre à droite, contour -->
+    <g clip-path="url(#c2)">
+      <use href="#p2" fill="#DFC7A1" stroke="none"/>
+      <use href="#p2" x="-5" y="-2.2" fill="#F6EAD4" stroke="none"/>
+    </g>
+    <use href="#p2" fill="none"/>
+    <path d="M24.8 43.06C26.34 42.44 27.88 43.06 28.32 44.5" fill="none" stroke="#2E1E14" stroke-width="3"/>
+    <path d="M50.54 34C55.16 37.91 54.94 45.33 48.34 49.24" fill="none" stroke="#2E1E14" stroke-width="3"/>
+    <circle cx="44.1" cy="28.9" r="2.8" fill="#2E1E14" stroke="none"/><!-- œil -->
+  </g>
+</svg>
