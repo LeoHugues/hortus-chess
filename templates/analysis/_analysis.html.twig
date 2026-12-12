@@ -7,7 +7,7 @@
 {% set game = game|default(null) %}
 {% set is_game = game is not null %}
 {% set analysis = is_game ? (game.analysis ?? []) : [] %}
-<main class="screen analysis-screen {{ is_game ? 'has-coach' }}"
+<main class="screen analysis-screen"
       data-controller="analysis"
       data-view="{{ is_game ? 'summary' : 'review' }}"
       data-state="{{ analysis is empty ? 'offer' : 'done' }}"
