@@ -19,7 +19,7 @@
             <a class="back" href="{{ path('play_index') }}" aria-label="Retour">{{ icon('back', 20) }}</a>
             <div class="min-w-0">
                 <p class="screen-title">Contre {{ bot.name }}</p>
-                <p class="screen-sub">{% if time_control %}{{ include('_ui/cadence.html.twig', {speed: time_control.speed, size: 16}) }} · {{ time_control.label }}{% else %}Sans pendule{% endif %} · partie amicale</p>
+                <p class="screen-sub">{% if time_control %}{{ include('_ui/cadence.html.twig', {speed: time_control.speed, size: 16, label: true}) }} · {{ time_control.label }}{% else %}Sans pendule{% endif %} · partie amicale</p>
             </div>
             <div class="screen-actions">
                 <button class="btn-icon-sm" type="button" data-action="bot-game#flip" aria-label="Retourner l’échiquier">{{ icon('flip', 20) }}</button>
