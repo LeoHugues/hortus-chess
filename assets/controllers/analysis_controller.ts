@@ -19,7 +19,7 @@ import { feedback, moveCue, playerSettings } from '../chess/ui/page.ts';
 import { postJson } from '../chess/ui/http.ts';
 import { celebrate, confetti, type Reward } from '../chess/ui/Celebration.ts';
 import { toast } from '../chess/ui/Toast.ts';
-import { Coach } from '../chess/ui/Coach.ts';
+import { Coach, REACTION_DELAY } from '../chess/ui/Coach.ts';
 import { analysing, commentMove, escapeHtml, reviewFailed, reviewOffer, reviewStart, reviewSummary, reviewUnanalysed, reviewVariation } from '../chess/domain/Michel.ts';
 
 /**
@@ -40,7 +40,7 @@ export const GLYPHS: Record<MoveClass, string> = { best: '★', excellent: '!', 
 const ERRORS: MoveClass[] = ['inaccuracy', 'mistake', 'blunder'];
 
 /** The timings of the report's reveal and of the review (ms). */
-const TIMING = { coach: 120, ring: 900, ringLight: 600, ringGap: 120, later: 450, celebrate: 2400, holdDelay: 380, holdRepeat: 110 };
+const TIMING = { coach: REACTION_DELAY, ring: 900, ringLight: 600, ringGap: 120, later: 450, celebrate: 2400, holdDelay: 380, holdRepeat: 110 };
 
 /** The arrows of the key moments' small boards, in the colours of the big one (BoardView). */
 const MINI_BRUSHES = {
@@ -183,6 +183,8 @@ export default class extends Controller<HTMLElement> {
         // The panel under the board takes the height left; on a short screen it opens over the board instead.
         this.resizeObserver = new ResizeObserver(() => this.layout());
         this.resizeObserver.observe(this.panelAreaTarget);
+        // A touch on the board closes the panel opened over it.
+        this.frameTarget.addEventListener('pointerdown', () => this.closePanel());
         if (this.hasSummaryViewTarget) this.resizeObserver.observe(this.graphTarget);
 
         this.viewShown = this.isGame ? 'summary' : 'review';
@@ -269,6 +271,7 @@ export default class extends Controller<HTMLElement> {
             if (speak) this.renderComment(0);
         } else {
             window.clearTimeout(this.commentTimer);
+            this.coach?.silence();
             if (speak) this.sayVerdict(false);
         }
     }
@@ -574,11 +577,26 @@ export default class extends Controller<HTMLElement> {
         return stored ? { cp: stored.cp, mate: stored.mate } : START_EVAL;
     }
 
+    /**
+     * What to see at the move shown: after one's own error, the move it should have been; after the
+     * opponent's, the move that punishes it; after a good move, a better one if there was.
+     */
+    private idea(): { uci: Uci; san: string; label: string; from: number } | null {
+        const ply = this.plyAt(this.current);
+        if (!ply || ply.class === 'forced') return null;
+        const played = this.moves[this.current - 1]?.lan;
+        const next = this.variationFrom === null ? this.reviewed?.[this.current] : undefined;
+        if (ERRORS.includes(ply.class) && !this.isMine(this.current - 1) && next?.best && next.bestSan) {
+            return { uci: next.best, san: next.bestSan, label: 'Pour punir', from: this.current };
+        }
+        if (!ply.best || !ply.bestSan || ply.best === played) return null;
+        return { uci: ply.best, san: ply.bestSan, label: ERRORS.includes(ply.class) ? 'Il fallait' : 'Meilleur', from: this.current - 1 };
+    }
+
     private renderArrows(): void {
         const ply = this.plyAt(this.current);
-        if (ply && ply.best && ERRORS.includes(ply.class) && ply.best !== this.moves[this.current - 1]?.lan) {
-            this.board.setShapes([this.board.arrow(ply.best, 'green')]);
-        }
+        const idea = this.idea();
+        if (ply && idea && ERRORS.includes(ply.class)) this.board.setShapes([this.board.arrow(idea.uci, 'green')]);
     }
 
     /** Michel's word on the move shown, 120 ms after the board (and once only when the moves go by fast). */
@@ -663,18 +681,17 @@ export default class extends Controller<HTMLElement> {
         card.append(head);
         const best = document.createElement('div');
         best.className = 'move-card-best';
-        if (ply && ply.bestSan && ply.best && ply.best !== this.moves[this.current - 1]?.lan && ply.class !== 'forced') {
+        const idea = this.idea();
+        if (idea) {
             const text = document.createElement('span');
-            text.innerHTML = `${ERRORS.includes(ply.class) ? 'Il fallait' : 'Meilleur'} <strong>${escapeHtml(frenchSan(ply.bestSan))}</strong>`;
+            text.innerHTML = `${idea.label} <strong>${escapeHtml(frenchSan(idea.san))}</strong>`;
             const tryIt = document.createElement('button');
             tryIt.type = 'button';
             tryIt.className = 'move-card-try';
             tryIt.textContent = 'Essayer';
-            const from = this.current - 1;
-            const uci = ply.best;
             tryIt.addEventListener('click', () => {
-                this.show(from, true, false);
-                this.playUci(uci);
+                if (idea.from !== this.current) this.show(idea.from, true, false);
+                this.playUci(idea.uci);
             });
             best.append(text, tryIt);
         } else {
@@ -851,6 +868,7 @@ export default class extends Controller<HTMLElement> {
             const ring = this.element.querySelector<HTMLElement>(`.acc-ring[data-side="${color}"]`);
             if (!ring) continue;
             ring.style.removeProperty('--ring');
+            ring.classList.add('is-empty');
             ring.querySelector<SVGCircleElement>('.value')!.style.strokeDashoffset = '100';
             ring.querySelector('strong')!.textContent = '—';
         }
@@ -858,7 +876,7 @@ export default class extends Controller<HTMLElement> {
         this.phasesTarget.replaceChildren();
         this.phasesTarget.classList.add('is-waiting');
         this.graphTarget.replaceChildren();
-        this.readoutTextTarget.textContent = 'La courbe se dessine à mesure que Michel avance.';
+        this.readoutTextTarget.innerHTML = '<span class="readout-hint">Elle se dessine pendant l’analyse…</span>';
         this.readoutGoTarget.disabled = true;
         this.selected = null;
         this.destroyMiniBoards();
@@ -884,6 +902,7 @@ export default class extends Controller<HTMLElement> {
             const ring = this.element.querySelector<HTMLElement>(`.acc-ring[data-side="${color}"]`)!;
             const value = this.accuracy[color] ?? null;
             ring.style.setProperty('--ring', accuracyColor(value));
+            ring.classList.toggle('is-empty', value === null);
             ring.style.setProperty('--ring-duration', `${mode === 'full' ? TIMING.ring : TIMING.ringLight}ms`);
             ring.style.setProperty('--ring-delay', `${index * TIMING.ringGap}ms`);
             const circle = ring.querySelector<SVGCircleElement>('.value')!;
@@ -897,7 +916,7 @@ export default class extends Controller<HTMLElement> {
         if (mode === 'full' && (this.accuracy[player] ?? 0) >= 85) this.later(() => confetti(50), TIMING.ring);
         this.renderPhases();
         this.renderCurves(mode === 'full' ? 'reveal' : 'draw');
-        this.readoutTextTarget.textContent = 'Touche la courbe pour retrouver un coup.';
+        this.readoutTextTarget.innerHTML = '<span class="readout-hint">Touche un point de la courbe</span>';
         this.renderMoments();
         this.renderClasses();
         this.renderNext(null);
@@ -1305,6 +1324,8 @@ function classBadge(cls: MoveClass, animate: boolean): HTMLElement {
 
 /** "+1,4", "−0,3", "#3": an evaluation written the French way. */
 function frenchEval(evaluation: { cp: number | null; mate: number | null }): string {
+    // Less than a twentieth of a pawn is an even game, without a sign: never « −0,0 ».
+    if (evaluation.mate === null && Math.abs(evaluation.cp ?? 0) < 5) return '0,0';
     return formatEvaluation(evaluation).replace('.', ',');
 }
 
@@ -1319,7 +1340,7 @@ function countUp(element: Element, value: number | null, duration: number): void
         element.textContent = '—';
         return;
     }
-    const format = (n: number) => n.toFixed(1).replace('.', ',');
+    const format = (n: number) => (n >= 99.95 ? '100' : n.toFixed(1).replace('.', ','));
     if (!duration || matchMedia('(prefers-reduced-motion: reduce)').matches) {
         element.textContent = format(value);
         return;

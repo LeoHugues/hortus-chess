@@ -42,83 +42,87 @@
     </header>
 
     {% if is_game %}
-        {# Michel, at the top as everywhere: a slot of fixed height, whatever he says. #}
-        <div class="coach-slot">
-            {{ include('_ui/coach.html.twig', {
-                text: analysis is empty ? 'On regarde ta partie ensemble ? J’ai mes lunettes !' : 'Voici le bilan de ta partie.',
-                mood: 'happy',
-                attrs: 'data-analysis-target="coach"',
-            }) }}
-        </div>
+        {# Michel, at the top as everywhere, in his dock of fixed height: the same for the report and the review. #}
+        {{ include('_ui/coach.html.twig', {
+            size: 'dock',
+            text: analysis is empty ? 'On regarde ta partie ensemble ? J’ai mes lunettes !' : 'Voici le bilan de ta partie.',
+            mood: 'happy',
+            attrs: 'data-analysis-target="coach"',
+        }) }}
     {% endif %}
 
     <div class="analysis-body">
         {# —— The review, move by move: the board never changes size nor place —— #}
         <section class="review-view" data-analysis-target="reviewView" aria-label="Revue coup par coup">
-            <div class="eval-strip is-idle" data-analysis-target="evalBar" aria-hidden="true"><span data-fill></span><span class="eval-strip-label" data-label></span></div>
-            <div class="board-box">
-                <div class="board-wrap" data-analysis-target="frame">
-                    <div class="board-host" data-analysis-target="board"></div>
-                    <div class="absolute inset-0 pointer-events-none z-10" data-analysis-target="badges"></div>
-                </div>
-            </div>
-            <div class="analysis-strip" data-analysis-target="strip">
-                <button class="variation-back" type="button" data-action="analysis#leaveVariation" tabindex="-1">{{ icon('undo', 16) }}<span>Partie</span></button>
-                <div class="moves" data-analysis-target="moves"></div>
-            </div>
-
-            <div class="panel-area" data-analysis-target="panelArea">
-                <div class="panel-card" data-analysis-target="panelCard">
-                    <div class="panel-tabs" role="tablist">
-                        {% if is_game %}<button type="button" role="tab" data-panel="move" data-analysis-target="panelTab" data-action="analysis#panel" {{ analysis is empty ? 'hidden' }}>{{ icon('chart', 16) }} Partie</button>{% endif %}
-                        <button type="button" role="tab" data-panel="engine" data-analysis-target="panelTab" data-action="analysis#panel">{{ icon('engine', 16) }} Moteur</button>
-                        <button type="button" role="tab" data-panel="explorer" data-analysis-target="panelTab" data-action="analysis#panel">{{ icon('learn', 16) }} Ouvertures</button>
-                        <button type="button" role="tab" data-panel="tools" data-analysis-target="panelTab" data-action="analysis#panel">{{ icon('list', 16) }} Outils</button>
-                        <button type="button" class="panel-close" data-action="analysis#closePanel" aria-label="Fermer">{{ icon('close', 18) }}</button>
+            <div class="board-area">
+                <div class="board-stage analysis-stage">
+                    <div class="eval-strip is-idle" data-analysis-target="evalBar" aria-hidden="true"><span data-fill></span><span class="eval-strip-label" data-label></span></div>
+                    <div class="board-frame">
+                        <div class="board-wrap" data-analysis-target="frame">
+                            <div class="board-host" data-analysis-target="board"></div>
+                            <div class="absolute inset-0 pointer-events-none z-10" data-analysis-target="badges"></div>
+                        </div>
                     </div>
-                    <div class="panel-body screen-scroll">
-                        {% if is_game %}
-                            <div data-panel="move" data-analysis-target="panelBody" hidden>
-                                <div class="move-card" data-analysis-target="moveCard"></div>
-                                <div class="curve curve-mini" data-analysis-target="miniGraph" role="img" aria-label="Courbe de la partie : touche-la pour aller à un coup"></div>
+                </div>
+                <div class="board-rest">
+                    <div class="analysis-strip" data-analysis-target="strip">
+                        <button class="variation-back" type="button" data-action="analysis#leaveVariation" tabindex="-1">{{ icon('undo', 16) }}<span>Partie</span></button>
+                        <div class="moves" data-analysis-target="moves"></div>
+                    </div>
+
+                    <div class="panel-area" data-analysis-target="panelArea">
+                        <div class="panel-card" data-analysis-target="panelCard">
+                            <div class="panel-tabs" role="tablist">
+                                {% if is_game %}<button type="button" role="tab" data-panel="move" data-analysis-target="panelTab" data-action="analysis#panel" {{ analysis is empty ? 'hidden' }}>{{ icon('chart', 16) }} Partie</button>{% endif %}
+                                <button type="button" role="tab" data-panel="engine" data-analysis-target="panelTab" data-action="analysis#panel">{{ icon('engine', 16) }} Moteur</button>
+                                <button type="button" role="tab" data-panel="explorer" data-analysis-target="panelTab" data-action="analysis#panel">{{ icon('learn', 16) }} Ouvertures</button>
+                                <button type="button" role="tab" data-panel="tools" data-analysis-target="panelTab" data-action="analysis#panel">{{ icon('list', 16) }} Outils</button>
                             </div>
-                        {% endif %}
-                        <div data-panel="engine" data-analysis-target="panelBody" hidden>
-                            <label class="engine-head">
-                                <span class="meta" data-analysis-target="engineStatus">Stockfish 19, dans ton téléphone</span>
-                                <input class="switch switch-sm" type="checkbox" data-analysis-target="engineToggle" data-action="analysis#toggleEngine" aria-label="Moteur">
-                            </label>
-                            <div data-analysis-target="lines"></div>
-                            <p class="feedback tablebase" data-analysis-target="tablebase" hidden></p>
-                        </div>
-                        <div data-panel="explorer" data-analysis-target="panelBody" hidden>
-                            <div class="segmented explorer-source">
-                                <button type="button" class="is-active" data-db="lichess" data-analysis-target="explorerTab" data-action="analysis#explorerSource">Lichess</button>
-                                <button type="button" data-db="masters" data-analysis-target="explorerTab" data-action="analysis#explorerSource">Maîtres</button>
-                            </div>
-                            <div class="meta" data-analysis-target="explorer"></div>
-                        </div>
-                        <div data-panel="tools" data-analysis-target="panelBody" hidden>
-                            <div class="grid grid-cols-2 gap-2">
-                                <button class="btn btn-sheet btn-sm" type="button" data-action="analysis#copyFen">{{ icon('copy', 16) }} FEN</button>
-                                <button class="btn btn-sheet btn-sm" type="button" data-action="analysis#copyPgn">{{ icon('copy', 16) }} PGN</button>
-                                {% if not is_game %}
-                                    <button class="btn btn-sheet btn-sm" type="button" data-action="analysis#openImport">{{ icon('download', 16) }} Charger</button>
+                            <div class="panel-body screen-scroll">
+                                {% if is_game %}
+                                    <div data-panel="move" data-analysis-target="panelBody" hidden>
+                                        <div class="move-card" data-analysis-target="moveCard"></div>
+                                        <div class="curve curve-mini" data-analysis-target="miniGraph" role="img" aria-label="Courbe de la partie : touche-la pour aller à un coup"></div>
+                                    </div>
                                 {% endif %}
-                                {{ link|default('')|raw }}
+                                <div data-panel="engine" data-analysis-target="panelBody" hidden>
+                                    <label class="engine-head">
+                                        <span class="meta" data-analysis-target="engineStatus">Stockfish 19, dans ton téléphone</span>
+                                        <input class="switch switch-sm" type="checkbox" data-analysis-target="engineToggle" data-action="analysis#toggleEngine" aria-label="Moteur">
+                                    </label>
+                                    <div data-analysis-target="lines"></div>
+                                    <p class="feedback tablebase" data-analysis-target="tablebase" hidden></p>
+                                </div>
+                                <div data-panel="explorer" data-analysis-target="panelBody" hidden>
+                                    <div class="segmented explorer-source">
+                                        <button type="button" class="is-active" data-db="lichess" data-analysis-target="explorerTab" data-action="analysis#explorerSource">Lichess</button>
+                                        <button type="button" data-db="masters" data-analysis-target="explorerTab" data-action="analysis#explorerSource">Maîtres</button>
+                                    </div>
+                                    <div class="meta" data-analysis-target="explorer"></div>
+                                </div>
+                                <div data-panel="tools" data-analysis-target="panelBody" hidden>
+                                    <div class="grid grid-cols-2 gap-2">
+                                        <button class="btn btn-sheet btn-sm" type="button" data-action="analysis#copyFen">{{ icon('copy', 16) }} FEN</button>
+                                        <button class="btn btn-sheet btn-sm" type="button" data-action="analysis#copyPgn">{{ icon('copy', 16) }} PGN</button>
+                                        {% if not is_game %}
+                                            <button class="btn btn-sheet btn-sm" type="button" data-action="analysis#openImport">{{ icon('download', 16) }} Charger</button>
+                                        {% endif %}
+                                        {{ link|default('')|raw }}
+                                    </div>
+                                </div>
                             </div>
                         </div>
                     </div>
+
+                    <nav class="review-nav" aria-label="Navigation dans la partie">
+                        <button class="game-action" type="button" data-action="analysis#first" aria-label="Début">{{ icon('first', 20) }}</button>
+                        <button class="game-action" type="button" data-step="-1" data-action="pointerdown->analysis#holdStart pointerup->analysis#holdEnd pointerleave->analysis#holdEnd pointercancel->analysis#holdEnd click->analysis#previous" aria-label="Coup précédent (appui long : défiler)">{{ icon('prev', 22) }}</button>
+                        <button class="game-action is-wide" type="button" data-step="1" data-action="pointerdown->analysis#holdStart pointerup->analysis#holdEnd pointerleave->analysis#holdEnd pointercancel->analysis#holdEnd click->analysis#next" data-analysis-target="nextButton"><span>Suivant</span>{{ icon('next', 20) }}</button>
+                        <button class="game-action" type="button" data-action="analysis#last" aria-label="Fin">{{ icon('last', 20) }}</button>
+                        <button class="game-action nav-panel" type="button" data-action="analysis#openPanel" aria-label="Moteur, ouvertures et outils">{{ icon('engine', 20) }}</button>
+                    </nav>
                 </div>
             </div>
-
-            <nav class="review-nav" aria-label="Navigation dans la partie">
-                <button class="game-action" type="button" data-action="analysis#first" aria-label="Début">{{ icon('first', 20) }}</button>
-                <button class="game-action" type="button" data-step="-1" data-action="pointerdown->analysis#holdStart pointerup->analysis#holdEnd pointerleave->analysis#holdEnd pointercancel->analysis#holdEnd click->analysis#previous" aria-label="Coup précédent (appui long : défiler)">{{ icon('prev', 22) }}</button>
-                <button class="game-action is-wide" type="button" data-step="1" data-action="pointerdown->analysis#holdStart pointerup->analysis#holdEnd pointerleave->analysis#holdEnd pointercancel->analysis#holdEnd click->analysis#next" data-analysis-target="nextButton"><span>Suivant</span>{{ icon('next', 20) }}</button>
-                <button class="game-action" type="button" data-action="analysis#last" aria-label="Fin">{{ icon('last', 20) }}</button>
-                <button class="game-action nav-panel" type="button" data-action="analysis#openPanel" aria-label="Moteur, ouvertures et outils">{{ icon('engine', 20) }}</button>
-            </nav>
         </section>
 
         {% if is_game %}

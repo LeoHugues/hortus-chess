@@ -73,7 +73,7 @@
                     {% for side in [{color: game.color, name: me_name, mine: true}, {color: opponent_color, name: game.opponent, mine: false}] %}
                         {% if not loop.first %}<span class="versus" aria-hidden="true">vs</span>{% endif %}
                         <div class="acc {{ side.mine ? 'is-mine' }}">
-                            <div class="acc-ring" data-side="{{ side.color }}">
+                            <div class="acc-ring is-empty" data-side="{{ side.color }}">
                                 <svg viewBox="0 0 112 112" aria-hidden="true"><circle class="track" cx="56" cy="56" r="48"/><circle class="value" cx="56" cy="56" r="48" pathLength="100"/></svg>
                                 <div class="acc-ring-label"><strong>—</strong><span>%</span></div>
                             </div>
@@ -87,7 +87,7 @@
             <section class="sheet report-curve" aria-label="La courbe de la partie">
                 <div class="report-head"><h2 class="label">La courbe</h2><span class="curve-legend"><i class="side-dot" data-color="white"></i>Blancs <i class="side-dot" data-color="black"></i>Noirs</span></div>
                 <div class="curve-readout" data-analysis-target="readout" aria-live="polite">
-                    <span class="curve-readout-text" data-analysis-target="readoutText">Touche la courbe pour retrouver un coup.</span>
+                    <span class="curve-readout-text" data-analysis-target="readoutText"><span class="readout-hint">Touche un point de la courbe</span></span>
                     <button class="curve-go" type="button" data-action="analysis#openAtSelection" data-analysis-target="readoutGo" disabled>Voir {{ icon('chevron', 16) }}</button>
                 </div>
                 <div class="curve curve-full" data-analysis-target="graph" role="img" aria-label="Courbe de la partie : l’avantage des Blancs au-dessus, des Noirs en dessous"></div>
