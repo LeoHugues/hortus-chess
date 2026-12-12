@@ -1,17 +1,21 @@
 {% extends 'base.html.twig' %}
 {% from '_ui/icons.html.twig' import icon, flame %}
 
+{# The home page: where one comes back each day. Say hello (Michel), show where one stands (level, streak),
+   offer today's things in one swipe, bring what waits for the player (challenges, games in progress), then
+   the last games. One action in clay, held above the tab bar: Jouer. #}
 {% block body %}
+    {% set streak = streak(app.user) %}
     <header class="page-header">
-        <div>
+        <div class="min-w-0">
             <p class="label">{{ today|format_date(pattern: 'EEEE d MMMM', locale: 'fr')|capitalize }}</p>
-            <h1 class="page-title mt-1">Bonjour, {{ app.user.username }}</h1>
+            <h1 class="page-title mt-1 truncate">Bonjour, {{ app.user.username }}</h1>
         </div>
-        <div class="flex items-center gap-2">
-            <span class="chip" title="Série : {{ streak(app.user) }} jour{{ streak(app.user) > 1 ? 's' }}">{{ flame(streak_lit(app.user), 18) }}{{ streak(app.user) }}</span>
-            <a class="btn-icon-sm relative" href="{{ path('friends_index') }}" aria-label="Amis">
+        <div class="flex items-center gap-2 shrink-0">
+            <span class="chip" title="Série : {{ streak }} jour{{ streak > 1 ? 's' }}" aria-label="Série de {{ streak }} jour{{ streak > 1 ? 's' }}">{{ flame(streak_lit(app.user), 18) }}{{ streak }}</span>
+            <a class="btn-icon-sm" href="{{ path('friends_index') }}" aria-label="Amis{{ incoming ? ', ' ~ incoming ~ ' demande' ~ (incoming > 1 ? 's') }}">
                 {{ icon('friends', 20) }}
-                {% if incoming %}<span class="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-[var(--color-clay)] text-[10px] font-extrabold text-[var(--color-ink)] flex items-center justify-center">{{ incoming }}</span>{% endif %}
+                {% if incoming %}<span class="dot-count">{{ incoming }}</span>{% endif %}
             </a>
         </div>
     </header>
@@ -22,25 +26,29 @@
     </button>
 
     {% set level = level(app.user) %}
-    <a href="{{ path('profile_me') }}" class="sheet flex items-center gap-3">
+    <a href="{{ path('profile_me') }}" class="sheet flex items-center gap-4" aria-label="Niveau {{ level.number }}, {{ level.xpIntoLevel }} sur {{ level.xpForLevel }} XP : voir mon profil">
         {{ include('_ui/avatar.html.twig', {user: app.user, size: 'md'}) }}
-        <div class="flex-1 min-w-0 flex flex-col gap-1.5">
-            <div class="flex items-baseline justify-between gap-2">
-                <span class="font-bold">Niveau {{ level.number }} · {{ level.title }}</span>
-                <span class="meta">{{ level.xpIntoLevel|fr_number }} / {{ level.xpForLevel|fr_number }} XP</span>
+        <div class="flex-1 min-w-0 flex flex-col gap-2">
+            <div class="flex items-baseline justify-between gap-3">
+                <span class="title truncate">Niveau {{ level.number }} <span class="muted font-semibold">· {{ level.title }}</span></span>
+                <span class="meta num shrink-0">{{ level.xpIntoLevel|fr_number }} / {{ level.xpForLevel|fr_number }} XP</span>
             </div>
             <div class="bar"><span style="width: {{ (level.progress * 100)|round }}%"></span></div>
         </div>
     </a>
 
-    <section class="flex flex-col gap-3">
-        <div class="section-head"><h2 class="section-title">Pour aujourd’hui</h2></div>
+    <section class="flex flex-col gap-3" aria-labelledby="today-title">
+        <h2 class="section-title" id="today-title">Pour aujourd’hui</h2>
         <div class="scroller">
             {% if daily %}
                 <a class="shortcut" href="{{ path('puzzle_daily') }}">
                     {{ include('_ui/arch.html.twig', {piece: 'Q', tone: 'sun', class: 'arch-card'}) }}
                     <span class="shortcut-title">Problème du jour</span>
-                    <span class="shortcut-meta">{{ daily_solved ? 'Résolu ✓' : daily.rating ~ ' · +20 XP' }}</span>
+                    {% if daily_solved %}
+                        <span class="shortcut-meta is-done">Résolu ✓</span>
+                    {% else %}
+                        <span class="shortcut-meta">{{ daily.rating|fr_number }} · +20 XP</span>
+                    {% endif %}
                 </a>
             {% endif %}
             <a class="shortcut" href="{{ path('play_bot', {id: bot.id, cadence: '10+0'}) }}">
@@ -70,9 +78,9 @@
         <turbo-frame id="home-online" src="{{ path('app_home_online') }}" loading="lazy"></turbo-frame>
     {% endif %}
 
-    <section class="flex flex-col gap-3">
+    <section class="flex flex-col gap-3" aria-labelledby="games-title">
         <div class="section-head">
-            <h2 class="section-title">Tes parties</h2>
+            <h2 class="section-title" id="games-title">Tes parties</h2>
             {% if recent %}<a class="section-link" href="{{ path('games_index') }}">Tout voir</a>{% endif %}
         </div>
         {% if recent %}
@@ -82,9 +90,9 @@
                 {% endfor %}
             </div>
         {% else %}
-            <div class="sheet flex flex-col items-center gap-3 text-center py-6">
-                <p class="font-bold">Aucune partie pour l’instant</p>
-                <p class="meta">Joue contre un bot, ou relie Lichess et Chess.com pour retrouver tes parties.</p>
+            <div class="sheet empty">
+                <p class="empty-title">Aucune partie pour l’instant</p>
+                <p class="meta">Joue contre un bot, ou relie Lichess et Chess.com pour retrouver tes parties ici.</p>
                 <a class="btn btn-sheet btn-sm" href="{{ path('accounts_index') }}">{{ icon('link', 18) }} Relier mes comptes</a>
             </div>
         {% endif %}
