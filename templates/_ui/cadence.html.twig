@@ -1,0 +1,10 @@
+{# BOUCHON (chantier Thème) : la vraie version, avec les logos des cadences, vient du chantier Icônes et
+   remplace ce fichier à la fusion. Même interface :
+   speed (valeur de App\Enum\Speed : ultraBullet, bullet, blitz, rapid, classical, correspondence),
+   size (côté du logo carré, en px, 20 par défaut), label (true : le nom français à côté du logo). #}
+{% set cadence_size = size|default(20) %}
+{% set cadence_name = enum('App\\Enum\\Speed').from(speed).label %}
+<span class="cadence" {% if not label|default(false) %}title="{{ cadence_name }}" aria-label="{{ cadence_name }}" role="img"{% endif %}>
+    <span aria-hidden="true" style="display: inline-block; width: {{ cadence_size }}px; height: {{ cadence_size }}px; border-radius: {{ (cadence_size / 4)|round }}px; background: currentColor; opacity: .3; flex-shrink: 0"></span>
+    {%- if label|default(false) %}<span>{{ cadence_name }}</span>{% endif -%}
+</span>
