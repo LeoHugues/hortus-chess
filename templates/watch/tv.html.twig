@@ -21,11 +21,11 @@
             {% endfor %}
         </nav>
 
-        <div class="board-stage">
-            <div class="board-column">
+        <div class="board-area" style="--rest-min: 20px">
+            <div class="board-stage has-strips">
                 <div class="player-strip">
                     <div class="who">
-                        <span class="player-portrait"><span class="avatar avatar-sm !w-10 !h-10 bg-[var(--color-line)] text-[var(--color-soft)]">{{ icon('user', 18) }}</span></span>
+                        <span class="player-portrait"><span class="avatar avatar-sm !w-9 !h-9 bg-[var(--color-line)] text-[var(--color-soft)]">{{ icon('user', 18) }}</span></span>
                         <span class="player-name" data-tv-target="top">…</span>
                     </div>
                     <span class="clock" data-tv-target="topClock">–:––</span>
@@ -35,13 +35,15 @@
                 </div>
                 <div class="player-strip">
                     <div class="who">
-                        <span class="player-portrait"><span class="avatar avatar-sm !w-10 !h-10 bg-[var(--color-line)] text-[var(--color-soft)]">{{ icon('user', 18) }}</span></span>
+                        <span class="player-portrait"><span class="avatar avatar-sm !w-9 !h-9 bg-[var(--color-line)] text-[var(--color-soft)]">{{ icon('user', 18) }}</span></span>
                         <span class="player-name" data-tv-target="bottom">…</span>
                     </div>
                     <span class="clock" data-tv-target="bottomClock">–:––</span>
                 </div>
             </div>
+            <div class="board-rest pb-[var(--safe-bottom)]">
+                <p class="status-note" data-tv-target="status"></p>
+            </div>
         </div>
-        <p class="status-note pb-[calc(14px+var(--safe-bottom))]" data-tv-target="status"></p>
     </main>
 {% endblock %}

@@ -77,7 +77,7 @@
                     <p class="screen-title">Rush · {{ minutes }} min</p>
                     <p class="screen-sub" data-rush-target="turn">Résous-en le plus possible</p>
                 </div>
-                <span class="rush-rating" data-rush-target="rating"></span>
+                <span class="screen-count" data-rush-target="rating"></span>
             </header>
 
             <div class="rush-hud">
@@ -88,17 +88,17 @@
                 </span>
             </div>
 
-            <div class="coach-dock">
-                {{ include('_ui/coach.html.twig', {attrs: 'data-rush-target="coach"'}) }}
-            </div>
+            {{ include('_ui/coach.html.twig', {size: 'dock', attrs: 'data-rush-target="coach"'}) }}
 
-            <div class="board-stage">
-                <div class="board-frame" data-rush-target="frame">
-                    <div class="board-wrap" data-rush-target="board"></div>
+            <div class="board-area">
+                <div class="board-stage">
+                    <div class="board-frame" data-rush-target="frame">
+                        <div class="board-wrap" data-rush-target="board"></div>
+                    </div>
                 </div>
-            </div>
-            <div class="board-dock rush-dock">
-                <div class="rush-timebar"><i data-rush-target="timebar"></i></div>
+                <div class="board-rest">
+                    <div class="rush-timebar"><i data-rush-target="timebar"></i></div>
+                </div>
             </div>
         </section>
 

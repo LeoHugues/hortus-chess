@@ -80,12 +80,12 @@ export class PuzzleBoard {
             return;
         }
         if (verdict.kind === 'wrong') {
+            // The sound and the verdict at once (Michel speaks just after), while the piece goes back.
             feedback().play('error');
             this.board.setMovable('none');
+            this.events.onWrong?.();
             await this.board.bounce(uci).catch(() => undefined);
             this.board.setPosition(this.session.chess.fen());
-            this.board.setMovable('none');
-            this.events.onWrong?.();
             return;
         }
         if (verdict.solved) {

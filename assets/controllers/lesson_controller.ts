@@ -7,9 +7,9 @@ import { turnOf, type Uci } from '../chess/domain/types.ts';
 import { feedback, moveCue, playerSettings } from '../chess/ui/page.ts';
 import { postJson } from '../chess/ui/http.ts';
 import { celebrate, confetti, type Reward } from '../chess/ui/Celebration.ts';
-import { Coach } from '../chess/ui/Coach.ts';
+import { Coach, REACTION_DELAY } from '../chess/ui/Coach.ts';
 import { boardPill } from '../chess/ui/BoardPill.ts';
-import { escapeHtml, type Mood } from '../chess/domain/Michel.ts';
+import { escapeHtml, type Mood, type Tone } from '../chess/domain/Michel.ts';
 import { Chess } from 'chess.js';
 
 /**
@@ -95,7 +95,7 @@ export default class extends Controller<HTMLElement> {
         const step = this.step();
         if (step.type === 'move' && this.puzzle) {
             this.puzzle.hint(2);
-            if (step.hint) this.say(step.hint, 'neutral');
+            if (step.hint) this.say('Indice', step.hint, 'think', 'sun');
         }
     }
 
@@ -114,8 +114,7 @@ export default class extends Controller<HTMLElement> {
     private show(): void {
         this.clear();
         const step = this.step();
-        this.feedback = null;
-        this.speak(step.type === 'text' ? 'happy' : 'think');
+        this.say(step.title, step.body, step.type === 'text' ? 'happy' : 'think', null, 'read');
         this.counterTarget.textContent = `${this.index + 1} / ${this.stepsValue.length}`;
         this.hintTarget.hidden = step.type !== 'move';
         this.hintTarget.disabled = false;
@@ -136,9 +135,11 @@ export default class extends Controller<HTMLElement> {
             // The lesson's position is the one to solve: the player starts, no opponent move first.
             this.board = null;
             this.puzzle = new PuzzleBoard(this.boardTarget, step.fen, step.solution ?? [], {
-                onCorrect: () => this.say('Bien vu, continue !', 'good'),
+                onCorrect: () => this.say('Bien vu, continue !', step.body, 'happy', 'good'),
                 onWrong: () => {
-                    this.say('Pas tout à fait. Réessaie !', 'bad');
+                    this.say('Pas tout à fait. Réessaie !', step.body, 'oops', 'bad');
+                    // « Recommencer » takes the place of the hint: the board waits for it.
+                    this.hintTarget.hidden = true;
                     this.retryTarget.hidden = false;
                 },
                 onSolved: () => this.solved(step),
@@ -156,7 +157,7 @@ export default class extends Controller<HTMLElement> {
             if (step.type === 'practice') {
                 this.engine ??= new StockfishEngine();
                 this.practiceMoves = 0;
-                this.say(`Il te reste ${step.moves} coups.`, 'neutral');
+                this.say(`Il te reste ${step.moves} coups`, step.body, 'think', null, 'read');
             }
         }
     }
@@ -176,7 +177,7 @@ export default class extends Controller<HTMLElement> {
         }
         if (this.checkPractice(step)) return;
         this.board.setMovable(turnOf(step.fen));
-        this.say(`Il te reste ${(step.moves ?? 0) - this.practiceMoves} coups.`, 'neutral');
+        this.say(`Il te reste ${(step.moves ?? 0) - this.practiceMoves} coups`, step.body, 'think', null, 'update');
     }
 
     /** Over? Mate is the goal; a draw or too many moves, and the position starts again. */
@@ -190,7 +191,7 @@ export default class extends Controller<HTMLElement> {
         if (outcome || this.practiceMoves >= (step.moves ?? 99)) {
             feedback().play('error');
             this.board!.setMovable('none');
-            this.say(outcome ? 'Pat ou nulle : le roi adverse doit toujours avoir un coup… sauf au mat. Recommence.' : 'Trop de coups. Recommence en serrant la cage plus vite.', 'bad');
+            this.say(outcome ? 'Pat ou nulle' : 'Trop de coups', outcome ? 'Le roi adverse doit toujours avoir un coup… sauf au mat. Recommence.' : 'Recommence en serrant la cage plus vite.', 'oops', 'bad');
             this.retryTarget.hidden = false;
             return true;
         }
@@ -200,7 +201,7 @@ export default class extends Controller<HTMLElement> {
     private solved(step: Step): void {
         feedback().play('success');
         this.completed.add(this.index);
-        this.say(step.success ?? 'Bravo !', 'good');
+        this.say('Bravo !', step.success ?? step.body, 'cheer', 'good');
         boardPill(this.frameTarget, 'Bravo !', 'good', 900);
         this.nextTarget.disabled = false;
         this.finishButtonTarget.disabled = false;
@@ -219,18 +220,12 @@ export default class extends Controller<HTMLElement> {
         celebrate(answer?.reward);
     }
 
-    private feedback: { text: string; tone: 'good' | 'bad' | 'neutral' } | null = null;
-
-    /** Michel reacts under the step's explanation, which stays readable. */
-    private say(text: string, tone: 'good' | 'bad' | 'neutral'): void {
-        this.feedback = { text, tone };
-        this.speak(tone === 'good' ? 'cheer' : tone === 'bad' ? 'oops' : 'think', false);
-    }
-
-    private speak(mood: Mood, animate = true): void {
-        const step = this.step();
-        const feedback = this.feedback ? `<span class="lesson-feedback" data-tone="${this.feedback.tone}">${escapeHtml(this.feedback.text)}</span>` : '';
-        this.coach.say({ text: `<span class="lesson-title">${escapeHtml(step.title)}</span>${escapeHtml(step.body)}${feedback}`, mood }, { animate });
+    /**
+     * Michel reads the step: its title (or how the move went) on the bubble's first line, its text below.
+     * A reaction to a move comes just after the move's sound.
+     */
+    private say(title: string, body: string, mood: Mood, tone: Tone = null, how: 'react' | 'read' | 'update' = 'react'): void {
+        this.coach.say({ text: escapeHtml(body), mood, tone }, { title, delay: how === 'react' ? REACTION_DELAY : 0, animate: how !== 'update' });
     }
 
     private step(): Step {

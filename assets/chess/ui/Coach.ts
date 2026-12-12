@@ -35,6 +35,7 @@ export class Coach {
     private readonly fixed: boolean;
     private readonly unsaid = typeof Range === 'undefined' ? null : new Range();
     private frame = 0;
+    private ending = 0;
     private pending = 0;
 
     constructor(readonly element: HTMLElement) {
@@ -201,10 +202,13 @@ export class Coach {
             this.frame = requestAnimationFrame(step);
         };
         this.frame = requestAnimationFrame(step);
+        // Frames pause in a hidden page: the line is shown whole at the latest when it should be.
+        this.ending = window.setTimeout(() => this.stopTyping(), duration + 120);
     }
 
     private stopTyping(): void {
         cancelAnimationFrame(this.frame);
+        window.clearTimeout(this.ending);
         if (this.unsaid && typeof CSS !== 'undefined' && 'highlights' in CSS) CSS.highlights.get(UNSAID)?.delete(this.unsaid);
         this.face?.classList.remove('is-talking');
     }

@@ -4,7 +4,7 @@
    - size: "page" (default: in a page, as tall as its text), "dock" (on a screen, under the header) or "lg"
      (a dialog, the end of a game, the review). A dock and "lg" have a fixed height: the text fits in it,
      never the other way round. The class "coach-lg" also gives the "lg" size;
-   - lines: the lines of text a dock keeps room for (default 3; 5 for a lesson);
+   - lines: the lines of text a dock keeps room for (default 3; 4 for a lesson);
    - heading: a short line above the text (a lesson's step), its room kept even when empty (''). #}
 {% set size = size|default('coach-lg' in class|default('') ? 'lg' : 'page') %}
 {% set titled = heading is defined and heading is not null %}

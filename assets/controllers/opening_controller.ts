@@ -7,10 +7,10 @@ import { frenchSan } from '../chess/ui/MoveList.ts';
 import { postJson } from '../chess/ui/http.ts';
 import { celebrate, type Reward } from '../chess/ui/Celebration.ts';
 import type { Color, Uci } from '../chess/domain/types.ts';
-import { Coach } from '../chess/ui/Coach.ts';
+import { Coach, REACTION_DELAY } from '../chess/ui/Coach.ts';
 import { boardPill } from '../chess/ui/BoardPill.ts';
 import { confetti } from '../chess/ui/Celebration.ts';
-import { escapeHtml, type Mood } from '../chess/domain/Michel.ts';
+import { escapeHtml, type Mood, type Tone } from '../chess/domain/Michel.ts';
 
 /**
  * Learning an opening: first the line is shown, then the player plays their side's moves until they
@@ -37,6 +37,7 @@ export default class extends Controller<HTMLElement> {
     private board: BoardView | null = null;
     private trainer: OpeningTrainer | null = null;
     private coach!: Coach;
+    private coachTone: Tone = null;
 
     connect(): void {
         this.coach = new Coach(this.coachTarget);
@@ -83,7 +84,7 @@ export default class extends Controller<HTMLElement> {
         const expected = this.trainer?.expected();
         if (expected && this.board) this.board.setShapes([this.board.arrow(expected, 'paleBlue')]);
         if (this.trainer) this.trainer.mistakes++;
-        this.say('Un coup de pouce', 'Suis la flèche. Mais pour valider la ligne, il faudra la rejouer sans aide !', 'think', false);
+        this.say('Un coup de pouce', 'Suis la flèche. Mais pour valider la ligne, il faudra la rejouer sans aide !', 'think', true, 'sun');
     }
 
     private async onMove(uci: Uci): Promise<void> {
@@ -94,7 +95,7 @@ export default class extends Controller<HTMLElement> {
         const verdict = trainer.tryMove(uci);
         if (verdict.kind === 'wrong') {
             feedback().play('error');
-            this.say('Pas dans la ligne', `Ici, on joue <strong>${frenchSan(verdict.expectedSan)}</strong>. Regarde la flèche.`, 'oops', true);
+            this.say('Pas dans la ligne', `Ici, on joue <strong>${frenchSan(verdict.expectedSan)}</strong>. Regarde la flèche.`, 'oops', true, 'bad', true);
             await board.bounce(uci).catch(() => undefined);
             board.setPosition(trainer.chess.fen(), trainer.chess.history({ verbose: true }).at(-1)?.lan ?? null);
             board.setMovable(this.colorValue);
@@ -103,6 +104,8 @@ export default class extends Controller<HTMLElement> {
         }
         const last = board.chess.history({ verbose: true }).at(-1);
         if (last) feedback().play(moveCue(last));
+        // Back in the line after a slip, or after a hint: Michel lets it go.
+        if (this.coachTone !== null && !verdict.done) this.say('C’est ça', 'On continue la ligne. Je te réponds.', 'happy', true, null, true);
         if (verdict.reply) {
             board.setMovable('none');
             await new Promise((resolve) => setTimeout(resolve, 400));
@@ -119,13 +122,13 @@ export default class extends Controller<HTMLElement> {
         this.restartTarget.hidden = false;
         if (trainer.mistakes > 0) {
             feedback().play('notify');
-            this.say('Presque !', `${trainer.mistakes} erreur${trainer.mistakes > 1 ? 's' : ''}. Rejoue la ligne sans faute pour la valider.`, 'think');
+            this.say('Presque !', `${trainer.mistakes} erreur${trainer.mistakes > 1 ? 's' : ''}. Rejoue la ligne sans faute pour la valider.`, 'think', true, 'sun', true);
             return;
         }
         feedback().play('success');
         boardPill(this.frameTarget, 'Ligne apprise !', 'good', 1400);
         confetti();
-        this.say('Ligne apprise !', 'Sans une erreur, bravo ! Elle rejoint ton répertoire.', 'cheer');
+        this.say('Ligne apprise !', 'Sans une erreur, bravo ! Elle rejoint ton répertoire.', 'cheer', true, 'good', true);
         const answer = await postJson<{ reward: Reward | null }>(this.doneUrlValue, {}).catch(() => null);
         celebrate(answer?.reward);
     }
@@ -144,9 +147,14 @@ export default class extends Controller<HTMLElement> {
         this.renderMoves([]);
     }
 
-    /** Michel speaks: a short title, then the line (moves in bold are the app's own HTML). */
-    private say(title: string, html: string, mood: Mood, animate = true): void {
-        this.coach.say({ text: `<span class="lesson-title">${escapeHtml(title)}</span>${html === this.summaryValue ? escapeHtml(html) : html}`, mood }, { animate });
+    /**
+     * Michel speaks: a short title on the bubble's first line, then the line (moves in bold are the
+     * app's own HTML; the opening's summary comes from the content, it is escaped).
+     */
+    private say(title: string, html: string, mood: Mood, animate = true, tone: Tone = null, react = false): void {
+        const text = html === this.summaryValue ? escapeHtml(html) : html;
+        this.coachTone = tone;
+        this.coach.say({ text, mood, tone }, { title, animate, delay: react ? REACTION_DELAY : 0 });
     }
 
     private update(): void {
