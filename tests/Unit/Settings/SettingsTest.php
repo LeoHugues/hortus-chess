@@ -10,9 +10,9 @@ final class SettingsTest extends TestCase
     public function testUnknownValuesFallBackToTheDefaults(): void
     {
         $settings = Settings::sanitize(['board' => 'inconnu', 'pieces' => '../x', 'table' => 'nulle-part', 'sound' => '0']);
-        self::assertSame('noyer', $settings['board']);
-        self::assertSame('cburnett', $settings['pieces']);
-        self::assertSame('regence', $settings['table']);
+        self::assertSame('hortus', $settings['board']);
+        self::assertSame('hortus', $settings['pieces']);
+        self::assertSame('hortus', $settings['table']);
         self::assertFalse($settings['sound']);
     }
 
@@ -28,7 +28,7 @@ final class SettingsTest extends TestCase
     public function testABoardOfOnesOwnMakesTheTableMadeToMeasure(): void
     {
         $previous = Settings::sanitize([]);
-        $settings = Settings::applyChange($previous, ['table' => 'regence', 'board' => 'ardoise', 'pieces' => 'cburnett']);
+        $settings = Settings::applyChange($previous, ['table' => 'hortus', 'board' => 'ardoise', 'pieces' => 'hortus']);
         self::assertSame(Settings::CUSTOM_TABLE, $settings['table']);
         self::assertSame('ardoise', $settings['board']);
     }

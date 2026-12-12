@@ -1,0 +1,203 @@
+/*
+ * The screens where one plays (fixed to the screen, the board never moves): players around the board,
+ * clocks, actions, the move strip, pills over the board, puzzles, promotion, the rush.
+ */
+
+@layer components {
+  .player-bar { display: flex; align-items: center; gap: 10px; min-height: 48px; }
+  .player-name { flex: 1; min-width: 0; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .player-rating { font-weight: 500; color: var(--color-muted); margin-left: 6px; }
+  .clock { flex: none; width: 92px; height: 40px; padding: 0 10px; border-radius: 12px; background: rgba(255, 255, 255, .06); color: var(--color-muted); font-weight: 800; font-size: 21px; font-variant-numeric: tabular-nums; display: inline-flex; align-items: center; justify-content: center; transition: background-color .2s ease, color .2s ease, transform .3s var(--ease-spring); }
+  .clock.is-running { background: var(--color-text); color: var(--color-ink); transform: scale(1.04); }
+  .clock.is-running.is-low, .clock.is-low.is-running { background: var(--color-coral); animation: clock-low 1s ease-in-out infinite; }
+  @keyframes clock-low { 50% { background: #F7B09E; } }
+  .status-line { font-weight: 700; font-size: 15px; min-height: 22px; }
+  .thinking { display: inline-flex; gap: 4px; padding: 0 6px; }
+  .thinking i { width: 6px; height: 6px; border-radius: 3px; background: var(--color-muted); animation: think 1s ease-in-out infinite; }
+  .thinking i:nth-child(2) { animation-delay: .15s; }
+  .thinking i:nth-child(3) { animation-delay: .3s; }
+  @keyframes think { 50% { opacity: .2; transform: translateY(-3px); } }
+  .game-actions { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+  .game-action { min-width: 0; height: 56px; padding: 0 4px; border-radius: 16px; border: 1px solid rgba(255, 255, 255, .05); background: rgba(255, 255, 255, .055); color: var(--color-soft); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; font-size: 12px; font-weight: 700; line-height: 1; letter-spacing: .01em; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .04), inset 0 -2px 0 rgba(0, 0, 0, .2); transition: var(--press); }
+  .game-action > span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .game-action svg { transition: transform .3s var(--ease-spring); }
+  .game-action:active { transform: scale(.93); background: rgba(255, 255, 255, .09); }
+  .game-action:active svg { transform: scale(.88); }
+  .game-action[disabled], .game-action.is-disabled { opacity: .35; pointer-events: none; }
+  .game-action[data-tone="danger"] svg { color: var(--color-coral); }
+  .game-action[data-tone="sun"] svg { color: var(--color-sun); }
+  .game-action[data-tone="sage"] svg { color: var(--color-sage); }
+  .game-action.is-primary { background: var(--color-clay); color: var(--color-ink); border-color: transparent; box-shadow: inset 0 -3px 0 rgba(46, 30, 20, .25); }
+  .game-action.is-primary svg { color: var(--color-ink); }
+  .offer { display: flex; align-items: center; gap: 10px; padding: 10px 10px 10px 12px; border-radius: 18px; background: rgba(38, 31, 22, .94); border: 1px solid rgba(232, 184, 74, .35); color: var(--color-text); font-weight: 700; font-size: 14px; box-shadow: 0 14px 34px rgba(0, 0, 0, .45); backdrop-filter: blur(10px); animation: offer-in .45s var(--ease-spring) both; }
+  .offer[hidden] { display: none; }
+  .offer .offer-icon { flex: none; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 12px; background: rgba(232, 184, 74, .16); color: var(--color-sun); }
+  .offer .offer-text { flex: 1; min-width: 0; line-height: 1.25; }
+  .offer .btn-ghost { color: var(--color-soft); }
+  .board-stage > .offer { position: absolute; left: 12px; right: 12px; bottom: 10px; z-index: 6; }
+  .board-stage.has-strips > .offer { bottom: calc(var(--strip-h) + 12px); }
+
+  /* Move list */
+  .moves { display: flex; gap: 2px 4px; overflow-x: auto; align-items: center; padding: 8px 0; scrollbar-width: none; white-space: nowrap; scroll-behavior: smooth; }
+  .moves::-webkit-scrollbar { display: none; }
+  .moves-grid { display: grid; grid-template-columns: 3em 1fr 1fr; gap: 2px 6px; overflow: visible; white-space: normal; max-height: 260px; overflow-y: auto; }
+  .move-number { color: var(--color-faint); font-size: 13px; font-weight: 600; padding-left: 4px; }
+  .move { border: 0; background: transparent; padding: 5px 8px; border-radius: 8px; font-weight: 600; font-size: 14.5px; text-align: left; color: var(--color-soft); position: relative; display: inline-flex; align-items: center; gap: 5px; transition: background-color .15s ease, color .15s ease; }
+  .move.is-current { background: var(--color-text); color: var(--color-ink); }
+  .move[data-class]::after { content: ""; width: 7px; height: 7px; border-radius: 4px; display: none; }
+  .move[data-class="inaccuracy"]::after, .move[data-class="mistake"]::after, .move[data-class="blunder"]::after, .move[data-class="best"]::after { display: inline-block; }
+  .move[data-class="best"]::after { background: var(--color-sage); }
+  .move[data-class="inaccuracy"]::after { background: var(--color-sun); }
+  .move[data-class="mistake"]::after { background: var(--color-clay); }
+  .move[data-class="blunder"]::after { background: var(--color-red); box-shadow: 0 0 0 2px var(--color-coral-tint); }
+
+  /* Puzzle prompt */
+  .prompt { display: flex; align-items: center; gap: 12px; }
+  .prompt-dot { width: 12px; height: 12px; border-radius: 6px; background: var(--color-text); flex-shrink: 0; }
+  [data-tone="good"] .prompt-dot { background: var(--color-sage); }
+  [data-tone="bad"] .prompt-dot { background: var(--color-coral); }
+  .feedback { padding: 10px 14px; border-radius: 14px; font-weight: 600; background: var(--color-sheet-2); }
+  .feedback[data-tone="good"] { background: var(--color-sage-tint); color: var(--color-sage-soft); }
+  .feedback[data-tone="bad"] { background: var(--color-coral-tint); color: var(--color-coral); }
+  .rating-diff { animation: var(--animate-pop); }
+  .rating-diff[data-tone="up"] { color: var(--color-sage-soft); }
+  .rating-diff[data-tone="down"] { color: var(--color-coral); }
+
+  /* Promotion */
+  .promotion { position: absolute; inset: 0; z-index: 10; background: rgba(15, 12, 10, .62); animation: fade .16s ease both; }
+  .promotion-column { position: absolute; width: 12.5%; display: flex; flex-direction: column; }
+  /* A warm dark disc, ringed, so that both the cream and the dark pieces stand out; terracotta under the finger. */
+  .promotion-piece { aspect-ratio: 1; border: 0; border-radius: 50%; background-color: var(--color-float); background-size: 78%; background-repeat: no-repeat; background-position: center; margin: 3px; box-shadow: inset 0 0 0 2px rgba(246, 234, 212, .28), 0 8px 18px rgba(0, 0, 0, .45); animation: var(--animate-pop); transition: var(--press); }
+  .promotion-piece:nth-child(2) { animation-delay: 40ms; }
+  .promotion-piece:nth-child(3) { animation-delay: 80ms; }
+  .promotion-piece:nth-child(4) { animation-delay: 120ms; }
+  .promotion-piece:hover, .promotion-piece:focus-visible { background-color: color-mix(in srgb, var(--color-float) 88%, var(--color-text)); box-shadow: inset 0 0 0 2px var(--color-sun), 0 8px 18px rgba(0, 0, 0, .45); }
+  .promotion-piece:active { background-color: var(--color-clay); box-shadow: inset 0 0 0 2px var(--color-clay-soft), 0 8px 18px rgba(0, 0, 0, .45); transform: scale(.94); }
+}
+
+/* —— Screens: the pages where one plays, fixed to the screen ——
+ *
+ * From top to bottom: the header (56), the bars that some screens add (rush score, TV channels), Michel's
+ * dock (fixed height, michel.css), then the board area, then the actions (76). Every part but the board
+ * area has a fixed height, so the board area depends on the screen only, never on what is shown.
+ * In the board area, the board (with the players' strips) takes the whole width as long as the height
+ * allows it; what is left goes to the rest (moves, status, details), which is the only part that gives.
+ * The board is thus sized once, from the screen, and never moves (docs/refonte-ui.md, « Stabilité »).
+ */
+html:has(body.is-screen) { height: 100%; overflow: hidden; }
+body.is-screen {
+  height: 100%; overflow: hidden; overscroll-behavior: none;
+  background: radial-gradient(130% 70% at 50% 42%, color-mix(in srgb, var(--room) 86%, #FFE8C8 7%), var(--room) 70%);
+}
+.screen {
+  --header-h: 56px;
+  --strip-h: 52px;
+  --rest-min: 0px;
+  position: fixed; inset: 0; margin-inline: auto; max-width: 34rem; display: flex; flex-direction: column; padding: var(--safe-top) 0 0; overflow: hidden;
+}
+.screen > * { flex-shrink: 0; }
+.screen-header { position: relative; height: var(--header-h); display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 0 16px; }
+.screen-title { font-weight: 800; font-size: 17px; line-height: 22px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.screen-sub { font-size: 13px; line-height: 17px; color: var(--color-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
+.screen-actions { display: flex; gap: 8px; }
+.screen-count { min-width: 52px; text-align: center; font-size: 13px; font-weight: 800; padding: 5px 9px; border-radius: 10px; background: rgba(255, 255, 255, .07); color: var(--color-soft); font-variant-numeric: tabular-nums; }
+.screen-count:empty { visibility: hidden; }
+/* The progress of the screen (a path, a lesson, a line), drawn along the header's foot: no room taken. */
+.screen-progress { position: absolute; left: 16px; right: 16px; bottom: 0; height: 4px; border-radius: 2px; background: rgba(255, 255, 255, .08); overflow: hidden; }
+.screen-progress > span { display: block; height: 100%; border-radius: inherit; background: var(--color-clay); transition: width .5s var(--ease-out); }
+.screen-progress.is-sage > span { background: var(--color-sage); }
+.screen-steps { position: absolute; left: 16px; right: 16px; bottom: 0; height: 4px; display: flex; gap: 4px; }
+.screen-steps > .stepper-dot { flex: 1; height: 4px; border-radius: 2px; background: rgba(255, 255, 255, .1); transition: background-color .3s ease; }
+.screen-steps > .stepper-dot.is-done { background: var(--color-sage); }
+.screen-steps > .stepper-dot.is-current { background: var(--color-clay); animation: step-glow 1.6s ease-in-out infinite; }
+@keyframes step-glow { 50% { opacity: .6; } }
+
+.board-area { flex: 1 1 0; min-height: 0; container-type: size; display: flex; flex-direction: column; align-items: center; }
+.board-area > .board-stage { flex: none; position: relative; display: flex; flex-direction: column; width: min(100cqw, 100cqh - var(--stage-extra, 0px) - var(--rest-min)); }
+.board-area > .board-stage.has-strips { --stage-extra: calc(2 * var(--strip-h)); }
+.board-area .board-frame { width: 100%; }
+.board-rest { flex: 1 1 0; min-height: 0; width: 100%; display: flex; flex-direction: column; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
+.board-rest::-webkit-scrollbar { display: none; }
+.board-frame { position: relative; aspect-ratio: 1; box-shadow: var(--shadow-board); touch-action: none; }
+.board-frame .board-wrap, .board-frame .cg-wrap { width: 100%; height: 100%; }
+.board-frame .cg-wrap { border-radius: 0; }
+.board-dock { height: calc(76px + var(--safe-bottom)); padding: 8px 16px calc(12px + var(--safe-bottom)); display: flex; flex-direction: column; justify-content: center; gap: 8px; }
+.board-dock > [hidden] { display: none !important; }
+
+.screen-scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
+
+/* Players around the board: a fixed strip each, with a fixed slot for « À toi » and the thinking dots. */
+.player-strip { display: flex; align-items: center; gap: 10px; height: var(--strip-h); padding: 0 12px; }
+.player-strip .who { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; }
+.player-strip .who-text { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.player-strip .player-name { flex: none; font-size: 15px; line-height: 19px; }
+.player-strip > .player-name { flex: 1; }
+.player-portrait { position: relative; flex-shrink: 0; border-radius: 12px; transition: box-shadow .24s ease; }
+.player-strip.is-turn .player-portrait { box-shadow: 0 0 0 2px var(--room, var(--color-ground)), 0 0 0 4px var(--color-clay); }
+.strip-slot { flex: none; width: 52px; display: flex; align-items: center; justify-content: flex-end; }
+.captured { display: flex; align-items: center; height: 16px; min-width: 0; }
+.captured .group { display: inline-flex; margin-right: 4px; }
+.captured .piece-img { width: 16px; height: 16px; margin-right: -7px; background-position: center; filter: drop-shadow(0 1px 1px rgba(0, 0, 0, .4)); animation: var(--animate-pop); }
+.captured .group .piece-img:last-child { margin-right: 0; }
+.captured .diff { font-size: 12px; font-weight: 800; color: var(--color-muted); margin-left: 4px; font-variant-numeric: tabular-nums; }
+.turn-chip { font-size: 11px; line-height: 14px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; padding: 4px 8px; border-radius: 8px; background: var(--color-clay); color: var(--color-ink); white-space: nowrap; animation: var(--animate-pop); }
+
+/* The moves, in a strip that follows the game */
+.move-strip { display: flex; align-items: center; gap: 4px; padding: 0 12px; height: 44px; flex: none; }
+.move-strip .moves { flex: 1; padding: 0 4px; mask-image: linear-gradient(90deg, transparent, #000 14px, #000 calc(100% - 14px), transparent); }
+.move-strip .move { font-size: 15px; }
+.move-strip .btn-icon-sm { width: 40px; height: 40px; background: rgba(255, 255, 255, .06); }
+.move-strip .live-dot { margin-left: 4px; }
+cg-board square.is-marked { background: radial-gradient(circle, rgba(246, 196, 83, .55) 0 45%, rgba(246, 196, 83, .2) 70%); box-shadow: inset 0 0 0 3px rgba(246, 196, 83, .95); animation: marked 1.4s ease-in-out infinite; }
+@keyframes marked { 50% { box-shadow: inset 0 0 0 5px rgba(246, 196, 83, .6); } }
+.live-dot { flex: none; width: 8px; height: 8px; margin: 0 6px 0 8px; border-radius: 50%; background: var(--color-sage); box-shadow: 0 0 0 0 rgba(147, 192, 110, .6); animation: live-pulse 1.8s ease-out infinite; }
+.live-dot.is-off { background: var(--color-coral); animation: none; }
+@keyframes live-pulse { 0% { box-shadow: 0 0 0 0 rgba(147, 192, 110, .55); } 80%, 100% { box-shadow: 0 0 0 8px rgba(147, 192, 110, 0); } }
+@keyframes offer-in { from { opacity: 0; transform: translateY(16px) scale(.96); } }
+.status-note { flex: none; text-align: center; font-size: 13px; line-height: 20px; font-weight: 700; color: var(--color-soft); height: 20px; padding: 0 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* The puzzle's details, once it is over: in the rest, under the board. */
+.board-details { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 8px; height: 40px; padding: 0 16px; transition: opacity .24s ease; }
+.board-details[hidden] { display: flex; visibility: hidden; opacity: 0; }
+
+/* A message over the board (check, a draw refused, the coach's tip): it pops, stays, and fades. */
+.board-pill { position: absolute; left: 50%; top: 12px; z-index: 12; transform: translateX(-50%); padding: 8px 14px; border-radius: 14px; background: var(--color-text); color: var(--color-ink); font-weight: 800; font-size: 15px; line-height: 20px; box-shadow: 0 8px 20px rgba(0, 0, 0, .35); pointer-events: none; animation: pill-in .36s var(--ease-spring) both; white-space: nowrap; }
+.board-pill[data-tone="check"] { background: var(--color-red); color: #fff; }
+.board-pill[data-tone="sun"] { background: var(--color-sun); }
+.board-pill[data-tone="good"] { background: var(--color-sage); font-size: 18px; }
+@keyframes pill-in { from { opacity: 0; transform: translate(-50%, -8px) scale(.85); } }
+
+.tv-channels { flex-wrap: nowrap; overflow-x: auto; height: 48px; align-items: center; padding: 0 16px; scrollbar-width: none; }
+.tv-channels .pill { flex: none; }
+.screen-header > .live-dot { justify-self: end; margin-right: 10px; }
+
+/* —— The rush —— */
+body.is-screen .tabbar { display: none; }
+/* A screen opened from a page (the rush): the page's entrance animation must not hold it in place. */
+body.is-screen .page > * { animation: none; transform: none; }
+.rush-screen { z-index: 40; }
+.rush-rating { font-size: 12px; font-weight: 800; padding: 4px 9px; border-radius: 9px; background: rgba(255, 255, 255, .07); color: var(--color-soft); font-variant-numeric: tabular-nums; }
+.rush-rating:empty { display: none; }
+.rush-hud { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; height: 56px; padding: 0 16px; }
+.rush-hud .clock { justify-self: start; font-size: 22px; padding: 6px 12px; }
+.rush-hud .strikes { justify-self: end; }
+.rush-score { font-size: 46px; font-weight: 800; line-height: 1; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.rush-score { min-width: 2ch; text-align: center; }
+.rush-score.is-bumped { animation: score-bump .5s var(--ease-spring); }
+@keyframes score-bump { 30% { transform: scale(1.35); color: var(--color-sage); } }
+.board-frame.is-shaken { animation: shake .45s ease; }
+@keyframes shake { 20%, 60% { transform: translateX(-6px); } 40%, 80% { transform: translateX(6px); } }
+.rush-screen { padding-bottom: var(--safe-bottom); }
+.rush-screen .board-area { --rest-min: 28px; }
+.rush-rules { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.rush-rules > div { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 12px 4px 10px; border-radius: 16px; background: var(--color-sheet-2); text-align: center; line-height: 1.15; }
+.rush-rules svg { color: var(--color-sun); height: 22px; }
+.rush-rules strong { font-size: 14px; font-weight: 800; margin-top: 2px; }
+.rush-rules > div > span:last-child { font-size: 12px; color: var(--color-muted); }
+.rush-rules-strikes { display: flex; gap: 3px; height: 22px; align-items: center; }
+.rush-rules-strikes i { width: 18px; height: 18px; border-radius: 6px; background: var(--color-coral); color: var(--color-ink); font-style: normal; font-size: 11px; font-weight: 800; display: inline-flex; align-items: center; justify-content: center; }
+.rush-record { display: flex; align-items: baseline; justify-content: space-between; padding: 10px 16px; border-radius: 16px; background: rgba(246, 196, 83, .1); }
+.rush-record strong { font-size: 30px; font-weight: 800; line-height: 1; color: var(--color-sun); font-variant-numeric: tabular-nums; }
+.rush-timebar { flex: none; margin: 12px 16px 8px; height: 8px; border-radius: 4px; background: rgba(255, 255, 255, .08); overflow: hidden; }
+.rush-timebar i { display: block; height: 100%; background: linear-gradient(90deg, var(--color-clay), var(--color-sun)); transform-origin: left; transition: transform .1s linear; border-radius: 4px; }
+.rush-timebar i.is-low { background: var(--color-red); animation: blink-low 1s steps(2) infinite; }
+@keyframes blink-low { 50% { opacity: .55; } }

@@ -8,7 +8,7 @@ import { feedback, moveCue, playerSettings } from '../chess/ui/page.ts';
 import { frenchSan } from '../chess/ui/MoveList.ts';
 import { postJson } from '../chess/ui/http.ts';
 import { celebrate, confetti, type Reward } from '../chess/ui/Celebration.ts';
-import { Coach } from '../chess/ui/Coach.ts';
+import { Coach, REACTION_DELAY } from '../chess/ui/Coach.ts';
 import { mistakeAnswer, mistakeChecking, mistakeFound, mistakeMissed, mistakeStart } from '../chess/domain/Michel.ts';
 import { Chess } from 'chess.js';
 import { parseUci } from '../chess/domain/types.ts';
@@ -122,10 +122,10 @@ export default class extends Controller<HTMLElement> {
         this.found = good ? (uci === mistake.best ? 'exact' : 'good') : null;
         if (good) {
             feedback().play('success');
-            this.coach.say(mistakeFound(uci === mistake.best, false));
+            this.coach.say(mistakeFound(uci === mistake.best, false), { delay: REACTION_DELAY });
         } else {
             feedback().play('error');
-            this.coach.say(mistakeMissed(this.bestSan(mistake)));
+            this.coach.say(mistakeMissed(this.bestSan(mistake)), { delay: REACTION_DELAY });
             this.board.setShapes([this.board.arrow(mistake.best, 'green')]);
             this.frameTarget.classList.remove('is-shaken');
             void this.frameTarget.offsetWidth;
@@ -155,7 +155,7 @@ export default class extends Controller<HTMLElement> {
         const answer = await postJson<{ reward: Reward; mastered: boolean }>(mistake.resultUrl, { found }).catch(() => null);
         if (answer?.mastered && this.found) {
             this.coach.say(mistakeFound(this.found === 'exact', true), { animate: false });
-            confetti();
+            window.setTimeout(() => confetti(), 300);
         }
         celebrate(answer?.reward);
     }

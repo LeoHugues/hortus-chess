@@ -4,7 +4,7 @@ import { PuzzleBoard } from '../chess/ui/PuzzleBoard.ts';
 import { postJson } from '../chess/ui/http.ts';
 import { celebrate, type Reward } from '../chess/ui/Celebration.ts';
 import { toast } from '../chess/ui/Toast.ts';
-import { Coach } from '../chess/ui/Coach.ts';
+import { Coach, REACTION_DELAY } from '../chess/ui/Coach.ts';
 import { confetti } from '../chess/ui/Celebration.ts';
 import { puzzleCorrect, puzzleHint, puzzleRetry, puzzleSolution, puzzleSolved, puzzleStart, puzzleWrong } from '../chess/domain/Michel.ts';
 
@@ -13,6 +13,9 @@ import { puzzleCorrect, puzzleHint, puzzleRetry, puzzleSolution, puzzleSolved, p
  * once, at the first verdict: solved, or the first mistake (as on Lichess); going on afterwards is
  * for learning only.
  */
+/** The reward (XP, confetti) comes after the square, the sound and Michel (docs/refonte-ui.md, « Retours »). */
+const REWARD_DELAY = 450;
+
 interface ResultAnswer {
     rating: number;
     ratingDiff: number | null;
@@ -52,16 +55,16 @@ export default class extends Controller<HTMLElement> {
     connect(): void {
         this.coach = new Coach(this.coachTarget);
         this.puzzle = new PuzzleBoard(this.boardTarget, this.fenValue, this.movesValue, {
-            onCorrect: (progress) => this.coach.say(puzzleCorrect(progress.found, progress.total)),
+            onCorrect: (progress) => this.coach.say(puzzleCorrect(progress.found, progress.total), { delay: REACTION_DELAY }),
             onWrong: () => {
-                this.coach.say(puzzleWrong());
+                this.coach.say(puzzleWrong(), { delay: REACTION_DELAY });
                 this.show('failed');
                 void this.record(false);
             },
             onSolved: () => {
                 const clean = !this.puzzle.session.wasHelped();
-                this.coach.say(puzzleSolved(clean));
-                if (clean) confetti(40);
+                this.coach.say(puzzleSolved(clean), { delay: REACTION_DELAY });
+                if (clean) window.setTimeout(() => confetti(40), REWARD_DELAY);
                 this.show('done');
                 void this.record(true);
             },
@@ -103,6 +106,7 @@ export default class extends Controller<HTMLElement> {
     private async record(solved: boolean): Promise<void> {
         if (this.recorded) return;
         this.recorded = true;
+        const verdictAt = performance.now();
         try {
             const answer = await postJson<ResultAnswer>(this.resultUrlValue, {
                 solved,
@@ -121,7 +125,8 @@ export default class extends Controller<HTMLElement> {
                 this.progressBarTarget.style.width = `${answer.path.levelUp ? 100 : (answer.path.progress / per) * 100}%`;
             }
             this.detailsTarget.hidden = false;
-            celebrate(answer.reward);
+            // The reward comes last, once Michel has spoken.
+            window.setTimeout(() => celebrate(answer.reward), Math.max(0, REWARD_DELAY - (performance.now() - verdictAt)));
         } catch (error) {
             toast(error instanceof Error ? error.message : 'Le résultat n’a pas été enregistré.', 'error');
         }
