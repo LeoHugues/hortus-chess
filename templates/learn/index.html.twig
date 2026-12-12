@@ -6,7 +6,7 @@
 {% block body %}
     <header class="page-header">
         <h1 class="page-title">Apprendre</h1>
-        <span class="chip">{{ icon('learn', 18) }}{{ done }} / {{ lessons|length }}</span>
+        <span class="chip" aria-label="{{ done }} leçon{{ done > 1 ? 's' }} terminée{{ done > 1 ? 's' }} sur {{ lessons|length }}">{{ icon('learn', 18) }}{{ done }} / {{ lessons|length }}</span>
     </header>
 
     {% set l = lesson_of_the_day %}
@@ -19,16 +19,16 @@
     {% else %}
         {{ include('_ui/coach.html.twig', {mood: 'happy', text: 'Aujourd’hui, je t’apprends « ' ~ l.title ~ ' ». ' ~ l.minutes ~ ' minutes, et tu ne verras plus l’échiquier pareil.'}) }}
     {% endif %}
-    <a class="sheet flex flex-col gap-3" href="{{ path('learn_lesson', {slug: l.slug}) }}">
-        <span class="label">Leçon du jour</span>
+    <a class="sheet flex flex-col gap-4" href="{{ path('learn_lesson', {slug: l.slug}) }}">
         <div class="flex items-center gap-4">
-            {{ include('_ui/arch.html.twig', {piece: l.piece, tone: l.tone, class: 'arch-sm !w-16 !h-[76px] !rounded-[32px_32px_12px_12px]'}) }}
-            <div class="flex-1 min-w-0">
+            {{ include('_ui/arch.html.twig', {piece: l.piece, tone: l.tone, class: 'arch-md'}) }}
+            <div class="flex-1 min-w-0 flex flex-col gap-1">
+                <span class="label">Leçon du jour</span>
                 <p class="section-title">{{ l.title }}</p>
-                <p class="meta mt-0.5">{{ l.summary }}</p>
-                <p class="meta mt-1">{{ l.steps|length }} étapes · {{ l.minutes }} min{% if lp and lp.completed %} · <span class="text-[var(--color-sage-soft)]">terminée ✓</span>{% endif %}</p>
+                <p class="meta">{{ l.summary }}</p>
             </div>
         </div>
+        <p class="meta num -mt-1">{{ l.steps|length }} étapes · {{ l.minutes }} min{% if lp and lp.completed %} · <span class="text-[var(--color-sage-soft)] font-semibold inline-flex items-center gap-1 align-[-2px]">{{ icon('check', 14) }} terminée</span>{% elseif lp and lp.step > 0 %} · <span class="text-[var(--color-soft)] font-semibold">étape {{ lp.step + 1 }} sur {{ l.steps|length }}</span>{% endif %}</p>
         <span class="btn btn-primary w-full">{{ lp and lp.completed ? 'Revoir' : (lp and lp.step > 0 ? 'Reprendre' : 'Commencer') }}</span>
     </a>
 
@@ -38,13 +38,13 @@
             {% for lesson in lessons %}
                 {% set p = progress['lesson:' ~ lesson.slug] ?? null %}
                 {% set ratio = p ? (p.completed ? 1 : (p.step + 1) / lesson.steps|length) : 0 %}
-                <a class="sheet sheet-tight flex flex-col gap-2" href="{{ path('learn_lesson', {slug: lesson.slug}) }}">
-                    {{ include('_ui/arch.html.twig', {piece: lesson.piece, tone: lesson.tone, class: 'arch-card'}) }}
+                <a class="sheet sheet-tight flex flex-col gap-1.5" href="{{ path('learn_lesson', {slug: lesson.slug}) }}">
+                    {{ include('_ui/arch.html.twig', {piece: lesson.piece, tone: lesson.tone, class: 'arch-card mb-1.5'}) }}
                     <span class="font-bold px-0.5 leading-tight">{{ lesson.title }}</span>
-                    <span class="meta px-0.5 leading-snug">{{ lesson.summary }}</span>
-                    <div class="flex items-center gap-2 px-0.5 mt-auto">
-                        <div class="bar bar-sage flex-1 !h-1.5"><span style="width: {{ (ratio * 100)|round }}%"></span></div>
-                        {% if p and p.completed %}<span class="text-[var(--color-sage-soft)]">{{ icon('check', 16) }}</span>{% else %}<span class="meta">{{ lesson.minutes }} min</span>{% endif %}
+                    <span class="meta px-0.5 leading-snug line-clamp-3">{{ lesson.summary }}</span>
+                    <div class="flex items-center gap-2 px-0.5 mt-auto pt-2">
+                        <div class="bar bar-sage bar-thin flex-1" aria-hidden="true"><span style="width: {{ (ratio * 100)|round }}%"></span></div>
+                        {% if p and p.completed %}<span class="text-[var(--color-sage-soft)]" aria-label="Terminée">{{ icon('check', 16) }}</span>{% else %}<span class="meta num shrink-0">{{ lesson.minutes }} min</span>{% endif %}
                     </div>
                 </a>
             {% endfor %}
@@ -76,10 +76,10 @@
                     {% endfor %}
                 </div>
                 {% if played %}
-                    <div class="sheet flex flex-col gap-2">
+                    <div class="sheet flex flex-col gap-3">
                         <span class="label">Ce que tu joues le plus</span>
                         {% for name, count in played %}
-                            <div class="flex justify-between gap-3"><span class="truncate">{{ name }}</span><span class="meta shrink-0">{{ count }} partie{{ count > 1 ? 's' }}</span></div>
+                            <div class="flex items-baseline justify-between gap-3"><span class="truncate">{{ name }}</span><span class="meta num shrink-0">{{ count }} partie{{ count > 1 ? 's' }}</span></div>
                         {% endfor %}
                     </div>
                 {% endif %}

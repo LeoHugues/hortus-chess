@@ -21,9 +21,9 @@
     <legend>{{ form.avatarPiece.vars.label }}</legend>
     <div class="grid grid-cols-6 gap-2">
         {% for choice in form.avatarPiece %}
-            <label class="pill justify-center !px-0 relative" title="{{ choice.vars.label }}">
+            <label class="pill pill-piece" title="{{ choice.vars.label }}">
                 {{ form_widget(choice, {attr: {'data-action': 'avatar-preview#piece'}}) }}
-                <span class="piece-img {{ piece_class(choice.vars.value, 'white') }} w-6 h-6"></span>
+                <span class="piece-img {{ piece_class(choice.vars.value, 'white') }} w-7 h-7"></span>
             </label>
         {% endfor %}
     </div>

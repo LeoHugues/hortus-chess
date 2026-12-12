@@ -1,4 +1,5 @@
 {% extends 'base.html.twig' %}
+{% from '_ui/icons.html.twig' import icon %}
 
 {% block title %}Créer un compte · Hortus Chess{% endblock %}
 {% block nav %}{% endblock %}
@@ -7,10 +8,10 @@
     {{ include('_ui/header.html.twig', {title: 'Créer un compte', back: path('app_login')}) }}
 
     {% if sso.enabled %}
-        <p class="feedback">Tu as un compte {{ sso.name }} ? Pas besoin d’en créer un : {% if ux_is_native() %}<a class="link" href="{{ path('sso_app_prepare') }}">connecte-toi avec</a>{% else %}<a class="link" href="{{ path('sso_login') }}" data-turbo="false">connecte-toi avec</a>{% endif %}.</p>
+        <p class="notice notice-sun">{{ icon('info', 20) }}<span>Tu as un compte {{ sso.name }} ? Pas besoin d’en créer un : {% if ux_is_native() %}<a class="link" href="{{ path('sso_app_prepare') }}">connecte-toi avec</a>{% else %}<a class="link" href="{{ path('sso_login') }}" data-turbo="false">connecte-toi avec</a>{% endif %}.</span></p>
     {% endif %}
 
-    {{ form_start(form, {attr: {class: 'flex flex-col gap-5', novalidate: 'novalidate'}}) }}
+    {{ form_start(form, {attr: {class: 'flex flex-col gap-6', novalidate: 'novalidate'}}) }}
         {{ form_errors(form) }}
         <section class="sheet flex flex-col gap-4">
             {% for field in [form.username, form.email, form.plainPassword] %}
@@ -22,9 +23,9 @@
             {% endfor %}
         </section>
 
-        <section class="sheet flex flex-col gap-4">
+        <section class="flex flex-col gap-3">
             <h2 class="section-title">Ton avatar</h2>
-            {{ include('security/_avatar_fields.html.twig') }}
+            <div class="sheet flex flex-col gap-4">{{ include('security/_avatar_fields.html.twig') }}</div>
         </section>
 
         <section class="flex flex-col gap-3">
@@ -34,10 +35,10 @@
                 {% for choice in form.start %}
                     {% set start = constant('App\\Progress\\PathPlan::STARTS')[choice.vars.value] %}
                     <label class="row cursor-pointer">
-                        {{ form_widget(choice, {attr: {class: 'accent-[var(--color-clay)] w-5 h-5'}}) }}
+                        {{ form_widget(choice, {attr: {class: 'radio-dot'}}) }}
                         <span class="row-main">
                             <span class="row-title">{{ start.label }}</span>
-                            <span class="meta">{{ start.detail }} · niveau {{ start.level }} du parcours</span>
+                            <span class="meta num">{{ start.detail }} · niveau {{ start.level }} du parcours</span>
                         </span>
                     </label>
                 {% endfor %}
@@ -45,6 +46,6 @@
         </section>
 
         <button class="btn btn-primary btn-lg w-full" type="submit">C’est parti</button>
-        <p class="text-center meta">Tes parties et ton compte restent chez toi : rien n’est partagé sans ton accord.</p>
+        <p class="text-center meta text-pretty -mt-2">Tes parties et ton compte restent chez toi : rien n’est partagé sans ton accord.</p>
     {{ form_end(form) }}
 {% endblock %}

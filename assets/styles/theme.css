@@ -1,25 +1,36 @@
 /*
- * Hortus Chess — the theme's tokens (colours, radii, motion), the ground and the base rules.
- * Owned by the global theme: every other sheet reads these tokens, none redefines them.
+ * Hortus Chess — the theme's tokens: colours, depth, type, space, motion; the ground and the base rules.
+ * Owned by the Thème workstream (docs/refonte-ui.md): every other sheet reads these tokens, none redefines them.
+ * Contrasts are checked by computation: node scripts/contrast.mjs.
  */
 
 @theme {
   --font-sans: "Bricolage Grotesque", ui-sans-serif, system-ui, sans-serif;
 
-  --color-ground: #1A1613;
-  --color-nav: #201B17;
-  --color-sheet: #24201C;
-  --color-sheet-2: #2A2420;
-  --color-raised: #2E2924;
-  --color-line: #3A332C;
-  --color-text: #F5EDE2;
+  /* —— Depth: four planes, each one notch lighter (ΔL* ≈ 5), warm brown, never grey —— */
+  --color-ground: #1A1613;   /* 0 · sol : le fond de l'écran */
+  --color-nav: #1F1A16;      /* la barre d'onglets, posée sur le sol */
+  --color-sheet: #28211C;    /* 1 · feuille : ce qu'on lit */
+  --color-raised: #352D26;   /* 2 · relief : ce qu'on touche sur une feuille */
+  --color-float: #423830;    /* 3 · flottant : dialogues, toasts, offres */
+  --color-sheet-2: var(--color-raised);
+  --color-well: #1F1A16;     /* un creux dans une feuille : rail d'un segment */
+  --color-line: #41372F;     /* traits, pistes des barres, compteurs */
+  --color-line-soft: #362E27;/* séparateurs de rangées */
+
+  /* —— Text —— */
+  --color-text: #F6EEE3;     /* 7:1 et plus sur les plans 0 à 2 */
   --color-soft: #E3D8C9;
-  --color-muted: #ADA193;
-  --color-faint: #9C9083;
-  --color-ink: #2E1E14;
+  --color-muted: #B3A797;    /* 4,5:1 et plus jusqu'au plan flottant */
+  --color-faint: #8F8374;    /* 3:1 sur le relief : numéros, séparateurs, chevrons */
+  --color-ink: #2A1B11;      /* l'encre, sur les aplats clairs */
+
+  /* —— Colours —— */
   --color-clay: #E8692C;
-  --color-clay-hover: #F27A3C;
+  --color-clay-hover: #F07636;
+  --color-clay-press: #DD6328;
   --color-clay-soft: #F29A62;
+  --color-clay-deep: #8C4A22;
   --color-sun: #F6C453;
   --color-sage: #93C06E;
   --color-sage-soft: #A9CF86;
@@ -30,14 +41,61 @@
   --color-teal: #74C2A8;
   --color-red: #EE6A5B;
 
+  /* Tinted grounds: tags, arches, notices. Each colour's text stays above 4.5:1 on its tint. */
+  --color-sage-tint: #2F3B28;
+  --color-clay-tint: #4A311F;
+  --color-sun-tint: #4A3B1C;
+  --color-coral-tint: #4C2B24;
+  --color-lilac-tint: #3B2D4B;
+  --color-sand-tint: #403428;
+
+  /* Move classes (analysis, review): the mark's colour and its deep shade (ring, gradient). */
+  --color-move-best: var(--color-sage);
+  --color-move-best-deep: #3D6B26;
+  --color-move-excellent: var(--color-teal);
+  --color-move-excellent-deep: #2F6B58;
+  --color-move-good: #C9B79C;
+  --color-move-good-deep: #6B5A43;
+  --color-move-inaccuracy: var(--color-sun);
+  --color-move-inaccuracy-deep: #7A5B0E;
+  --color-move-mistake: #F08A4B;
+  --color-move-mistake-deep: #A4461A;
+  --color-move-blunder: var(--color-red);
+  --color-move-blunder-deep: #A8352A;
+  --color-move-forced: var(--color-muted);
+  --color-move-forced-deep: #5E554B;
+  /* The dark well under curves, eval strips and explorer bars (below the ground). */
+  --color-curve: #0E0C0A;
+
+  /* —— Type scale (px): label 11 · meta 13 · body 15 · title 17 · section 20 · page 26 · hero 34 —— */
+  --text-label: 11px;
+  --text-label--line-height: 1.25;
+  --text-meta: 13px;
+  --text-meta--line-height: 1.35;
+  --text-body: 15px;
+  --text-body--line-height: 1.4;
+  --text-title: 17px;
+  --text-title--line-height: 1.25;
+  --text-section: 20px;
+  --text-section--line-height: 1.2;
+  --text-page: 26px;
+  --text-page--line-height: 1.1;
+  --text-hero: 34px;
+  --text-hero--line-height: 1;
+
+  /* —— Radii —— */
   --radius-sheet: 22px;
   --radius-btn: 14px;
+  --radius-control: 12px;
+  --radius-float: 28px;
 
+  /* —— Motion —— */
   --ease-spring: cubic-bezier(.2, 1.4, .4, 1);
   --ease-out: cubic-bezier(.2, .9, .3, 1);
+  --ease-in: cubic-bezier(.5, 0, .75, .2);
 
-  --animate-pop: pop 380ms cubic-bezier(.2, 1.5, .4, 1) both;
-  --animate-rise: rise 520ms cubic-bezier(.2, 1.3, .4, 1) both;
+  --animate-pop: pop 300ms cubic-bezier(.2, 1.5, .4, 1) both;
+  --animate-rise: rise 420ms cubic-bezier(.2, 1.3, .4, 1) both;
   --animate-fade: fade 240ms ease both;
 
   @keyframes pop { from { transform: scale(.85); opacity: 0; } }
@@ -45,36 +103,67 @@
   @keyframes fade { from { opacity: 0; } }
 }
 
-/* —— Ground —— */
+/* —— Tokens outside Tailwind's namespaces —— */
 
 :root {
   color-scheme: dark;
-  --board-light: #EEDFC4;
-  --board-dark: #B5835A;
-  --room: #1A1613;
-  --shadow-sheet: 0 8px 24px rgba(0, 0, 0, .25);
+  --board-light: #F2E3CA;
+  --board-dark: #B97B58;
+  --room: #1C1612;
+
+  /* Depth: a light edge on top, a shadow under. --depth-N = edge + shadow of plane N, ready to use. */
+  --edge-1: inset 0 1px 0 rgba(255, 236, 214, .05);
+  --edge-2: inset 0 1px 0 rgba(255, 236, 214, .075);
+  --edge-3: inset 0 1px 0 rgba(255, 236, 214, .1);
+  --hem: inset 0 -2px 0 rgba(0, 0, 0, .2);
+  --shadow-1: 0 1px 1px rgba(0, 0, 0, .22), 0 10px 24px -10px rgba(0, 0, 0, .55);
+  --shadow-2: 0 1px 2px rgba(0, 0, 0, .3), 0 4px 10px -4px rgba(0, 0, 0, .45);
+  --shadow-3: 0 2px 6px rgba(0, 0, 0, .3), 0 22px 48px -10px rgba(0, 0, 0, .7);
+  --depth-1: var(--edge-1), var(--shadow-1);
+  --depth-2: var(--edge-2), var(--hem), var(--shadow-2);
+  --depth-3: var(--edge-3), var(--shadow-3);
+  --shadow-sheet: var(--shadow-1);
   --shadow-board: 0 18px 44px rgba(0, 0, 0, .45), 0 2px 6px rgba(0, 0, 0, .35);
+  --shadow-clay: 0 6px 18px -4px rgba(232, 105, 44, .45);
+  --scrim: rgba(13, 10, 8, .68);
+
+  /* Space: a 4 px grid. Page gutter 20, sheet padding 16, touch target 44. */
+  --gutter: 20px;
+  --sheet-pad: 16px;
+  --tap: 44px;
+
+  /* Motion. A press answers at once, the release springs back; what enters springs, what leaves eases out. */
+  --dur-press: 90ms;
+  --dur-fast: 160ms;
+  --dur-base: 240ms;
+  --dur-slow: 420ms;
+  --press: transform var(--dur-base) var(--ease-spring), background-color var(--dur-fast) ease, box-shadow var(--dur-fast) ease, color var(--dur-fast) ease, opacity var(--dur-fast) ease;
+
   --safe-top: env(safe-area-inset-top, 0px);
   --safe-bottom: env(safe-area-inset-bottom, 0px);
-  --press: transform .2s var(--ease-spring), background-color .15s ease, box-shadow .15s ease, color .15s ease, opacity .15s ease;
 }
 
 /* Base rules live in the base layer: unlayered, they would beat every component (sizes, colours). */
 @layer base {
   html { background: var(--color-ground); -webkit-tap-highlight-color: transparent; overscroll-behavior-y: none; }
-  body { font-family: var(--font-sans); background: var(--color-ground); color: var(--color-text); font-size: 15px; font-weight: 500; line-height: 1.4; -webkit-font-smoothing: antialiased; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+  body { font-family: var(--font-sans); background: var(--color-ground); color: var(--color-text); font-size: var(--text-body); font-weight: 500; line-height: 1.4; -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
   input, textarea, [contenteditable], .selectable { -webkit-user-select: text; user-select: text; }
   a { color: inherit; text-decoration: none; }
   button { cursor: pointer; font: inherit; color: inherit; }
   button, a, label, summary { touch-action: manipulation; }
-  :focus-visible { outline: 2px solid var(--color-clay); outline-offset: 2px; }
+  /* Focus: a cream ring, visible on every plane and on the clay. */
+  :focus-visible { outline: 2px solid var(--color-text); outline-offset: 2px; }
+  /* In a dialog the first button takes the focus on opening: a softer ring there, still visible. */
+  dialog :focus-visible, .celebration :focus-visible { outline-color: color-mix(in srgb, var(--color-text) 50%, transparent); outline-offset: 3px; }
   ::selection { background: var(--color-clay); color: var(--color-ink); }
   img, svg { -webkit-user-drag: none; }
+  code { font-family: ui-monospace, monospace; font-size: .88em; padding: 1px 5px; border-radius: 6px; background: var(--color-well); color: var(--color-soft); }
 }
 
-/* Page changes: a quick cross-fade, the tab bar stays put (Turbo + View Transitions). */
-::view-transition-old(root) { animation: 140ms ease both vt-out; }
-::view-transition-new(root) { animation: 260ms var(--ease-out) both vt-in; }
+/* Page changes (Turbo + View Transitions): the old page fades out quickly, the new one fades in, and its blocks
+   rise in a short cascade (components.css, .page > *). The tab bar stays put. */
+::view-transition-old(root) { animation: var(--dur-fast) ease both vt-out; }
+::view-transition-new(root) { animation: var(--dur-base) var(--ease-out) both vt-in; }
 ::view-transition-group(tabbar) { animation: none; }
 @keyframes vt-out { to { opacity: 0; } }
-@keyframes vt-in { from { opacity: 0; transform: translateY(8px); } }
+@keyframes vt-in { from { opacity: 0; } }

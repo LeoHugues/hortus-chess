@@ -29,6 +29,20 @@
         {% block javascripts %}
             {% block importmap %}{{ importmap('app') }}{% endblock %}
         {% endblock %}
+        <script>
+            // The blocks of a page rise in a cascade on a visit (components.css, .page > *), but not on the render
+            // that follows a preview from Turbo's cache (the preview already rose) nor on a morph after a form.
+            if (!window.hortusSettle) {
+                window.hortusSettle = true;
+                let preview = false;
+                document.addEventListener('turbo:visit', () => { preview = false; });
+                document.addEventListener('turbo:before-render', (event) => {
+                    const isPreview = document.documentElement.hasAttribute('data-turbo-preview');
+                    document.documentElement.classList.toggle('is-settled', !isPreview && (preview || event.detail.renderMethod === 'morph'));
+                    preview = isPreview;
+                });
+            }
+        </script>
     </head>
     {# The table chosen in the settings: board colours and texture, the piece set, the room around the board. #}
     <body class="{% block body_class %}{% endblock %}"
@@ -39,12 +53,18 @@
         <div data-controller="haptics" hidden></div>
         <template id="michel-template">{{ include('_ui/michel.html.twig') }}</template>
         {% block main %}
-            <main class="page {% block page_class %}{% endblock %}">
-                {% for type, messages in app.flashes(['success', 'error']) %}
-                    {% for message in messages %}
-                        <p class="flash {{ type == 'error' ? 'flash-error' }} mt-4" role="status" data-controller="dismiss">{{ message }}</p>
+            {# The messages after a form float over the top of the page: they never push it. #}
+            {% set flashes = app.flashes(['success', 'error'])|filter(messages => messages|length > 0) %}
+            {% if flashes %}
+                <div class="flashes">
+                    {% for type, messages in flashes %}
+                        {% for message in messages %}
+                            <p class="flash {{ type == 'error' ? 'flash-error' }}" role="{{ type == 'error' ? 'alert' : 'status' }}" data-controller="dismiss">{{ message }}</p>
+                        {% endfor %}
                     {% endfor %}
-                {% endfor %}
+                </div>
+            {% endif %}
+            <main class="page {% block page_class %}{% endblock %}">
                 {% block body %}{% endblock %}
             </main>
             {% block nav %}{{ include('_ui/nav.html.twig') }}{% endblock %}
