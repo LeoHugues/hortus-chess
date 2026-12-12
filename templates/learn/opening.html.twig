@@ -16,7 +16,7 @@
             <a class="back" href="{{ path('learn_index') }}#{{ opening.color == 'white' ? 'blancs' : 'noirs' }}" aria-label="Retour">{{ icon('back', 20) }}</a>
             <div class="min-w-0">
                 <p class="screen-title">{{ opening.name }}</p>
-                <p class="screen-sub">{{ opening.eco }} · avec les {{ opening.color == 'white' ? 'Blancs' : 'Noirs' }}{{ learnt ? ' · apprise ✓' }}</p>
+                <p class="screen-sub">{{ opening.eco }} · avec les {{ opening.color == 'white' ? 'Blancs' : 'Noirs' }}{% if learnt %} · apprise <span class="inline-flex align-[-2px] text-[var(--color-sage)]">{{ icon('check', 14) }}</span>{% endif %}</p>
             </div>
             <div class="screen-actions">
                 <a class="btn-icon-sm" href="{{ path('analysis_board', {pgn: opening.moves|join(' ')}) }}" aria-label="Explorer dans l’analyse">{{ icon('engine', 20) }}</a>

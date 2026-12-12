@@ -1,0 +1,5 @@
+{# Bouchon du chantier « Icônes et cadences », remplacé à la fusion par le vrai logo de cadence.
+   Parameters: speed (App\Enum\Speed or its value), size (px, default 20), label (show the name, default true), class. #}
+{% set value = speed.value is defined ? speed.value : speed %}
+{% set names = {ultraBullet: 'Ultrabullet', bullet: 'Bullet', blitz: 'Blitz', rapid: 'Rapide', classical: 'Classique', correspondence: 'Par correspondance'} %}
+<span class="cadence {{ class|default('') }}" data-speed="{{ value }}" style="--cadence-size: {{ size|default(20) }}px">{% if label|default(true) %}{{ names[value]|default(value) }}{% endif %}</span>

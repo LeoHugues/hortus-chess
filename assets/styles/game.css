@@ -64,10 +64,15 @@
   .rating-diff[data-tone="down"] { color: var(--color-coral); }
 
   /* Promotion */
-  .promotion { position: absolute; inset: 0; z-index: 10; background: rgba(15, 12, 10, .55); animation: fade .15s ease both; }
+  .promotion { position: absolute; inset: 0; z-index: 10; background: rgba(15, 12, 10, .62); animation: fade .16s ease both; }
   .promotion-column { position: absolute; width: 12.5%; display: flex; flex-direction: column; }
-  .promotion-piece { aspect-ratio: 1; border: 0; border-radius: 50%; background-color: var(--color-text); background-size: 80%; background-repeat: no-repeat; background-position: center; margin: 2px; box-shadow: var(--shadow-sheet); animation: var(--animate-pop); transition: var(--press); }
-  .promotion-piece:hover, .promotion-piece:active { background-color: var(--color-sun); transform: scale(1.06); }
+  /* A warm dark disc, ringed, so that both the cream and the dark pieces stand out; terracotta under the finger. */
+  .promotion-piece { aspect-ratio: 1; border: 0; border-radius: 50%; background-color: #4A3D33; background-size: 78%; background-repeat: no-repeat; background-position: center; margin: 3px; box-shadow: inset 0 0 0 2px rgba(246, 234, 212, .28), 0 8px 18px rgba(0, 0, 0, .45); animation: var(--animate-pop); transition: var(--press); }
+  .promotion-piece:nth-child(2) { animation-delay: 40ms; }
+  .promotion-piece:nth-child(3) { animation-delay: 80ms; }
+  .promotion-piece:nth-child(4) { animation-delay: 120ms; }
+  .promotion-piece:hover, .promotion-piece:focus-visible { background-color: #5A4A3D; box-shadow: inset 0 0 0 2px var(--color-sun), 0 8px 18px rgba(0, 0, 0, .45); }
+  .promotion-piece:active { background-color: var(--color-clay); box-shadow: inset 0 0 0 2px var(--color-clay-soft), 0 8px 18px rgba(0, 0, 0, .45); transform: scale(.94); }
 }
 
 /* —— Screens: the pages where one plays, fixed to the screen ——

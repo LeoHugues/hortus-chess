@@ -24,7 +24,7 @@
             <div class="sheet flex flex-col gap-4 py-5">
                 <div class="rush-rules">
                     <div>{{ icon('clock', 22) }}<strong>{{ minutes }} min</strong><span>au chrono</span></div>
-                    <div><span class="rush-rules-strikes" aria-hidden="true"><i>✕</i><i>✕</i><i>✕</i></span><strong>3 erreurs</strong><span>et c’est fini</span></div>
+                    <div><span class="rush-rules-strikes" aria-hidden="true"><i>{{ icon('close', 14) }}</i><i>{{ icon('close', 14) }}</i><i>{{ icon('close', 14) }}</i></span><strong>3 erreurs</strong><span>et c’est fini</span></div>
                     <div>{{ icon('chart', 22) }}<strong>Ça monte</strong><span>en difficulté</span></div>
                 </div>
                 <div class="segmented w-full">
@@ -84,7 +84,7 @@
                 <span class="clock is-running" data-rush-target="clock">{{ minutes }}:00</span>
                 <span class="rush-score" data-rush-target="score">0</span>
                 <span class="strikes" data-rush-target="strikes" aria-label="Erreurs">
-                    <span data-strike>✕</span><span data-strike>✕</span><span data-strike>✕</span>
+                    <span data-strike>{{ icon('close', 14) }}</span><span data-strike>{{ icon('close', 14) }}</span><span data-strike>{{ icon('close', 14) }}</span>
                 </span>
             </div>
 
