@@ -49,7 +49,7 @@
   .move[data-class="best"]::after { background: var(--color-sage); }
   .move[data-class="inaccuracy"]::after { background: var(--color-sun); }
   .move[data-class="mistake"]::after { background: var(--color-clay); }
-  .move[data-class="blunder"]::after { background: var(--color-red); box-shadow: 0 0 0 2px #4A2A24; }
+  .move[data-class="blunder"]::after { background: var(--color-red); box-shadow: 0 0 0 2px var(--color-coral-tint); }
 
   /* Puzzle prompt */
   .prompt { display: flex; align-items: center; gap: 12px; }
@@ -57,8 +57,8 @@
   [data-tone="good"] .prompt-dot { background: var(--color-sage); }
   [data-tone="bad"] .prompt-dot { background: var(--color-coral); }
   .feedback { padding: 10px 14px; border-radius: 14px; font-weight: 600; background: var(--color-sheet-2); }
-  .feedback[data-tone="good"] { background: #2F3A28; color: var(--color-sage-soft); }
-  .feedback[data-tone="bad"] { background: #4A2A24; color: var(--color-coral); }
+  .feedback[data-tone="good"] { background: var(--color-sage-tint); color: var(--color-sage-soft); }
+  .feedback[data-tone="bad"] { background: var(--color-coral-tint); color: var(--color-coral); }
   .rating-diff { animation: var(--animate-pop); }
   .rating-diff[data-tone="up"] { color: var(--color-sage-soft); }
   .rating-diff[data-tone="down"] { color: var(--color-coral); }
@@ -71,7 +71,7 @@
   .promotion-piece:nth-child(2) { animation-delay: 40ms; }
   .promotion-piece:nth-child(3) { animation-delay: 80ms; }
   .promotion-piece:nth-child(4) { animation-delay: 120ms; }
-  .promotion-piece:hover, .promotion-piece:focus-visible { background-color: #5A4A3D; box-shadow: inset 0 0 0 2px var(--color-sun), 0 8px 18px rgba(0, 0, 0, .45); }
+  .promotion-piece:hover, .promotion-piece:focus-visible { background-color: color-mix(in srgb, var(--color-float) 88%, var(--color-text)); box-shadow: inset 0 0 0 2px var(--color-sun), 0 8px 18px rgba(0, 0, 0, .45); }
   .promotion-piece:active { background-color: var(--color-clay); box-shadow: inset 0 0 0 2px var(--color-clay-soft), 0 8px 18px rgba(0, 0, 0, .45); transform: scale(.94); }
 }
 
@@ -124,13 +124,7 @@ body.is-screen {
 .board-dock { height: calc(76px + var(--safe-bottom)); padding: 8px 16px calc(12px + var(--safe-bottom)); display: flex; flex-direction: column; justify-content: center; gap: 8px; }
 .board-dock > [hidden] { display: none !important; }
 
-/* The screens not moved yet (the analysis, chantier « Bilan »): the old flexible stage. */
-.screen > .board-stage { flex: 1 1 auto; min-height: 0; display: grid; place-items: center; container-type: size; position: relative; }
-.screen > .board-stage > .board-frame { width: min(100cqw, 100cqh); }
 .screen-scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
-.board-frame.has-eval { width: min(100cqw, calc(100cqh + 14px)); aspect-ratio: auto; height: min(calc(100cqw - 14px), 100cqh); display: grid; grid-template-columns: 10px 1fr; gap: 4px; box-shadow: none; }
-.board-frame.has-eval .eval-bar { width: 10px; border-radius: 0 5px 5px 0; height: 100%; }
-.board-frame.has-eval .board-wrap { box-shadow: var(--shadow-board); }
 
 /* Players around the board: a fixed strip each, with a fixed slot for « À toi » and the thinking dots. */
 .player-strip { display: flex; align-items: center; gap: 10px; height: var(--strip-h); padding: 0 12px; }

@@ -26,7 +26,7 @@
   .option input { position: absolute; opacity: 0; pointer-events: none; }
   .option:has(input:checked) { background: var(--color-sheet-2); box-shadow: inset 0 0 0 2px var(--color-clay); }
   .option-board { width: 100%; aspect-ratio: 1; border-radius: 10px; background: repeating-conic-gradient(var(--d) 0 25%, var(--l) 0 50%) 0 0 / 50% 50%; position: relative; overflow: hidden; }
-  .option-pieces { width: 100%; aspect-ratio: 1; border-radius: 10px; background: #3E3326; display: grid; grid-template-columns: 1fr 1fr; padding: 4px; }
+  .option-pieces { width: 100%; aspect-ratio: 1; border-radius: 10px; background: var(--color-sand-tint); display: grid; grid-template-columns: 1fr 1fr; padding: 4px; }
   .option-pieces > span { background-size: contain; background-repeat: no-repeat; background-position: center; }
   .option-label { font-size: 11.5px; font-weight: 700; color: var(--color-muted); line-height: 1.1; }
   .option:has(input:checked) .option-label { color: var(--color-text); }

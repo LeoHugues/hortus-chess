@@ -67,7 +67,7 @@
   position: relative; display: flex; align-items: flex-end; gap: 8px;
 }
 .coach-face {
-  --face-ground: #46301F;
+  --face-ground: var(--color-clay-tint);
   --face-arch: #E8692C;
   position: relative; flex-shrink: 0; width: var(--face); height: var(--face); border-radius: calc(var(--face) * .34);
   background: var(--face-ground); overflow: hidden; isolation: isolate;
@@ -129,4 +129,3 @@
 @keyframes coach-open { from { clip-path: inset(0 0 calc(100% - var(--closed-height, 76px)) 0 round 18px); } to { clip-path: inset(0 0 0 0 round 18px); } }
 
 /* The old wrapper (.coach-dock around a coach of the page size), kept for the screens not yet moved. */
-.coach-dock:not(.coach) { padding: 4px 14px 6px; }
