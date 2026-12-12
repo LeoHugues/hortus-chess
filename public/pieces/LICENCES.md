@@ -1,11 +1,12 @@
 # Jeux de pièces
 
-Repris du dépôt de Lichess (`public/piece/`, https://github.com/lichess-org/lila), avec les licences
-indiquées par son fichier `COPYING.md`. Seuls des jeux compatibles avec la GPL de Hortus Chess sont gardés
+`hortus` est le jeu de la maison, dessiné pour Hortus Chess. Les autres sont repris du dépôt de Lichess
+(`public/piece/`, https://github.com/lichess-org/lila), avec les licences indiquées par son fichier `COPYING.md`. Seuls des jeux compatibles avec la GPL de Hortus Chess sont gardés
 (pas de licence « non commerciale »).
 
 | Dossier | Nom dans l’app | Auteur | Licence |
 |---|---|---|---|
+| `hortus` | Hortus | Hortus Chess (dessin original du projet) | celle de l’application |
 | `cburnett` | Classique | Colin M.L. Burnett | GPLv2+ |
 | `merida` | Mérida | Armando Hernandez Marroquin | GPLv2+ |
 | `chessnut` | Chessnut | Alexis Luengas | Apache 2.0 |

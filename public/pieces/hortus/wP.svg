@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+  <!-- Hortus · pion blanc. Jeu original de Hortus Chess, même licence que l’application. -->
+  <defs>
+    <path id="p0" d="M50 55L62.5 55C62.7 68 66.5 71 75.5 78.5L50 78.5L24.5 78.5C33.5 71 37.3 68 37.5 55L50 55Z"/><!-- corps -->
+    <clipPath id="c0"><use href="#p0"/></clipPath>
+    <path id="p1" d="M50 19.8C58.62 19.8 65.6 26.78 65.6 35.4C65.6 44.02 58.62 51 50 51C41.38 51 34.4 44.02 34.4 35.4C34.4 26.78 41.38 19.8 50 19.8Z"/><!-- tête -->
+    <clipPath id="c1"><use href="#p1"/></clipPath>
+    <path id="p2" d="M50 49.5L66.75 49.5Q70.5 49.5 70.5 53.25L70.5 53.25Q70.5 57 66.75 57L50 57L33.25 57Q29.5 57 29.5 53.25L29.5 53.25Q29.5 49.5 33.25 49.5L50 49.5Z"/><!-- collerette -->
+    <clipPath id="c2"><use href="#p2"/></clipPath>
+    <path id="p3" d="M50 77L71.9 77Q74.5 77 75.04 79.54L75.11 79.83Q75.4 81.2 76.79 81.36L76.81 81.37Q78.8 81.6 79.08 83.58L79.6 87.23Q80 90 77.2 90L50 90L22.8 90Q20 90 20.4 87.23L20.92 83.58Q21.2 81.6 23.19 81.37L23.21 81.36Q24.6 81.2 24.89 79.83L24.96 79.54Q25.5 77 28.1 77L50 77Z"/><!-- socle -->
+    <clipPath id="c3"><use href="#p3"/></clipPath>
+  </defs>
+  <g stroke="#2E1E14" stroke-width="3.6" stroke-linejoin="round" stroke-linecap="round">
+    <!-- corps : ombre propre à droite, contour -->
+    <g clip-path="url(#c0)">
+      <use href="#p0" fill="#E0C9A3" stroke="none"/>
+      <use href="#p0" x="-6.5" y="-2.6" fill="#F6EAD4" stroke="none"/>
+    </g>
+    <use href="#p0" fill="none"/>
+    <!-- tête : ombre propre à droite, contour -->
+    <g clip-path="url(#c1)">
+      <use href="#p1" fill="#E0C9A3" stroke="none"/>
+      <use href="#p1" x="-6.5" y="-2.6" fill="#F6EAD4" stroke="none"/>
+    </g>
+    <use href="#p1" fill="none"/>
+    <!-- collerette : ombre propre à droite, contour -->
+    <g clip-path="url(#c2)">
+      <use href="#p2" fill="#E0C9A3" stroke="none"/>
+      <use href="#p2" x="-6.5" y="-2.6" fill="#F6EAD4" stroke="none"/>
+    </g>
+    <use href="#p2" fill="none"/>
+    <!-- socle : ombre propre à droite, contour -->
+    <g clip-path="url(#c3)">
+      <use href="#p3" fill="#E0C9A3" stroke="none"/>
+      <use href="#p3" x="-6.5" y="-2.6" fill="#F6EAD4" stroke="none"/>
+    </g>
+    <use href="#p3" fill="none"/>
+  </g>
+</svg>

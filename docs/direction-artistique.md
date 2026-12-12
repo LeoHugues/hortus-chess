@@ -10,8 +10,8 @@ en bas, cartes de raccourcis, échiquier pleine largeur) sans leur identité, et
 - **Une seule action terre cuite par écran** : `.btn-primary` `#E8692C`, texte encre `#2E1E14`, ourlet intérieur.
   Le reste en boutons de feuille (`.btn-sheet`) ou fantômes.
 - **Une table plutôt qu’un échiquier** : le joueur choisit une ambiance (damier, jeu de pièces et couleur de la
-  pièce autour), voir « Tables » plus bas. Par défaut, le Café de la Régence : noyer clair `#EEDFC4`, foncé
-  `#B5835A`, pièces classiques. Coordonnées dans la couleur de la case opposée.
+  pièce autour), voir « Tables » plus bas. Par défaut, la table Hortus : nos pièces sur notre damier (lin
+  `#F2E3CA`, terre `#B97B58`). Coordonnées dans la couleur de la case opposée.
 - **Des écrans de jeu fixes** : là où l’on joue, rien ne défile et l’échiquier ne bouge jamais (voir « Écrans »).
 - **Michel, l’entraîneur** : un vieil amateur moustachu en casquette de tweed qui parle au joueur (voir « Michel »).
 - **Des arches** : chaque vignette (bots, leçons, badges, raccourcis) est une pièce dans une arche colorée,
@@ -43,6 +43,7 @@ en « sur mesure ». Tout est déclaré dans `App\Settings\Settings` (`TABLES`, 
 
 | Table | Damier | Pièces | Pièce autour |
 |---|---|---|---|
+| Hortus (par défaut) | Hortus | Hortus | `#1C1612` |
 | Café de la Régence | Noyer | Classique | `#1A1613` |
 | Club du dimanche | Tournoi | Mérida | `#131C16` |
 | Bibliothèque | Acajou | Celtique | `#1F1414` |
@@ -52,11 +53,21 @@ en « sur mesure ». Tout est déclaré dans `App\Settings\Settings` (`TABLES`, 
 | Palais | Marbre | Gravure | `#17171A` |
 | Minuit | Minuit | Spatial | `#0D0F16` |
 
-- **13 damiers** dessinés sans image (`repeating-conic-gradient`), avec une texture posée par-dessus en CSS :
-  bois (noyer, chêne, acajou), pierre (marbre, ardoise), papier (kraft), ou aplat (tournoi, glacier, sauge,
-  sable, terre cuite, lavande, minuit).
-- **12 jeux de pièces** sous licence libre, repris de Lichess (`public/pieces/`, licences dans
-  `public/pieces/LICENCES.md`). `scripts/build-piece-css.mjs` génère `assets/styles/piece-sets.css`.
+- **14 damiers** dessinés sans image (`repeating-conic-gradient`), avec une texture posée par-dessus en CSS :
+  grain (Hortus), bois (noyer, chêne, acajou), pierre (marbre, ardoise), papier (kraft), ou aplat (tournoi,
+  glacier, sauge, sable, terre cuite, lavande, minuit).
+- **Le jeu Hortus**, dessiné pour l’appli (`public/pieces/hortus/`), puis **12 jeux de pièces** sous licence
+  libre repris de Lichess (licences dans `public/pieces/LICENCES.md`). `scripts/build-piece-css.mjs` génère
+  `assets/styles/piece-sets.css`. Les arches, avatars et jalons du parcours montrent toujours le jeu Hortus.
+- **Le jeu Hortus** : Staunton trapu et doux, viewBox 100 × 100, ligne de base à 90 (marge basse ~8 %),
+  contour de 3,6 aux jointures rondes. Les pièces remplissent leur case comme un jeu classique : dame et roi
+  ~80 % de large, pion ~64 %, roi ~91 % de haut. Socle en une seule forme à gradin, collerette, corps galbé.
+  Blancs crème `#F6EAD4`, ombre `#E0C9A3`, contour encre `#2E1E14` ; noirs `#2F251E`, ombre `#221A15`,
+  contour `#140E0A` avec un liseré clair `#C9AE90` à l’intérieur (lisible sur le fond sombre) et des détails
+  `#E8D6BA`. Crinière du cavalier en aplat (`#E0C9A3` / `#4C3B2F`). L’ombre est un aplat à droite et en bas de
+  chaque volume. Hauteurs : pion < tour < fou ≈ cavalier < dame < roi.
+- **Marques** : dernier coup soleil, sélection terre cuite cerclée, destinations et prises à l’encre, échec
+  corail, prémouvements sauge ; toutes translucides pour s’accorder à chaque damier.
 - Dans les réglages, l’aperçu change en direct, sans recharger ni remonter la page.
 
 ## Écrans
