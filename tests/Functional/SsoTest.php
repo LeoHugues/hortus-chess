@@ -71,6 +71,13 @@ final class SsoTest extends WebTestCase
         self::assertSame($count, $this->users()->count());
     }
 
+    public function testTheSignInOutlivesTheSession(): void
+    {
+        $this->signInThroughTheProvider();
+        self::assertResponseRedirects('/');
+        $this->assertStaysSignedInWithoutItsSession();
+    }
+
     public function testATakenPseudoGetsANumber(): void
     {
         $this->account['preferred_username'] = 'demo';
@@ -133,6 +140,7 @@ final class SsoTest extends WebTestCase
         $this->client->request('GET', '/connexion/sso/appli/retour?ticket='.$ticket, server: self::APP);
         self::assertResponseRedirects('/');
         self::assertNotNull($this->users()->findOneBy(['ssoSubject' => $this->account['sub']]));
+        $this->assertStaysSignedInWithoutItsSession();
     }
 
     public function testInTheAppLinkingIsPreparedTheSameWay(): void
@@ -234,6 +242,23 @@ final class SsoTest extends WebTestCase
         }
 
         return substr($href, \strlen('hortuschess://connexion?ticket='));
+    }
+
+    /**
+     * The session cookie gone (the app closed, the session cleaned up on the server): the remember-me
+     * cookie, kept a year, signs the player in again.
+     */
+    private function assertStaysSignedInWithoutItsSession(): void
+    {
+        $jar = $this->client->getCookieJar();
+        $remembered = $jar->get('REMEMBERME');
+        self::assertNotNull($remembered, 'The sign-in leaves no remember-me cookie.');
+        self::assertGreaterThan(time() + 300 * 86400, (int) $remembered->getExpiresTime());
+        $jar->clear();
+        $jar->set($remembered);
+
+        $this->client->request('GET', '/profil');
+        self::assertResponseIsSuccessful();
     }
 
     private function signInThroughTheProvider(string $code = 'bon-code'): void
