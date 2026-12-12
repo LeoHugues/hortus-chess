@@ -10,6 +10,6 @@
 <nav class="tabbar" aria-label="Navigation principale">
     {% for tab in tabs %}
         {% set current = tab.match|filter(prefix => route starts with prefix)|length > 0 %}
-        <a href="{{ path(tab.route) }}" {% if current %}aria-current="page"{% endif %}>{{ icon(tab.icon, 24) }}{{ tab.label }}</a>
+        <a href="{{ path(tab.route) }}" {% if current %}aria-current="page"{% endif %}>{{ icon(current ? tab.icon ~ '-fill' : tab.icon, 24) }}{{ tab.label }}</a>
     {% endfor %}
 </nav>

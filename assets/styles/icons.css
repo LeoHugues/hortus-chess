@@ -1,0 +1,10 @@
+/*
+ * Icons and cadences (templates/_ui/icons.html.twig, templates/_ui/cadence.html.twig).
+ * The marks of the cadences are drawn at the size asked for; with their name, they sit on the text's line.
+ */
+@layer components {
+  .cadence-mark { display: inline-block; flex-shrink: 0; vertical-align: middle; }
+  .cadence { display: inline-flex; align-items: center; gap: .45em; vertical-align: middle; white-space: nowrap; font-weight: 600; }
+  .cadence-label { line-height: 1.2; }
+  .flame { flex-shrink: 0; }
+}

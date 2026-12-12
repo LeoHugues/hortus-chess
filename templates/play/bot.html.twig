@@ -19,30 +19,24 @@
             <a class="back" href="{{ path('play_index') }}" aria-label="Retour">{{ icon('back', 20) }}</a>
             <div class="min-w-0">
                 <p class="screen-title">Contre {{ bot.name }}</p>
-                <p class="screen-sub">{{ time_control ? time_control.label : 'Sans pendule' }} · partie amicale</p>
+                <p class="screen-sub">{% if time_control %}{{ include('_ui/cadence.html.twig', {speed: time_control.speed, size: 16, label: true}) }} · {{ time_control.label }}{% else %}Sans pendule{% endif %} · partie amicale</p>
             </div>
             <div class="screen-actions">
                 <button class="btn-icon-sm" type="button" data-action="bot-game#flip" aria-label="Retourner l’échiquier">{{ icon('flip', 20) }}</button>
             </div>
         </header>
 
-        <div class="move-strip">
-            <button class="btn-icon-sm" type="button" data-action="bot-game#previous" aria-label="Coup précédent">{{ icon('prev', 18) }}</button>
-            <div class="moves" data-bot-game-target="moves"></div>
-            <button class="btn-icon-sm" type="button" data-action="bot-game#next" aria-label="Coup suivant">{{ icon('next', 18) }}</button>
-        </div>
-
-        <div class="board-stage">
-            <div class="board-column">
+        <div class="board-area" style="--rest-min: 44px">
+            <div class="board-stage has-strips">
                 <div class="player-strip" data-bot-game-target="stripTop">
                     <div class="who" data-bot-game-target="playerTop">
-                        <span class="player-portrait" data-side="bot">{{ include('_ui/arch.html.twig', {piece: bot.piece, tone: bot.tone, class: 'arch-sm !w-10 !h-11'}) }}</span>
+                        <span class="player-portrait" data-side="bot">{{ include('_ui/arch.html.twig', {piece: bot.piece, tone: bot.tone, class: 'arch-sm !w-9 !h-10'}) }}</span>
                         <span class="who-text">
                             <span class="player-name">{{ bot.name }}<span class="player-rating">{{ bot.elo }}</span></span>
                             <span class="captured" data-captured="bot"></span>
                         </span>
                     </div>
-                    <span class="thinking" data-bot-game-target="thinking" hidden aria-label="Réfléchit"><i></i><i></i><i></i></span>
+                    <span class="strip-slot"><span class="thinking" data-bot-game-target="thinking" hidden aria-label="Réfléchit"><i></i><i></i><i></i></span></span>
                     {% if time_control %}<span class="clock" data-bot-game-target="clockTop">{{ time_control.minutes }}:00</span>{% endif %}
                 </div>
                 <div class="board-frame" data-bot-game-target="frame">
@@ -50,14 +44,21 @@
                 </div>
                 <div class="player-strip" data-bot-game-target="stripBottom">
                     <div class="who" data-bot-game-target="playerBottom">
-                        <span class="player-portrait" data-side="me">{{ include('_ui/avatar.html.twig', {user: app.user, size: 'sm', class: '!w-10 !h-10'}) }}</span>
+                        <span class="player-portrait" data-side="me">{{ include('_ui/avatar.html.twig', {user: app.user, size: 'sm', class: '!w-9 !h-9'}) }}</span>
                         <span class="who-text">
                             <span class="player-name">{{ app.user.username }}</span>
                             <span class="captured" data-captured="me"></span>
                         </span>
                     </div>
-                    <span class="turn-chip" data-bot-game-target="turnChip" hidden>À toi</span>
+                    <span class="strip-slot"><span class="turn-chip" data-bot-game-target="turnChip" hidden>À toi</span></span>
                     {% if time_control %}<span class="clock" data-bot-game-target="clockBottom">{{ time_control.minutes }}:00</span>{% endif %}
+                </div>
+            </div>
+            <div class="board-rest">
+                <div class="move-strip">
+                    <button class="btn-icon-sm" type="button" data-action="bot-game#previous" aria-label="Coup précédent">{{ icon('prev', 18) }}</button>
+                    <div class="moves" data-bot-game-target="moves"></div>
+                    <button class="btn-icon-sm" type="button" data-action="bot-game#next" aria-label="Coup suivant">{{ icon('next', 18) }}</button>
                 </div>
             </div>
         </div>

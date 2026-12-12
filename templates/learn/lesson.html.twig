@@ -15,20 +15,21 @@
             <a class="back" href="{{ path('learn_index') }}" aria-label="Retour">{{ icon('back', 20) }}</a>
             <div class="min-w-0">
                 <p class="screen-title">{{ lesson.title }}</p>
-                <p class="screen-sub">Leçon · {{ lesson.minutes }} min{{ completed ? ' · terminée ✓' }}</p>
+                <p class="screen-sub">Leçon · {{ lesson.minutes }} min{% if completed %} · terminée <span class="inline-flex align-[-2px] text-[var(--color-sage)]">{{ icon('check', 14) }}</span>{% endif %}</p>
             </div>
-            <span class="rush-rating" data-lesson-target="counter"></span>
+            <span class="screen-count" data-lesson-target="counter"></span>
+            <div class="screen-steps" data-lesson-target="stepper"></div>
         </header>
-        <div class="stepper px-4" data-lesson-target="stepper"></div>
 
-        <div class="coach-dock">
-            {{ include('_ui/coach.html.twig', {class: 'coach-lesson', attrs: 'data-lesson-target="coach"'}) }}
-        </div>
+        {{ include('_ui/coach.html.twig', {size: 'dock', lines: 4, heading: '', attrs: 'data-lesson-target="coach"'}) }}
 
-        <div class="board-stage">
-            <div class="board-frame" data-lesson-target="frame">
-                <div class="board-wrap" data-lesson-target="board"></div>
+        <div class="board-area">
+            <div class="board-stage">
+                <div class="board-frame" data-lesson-target="frame">
+                    <div class="board-wrap" data-lesson-target="board"></div>
+                </div>
             </div>
+            <div class="board-rest"></div>
         </div>
 
         <div class="board-dock">

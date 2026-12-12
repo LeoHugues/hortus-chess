@@ -16,20 +16,19 @@
                 <p class="screen-title">Mes erreurs</p>
                 <p class="screen-sub" data-mistake-target="context"></p>
             </div>
-            <span class="rush-rating" data-mistake-target="counter"></span>
+            <span class="screen-count" data-mistake-target="counter"></span>
+            <div class="screen-progress"><span data-mistake-target="progress" style="width: 0%"></span></div>
         </header>
-        <div class="flex items-center gap-3 px-4 pb-1">
-            <div class="bar bar-clay flex-1"><span data-mistake-target="progress" style="width: 0%"></span></div>
-        </div>
 
-        <div class="coach-dock">
-            {{ include('_ui/coach.html.twig', {attrs: 'data-mistake-target="coach"'}) }}
-        </div>
+        {{ include('_ui/coach.html.twig', {size: 'dock', attrs: 'data-mistake-target="coach"'}) }}
 
-        <div class="board-stage">
-            <div class="board-frame" data-mistake-target="frame">
-                <div class="board-wrap" data-mistake-target="board"></div>
+        <div class="board-area">
+            <div class="board-stage">
+                <div class="board-frame" data-mistake-target="frame">
+                    <div class="board-wrap" data-mistake-target="board"></div>
+                </div>
             </div>
+            <div class="board-rest"></div>
         </div>
 
         <div class="board-dock">
