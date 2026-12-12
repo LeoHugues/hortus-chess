@@ -1,0 +1,9 @@
+{# Bouchon du chantier Icônes : le logo d’une cadence. La vraie version (les dessins) le remplace à la fusion.
+   Parameters: speed (App\Enum\Speed value), size (px, default 20), label (show the name, default true), class. #}
+{% set names = {ultraBullet: 'Ultrabullet', bullet: 'Bullet', blitz: 'Blitz', rapid: 'Rapide', classical: 'Classique', correspondence: 'Par correspondance'} %}
+{% set name = names[speed]|default(speed) %}
+{% if label is defined and not label %}
+    <span class="{{ class|default('') }}" data-speed="{{ speed }}" title="{{ name }}" aria-label="{{ name }}" style="display: inline-grid; place-items: center; width: {{ size|default(20) }}px; height: {{ size|default(20) }}px; border-radius: 50%; background: currentColor; flex: none"><span style="color: var(--color-ground); font-size: {{ (size|default(20) * 0.55)|round }}px; font-weight: 800; line-height: 1">{{ name|first }}</span></span>
+{% else %}
+    <span class="{{ class|default('') }}" data-speed="{{ speed }}">{{ name }}</span>
+{% endif %}

@@ -5,24 +5,16 @@
 {% block body_class %}is-screen{% endblock %}
 
 {% block main %}
-    {% set me = mine ? 'Toi' : game.player.username %}
-    {% set white = game.color == 'white' ? me : game.opponent %}
-    {% set black = game.color == 'black' ? me : game.opponent %}
     {% set link %}{% if game.url %}<a class="btn btn-sheet btn-sm" href="{{ game.url }}" target="_blank" rel="noopener">{{ icon('link', 16) }} {{ game.source.label }}</a>{% endif %}{% endset %}
     {{ include('analysis/_analysis.html.twig', {
-        title: game.result.label ~ ' contre ' ~ game.opponent,
+        game: game,
+        mine: mine,
+        bot: bot,
         back: mine ? path('games_index') : path('watch_index'),
-        subtitle: (game.openingName ? game.openingName ~ ' · ' : '') ~ game.termination|termination ~ ' · ' ~ game.timeControl|time_control ~ (game.source.value != 'bot' ? ' · ' ~ game.source.label) ~ ' · ' ~ game.playedAt|ago,
         link: link,
         pgn: game.pgn,
         orientation: game.color,
-        analysis: game.analysis ?? [],
-        accuracy: {(game.color): game.accuracy, (game.color == 'white' ? 'black' : 'white'): game.opponentAccuracy},
         save_url: mine ? path('games_review', {id: game.id}) : '',
-        player: game.color,
         auto_review: auto_review,
-        white: white,
-        black: black,
-        result: game.result.value,
     }) }}
 {% endblock %}

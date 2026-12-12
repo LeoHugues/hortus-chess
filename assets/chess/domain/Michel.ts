@@ -232,6 +232,26 @@ export function reviewStart(): Line {
     return { text: 'La position de départ. Avance coup par coup avec les flèches, je commente !', mood: 'neutral' };
 }
 
+/** Before the review: Michel offers to look at the game (seconds: about how long it takes). */
+export function reviewOffer(seconds: string): Line {
+    return { text: `On regarde ta partie ensemble ? J’ai mes lunettes, il me faut à peine ${seconds}.`, mood: 'happy' };
+}
+
+/** The review could not be finished (the engine stopped). */
+export function reviewFailed(): Line {
+    return { text: 'Mon moteur a calé en route… Ça arrive aux meilleurs. On réessaie ?', mood: 'oops', tone: 'bad' };
+}
+
+/** The game replayed before any review: the engine is there, Michel waits for the review to comment. */
+export function reviewUnanalysed(): Line {
+    return { text: 'Tu peux rejouer la partie et allumer le moteur. Pour mes commentaires, lance l’analyse depuis le bilan.', mood: 'neutral' };
+}
+
+/** A move of the player's own, off the game: a variation, which the engine judges. */
+export function reviewVariation(san: string): Line {
+    return { text: `<strong>${san}</strong>, une idée à toi ? Le moteur te dit ce qu’il en pense. Reviens à la partie quand tu veux.`, mood: 'think' };
+}
+
 function frenchPercent(value: number): string {
     return `${value.toFixed(1).replace('.', ',')} %`;
 }

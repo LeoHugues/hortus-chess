@@ -1,11 +1,18 @@
 import { Controller } from '@hotwired/stimulus';
 import { Chess, type Move } from 'chess.js';
+import { Chessground } from 'chessground';
+import type { Api } from 'chessground/api';
+import type { Key } from 'chessground/types';
 import { BoardView } from '../chess/ui/BoardView.ts';
 import { renderMoveList, frenchSan } from '../chess/ui/MoveList.ts';
-import { renderEvalBar, toWhitePov } from '../chess/ui/EvalBar.ts';
+import { toWhitePov } from '../chess/ui/EvalBar.ts';
 import { StockfishEngine } from '../chess/infrastructure/StockfishEngine.ts';
 import { LichessData, pieceCount, type ExplorerResult } from '../chess/infrastructure/LichessData.ts';
 import { gameAccuracy, LABELS, review, type MoveClass, type PositionEval, type ReviewedPly } from '../chess/domain/Review.ts';
+import {
+    classCount, colorOfPly, estimateSeconds, formatDuration, keyMoments, phaseReport, phaseStarts, SHOWN_CLASSES, suggestedTheme,
+    type KeyMoment, type PhaseStarts, type ReportPly,
+} from '../chess/domain/GameReport.ts';
 import { formatEvaluation, winPercent } from '../chess/domain/WinningChances.ts';
 import type { Color, Evaluation, Uci } from '../chess/domain/types.ts';
 import { feedback, moveCue, playerSettings } from '../chess/ui/page.ts';
@@ -13,103 +20,149 @@ import { postJson } from '../chess/ui/http.ts';
 import { celebrate, confetti, type Reward } from '../chess/ui/Celebration.ts';
 import { toast } from '../chess/ui/Toast.ts';
 import { Coach } from '../chess/ui/Coach.ts';
-import { analysing, commentMove, reviewStart, reviewSummary } from '../chess/domain/Michel.ts';
+import { analysing, commentMove, escapeHtml, reviewFailed, reviewOffer, reviewStart, reviewSummary, reviewUnanalysed, reviewVariation } from '../chess/domain/Michel.ts';
 
 /**
- * The analysis screen: a game (or a position) to go through with the engine, the opening explorer and
- * the tablebase. For one of the player's games, the review with Michel: every move evaluated and
- * classified, then a summary (accuracies, the curve, the key moments, the count of each kind of move),
- * then the game replayed move by move, each one commented by Michel with its badge on the board.
+ * The analysis screen. For a game: its report first (the result, Michel's verdict, the accuracies, the
+ * curve, the key moments, the moves by class, what to do next), computed in the browser with Stockfish
+ * the first time; then the review move by move, each move commented by Michel with its badge on the
+ * board, the engine, the opening explorer and the tablebase. For a position or a PGN: the free analysis.
+ *
+ * The board never changes size nor place (review.css): the report is a view laid over it, Michel speaks
+ * in a slot of fixed height, and every strip around the board has its own.
  */
 const START = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
+/** The evaluation of the starting position (as the engine sees it), for the first move's swing. */
+const START_EVAL = { cp: 20, mate: null };
 
 /** The sign of each class, as on the badges (and in chess books). */
 export const GLYPHS: Record<MoveClass, string> = { best: '★', excellent: '!', good: '✓', inaccuracy: '?!', mistake: '?', blunder: '??', forced: '→' };
-const SHOWN: MoveClass[] = ['best', 'excellent', 'good', 'inaccuracy', 'mistake', 'blunder'];
+const ERRORS: MoveClass[] = ['inaccuracy', 'mistake', 'blunder'];
 
-interface StoredPly {
-    san: string;
-    cp: number | null;
-    mate: number | null;
-    best: Uci | null;
-    bestSan: string | null;
-    class: MoveClass;
-    loss: number;
-}
+/** The timings of the report's reveal and of the review (ms). */
+const TIMING = { coach: 120, ring: 900, ringLight: 600, ringGap: 120, later: 450, celebrate: 2400, holdDelay: 380, holdRepeat: 110 };
+
+/** The arrows of the key moments' small boards, in the colours of the big one (BoardView). */
+const MINI_BRUSHES = {
+    green: { key: 'g', color: '#5FB04A', opacity: 0.95, lineWidth: 13 },
+    red: { key: 'r', color: '#E5533F', opacity: 0.9, lineWidth: 13 },
+    yellow: { key: 'y', color: '#F6C453', opacity: 0.95, lineWidth: 13 },
+    blue: { key: 'b', color: '#3F86D6', opacity: 0.9, lineWidth: 13 },
+    paleBlue: { key: 'pb', color: '#F2B43C', opacity: 0.88, lineWidth: 13 },
+    paleGreen: { key: 'pg', color: '#5FB04A', opacity: 0.55, lineWidth: 13 },
+    paleRed: { key: 'pr', color: '#E5533F', opacity: 0.5, lineWidth: 13 },
+    paleGrey: { key: 'pgr', color: '#4A4A4A', opacity: 0.35, lineWidth: 13 },
+};
 
 type Accuracy = { white?: number | null; black?: number | null };
+type View = 'summary' | 'review';
+type State = 'offer' | 'progress' | 'done' | 'error';
 
 export default class extends Controller<HTMLElement> {
-    static targets = ['board', 'frame', 'badges', 'evalBar', 'moves', 'lines', 'engineToggle', 'engineStatus', 'explorer', 'explorerTab', 'tablebase', 'panelTab', 'panelBody', 'coach', 'coachDock',
-        'sheet', 'offer', 'progress', 'progressRing', 'progressValue', 'progressText', 'summary', 'summaryCoach', 'graph', 'moments', 'classTable', 'summaryButton', 'rerunButton', 'nextButton',
-        'fenInput', 'pgnInput', 'importSheet'];
-    static values = { pgn: String, fen: String, orientation: String, analysis: Array, accuracy: Object, saveUrl: String, player: String, result: String, autoReview: Boolean };
+    static targets = ['board', 'frame', 'badges', 'evalBar', 'moves', 'strip', 'lines', 'engineToggle', 'engineStatus', 'explorer', 'explorerTab', 'tablebase',
+        'panelTab', 'panelBody', 'panelArea', 'panelCard', 'moveCard', 'miniGraph', 'coach', 'viewTab', 'reviewView', 'summaryView', 'summaryScroll',
+        'graph', 'readout', 'readoutText', 'readoutGo', 'phases', 'accuracyHint', 'moments', 'momentsHint', 'classBars', 'classTable',
+        'nextMistakes', 'nextMistakesText', 'nextTheme', 'nextThemeTitle', 'nextThemeText', 'rerunButton', 'nextButton',
+        'estimate', 'progress', 'progressFill', 'progressValue', 'progressText', 'fenInput', 'pgnInput', 'importSheet'];
+    static values = { pgn: String, fen: String, orientation: String, analysis: Array, accuracy: Object, saveUrl: String, player: String, result: String, names: Object, autoReview: Boolean };
 
     declare readonly boardTarget: HTMLElement;
     declare readonly frameTarget: HTMLElement;
     declare readonly badgesTarget: HTMLElement;
     declare readonly evalBarTarget: HTMLElement;
     declare readonly movesTarget: HTMLElement;
+    declare readonly stripTarget: HTMLElement;
     declare readonly linesTarget: HTMLElement;
     declare readonly engineToggleTarget: HTMLInputElement;
     declare readonly engineStatusTarget: HTMLElement;
     declare readonly explorerTarget: HTMLElement;
     declare readonly tablebaseTarget: HTMLElement;
-    declare readonly panelTabTargets: HTMLElement[];
+    declare readonly panelTabTargets: HTMLButtonElement[];
     declare readonly panelBodyTargets: HTMLElement[];
-    declare readonly coachTarget: HTMLElement;
+    declare readonly panelAreaTarget: HTMLElement;
+    declare readonly hasMoveCardTarget: boolean;
+    declare readonly moveCardTarget: HTMLElement;
+    declare readonly miniGraphTarget: HTMLElement;
     declare readonly hasCoachTarget: boolean;
-    declare readonly coachDockTarget: HTMLElement;
-    declare readonly hasSheetTarget: boolean;
-    declare readonly sheetTarget: HTMLDialogElement;
-    declare readonly offerTarget: HTMLElement;
+    declare readonly coachTarget: HTMLElement;
+    declare readonly viewTabTargets: HTMLButtonElement[];
+    declare readonly hasSummaryViewTarget: boolean;
+    declare readonly summaryScrollTarget: HTMLElement;
+    declare readonly graphTarget: HTMLElement;
+    declare readonly readoutTextTarget: HTMLElement;
+    declare readonly readoutGoTarget: HTMLButtonElement;
+    declare readonly phasesTarget: HTMLElement;
+    declare readonly accuracyHintTarget: HTMLElement;
+    declare readonly momentsTarget: HTMLElement;
+    declare readonly momentsHintTarget: HTMLElement;
+    declare readonly classBarsTarget: HTMLElement;
+    declare readonly classTableTarget: HTMLElement;
+    declare readonly hasNextMistakesTarget: boolean;
+    declare readonly nextMistakesTarget: HTMLAnchorElement;
+    declare readonly nextMistakesTextTarget: HTMLElement;
+    declare readonly hasNextThemeTarget: boolean;
+    declare readonly nextThemeTarget: HTMLAnchorElement;
+    declare readonly nextThemeTitleTarget: HTMLElement;
+    declare readonly nextThemeTextTarget: HTMLElement;
+    declare readonly rerunButtonTargets: HTMLButtonElement[];
+    declare readonly hasEstimateTarget: boolean;
+    declare readonly estimateTarget: HTMLElement;
     declare readonly progressTarget: HTMLElement;
-    declare readonly progressRingTarget: HTMLElement;
+    declare readonly progressFillTarget: HTMLElement;
     declare readonly progressValueTarget: HTMLElement;
     declare readonly progressTextTarget: HTMLElement;
-    declare readonly summaryTarget: HTMLElement;
-    declare readonly summaryCoachTarget: HTMLElement;
-    declare readonly graphTarget: HTMLElement;
-    declare readonly momentsTarget: HTMLElement;
-    declare readonly classTableTarget: HTMLElement;
-    declare readonly hasSummaryButtonTarget: boolean;
-    declare readonly summaryButtonTarget: HTMLElement;
-    declare readonly hasRerunButtonTarget: boolean;
-    declare readonly rerunButtonTarget: HTMLButtonElement;
     declare readonly fenInputTarget: HTMLInputElement;
     declare readonly pgnInputTarget: HTMLTextAreaElement;
     declare readonly importSheetTarget: HTMLDialogElement;
     declare readonly pgnValue: string;
     declare readonly fenValue: string;
     declare readonly orientationValue: Color;
-    declare readonly analysisValue: StoredPly[];
+    declare readonly analysisValue: ReportPly[];
     declare readonly accuracyValue: Accuracy;
     declare readonly saveUrlValue: string;
     declare readonly autoReviewValue: boolean;
     declare readonly playerValue: string; // the reviewed player's colour ("white"/"black"), or "" for a free analysis
     declare readonly resultValue: string;
+    declare readonly namesValue: { me?: string; opponent?: string };
 
     private board!: BoardView;
     private coach: Coach | null = null;
     private engine: StockfishEngine | null = null;
     private lichessData!: LichessData;
-    /** The line on the board: the starting position, then the moves (played or loaded). */
+    /** The line on the board: the starting position, then the moves (the game's, then a variation's). */
     private startFen = START;
     private moves: Move[] = [];
+    /** The game itself: the moves played, which a variation never replaces. */
+    private gameMoves: Move[] = [];
+    /** Where a variation leaves the game (the ply it starts from), or null on the game's own line. */
+    private variationFrom: number | null = null;
+    private engineBeforeVariation = false;
     private current = 0; // the ply shown (0: the start)
-    private reviewed: StoredPly[] | null = null;
+    private reviewed: ReportPly[] | null = null;
     private accuracy: Accuracy = {};
+    private phases: PhaseStarts = { middlegame: null, endgame: null };
     private explorerDb: 'masters' | 'lichess' = 'lichess';
     private panelShown = 'engine';
     private searchId = 0;
     private reviewing = false;
+    private viewShown: View = 'review';
     /** Whether the line is still the game's own (a review is saved only then). */
     private pristine = true;
+    private commentTimer = 0;
+    private holdTimer = 0;
+    private held = false;
+    private selected: number | null = null;
+    private miniBoards: Api[] = [];
+    private timers: number[] = [];
+    private resizeObserver: ResizeObserver | null = null;
+    private verdictSaid = false;
+    private verdict: ReturnType<typeof reviewSummary> | null = null;
 
     connect(): void {
         const token = document.querySelector<HTMLMetaElement>('meta[name="lichess-token"]')?.content ?? null;
         this.lichessData = new LichessData(token);
         this.load(this.pgnValue, this.fenValue);
+        this.gameMoves = this.moves;
         if (this.hasCoachTarget) this.coach = new Coach(this.coachTarget);
         this.board = new BoardView(this.boardTarget, {
             fen: this.fenAt(this.current),
@@ -118,49 +171,156 @@ export default class extends Controller<HTMLElement> {
             settings: playerSettings(),
             onMove: (_uci, move) => this.onMove(move),
         });
-        if (this.analysisValue.length) {
+        if (this.analysisValue.length && this.analysisValue.length <= this.moves.length) {
             this.reviewed = this.analysisValue;
             this.accuracy = this.accuracyValue;
         }
+        this.phases = phaseStarts([this.startFen, ...this.gameMoves.map((m) => m.after)]);
         // The engine runs by itself on a free analysis; on a game, Michel's review comes first.
-        this.engineToggleTarget.checked = !this.playerValue;
-        this.evalBarTarget.classList.toggle('is-flipped', this.board.orientation === 'black');
-        this.show(this.current, true, false);
+        this.engineToggleTarget.checked = !this.isGame;
+        this.selectPanel(this.isGame && this.reviewed ? 'move' : 'engine');
         this.element.addEventListener('keydown', this.onKey);
-        if (this.hasSheetTarget) {
-            // A tap outside the sheet closes it (not while Michel is working).
-            this.sheetTarget.addEventListener('click', (event) => event.target === this.sheetTarget && !this.reviewing && this.sheetTarget.close());
-            this.sheetTarget.addEventListener('cancel', (event) => this.reviewing && event.preventDefault());
+        // The panel under the board takes the height left; on a short screen it opens over the board instead.
+        this.resizeObserver = new ResizeObserver(() => this.layout());
+        this.resizeObserver.observe(this.panelAreaTarget);
+        if (this.hasSummaryViewTarget) this.resizeObserver.observe(this.graphTarget);
+
+        this.viewShown = this.isGame ? 'summary' : 'review';
+        this.show(this.current, true, false);
+        if (!this.isGame) {
+            this.viewShown = 'review';
+            return;
         }
-        if (this.hasSheetTarget && this.moves.length) {
-            if (this.reviewed) {
-                this.renderSummary(false);
-                if (this.hasSummaryButtonTarget) this.summaryButtonTarget.hidden = false;
-                this.openSheet('summary');
-            } else if (this.autoReviewValue) {
-                void this.runReview();
-            } else {
-                this.openSheet('offer');
-            }
+        this.setView('summary', false);
+        if (this.reviewed) {
+            this.setState('done');
+            this.renderSummary('light');
+        } else if (this.autoReviewValue && this.moves.length) {
+            void this.runReview();
+        } else {
+            this.setState('offer');
+            const estimate = formatDuration(estimateSeconds(this.moves.length + 1));
+            if (this.hasEstimateTarget) this.estimateTarget.textContent = `≈ ${estimate}`;
+            this.coach?.say(reviewOffer(estimate), { animate: false });
         }
     }
 
     disconnect(): void {
         this.engine?.terminate();
         this.board?.destroy();
+        this.destroyMiniBoards();
+        this.resizeObserver?.disconnect();
+        this.timers.forEach((t) => window.clearTimeout(t));
+        window.clearTimeout(this.commentTimer);
+        window.clearTimeout(this.holdTimer);
         this.element.removeEventListener('keydown', this.onKey);
+    }
+
+    private get isGame(): boolean {
+        return this.playerValue !== '';
+    }
+
+    private get player(): Color {
+        return this.playerValue === 'black' ? 'black' : 'white';
+    }
+
+    private get firstColor(): Color {
+        return this.startFen.split(' ')[1] === 'b' ? 'black' : 'white';
+    }
+
+    // —— The two views: the report and the review ——
+
+    view(event: Event): void {
+        const view = (event.currentTarget as HTMLElement).dataset.view === 'summary' ? 'summary' : 'review';
+        if (view === this.viewShown) return;
+        feedback().play('select');
+        this.setView(view);
+    }
+
+    /** From the report to the game, move by move, from the start. */
+    startReview(): void {
+        this.leaveVariation();
+        this.show(0, true, false);
+        this.setView('review');
+    }
+
+    /** A key moment, or the move picked on the curve: the review at that move. */
+    openAt(event: Event): void {
+        const ply = Number((event.currentTarget as HTMLElement).dataset.ply ?? 0);
+        this.leaveVariation();
+        this.show(ply, true, false);
+        this.setView('review');
+    }
+
+    openAtSelection(): void {
+        if (this.selected === null) return;
+        this.leaveVariation();
+        this.show(this.selected, true, false);
+        this.setView('review');
+    }
+
+    private setView(view: View, speak = true): void {
+        this.viewShown = view;
+        this.element.dataset.view = view;
+        this.viewTabTargets.forEach((tab) => tab.setAttribute('aria-selected', String(tab.dataset.view === view)));
+        if (view === 'review') {
+            this.closePanel();
+            this.element.focus({ preventScroll: true });
+            if (speak) this.renderComment(0);
+        } else {
+            window.clearTimeout(this.commentTimer);
+            if (speak) this.sayVerdict(false);
+        }
+    }
+
+    private setState(state: State): void {
+        this.element.dataset.state = state;
     }
 
     // —— Navigation ——
 
     first(): void { this.show(0); }
-    previous(): void { this.show(Math.max(0, this.current - 1)); }
-    next(): void { this.show(Math.min(this.moves.length, this.current + 1)); }
     last(): void { this.show(this.moves.length); }
+
+    previous(): void {
+        if (this.consumeHold()) return;
+        this.show(Math.max(0, this.current - 1));
+    }
+
+    next(): void {
+        if (this.consumeHold()) return;
+        this.show(Math.min(this.moves.length, this.current + 1));
+    }
+
+    /** A long press on « previous » or « next » goes on by itself, a move every 110 ms. */
+    holdStart(event: PointerEvent): void {
+        const step = Number((event.currentTarget as HTMLElement).dataset.step ?? 0);
+        window.clearTimeout(this.holdTimer);
+        this.held = false;
+        this.holdTimer = window.setTimeout(() => {
+            this.held = true;
+            const tick = () => {
+                const target = this.current + step;
+                if (target < 0 || target > this.moves.length) return;
+                this.show(target);
+                this.holdTimer = window.setTimeout(tick, TIMING.holdRepeat);
+            };
+            tick();
+        }, TIMING.holdDelay);
+    }
+
+    holdEnd(): void {
+        window.clearTimeout(this.holdTimer);
+    }
+
+    private consumeHold(): boolean {
+        if (!this.held) return false;
+        this.held = false;
+        return true;
+    }
 
     flip(): void {
         this.board.flip();
-        this.evalBarTarget.classList.toggle('is-flipped', this.board.orientation === 'black');
         this.renderBadge(false);
     }
 
@@ -169,10 +329,16 @@ export default class extends Controller<HTMLElement> {
     }
 
     panel(event: Event): void {
-        this.panelShown = (event.currentTarget as HTMLElement).dataset.panel ?? 'engine';
-        this.panelTabTargets.forEach((tab) => tab.classList.toggle('is-active', tab.dataset.panel === this.panelShown));
-        this.panelBodyTargets.forEach((body) => (body.hidden = body.dataset.panel !== this.panelShown));
-        if (this.panelShown === 'explorer') void this.explore();
+        this.selectPanel((event.currentTarget as HTMLElement).dataset.panel ?? 'engine');
+        feedback().play('select');
+    }
+
+    openPanel(): void {
+        this.element.classList.toggle('is-panel-open');
+    }
+
+    closePanel(): void {
+        this.element.classList.remove('is-panel-open');
     }
 
     explorerSource(event: Event): void {
@@ -196,6 +362,7 @@ export default class extends Controller<HTMLElement> {
             toast('Ce PGN ou cette FEN n’est pas valide.', 'error');
             return;
         }
+        this.gameMoves = this.moves;
         this.reviewed = null;
         this.pristine = false;
         this.importSheetTarget.close();
@@ -212,98 +379,110 @@ export default class extends Controller<HTMLElement> {
         void navigator.clipboard?.writeText(chess.pgn()).then(() => toast('PGN copié.'));
     }
 
-    // —— The review sheet ——
-
-    openSummary(): void {
-        if (this.reviewed) {
-            this.renderSummary(true);
-            this.openSheet('summary');
-        } else {
-            this.openSheet('offer');
-        }
+    /** Back to the game from a variation, at the move it left from. */
+    leaveVariation(): void {
+        if (this.variationFrom === null) return;
+        const from = this.variationFrom;
+        this.moves = this.gameMoves;
+        this.variationFrom = null;
+        this.element.classList.remove('is-variation');
+        this.engineToggleTarget.checked = this.engineBeforeVariation;
+        this.show(from, true, false);
     }
 
-    closeSummary(): void {
-        if (this.hasSheetTarget) this.sheetTarget.close();
-    }
-
-    /** From the summary to the game, move by move, with Michel's comments. */
-    startReview(event?: Event): void {
-        this.closeSummary();
-        const ply = Number((event?.currentTarget as HTMLElement | undefined)?.dataset.ply ?? 0);
-        this.show(ply);
-    }
+    // —— The review of the game by Michel and Stockfish ——
 
     async runReview(): Promise<void> {
-        if (!this.moves.length || this.reviewing) return;
+        if (!this.gameMoves.length || this.reviewing) return;
+        this.leaveVariation();
         this.reviewing = true;
         this.engine ??= new StockfishEngine();
+        this.engine.stop();
         this.engineToggleTarget.checked = false;
+        this.engineToggleTarget.disabled = true;
+        this.rerunButtonTargets.forEach((b) => (b.disabled = true));
+        this.clearTimers();
+        this.reviewed = null;
+        this.verdictSaid = false;
         this.analyse();
-        if (this.hasRerunButtonTarget) this.rerunButtonTarget.disabled = true;
-        this.openSheet('progress');
+        this.setState('progress');
+        this.setView('summary', false);
+        this.summaryScrollTarget.scrollTo({ top: 0, behavior: 'smooth' });
+        this.resetSummary();
+
+        const positions = [this.startFen, ...this.gameMoves.map((m) => m.after)];
         const evals: PositionEval[] = [];
-        const positions = [this.startFen, ...this.moves.map((m) => m.after)];
-        let said = -1;
-        for (const [i, fen] of positions.entries()) {
-            const progress = Math.round((i / positions.length) * 100);
-            this.progressRingTarget.style.setProperty('--p', String(progress));
-            this.progressValueTarget.textContent = `${progress} %`;
-            const stage = progress < 30 ? 0 : progress < 70 ? 1 : 2;
-            if (stage !== said) {
-                said = stage;
-                this.progressTextTarget.textContent = analysing(progress).text;
+        const started = performance.now();
+        let stage = -1;
+        try {
+            for (const [i, fen] of positions.entries()) {
+                const progress = Math.round((i / positions.length) * 100);
+                const newStage = progress < 30 ? 0 : progress < 70 ? 1 : 2;
+                if (newStage !== stage) {
+                    stage = newStage;
+                    this.coach?.say(analysing(progress));
+                }
+                this.renderProgress(progress, i, positions.length, performance.now() - started);
+                const chess = new Chess(fen);
+                if (chess.isCheckmate()) {
+                    // Mated: from White's point of view, lost if White is to move, won otherwise.
+                    evals.push({ cp: null, mate: chess.turn() === 'w' ? -1 : 1, best: null });
+                } else if (chess.isGameOver()) {
+                    evals.push({ cp: 0, mate: null, best: null });
+                } else {
+                    const result = await this.engine.search(fen, { depth: 14, movetime: 1500 });
+                    const line = result.lines[0];
+                    const white = line ? toWhitePov(line, chess.turn()) : { cp: 0, mate: null };
+                    const bestSan = result.best ? new Chess(fen).move({ from: result.best.slice(0, 2), to: result.best.slice(2, 4), promotion: result.best[4] }).san : null;
+                    evals.push({ ...white, best: result.best, bestSan });
+                }
+                if (!this.element.isConnected) return;
+                this.drawCurve(this.graphTarget, evals.map((e) => winPercent(e)), positions.length, { live: true });
             }
-            const chess = new Chess(fen);
-            if (chess.isCheckmate()) {
-                // Mated: from White's point of view, lost if White is to move, won otherwise.
-                evals.push({ cp: null, mate: chess.turn() === 'w' ? -1 : 1, best: null });
-                continue;
-            }
-            if (chess.isGameOver()) {
-                evals.push({ cp: 0, mate: null, best: null });
-                continue;
-            }
-            const result = await this.engine.search(fen, { depth: 14, movetime: 1500 });
-            const line = result.lines[0];
-            const white = line ? toWhitePov(line, chess.turn()) : { cp: 0, mate: null };
-            const bestSan = result.best ? new Chess(fen).move({ from: result.best.slice(0, 2), to: result.best.slice(2, 4), promotion: result.best[4] }).san : null;
-            evals.push({ ...white, best: result.best, bestSan });
+        } catch {
+            this.reviewing = false;
+            this.engineToggleTarget.disabled = false;
+            this.rerunButtonTargets.forEach((b) => (b.disabled = false));
+            this.setState('error');
+            this.coach?.say(reviewFailed());
+            feedback().play('error');
+            return;
         }
-        this.progressRingTarget.style.setProperty('--p', '100');
-        this.progressValueTarget.textContent = '100 %';
-        const plies = this.moves.map((move) => ({ san: move.san, uci: move.lan, fen: move.before, legalMoves: new Chess(move.before).moves().length }));
+        this.renderProgress(100, positions.length, positions.length, performance.now() - started);
+        const plies = this.gameMoves.map((move) => ({ san: move.san, uci: move.lan, fen: move.before, legalMoves: new Chess(move.before).moves().length }));
         const reviewedPlies = review(plies, evals);
         this.accuracy = { white: gameAccuracy(reviewedPlies, evals, 'white'), black: gameAccuracy(reviewedPlies, evals, 'black') };
         this.reviewed = reviewedPlies.map((p) => ({ san: p.san, cp: p.cp, mate: p.mate, best: p.best, bestSan: p.bestSan, class: p.class, loss: p.loss }));
         this.reviewing = false;
-        if (this.hasRerunButtonTarget) this.rerunButtonTarget.disabled = false;
-        if (this.hasSummaryButtonTarget) this.summaryButtonTarget.hidden = false;
+        this.engineToggleTarget.disabled = false;
+        this.rerunButtonTargets.forEach((b) => (b.disabled = false));
         feedback().play('success');
-        this.renderSummary(true);
-        this.openSheet('summary');
-        this.show(this.current, true, false);
+        this.setState('done');
+        this.panelTabTargets.forEach((tab) => tab.dataset.panel === 'move' && (tab.hidden = false));
+        this.selectPanel('move');
+        this.renderSummary('full');
+        this.show(this.current, false, false);
         if (this.saveUrlValue && this.pristine) {
             try {
                 const answer = await postJson<{ reward: Reward; mistakes: number }>(this.saveUrlValue, { plies: reviewedPlies.map(toPayload), accuracy: this.accuracy });
-                if (answer.mistakes > 0) toast(`${answer.mistakes} position${answer.mistakes > 1 ? 's' : ''} ajoutée${answer.mistakes > 1 ? 's' : ''} à « Mes erreurs ».`);
-                // The celebrations wait for the sheet: they would hide the summary.
-                this.sheetTarget.addEventListener('close', () => celebrate(answer.reward), { once: true });
+                this.renderNext(answer.mistakes);
+                // The rewards come once the report has shown itself.
+                this.later(() => celebrate(answer.reward), TIMING.celebrate);
             } catch (error) {
                 toast(error instanceof Error ? error.message : 'L’analyse n’a pas été enregistrée.', 'error');
             }
         }
     }
 
-    // —— Internals ——
-
-    private openSheet(which: 'offer' | 'progress' | 'summary'): void {
-        if (!this.hasSheetTarget) return;
-        this.offerTarget.hidden = which !== 'offer';
-        this.progressTarget.hidden = which !== 'progress';
-        this.summaryTarget.hidden = which !== 'summary';
-        if (!this.sheetTarget.open) this.sheetTarget.showModal();
+    private renderProgress(progress: number, done: number, total: number, elapsed: number): void {
+        this.progressFillTarget.style.transform = `scaleX(${progress / 100})`;
+        this.progressValueTarget.textContent = `${progress} %`;
+        this.progressTarget.setAttribute('aria-valuenow', String(progress));
+        const left = done >= 3 ? (elapsed / done) * (total - done) / 1000 : estimateSeconds(total - done);
+        this.progressTextTarget.textContent = progress >= 100 ? 'C’est prêt !' : `Coup ${Math.min(total - 1, done)} sur ${total - 1} · encore ${formatDuration(left)}`;
     }
+
+    // —— Internals ——
 
     private load(pgn: string, fen: string): void {
         const chess = new Chess();
@@ -327,12 +506,23 @@ export default class extends Controller<HTMLElement> {
             this.show(this.current + 1, false);
             return;
         }
-        // A new move: the line goes on from here (what followed is replaced, and the review no longer applies).
-        this.moves = [...this.moves.slice(0, this.current), move];
-        this.pristine = false;
-        if (this.reviewed && this.reviewed.length > this.current) {
-            this.reviewed = this.reviewed.slice(0, this.current);
+        if (!this.isGame) {
+            // The free analysis: the line goes on from here (what followed is replaced).
+            this.moves = [...this.moves.slice(0, this.current), move];
+            this.gameMoves = this.moves;
+            this.pristine = false;
+            if (this.reviewed && this.reviewed.length > this.current) this.reviewed = this.reviewed.slice(0, this.current);
+            this.show(this.current + 1, false);
+            return;
         }
+        // A game: a move of one's own opens a variation, the game stays as it was.
+        if (this.variationFrom === null || this.current < this.variationFrom) {
+            if (this.variationFrom === null) this.engineBeforeVariation = this.engineToggleTarget.checked;
+            this.variationFrom = this.current;
+        }
+        this.moves = [...this.moves.slice(0, this.current), move];
+        this.element.classList.add('is-variation');
+        this.engineToggleTarget.checked = true;
         this.show(this.current + 1, false);
     }
 
@@ -344,10 +534,16 @@ export default class extends Controller<HTMLElement> {
             if (sound && forward && ply > 0) feedback().play(moveCue(this.moves[ply - 1]!));
         }
         this.board.setShapes([]);
-        renderMoveList(this.movesTarget, this.moves.map((m, i) => ({ san: m.san, badge: this.reviewed?.[i]?.class ?? null })), ply, (p) => this.show(p));
+        const limit = this.variationFrom ?? Infinity;
+        renderMoveList(this.movesTarget, this.moves.map((m, i) => ({ san: m.san, badge: i < limit ? this.reviewed?.[i]?.class ?? null : null })), ply, (p) => this.show(p));
+        if (this.variationFrom !== null) {
+            this.movesTarget.querySelectorAll<HTMLElement>('.move').forEach((button, i) => i >= limit && button.classList.add('is-variation'));
+        }
+        this.renderArrows();
         this.renderComment();
         this.renderBadge(true);
-        this.renderGraphCursor();
+        this.renderMoveCard();
+        this.renderCursor();
         this.analyse();
         if (this.panelShown === 'explorer') void this.explore();
         void this.tablebase();
@@ -357,38 +553,67 @@ export default class extends Controller<HTMLElement> {
         return ply === 0 ? this.startFen : this.moves[ply - 1]!.after;
     }
 
+    /** The review of the move shown, if it is one of the game's. */
+    private plyAt(ply: number): ReportPly | null {
+        if (ply === 0 || !this.reviewed) return null;
+        if (this.variationFrom !== null && ply > this.variationFrom) return null;
+        return this.reviewed[ply - 1] ?? null;
+    }
+
     private isMine(index: number): boolean {
-        return !this.playerValue || (index % 2 === 0) === (this.playerValue === 'white') !== this.startsWithBlack();
+        return !this.isGame || colorOfPly(index, this.firstColor) === this.player;
     }
 
-    private startsWithBlack(): boolean {
-        return this.startFen.split(' ')[1] === 'b';
+    private moveName(index: number): string {
+        const number = Math.floor((index + (this.firstColor === 'black' ? 1 : 0)) / 2) + 1;
+        return `${number}${colorOfPly(index, this.firstColor) === 'white' ? '.' : '…'} ${frenchSan(this.moves[index]?.san ?? this.reviewed?.[index]?.san ?? '')}`;
     }
 
-    /** Michel's word on the move shown, with the arrow of the better move when there was one. */
-    private renderComment(): void {
-        const ply = this.current > 0 ? this.reviewed?.[this.current - 1] : null;
-        if (ply && ply.best && ['inaccuracy', 'mistake', 'blunder'].includes(ply.class)) {
+    private evalAfter(ply: number): { cp: number | null; mate: number | null } {
+        const stored = this.plyAt(ply);
+        return stored ? { cp: stored.cp, mate: stored.mate } : START_EVAL;
+    }
+
+    private renderArrows(): void {
+        const ply = this.plyAt(this.current);
+        if (ply && ply.best && ERRORS.includes(ply.class) && ply.best !== this.moves[this.current - 1]?.lan) {
             this.board.setShapes([this.board.arrow(ply.best, 'green')]);
         }
-        if (!this.coach || !this.reviewed) return;
-        if (this.current === 0) {
-            this.coach.say(reviewStart());
-            return;
-        }
-        if (!ply) {
-            this.coach.say({ text: 'Ce coup n’est pas dans l’analyse : le moteur te dira ce qu’il en pense.', mood: 'think' });
-            return;
-        }
-        const line = commentMove(ply.class, frenchSan(ply.san), ply.bestSan ? frenchSan(ply.bestSan) : null, this.isMine(this.current - 1));
-        this.coach.say(line);
-        if (ply.class === 'blunder' && this.isMine(this.current - 1)) feedback().play('heavy');
     }
 
-    /** The badge of the move's class, dropped on the square it went to. */
+    /** Michel's word on the move shown, 120 ms after the board (and once only when the moves go by fast). */
+    private renderComment(delay = TIMING.coach): void {
+        window.clearTimeout(this.commentTimer);
+        if (!this.coach || this.viewShown !== 'review') return;
+        this.commentTimer = window.setTimeout(() => {
+            if (!this.coach) return;
+            if (this.variationFrom !== null && this.current > this.variationFrom) {
+                this.coach.say(reviewVariation(frenchSan(this.moves[this.current - 1]!.san)));
+                return;
+            }
+            if (!this.reviewed) {
+                this.coach.say(reviewUnanalysed());
+                return;
+            }
+            if (this.current === 0) {
+                this.coach.say(reviewStart());
+                return;
+            }
+            const ply = this.plyAt(this.current);
+            if (!ply) {
+                this.coach.say({ text: 'Ce coup n’est pas dans l’analyse : le moteur te dira ce qu’il en pense.', mood: 'think' });
+                return;
+            }
+            const line = commentMove(ply.class, frenchSan(ply.san), ply.bestSan ? frenchSan(ply.bestSan) : null, this.isMine(this.current - 1));
+            this.coach.say(line);
+            if (ply.class === 'blunder' && this.isMine(this.current - 1)) feedback().play('heavy');
+        }, delay);
+    }
+
+    /** The badge of the move's class, dropped on the square it went to once the piece is there. */
     private renderBadge(animate: boolean): void {
         this.badgesTarget.replaceChildren();
-        const ply = this.current > 0 ? this.reviewed?.[this.current - 1] : null;
+        const ply = this.plyAt(this.current);
         const move = this.moves[this.current - 1];
         if (!ply || !move) return;
         const file = move.to.charCodeAt(0) - 97;
@@ -398,39 +623,125 @@ export default class extends Controller<HTMLElement> {
         holder.className = 'square-badge';
         holder.style.left = `${(white ? file : 7 - file) * 12.5}%`;
         holder.style.top = `${(white ? 8 - rank : rank - 1) * 12.5}%`;
+        // On the right-hand file, the badge goes inside the square rather than over the board's edge.
+        if ((white ? file : 7 - file) === 7) holder.classList.add('is-edge');
+        if ((white ? 8 - rank : rank - 1) === 0) holder.classList.add('is-top');
         holder.append(classBadge(ply.class, animate));
         this.badgesTarget.append(holder);
+    }
+
+    /** The panel's « Partie » tab: the move shown, what it cost and what was better. */
+    private renderMoveCard(): void {
+        if (!this.hasMoveCardTarget) return;
+        const card = this.moveCardTarget;
+        card.replaceChildren();
+        const ply = this.plyAt(this.current);
+        const head = document.createElement('div');
+        head.className = 'move-card-head';
+        const title = document.createElement('p');
+        title.className = 'move-card-title';
+        const evaluation = document.createElement('span');
+        evaluation.className = 'move-card-eval';
+        if (this.current === 0) {
+            title.textContent = 'Position de départ';
+            evaluation.textContent = '';
+        } else if (!ply) {
+            title.innerHTML = `<span class="move-card-tag">Variante</span> ${escapeHtml(this.moveName(this.current - 1))}`;
+            evaluation.textContent = '';
+        } else {
+            const badge = classBadge(ply.class, false);
+            const name = document.createElement('strong');
+            name.textContent = this.moveName(this.current - 1);
+            const label = document.createElement('span');
+            label.className = 'move-card-class';
+            label.dataset.class = ply.class;
+            label.textContent = LABELS[ply.class];
+            title.append(badge, name, label);
+            evaluation.textContent = frenchEval(this.evalAfter(this.current));
+        }
+        head.append(title, evaluation);
+        card.append(head);
+        const best = document.createElement('div');
+        best.className = 'move-card-best';
+        if (ply && ply.bestSan && ply.best && ply.best !== this.moves[this.current - 1]?.lan && ply.class !== 'forced') {
+            const text = document.createElement('span');
+            text.innerHTML = `${ERRORS.includes(ply.class) ? 'Il fallait' : 'Meilleur'} <strong>${escapeHtml(frenchSan(ply.bestSan))}</strong>`;
+            const tryIt = document.createElement('button');
+            tryIt.type = 'button';
+            tryIt.className = 'move-card-try';
+            tryIt.textContent = 'Essayer';
+            const from = this.current - 1;
+            const uci = ply.best;
+            tryIt.addEventListener('click', () => {
+                this.show(from, true, false);
+                this.playUci(uci);
+            });
+            best.append(text, tryIt);
+        } else {
+            const text = document.createElement('span');
+            text.className = 'muted';
+            text.textContent = this.current === 0 ? 'Touche la courbe pour aller à un coup.' : ply ? (ply.class === 'forced' ? 'Le seul coup possible.' : 'Rien de mieux à jouer.') : 'Hors de la partie : le moteur juge.';
+            best.append(text);
+        }
+        card.append(best);
     }
 
     /** The engine's live lines for the position shown, when it is on. */
     private analyse(): void {
         const fen = this.fenAt(this.current);
         const id = ++this.searchId;
-        if (!this.engineToggleTarget.checked) {
-            this.engine?.stop();
-            this.linesTarget.hidden = true;
-            this.engineStatusTarget.textContent = 'Stockfish 19, dans ton téléphone';
-            const stored = this.current > 0 ? this.reviewed?.[this.current - 1] : null;
-            renderEvalBar(this.evalBarTarget, stored ? { cp: stored.cp, mate: stored.mate } : this.current === 0 && this.reviewed ? { cp: 20, mate: null } : null);
+        if (this.reviewing) {
+            // The engine is Michel's for now: the bar shows nothing yet.
+            this.renderEval(null);
             return;
         }
-        this.linesTarget.hidden = false;
+        if (!this.engineToggleTarget.checked) {
+            this.engine?.stop();
+            this.linesTarget.replaceChildren();
+            this.engineStatusTarget.textContent = 'Stockfish 19, dans ton téléphone';
+            const stored = this.plyAt(this.current);
+            this.renderEval(stored ? { cp: stored.cp, mate: stored.mate } : this.current === 0 && this.reviewed ? START_EVAL : null);
+            return;
+        }
         const chess = new Chess(fen);
         if (chess.isGameOver()) {
-            this.linesTarget.textContent = chess.isCheckmate() ? 'Échec et mat.' : 'Partie nulle.';
+            const line = document.createElement('p');
+            line.className = 'engine-end';
+            line.textContent = chess.isCheckmate() ? 'Échec et mat.' : 'Partie nulle.';
+            this.linesTarget.replaceChildren(line);
+            this.renderEval(chess.isCheckmate() ? { cp: null, mate: chess.turn() === 'w' ? -1 : 1 } : { cp: 0, mate: null });
             return;
         }
         this.engine ??= new StockfishEngine();
+        this.engineStatusTarget.textContent = 'Stockfish réfléchit…';
         void this.engine.search(fen, { depth: 22, multipv: 3 }, (lines) => {
             if (id !== this.searchId) return;
             this.renderLines(fen, lines);
         });
     }
 
+    /** The evaluation strip over the board: White's share fills from the left, the score on the leader's side. */
+    private renderEval(whitePov: { cp: number | null; mate: number | null } | null): void {
+        const bar = this.evalBarTarget;
+        const fill = bar.querySelector<HTMLElement>('[data-fill]')!;
+        const label = bar.querySelector<HTMLElement>('[data-label]')!;
+        if (!whitePov) {
+            bar.classList.add('is-idle');
+            fill.style.transform = 'scaleX(.5)';
+            label.textContent = '';
+            return;
+        }
+        bar.classList.remove('is-idle');
+        const share = winPercent(whitePov);
+        fill.style.transform = `scaleX(${share / 100})`;
+        label.textContent = frenchEval(whitePov);
+        bar.classList.toggle('is-black-ahead', share < 50);
+    }
+
     private renderLines(fen: string, lines: Evaluation[]): void {
         const turn = fen.split(' ')[1] as 'w' | 'b';
         const best = lines[0];
-        if (best) renderEvalBar(this.evalBarTarget, toWhitePov(best, turn));
+        if (best) this.renderEval(toWhitePov(best, turn));
         this.engineStatusTarget.textContent = `Profondeur ${best?.depth ?? 0} · Stockfish 19`;
         this.linesTarget.replaceChildren(...lines.map((line) => {
             const row = document.createElement('button');
@@ -446,7 +757,7 @@ export default class extends Controller<HTMLElement> {
                 }
             }
             const score = document.createElement('strong');
-            score.textContent = formatEvaluation(toWhitePov(line, turn));
+            score.textContent = frenchEval(toWhitePov(line, turn));
             const text = document.createElement('span');
             text.textContent = sans.join(' ');
             row.append(score, text);
@@ -463,13 +774,33 @@ export default class extends Controller<HTMLElement> {
         this.onMove(move);
     }
 
+    private selectPanel(name: string): void {
+        const available = this.panelTabTargets.find((tab) => tab.dataset.panel === name && !tab.hidden) ? name : 'engine';
+        this.panelShown = available;
+        this.panelTabTargets.forEach((tab) => {
+            tab.classList.toggle('is-active', tab.dataset.panel === available);
+            tab.setAttribute('aria-selected', String(tab.dataset.panel === available));
+        });
+        this.panelBodyTargets.forEach((body) => (body.hidden = body.dataset.panel !== available));
+        if (available === 'explorer') void this.explore();
+        if (available === 'move') this.renderMiniCurve();
+    }
+
+    /** Whether the panel fits under the board; if not, it opens over the board from the last button. */
+    private layout(): void {
+        const compact = this.panelAreaTarget.clientHeight < 96;
+        this.element.classList.toggle('is-compact', compact);
+        if (!compact) this.closePanel();
+        if (this.reviewed && this.hasSummaryViewTarget) this.renderCurves();
+    }
+
     private async explore(): Promise<void> {
         const fen = this.fenAt(this.current);
         if (this.current > 40) {
             this.explorerTarget.textContent = 'L’explorateur couvre les 20 premiers coups.';
             return;
         }
-        this.explorerTarget.textContent = 'Chargement…';
+        if (!this.explorerTarget.childElementCount) this.explorerTarget.textContent = 'Chargement…';
         const result = await this.lichessData.explorer(fen, this.explorerDb);
         if (fen !== this.fenAt(this.current)) return;
         this.renderExplorer(result);
@@ -512,113 +843,447 @@ export default class extends Controller<HTMLElement> {
         this.tablebaseTarget.textContent = `Table de finales : ${verdict[result.category] ?? result.category} pour ${side}${result.dtm ? `, mat en ${Math.ceil(Math.abs(result.dtm) / 2)}` : ''}.`;
     }
 
-    // —— The summary ——
+    // —— The report ——
 
-    private renderSummary(animate: boolean): void {
-        if (!this.hasSheetTarget || !this.reviewed) return;
-        const player: Color = this.playerValue === 'black' ? 'black' : 'white';
-        const colorOf = (i: number): Color => ((i % 2 === 0) !== this.startsWithBlack() ? 'white' : 'black');
-        // Michel's verdict.
-        const mine = this.reviewed.filter((_, i) => colorOf(i) === player);
-        const result = (['win', 'loss', 'draw'].includes(this.resultValue) ? this.resultValue : null) as 'win' | 'loss' | 'draw' | null;
-        new Coach(this.summaryCoachTarget).say(reviewSummary(this.accuracy[player] ?? null, mine.filter((p) => p.class === 'blunder').length, mine.filter((p) => p.class === 'mistake').length, result), { animate });
-        // The rings fill up, and the numbers count.
+    /** Before (and during) a review: the numbers wait, the curve is empty. */
+    private resetSummary(): void {
         for (const color of ['white', 'black'] as Color[]) {
-            const ring = this.summaryTarget.querySelector<HTMLElement>(`.acc-ring[data-side="${color}"]`)!;
+            const ring = this.element.querySelector<HTMLElement>(`.acc-ring[data-side="${color}"]`);
+            if (!ring) continue;
+            ring.style.removeProperty('--ring');
+            ring.querySelector<SVGCircleElement>('.value')!.style.strokeDashoffset = '100';
+            ring.querySelector('strong')!.textContent = '—';
+        }
+        this.accuracyHintTarget.textContent = 'Michel compte…';
+        this.phasesTarget.replaceChildren();
+        this.phasesTarget.classList.add('is-waiting');
+        this.graphTarget.replaceChildren();
+        this.readoutTextTarget.textContent = 'La courbe se dessine à mesure que Michel avance.';
+        this.readoutGoTarget.disabled = true;
+        this.selected = null;
+        this.destroyMiniBoards();
+        this.momentsTarget.replaceChildren();
+    }
+
+    /**
+     * The report, revealed in order: the rings fill and count (0 ms, then 120 ms), Michel speaks (120 ms),
+     * the mistakes pop on the curve from left to right (up to 600 ms), the phases, then the moments and
+     * the counts rise below (450 ms on). « light » when the page opens on a report already made.
+     */
+    private renderSummary(mode: 'full' | 'light'): void {
+        if (!this.hasSummaryViewTarget || !this.reviewed) return;
+        const player = this.player;
+        const opponent: Color = player === 'white' ? 'black' : 'white';
+        this.element.style.setProperty('--reveal', mode === 'full' ? '1' : '0');
+        this.element.classList.toggle('is-revealing', mode === 'full');
+        this.accuracyHintTarget.textContent = '';
+        // Michel's verdict.
+        this.later(() => this.sayVerdict(mode === 'full'), mode === 'full' ? TIMING.coach : 0);
+        // The rings fill up, and the numbers count.
+        ([player, opponent] as Color[]).forEach((color, index) => {
+            const ring = this.element.querySelector<HTMLElement>(`.acc-ring[data-side="${color}"]`)!;
             const value = this.accuracy[color] ?? null;
-            ring.style.setProperty('--ring', value === null ? 'var(--color-faint)' : value >= 85 ? 'var(--color-sage)' : value >= 70 ? 'var(--color-teal)' : value >= 55 ? 'var(--color-sun)' : 'var(--color-coral)');
+            ring.style.setProperty('--ring', accuracyColor(value));
+            ring.style.setProperty('--ring-duration', `${mode === 'full' ? TIMING.ring : TIMING.ringLight}ms`);
+            ring.style.setProperty('--ring-delay', `${index * TIMING.ringGap}ms`);
             const circle = ring.querySelector<SVGCircleElement>('.value')!;
-            const label = ring.querySelector('strong')!;
             circle.style.transition = 'none';
-            circle.style.strokeDashoffset = '289';
+            circle.style.strokeDashoffset = '100';
             void circle.getBoundingClientRect();
             circle.style.transition = '';
-            requestAnimationFrame(() => (circle.style.strokeDashoffset = String(289 * (1 - (value ?? 0) / 100))));
-            countUp(label, value, animate ? 1300 : 0);
+            requestAnimationFrame(() => (circle.style.strokeDashoffset = String(100 - (value ?? 0))));
+            this.later(() => countUp(ring.querySelector('strong')!, value, mode === 'full' ? TIMING.ring : TIMING.ringLight), index * TIMING.ringGap);
+        });
+        if (mode === 'full' && (this.accuracy[player] ?? 0) >= 85) this.later(() => confetti(50), TIMING.ring);
+        this.renderPhases();
+        this.renderCurves(mode === 'full' ? 'reveal' : 'draw');
+        this.readoutTextTarget.textContent = 'Touche la courbe pour retrouver un coup.';
+        this.renderMoments();
+        this.renderClasses();
+        this.renderNext(null);
+        this.later(() => this.element.classList.remove('is-revealing'), 2000);
+    }
+
+    private sayVerdict(animate: boolean): void {
+        if (!this.coach) return;
+        const state = this.element.dataset.state as State;
+        if (state === 'offer') {
+            this.coach.say(reviewOffer(formatDuration(estimateSeconds(this.gameMoves.length + 1))), { animate });
+            return;
         }
-        if (animate && (this.accuracy[player] ?? 0) >= 85) setTimeout(() => confetti(50), 900);
-        // The curve, drawn from left to right, with the mistakes marked.
-        this.renderGraph();
-        // The key moments: the player's mistakes and blunders, and the opponent's blunders.
-        const moments = this.reviewed
-            .map((p, i) => ({ p, i }))
-            .filter(({ p, i }) => (colorOf(i) === player && ['mistake', 'blunder'].includes(p.class)) || (colorOf(i) !== player && p.class === 'blunder'))
-            .slice(0, 10);
-        this.momentsTarget.replaceChildren(...(moments.length ? moments.map(({ p, i }) => {
-            const chip = document.createElement('button');
-            chip.type = 'button';
-            chip.className = 'moment';
-            chip.dataset.ply = String(i + 1);
-            chip.dataset.action = 'analysis#startReview';
-            const number = Math.floor((i + (this.startsWithBlack() ? 1 : 0)) / 2) + 1;
-            const text = document.createElement('span');
-            text.textContent = `${number}${colorOf(i) === 'white' ? '.' : '…'} ${frenchSan(p.san)}`;
+        if (state === 'error') {
+            this.coach.say(reviewFailed(), { animate });
+            return;
+        }
+        if (state === 'progress' || !this.reviewed) return;
+        const mine = this.reviewed.filter((_, i) => this.isMine(i));
+        const result = (['win', 'loss', 'draw'].includes(this.resultValue) ? this.resultValue : null) as 'win' | 'loss' | 'draw' | null;
+        // The verdict is drawn once; going back to the report shows it again as it was.
+        if (!this.verdictSaid) this.verdict = reviewSummary(this.accuracy[this.player] ?? null, mine.filter((p) => p.class === 'blunder').length, mine.filter((p) => p.class === 'mistake').length, result);
+        this.coach.say(this.verdict!, { animate: animate && !this.verdictSaid });
+        this.verdictSaid = true;
+    }
+
+    /** The accuracy of each side in each phase the game went through. */
+    private renderPhases(): void {
+        if (!this.reviewed) return;
+        this.phasesTarget.classList.remove('is-waiting');
+        const reports = phaseReport(this.reviewed, this.phases, this.firstColor);
+        if (reports.length < 2) {
+            const note = document.createElement('p');
+            note.className = 'phase-note';
+            note.textContent = 'Partie trop courte pour la découper en phases : tout s’est joué dans l’ouverture.';
+            this.phasesTarget.replaceChildren(note);
+            return;
+        }
+        const opponent: Color = this.player === 'white' ? 'black' : 'white';
+        this.phasesTarget.replaceChildren(...reports.map((report, index) => {
+            const cell = document.createElement('div');
+            cell.className = 'phase-cell';
+            cell.style.setProperty('--i', String(index));
+            const label = document.createElement('span');
+            label.className = 'phase-label';
+            label.textContent = report.phase === 'middlegame' ? 'Milieu' : report.phase === 'opening' ? 'Ouverture' : 'Finale';
+            const mine = document.createElement('strong');
+            const value = report.accuracy[this.player];
+            mine.textContent = value === null ? '—' : String(Math.round(value));
+            mine.style.color = value === null ? '' : accuracyColor(value);
+            const theirs = document.createElement('span');
+            theirs.className = 'phase-theirs';
+            const other = report.accuracy[opponent];
+            theirs.innerHTML = `<i class="side-dot" data-color="${opponent}"></i>${other === null ? '—' : Math.round(other)}`;
+            cell.append(label, mine, theirs);
+            return cell;
+        }));
+    }
+
+    /** Both curves: the report's and the panel's, at their sizes. */
+    private renderCurves(mode: 'reveal' | 'draw' | 'still' = 'still'): void {
+        if (!this.reviewed) return;
+        const points = [winPercent(START_EVAL), ...this.reviewed.map((p) => winPercent({ cp: p.cp, mate: p.mate }))];
+        this.drawCurve(this.graphTarget, points, points.length, { dots: true, phases: true, mode });
+        this.bindScrub(this.graphTarget, points.length, (ply) => this.select(ply));
+        this.renderMiniCurve();
+    }
+
+    private renderMiniCurve(): void {
+        if (!this.reviewed || this.panelShown !== 'move') return;
+        const points = [winPercent(START_EVAL), ...this.reviewed.map((p) => winPercent({ cp: p.cp, mate: p.mate }))];
+        this.drawCurve(this.miniGraphTarget, points, points.length, { dots: true });
+        this.bindScrub(this.miniGraphTarget, points.length, (ply) => {
+            if (this.variationFrom !== null) this.leaveVariation();
+            if (ply !== this.current) this.show(ply, true, false);
+        });
+        this.renderCursor();
+    }
+
+    /**
+     * A curve of White's winning chances, drawn at the element's size: White's share in light from the
+     * bottom, Black's in dark above, the middle dashed, the mistakes as dots of their class's colour.
+     * live: the curve of a review under way (its head pulses); points beyond are yet to come.
+     */
+    private drawCurve(target: HTMLElement, points: number[], total: number, options: { dots?: boolean; phases?: boolean; live?: boolean; mode?: 'reveal' | 'draw' | 'still' } = {}): void {
+        const width = Math.max(1, target.clientWidth);
+        const height = Math.max(1, target.clientHeight);
+        const pad = 6;
+        const step = (width - pad * 2) / Math.max(1, total - 1);
+        const x = (i: number) => pad + i * step;
+        const y = (w: number) => pad + (1 - w / 100) * (height - pad * 2);
+        const line = points.map((w, i) => `${i === 0 ? 'M' : 'L'}${x(i).toFixed(1)} ${y(w).toFixed(1)}`).join(' ');
+        const last = points.length - 1;
+        const area = points.length ? `${line} L${x(last).toFixed(1)} ${height} L${x(0).toFixed(1)} ${height} Z` : '';
+        let extra = '';
+        if (options.phases) {
+            for (const [phase, label] of [['middlegame', 'Milieu'], ['endgame', 'Finale']] as const) {
+                const start = this.phases[phase];
+                if (start === null || start <= 0 || start >= total - 1 || (phase === 'middlegame' && start === this.phases.endgame)) continue;
+                extra += `<line class="curve-phase" x1="${x(start).toFixed(1)}" x2="${x(start).toFixed(1)}" y1="0" y2="${height}"/><text class="curve-phase-label" x="${(x(start) + 4).toFixed(1)}" y="14">${label}</text>`;
+            }
+        }
+        let dots = '';
+        if (options.dots && this.reviewed) {
+            this.reviewed.forEach((p, i) => {
+                if (!ERRORS.includes(p.class) || (!this.isMine(i) && p.class === 'inaccuracy')) return;
+                const r = p.class === 'blunder' ? 5 : p.class === 'mistake' ? 4.5 : 3.5;
+                const delay = options.mode === 'reveal' ? Math.round(150 + ((i + 1) / total) * 450) : 0;
+                dots += `<circle class="curve-dot ${this.isMine(i) ? 'is-mine' : 'is-theirs'}" data-class="${p.class}" cx="${x(i + 1).toFixed(1)}" cy="${y(points[i + 1]!).toFixed(1)}" r="${r}" style="--d:${delay}ms"/>`;
+            });
+        }
+        const head = options.live && points.length ? `<circle class="curve-head" cx="${x(last).toFixed(1)}" cy="${y(points[last]!).toFixed(1)}" r="4"/>` : '';
+        target.dataset.mode = options.mode ?? (options.live ? 'live' : 'still');
+        target.innerHTML = `<svg width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" aria-hidden="true">`
+            + `<rect class="curve-bg" x="0" y="0" width="${width}" height="${height}"/>`
+            + `<path class="curve-area" d="${area}"/>`
+            + `<line class="curve-mid" x1="0" x2="${width}" y1="${(height / 2).toFixed(1)}" y2="${(height / 2).toFixed(1)}"/>`
+            + extra
+            + `<g class="curve-cursor" style="opacity:0"><line x1="0" x2="0" y1="0" y2="${height}"/><circle cx="0" cy="0" r="5"/></g>`
+            + dots + head + '</svg>';
+        target.dataset.step = String(step);
+        target.dataset.pad = String(pad);
+    }
+
+    /** A finger on a curve picks the nearest move, and follows it while sliding. */
+    private bindScrub(target: HTMLElement, count: number, pick: (ply: number) => void): void {
+        let last = -1;
+        const at = (event: PointerEvent) => {
+            const box = target.getBoundingClientRect();
+            const pad = Number(target.dataset.pad ?? 0);
+            const ply = Math.max(0, Math.min(count - 1, Math.round(((event.clientX - box.left - pad) / Math.max(1, box.width - pad * 2)) * (count - 1))));
+            if (ply !== last) {
+                last = ply;
+                pick(ply);
+                feedback().play('tick');
+            }
+        };
+        target.onpointerdown = (event) => {
+            target.setPointerCapture(event.pointerId);
+            last = -1;
+            at(event);
+            target.onpointermove = at;
+        };
+        target.onpointerup = target.onpointercancel = () => (target.onpointermove = null);
+    }
+
+    /** A move picked on the report's curve: told above the curve, with a button to see it. */
+    private select(ply: number): void {
+        this.selected = ply;
+        if (ply !== this.current) this.show(ply, true, false);
+        const p = this.plyAt(ply);
+        this.readoutTextTarget.replaceChildren();
+        if (ply === 0 || !p) {
+            this.readoutTextTarget.textContent = 'Position de départ';
+        } else {
+            const name = document.createElement('strong');
+            name.textContent = this.moveName(ply - 1);
+            const evaluation = document.createElement('span');
+            evaluation.className = 'readout-eval';
+            evaluation.textContent = frenchEval({ cp: p.cp, mate: p.mate });
+            const parts: Node[] = [name];
+            if (ERRORS.includes(p.class) || p.class === 'best') {
+                const label = document.createElement('span');
+                label.className = 'move-card-class';
+                label.dataset.class = p.class;
+                label.textContent = LABELS[p.class];
+                parts.unshift(classBadge(p.class, false));
+                parts.push(label);
+            }
+            parts.push(evaluation);
+            this.readoutTextTarget.append(...parts);
+        }
+        this.readoutGoTarget.disabled = false;
+    }
+
+    /** The cursor of the move shown, on both curves. */
+    private renderCursor(): void {
+        if (!this.reviewed) return;
+        const ply = this.variationFrom !== null ? Math.min(this.current, this.variationFrom) : this.current;
+        const curves = this.hasSummaryViewTarget ? [this.graphTarget, this.miniGraphTarget] : [];
+        for (const target of curves) {
+            const cursor = target.querySelector<SVGGElement>('.curve-cursor');
+            if (!cursor) continue;
+            const step = Number(target.dataset.step ?? 0);
+            const pad = Number(target.dataset.pad ?? 0);
+            const height = target.clientHeight;
+            const w = ply === 0 ? winPercent(START_EVAL) : winPercent({ cp: this.reviewed[ply - 1]?.cp ?? 0, mate: this.reviewed[ply - 1]?.mate ?? null });
+            const cx = pad + ply * step;
+            const cy = pad + (1 - w / 100) * (height - pad * 2);
+            cursor.style.opacity = target === this.graphTarget && this.selected === null ? '0' : '1';
+            cursor.style.transform = `translateX(${cx.toFixed(1)}px)`;
+            cursor.querySelector('circle')?.setAttribute('cy', cy.toFixed(1));
+        }
+    }
+
+    /** The key moments: cards with the position, the move played and the one to play. */
+    private renderMoments(): void {
+        if (!this.reviewed) return;
+        this.destroyMiniBoards();
+        const moments = keyMoments(this.reviewed, (i) => this.isMine(i));
+        const mine = moments.filter((m) => m.mine && m.class !== 'inaccuracy').length;
+        const gifts = moments.filter((m) => !m.mine).length;
+        this.momentsHintTarget.textContent = [mine ? `${mine} à revoir` : '', gifts ? `${gifts} cadeau${gifts > 1 ? 'x' : ''} adverse${gifts > 1 ? 's' : ''}` : ''].filter(Boolean).join(' · ');
+        if (moments.length === 0) {
+            const clean = document.createElement('div');
+            clean.className = 'sheet moment-clean';
+            clean.innerHTML = '<span class="next-icon tone-sage" aria-hidden="true">★</span><p><strong>Aucune erreur grave.</strong><br><span class="muted">Pas une gaffe, pas une erreur : une partie propre de bout en bout. Chapeau !</span></p>';
+            this.momentsTarget.replaceChildren(clean);
+            return;
+        }
+        this.momentsTarget.replaceChildren(...moments.map((moment, index) => this.momentCard(moment, index)));
+    }
+
+    private momentCard(moment: KeyMoment, index: number): HTMLElement {
+        const ply = this.reviewed![moment.index]!;
+        const move = this.gameMoves[moment.index]!;
+        const card = document.createElement('button');
+        card.type = 'button';
+        card.className = 'moment-card';
+        card.dataset.class = moment.class;
+        card.dataset.ply = String(moment.index + 1);
+        card.dataset.action = 'analysis#openAt';
+        card.style.setProperty('--i', String(index));
+        card.setAttribute('aria-label', `${this.moveName(moment.index)}, ${LABELS[moment.class]} : revoir ce coup`);
+
+        const boardBox = document.createElement('span');
+        boardBox.className = 'moment-board';
+        const host = document.createElement('span');
+        host.className = 'moment-board-host';
+        boardBox.append(host);
+
+        const kind: Record<string, string> = moment.mine
+            ? { blunder: 'Ta gaffe', mistake: 'Ton erreur', inaccuracy: 'Ton imprécision' }
+            : { blunder: 'Sa gaffe', mistake: 'Son erreur', inaccuracy: 'Son imprécision' };
+        const body = document.createElement('span');
+        body.className = 'moment-body';
+        const kicker = document.createElement('span');
+        kicker.className = 'moment-kicker';
+        kicker.textContent = moment.mine ? kind[moment.class] ?? '' : `${kind[moment.class] ?? ''} · ta chance`;
+        if (moment.turning) {
+            const turn = document.createElement('span');
+            turn.className = 'moment-turn';
+            turn.textContent = 'Le tournant';
+            kicker.append(turn);
+        }
+        const title = document.createElement('span');
+        title.className = 'moment-move';
+        const name = document.createElement('strong');
+        name.textContent = this.moveName(moment.index);
+        title.append(name, classBadge(moment.class, false));
+        const best = document.createElement('span');
+        best.className = 'moment-best';
+        if (moment.mine) {
+            best.innerHTML = ply.bestSan && ply.best !== move.lan ? `Il fallait <strong>${escapeHtml(frenchSan(ply.bestSan))}</strong>` : '';
+        } else {
+            const answer = this.reviewed![moment.index + 1];
+            best.innerHTML = answer?.bestSan ? `Il fallait répondre <strong>${escapeHtml(frenchSan(answer.bestSan))}</strong>` : 'Une occasion à saisir';
+        }
+        const swing = document.createElement('span');
+        swing.className = 'moment-eval';
+        const before = moment.index === 0 ? START_EVAL : { cp: this.reviewed![moment.index - 1]!.cp, mate: this.reviewed![moment.index - 1]!.mate };
+        swing.innerHTML = `${escapeHtml(frenchEval(before))}<span aria-hidden="true">→</span>${escapeHtml(frenchEval({ cp: ply.cp, mate: ply.mate }))}`;
+        body.append(kicker, title, best, swing);
+
+        const chevron = document.createElement('span');
+        chevron.className = 'moment-chevron';
+        chevron.innerHTML = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>';
+        card.append(boardBox, body, chevron);
+
+        // The position before the move: the move played in its class's colour, the better one in green.
+        const shapes = [{ orig: move.from as Key, dest: move.to as Key, brush: moment.class === 'inaccuracy' ? 'yellow' : 'red' }];
+        if (moment.mine && ply.best && ply.best !== move.lan) shapes.push({ orig: ply.best.slice(0, 2) as Key, dest: ply.best.slice(2, 4) as Key, brush: 'green' });
+        requestAnimationFrame(() => {
+            if (!host.isConnected) return;
+            this.miniBoards.push(Chessground(host, {
+                fen: move.before,
+                orientation: this.player,
+                viewOnly: true,
+                coordinates: false,
+                animation: { enabled: false },
+                drawable: { enabled: false, visible: true, brushes: MINI_BRUSHES, autoShapes: shapes },
+            }));
+        });
+        return card;
+    }
+
+    private destroyMiniBoards(): void {
+        this.miniBoards.forEach((ground) => ground.destroy());
+        this.miniBoards = [];
+    }
+
+    /** The moves by class: a bar of each side's moves, then the counts side by side. */
+    private renderClasses(): void {
+        if (!this.reviewed) return;
+        const player = this.player;
+        const opponent: Color = player === 'white' ? 'black' : 'white';
+        const counts = { [player]: classCount(this.reviewed, player, this.firstColor), [opponent]: classCount(this.reviewed, opponent, this.firstColor) } as Record<Color, Record<MoveClass, number>>;
+        const names = { [player]: this.namesValue.me ?? 'Toi', [opponent]: this.namesValue.opponent ?? 'Adversaire' } as Record<Color, string>;
+        this.classBarsTarget.replaceChildren(...([player, opponent] as Color[]).map((color, index) => {
+            const row = document.createElement('div');
+            row.className = 'class-bar-row';
             const who = document.createElement('span');
-            who.className = 'meta';
-            who.textContent = colorOf(i) === player ? 'toi' : 'lui';
-            chip.append(classBadge(p.class, false), text, who);
-            return chip;
-        }) : [Object.assign(document.createElement('p'), { className: 'meta', textContent: 'Aucune erreur grave dans cette partie. Chapeau !' })]));
-        // The count of each kind of move, for both players.
-        const count = (cls: MoveClass, color: Color) => this.reviewed!.filter((p, i) => p.class === cls && colorOf(i) === color).length;
-        const header = ['', player === 'white' ? 'Toi' : 'Lui', player === 'white' ? 'Lui' : 'Toi'].map((text) => Object.assign(document.createElement('span'), { className: 'head', textContent: text }));
-        const rows = SHOWN.map((cls, index) => {
+            who.className = 'class-bar-name';
+            who.innerHTML = `<i class="side-dot" data-color="${color}"></i>`;
+            who.append(names[color]);
+            const bar = document.createElement('span');
+            bar.className = 'class-bar';
+            bar.style.setProperty('--i', String(index));
+            const total = SHOWN_CLASSES.reduce((sum, cls) => sum + counts[color][cls], 0) + counts[color].forced;
+            for (const cls of [...SHOWN_CLASSES, 'forced'] as MoveClass[]) {
+                if (!counts[color][cls]) continue;
+                const part = document.createElement('i');
+                part.dataset.class = cls;
+                part.style.flexGrow = String(counts[color][cls]);
+                part.title = `${LABELS[cls]} : ${counts[color][cls]}`;
+                bar.append(part);
+            }
+            if (!total) bar.classList.add('is-empty');
+            row.append(who, bar);
+            return row;
+        }));
+        const head = ['', names[player], names[opponent]].map((text, i) => {
+            const cell = document.createElement('span');
+            cell.className = `head ${i === 1 ? 'is-mine' : ''}`;
+            cell.textContent = text;
+            return cell;
+        });
+        const rows = SHOWN_CLASSES.map((cls, index) => {
             const row = document.createElement('div');
             row.className = 'class-row';
             row.style.setProperty('--i', String(index));
             const name = document.createElement('span');
             name.className = 'name';
             name.append(classBadge(cls, false), LABELS[cls]);
-            const a = Object.assign(document.createElement('span'), { className: `n ${player === 'white' ? 'mine' : 'theirs'}`, textContent: String(count(cls, 'white')) });
-            const b = Object.assign(document.createElement('span'), { className: `n ${player === 'black' ? 'mine' : 'theirs'}`, textContent: String(count(cls, 'black')) });
-            row.append(name, a, b);
+            const cell = (color: Color) => {
+                const n = counts[color][cls];
+                const span = document.createElement('span');
+                span.className = `n ${color === player ? 'mine' : 'theirs'} ${n === 0 ? 'is-zero' : ''}`;
+                span.textContent = String(n);
+                return span;
+            };
+            row.append(name, cell(player), cell(opponent));
             return row;
         });
-        this.classTableTarget.replaceChildren(...header, ...rows);
+        this.classTableTarget.replaceChildren(...head, ...rows);
     }
 
-    /** The curve of the game: White's winning chances after each move. */
-    private renderGraph(): void {
+    /** What to do next: the mistakes to find again, a theme of puzzles. */
+    private renderNext(saved: number | null): void {
         if (!this.reviewed) return;
-        const width = 320;
-        const height = 80;
-        const points = [50, ...this.reviewed.map((p) => winPercent({ cp: p.cp, mate: p.mate }))];
-        const step = width / Math.max(1, points.length - 1);
-        const y = (w: number) => (height - (w / 100) * height).toFixed(1);
-        const path = points.map((w, i) => `${i === 0 ? 'M' : 'L'}${(i * step).toFixed(1)} ${y(w)}`).join(' ');
-        const dots = this.reviewed.map((p, i) => (['inaccuracy', 'mistake', 'blunder'].includes(p.class)
-            ? `<circle class="graph-dot" data-class="${p.class}" cx="${((i + 1) * step).toFixed(1)}" cy="${y(points[i + 1]!)}" r="${p.class === 'inaccuracy' ? 2.6 : 3.6}" style="animation-delay:${(400 + ((i + 1) / points.length) * 1200).toFixed(0)}ms"/>`
-            : '')).join('');
-        this.graphTarget.innerHTML = `<svg viewBox="0 0 ${width} ${height}" preserveAspectRatio="none"><path class="graph-area" d="${path} L${width} ${height} L0 ${height} Z"/><line class="graph-mid" x1="0" x2="${width}" y1="${height / 2}" y2="${height / 2}"/>${dots}<line class="graph-cursor" x1="0" x2="0" y1="0" y2="${height}"/></svg>`;
-        const scrub = (event: PointerEvent) => {
-            const box = this.graphTarget.getBoundingClientRect();
-            const ply = Math.max(0, Math.min(points.length - 1, Math.round(((event.clientX - box.left) / box.width) * (points.length - 1))));
-            if (ply !== this.current) {
-                this.show(ply, true, false);
-                feedback().play('select');
+        if (this.hasNextMistakesTarget) {
+            const count = saved ?? this.reviewed.filter((p, i) => this.isMine(i) && ['mistake', 'blunder'].includes(p.class) && p.best).length;
+            this.nextMistakesTarget.hidden = count === 0;
+            this.nextMistakesTextTarget.textContent = `${count} position${count > 1 ? 's' : ''} de cette partie à retrouver`;
+        }
+        if (this.hasNextThemeTarget) {
+            const theme = suggestedTheme(this.reviewed, this.player, this.firstColor, this.phases);
+            this.nextThemeTarget.hidden = theme === null;
+            if (theme) {
+                const titles: Record<string, [string, string]> = {
+                    mate: ['Problèmes : les mats', 'Un mat t’a échappé : entraîne ton œil'],
+                    opening: ['Problèmes : l’ouverture', 'Ta phase la plus fragile dans cette partie'],
+                    middlegame: ['Problèmes : le milieu de partie', 'Ta phase la plus fragile dans cette partie'],
+                    endgame: ['Problèmes : les finales', 'Ta phase la plus fragile dans cette partie'],
+                };
+                this.nextThemeTarget.href = `${this.nextThemeTarget.dataset.base}/${theme}`;
+                this.nextThemeTitleTarget.textContent = titles[theme]?.[0] ?? 'Problèmes';
+                this.nextThemeTextTarget.textContent = titles[theme]?.[1] ?? '';
             }
-        };
-        this.graphTarget.onpointerdown = (event) => {
-            this.graphTarget.setPointerCapture(event.pointerId);
-            scrub(event);
-            this.graphTarget.onpointermove = scrub;
-        };
-        this.graphTarget.onpointerup = () => (this.graphTarget.onpointermove = null);
-        this.renderGraphCursor();
+        }
     }
 
-    private renderGraphCursor(): void {
-        if (!this.hasSheetTarget || !this.reviewed) return;
-        const cursor = this.graphTarget.querySelector('.graph-cursor');
-        const x = (320 / Math.max(1, this.reviewed.length)) * this.current;
-        cursor?.setAttribute('x1', x.toFixed(1));
-        cursor?.setAttribute('x2', x.toFixed(1));
+    private later(callback: () => void, delay: number): void {
+        this.timers.push(window.setTimeout(callback, delay));
+    }
+
+    private clearTimers(): void {
+        this.timers.forEach((t) => window.clearTimeout(t));
+        this.timers = [];
     }
 
     private onKey = (event: KeyboardEvent): void => {
         if ((event.target as HTMLElement).matches('input, textarea')) return;
-        if (event.key === 'ArrowLeft') this.previous();
-        else if (event.key === 'ArrowRight') this.next();
+        if (this.viewShown !== 'review') return;
+        if (event.key === 'ArrowLeft') this.show(Math.max(0, this.current - 1));
+        else if (event.key === 'ArrowRight') this.show(Math.min(this.moves.length, this.current + 1));
         else if (event.key === 'ArrowUp') this.first();
         else if (event.key === 'ArrowDown') this.last();
         else if (event.key === 'f') this.flip();
@@ -633,18 +1298,29 @@ function classBadge(cls: MoveClass, animate: boolean): HTMLElement {
     badge.dataset.class = cls;
     badge.textContent = GLYPHS[cls];
     badge.title = LABELS[cls];
+    badge.setAttribute('aria-label', LABELS[cls]);
     if (!animate) badge.style.animation = 'none';
     return badge;
 }
 
-/** A number that counts up to its value ("87,4 %"). */
+/** "+1,4", "−0,3", "#3": an evaluation written the French way. */
+function frenchEval(evaluation: { cp: number | null; mate: number | null }): string {
+    return formatEvaluation(evaluation).replace('.', ',');
+}
+
+function accuracyColor(value: number | null): string {
+    if (value === null) return 'var(--color-faint)';
+    return value >= 85 ? 'var(--color-sage)' : value >= 70 ? 'var(--color-teal)' : value >= 55 ? 'var(--color-sun)' : 'var(--color-coral)';
+}
+
+/** A number that counts up to its value ("87,4"). */
 function countUp(element: Element, value: number | null, duration: number): void {
     if (value === null) {
         element.textContent = '—';
         return;
     }
     const format = (n: number) => n.toFixed(1).replace('.', ',');
-    if (!duration) {
+    if (!duration || matchMedia('(prefers-reduced-motion: reduce)').matches) {
         element.textContent = format(value);
         return;
     }

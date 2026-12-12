@@ -1,0 +1,164 @@
+{# The report of a game, a page of its own over the review: the result, Michel's verdict (in his slot above),
+   the accuracies, the curve, the key moments, the moves by class, and what to do next.
+   Its state (offer, progress, done, error) is the screen's data-state: every block keeps its place. #}
+{% from '_ui/icons.html.twig' import icon %}
+{% set opponent_color = game.color == 'white' ? 'black' : 'white' %}
+{% set me_name = mine ? 'Toi' : game.player.username %}
+{% set how = {
+    mate: 'par mat', resign: 'par abandon', outoftime: 'au temps', timeout: 'au temps', stalemate: 'par pat',
+    repetition: 'par répétition', insufficient: 'matériel insuffisant', timevsinsufficient: 'matériel insuffisant',
+    fiftymoves: 'règle des 50 coups', draw: 'd’un commun accord', agreed: 'd’un commun accord', abandon: 'partie abandonnée',
+}[game.termination]|default(game.termination|termination) %}
+{% set moves = (game.plies / 2)|round(0, 'ceil') %}
+{% set score = {win: '1 – 0', loss: '0 – 1', draw: '½ – ½'}[game.result.value]|default('–') %}
+{% set bot_cadence %}{% if bot and game.timeControl matches '/^\\d+\\+\\d+$/' %}{{ (game.timeControl|split('+')|first / 60)|round }}+{{ game.timeControl|split('+')|last }}{% endif %}{% endset %}
+
+<section class="summary-view" data-analysis-target="summaryView" aria-label="Bilan de la partie">
+    <div class="summary-scroll screen-scroll" data-analysis-target="summaryScroll">
+
+        {# —— The result —— #}
+        <section class="report-hero" data-result="{{ game.result.value }}">
+            <div class="hero-head">
+                <div class="min-w-0">
+                    <h1 class="hero-result">{{ game.result.label }}</h1>
+                    <p class="hero-how">{{ how }} · {{ moves }} coup{{ moves > 1 ? 's' }}</p>
+                </div>
+                <div class="hero-cadence">
+                    {{ include('_ui/cadence.html.twig', {speed: game.speed.value, size: 20, label: false}) }}
+                    <span>{{ game.speed.label }}<small>{{ game.timeControl|time_control }}</small></span>
+                </div>
+            </div>
+            <div class="hero-players">
+                <div class="hero-player">
+                    {{ include('_ui/avatar.html.twig', {user: game.player, size: 'md'}) }}
+                    <span class="hero-player-text"><strong>{{ me_name }}</strong><span>{{ game.playerRating ?? '' }}{{ game.playerRating ? ' · ' }}{{ game.color == 'white' ? 'Blancs' : 'Noirs' }}</span></span>
+                </div>
+                <span class="hero-score" aria-label="Score">{{ score }}</span>
+                <div class="hero-player is-opponent">
+                    <span class="hero-player-text"><strong>{{ game.opponent }}</strong><span>{{ game.opponentRating ?? '' }}{{ game.opponentRating ? ' · ' }}{{ opponent_color == 'white' ? 'Blancs' : 'Noirs' }}</span></span>
+                    {% if bot %}
+                        {{ include('_ui/arch.html.twig', {piece: bot.piece, tone: bot.tone, class: 'hero-arch'}) }}
+                    {% else %}
+                        {{ include('_ui/initials.html.twig', {name: game.opponent, size: 'md'}) }}
+                    {% endif %}
+                </div>
+            </div>
+            <p class="hero-meta">
+                {%- if game.openingName %}<span>{{ game.openingName }}</span>{% endif -%}
+                <span>{{ game.source.value == 'bot' ? 'Contre un bot' : game.source.label }}</span>
+                <span>{{ game.playedAt|ago }}</span>
+            </p>
+        </section>
+
+        {# —— Before the review: what Michel will say —— #}
+        <section class="sheet report-offer" data-show="offer">
+            <h2 class="report-title">Ce que Michel va regarder</h2>
+            <ul class="offer-list">
+                <li><span class="offer-icon tone-sage">{{ icon('target', 20) }}</span><span><strong>Ta précision</strong>, coup par coup, et celle de ton adversaire</span></li>
+                <li><span class="offer-icon tone-sun">{{ icon('chart', 20) }}</span><span><strong>Les moments clés</strong>, là où la partie a basculé</span></li>
+                <li><span class="offer-icon tone-clay">{{ icon('bulb', 20) }}</span><span><strong>Ce qu’il fallait jouer</strong> à chaque erreur{% if mine %}, à retrouver ensuite dans « Mes erreurs »{% endif %}</span></li>
+            </ul>
+        </section>
+
+        <section class="sheet report-error" data-show="error" role="alert">
+            <span class="offer-icon tone-coral">{{ icon('close', 20) }}</span>
+            <p><strong>L’analyse s’est interrompue.</strong><br><span class="muted">Le moteur s’est arrêté en route. Rien n’est perdu : on peut reprendre.</span></p>
+        </section>
+
+        {# —— The results: their places are kept from the first second of the review —— #}
+        <div class="report-results" data-show="progress done">
+            <section class="sheet report-accuracy" aria-label="Précision">
+                <div class="report-head"><h2 class="label">Précision</h2><span class="report-hint" data-analysis-target="accuracyHint"></span></div>
+                <div class="accuracy-duo">
+                    {% for side in [{color: game.color, name: me_name, mine: true}, {color: opponent_color, name: game.opponent, mine: false}] %}
+                        {% if not loop.first %}<span class="versus" aria-hidden="true">vs</span>{% endif %}
+                        <div class="acc {{ side.mine ? 'is-mine' }}">
+                            <div class="acc-ring" data-side="{{ side.color }}">
+                                <svg viewBox="0 0 112 112" aria-hidden="true"><circle class="track" cx="56" cy="56" r="48"/><circle class="value" cx="56" cy="56" r="48" pathLength="100"/></svg>
+                                <div class="acc-ring-label"><strong>—</strong><span>%</span></div>
+                            </div>
+                            <p class="acc-name"><i class="side-dot" data-color="{{ side.color }}"></i>{{ side.name }}</p>
+                        </div>
+                    {% endfor %}
+                </div>
+                <div class="phase-row" data-analysis-target="phases" aria-label="Précision par phase"></div>
+            </section>
+
+            <section class="sheet report-curve" aria-label="La courbe de la partie">
+                <div class="report-head"><h2 class="label">La courbe</h2><span class="curve-legend"><i class="side-dot" data-color="white"></i>Blancs <i class="side-dot" data-color="black"></i>Noirs</span></div>
+                <div class="curve-readout" data-analysis-target="readout" aria-live="polite">
+                    <span class="curve-readout-text" data-analysis-target="readoutText">Touche la courbe pour retrouver un coup.</span>
+                    <button class="curve-go" type="button" data-action="analysis#openAtSelection" data-analysis-target="readoutGo" disabled>Voir {{ icon('chevron', 16) }}</button>
+                </div>
+                <div class="curve curve-full" data-analysis-target="graph" role="img" aria-label="Courbe de la partie : l’avantage des Blancs au-dessus, des Noirs en dessous"></div>
+            </section>
+
+            <div class="report-later" data-show="done">
+                <section class="report-moments" aria-label="Moments clés">
+                    <div class="report-head report-head-out"><h2 class="report-title">Moments clés</h2><span class="report-hint" data-analysis-target="momentsHint"></span></div>
+                    <div class="moment-list" data-analysis-target="moments"></div>
+                </section>
+
+                <section class="sheet report-classes" aria-label="Les coups par classe">
+                    <div class="report-head"><h2 class="label">Les coups</h2></div>
+                    <div class="class-bars" data-analysis-target="classBars"></div>
+                    <div class="class-table" data-analysis-target="classTable"></div>
+                </section>
+
+                <section class="report-next" aria-label="Et maintenant ?">
+                    <h2 class="report-title report-head-out">Et maintenant ?</h2>
+                    <div class="sheet sheet-list next-list">
+                        {% if mine %}
+                            <a class="row next-row" href="{{ path('mistake_index') }}" data-analysis-target="nextMistakes" hidden>
+                                <span class="next-icon tone-coral">{{ icon('target', 20) }}</span>
+                                <span class="row-main"><span class="row-title">Mes erreurs</span><span class="meta" data-analysis-target="nextMistakesText"></span></span>
+                                <span class="chevron">{{ icon('chevron', 18) }}</span>
+                            </a>
+                            <a class="row next-row" href="{{ path('puzzle_themes') }}" data-analysis-target="nextTheme" data-base="{{ path('puzzle_themes') }}" hidden>
+                                <span class="next-icon tone-sun">{{ icon('puzzle', 20) }}</span>
+                                <span class="row-main"><span class="row-title" data-analysis-target="nextThemeTitle">Problèmes</span><span class="meta" data-analysis-target="nextThemeText"></span></span>
+                                <span class="chevron">{{ icon('chevron', 18) }}</span>
+                            </a>
+                            {% if bot %}
+                                <a class="row next-row" href="{{ path('play_bot', {id: bot.id}|merge(bot_cadence|trim ? {cadence: bot_cadence|trim, couleur: game.color} : {couleur: game.color})) }}">
+                                    {{ include('_ui/arch.html.twig', {piece: bot.piece, tone: bot.tone, class: 'arch-sm'}) }}
+                                    <span class="row-main"><span class="row-title">Rejouer contre {{ bot.name }}</span><span class="meta">Même cadence, mêmes couleurs · {{ game.timeControl|time_control }}</span></span>
+                                    <span class="chevron">{{ icon('chevron', 18) }}</span>
+                                </a>
+                            {% endif %}
+                        {% endif %}
+                        {% if game.url %}
+                            <a class="row next-row" href="{{ game.url }}" target="_blank" rel="noopener">
+                                <span class="next-icon">{{ icon('link', 20) }}</span>
+                                <span class="row-main"><span class="row-title">Voir sur {{ game.source.label }}</span><span class="meta">La partie sur son site d’origine</span></span>
+                                <span class="chevron">{{ icon('chevron', 18) }}</span>
+                            </a>
+                        {% endif %}
+                        <button class="row next-row" type="button" data-action="analysis#runReview" data-analysis-target="rerunButton">
+                            <span class="next-icon">{{ icon('refresh', 20) }}</span>
+                            <span class="row-main"><span class="row-title">Réanalyser</span><span class="meta">Michel repasse la partie au crible</span></span>
+                        </button>
+                    </div>
+                </section>
+            </div>
+        </div>
+    </div>
+
+    {# —— The one action of the page, in a dock of fixed height: analyse, the progress, then the review —— #}
+    <div class="summary-dock">
+        <button class="btn btn-primary btn-lg dock-action" type="button" data-show="offer" data-action="analysis#runReview">
+            {{ icon('sparkle', 20) }} <span>Analyser avec Michel</span><small data-analysis-target="estimate"></small>
+        </button>
+        <button class="btn btn-primary btn-lg dock-action" type="button" data-show="error" data-action="analysis#runReview">
+            {{ icon('refresh', 20) }} <span>Reprendre l’analyse</span>
+        </button>
+        <div class="dock-progress" data-show="progress" data-analysis-target="progress" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-label="Analyse en cours">
+            <i class="dock-progress-fill" data-analysis-target="progressFill"></i>
+            <span class="dock-progress-value" data-analysis-target="progressValue">0 %</span>
+            <span class="dock-progress-text" data-analysis-target="progressText">Michel regarde ta partie…</span>
+        </div>
+        <button class="btn btn-primary btn-lg dock-action" type="button" data-show="done" data-action="analysis#startReview">
+            {{ icon('play', 20) }} <span>Revoir la partie avec Michel</span>
+        </button>
+    </div>
+</section>
