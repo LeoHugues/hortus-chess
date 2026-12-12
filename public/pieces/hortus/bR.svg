@@ -1,52 +1,43 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
   <!-- Hortus · tour noir. Jeu original de Hortus Chess, même licence que l’application. -->
   <defs>
-    <path id="p0" d="M50 42L65 42C65.4 51 64 70 69 75.5L50 75.5L31 75.5C36 70 34.6 51 35 42L50 42Z"/><!-- fût -->
+    <path id="p0" d="M50 46L69 46C69.2 59 67.5 71 76.5 78.5L50 78.5L23.5 78.5C32.5 71 30.8 59 31 46L50 46Z"/><!-- corps -->
     <clipPath id="c0"><use href="#p0"/></clipPath>
-    <path id="p1" d="M50 20L53.3 20Q55 20 55 21.7L55 25.6Q55 27 56.4 27L60.2 27Q61.6 27 61.6 25.6L61.6 21.7Q61.6 20 63.3 20L68.9 20Q71.5 20 71.5 22.6L71.5 32.5Q71.5 35.5 69.96 38.07L69.53 38.79Q68.5 40.5 66.5 40.5L50 40.5L33.5 40.5Q31.5 40.5 30.47 38.79L30.04 38.07Q28.5 35.5 28.5 32.5L28.5 22.6Q28.5 20 31.1 20L36.7 20Q38.4 20 38.4 21.7L38.4 25.6Q38.4 27 39.8 27L43.6 27Q45 27 45 25.6L45 21.7Q45 20 46.7 20L50 20Z"/><!-- créneaux -->
+    <path id="p1" d="M50 16L54 16Q56 16 56 18L56 21.9Q56 23.5 57.6 23.5L62 23.5Q63.6 23.5 63.6 21.9L63.6 18Q63.6 16 65.6 16L74 16Q77 16 77 19L77 32Q77 36 74.78 39.33L74.39 39.92Q73 42 70.5 42L50 42L29.5 42Q27 42 25.61 39.92L25.22 39.33Q23 36 23 32L23 19Q23 16 26 16L34.4 16Q36.4 16 36.4 18L36.4 21.9Q36.4 23.5 38 23.5L42.4 23.5Q44 23.5 44 21.9L44 18Q44 16 46 16L50 16Z"/><!-- créneaux -->
     <clipPath id="c1"><use href="#p1"/></clipPath>
-    <path id="p2" d="M50 38.5L65.75 38.5Q69 38.5 69 41.75L69 41.75Q69 45 65.75 45L50 45L34.25 45Q31 45 31 41.75L31 41.75Q31 38.5 34.25 38.5L50 38.5Z"/><!-- collerette -->
+    <path id="p2" d="M50 39.5L70.75 39.5Q74.5 39.5 74.5 43.25L74.5 43.25Q74.5 47 70.75 47L50 47L29.25 47Q25.5 47 25.5 43.25L25.5 43.25Q25.5 39.5 29.25 39.5L50 39.5Z"/><!-- collerette -->
     <clipPath id="c2"><use href="#p2"/></clipPath>
-    <path id="p3" d="M50 73.5L69.9 73.5Q72.5 73.5 72.5 76.1L72.5 77.4Q72.5 80 69.9 80L50 80L30.1 80Q27.5 80 27.5 77.4L27.5 76.1Q27.5 73.5 30.1 73.5L50 73.5Z"/><!-- anneau -->
+    <path id="p3" d="M50 77L75.9 77Q78.5 77 79.04 79.54L79.11 79.83Q79.4 81.2 80.79 81.36L80.81 81.37Q82.8 81.6 83.08 83.58L83.6 87.23Q84 90 81.2 90L50 90L18.8 90Q16 90 16.4 87.23L16.92 83.58Q17.2 81.6 19.19 81.37L19.21 81.36Q20.6 81.2 20.89 79.83L20.96 79.54Q21.5 77 24.1 77L50 77Z"/><!-- socle -->
     <clipPath id="c3"><use href="#p3"/></clipPath>
-    <path id="p4" d="M50 79.5L73.5 79.5Q76.9 79.5 77.46 82.85L78.03 86.24Q78.5 89 75.7 89L50 89L24.3 89Q21.5 89 21.97 86.24L22.54 82.85Q23.1 79.5 26.5 79.5L50 79.5Z"/><!-- socle -->
-    <clipPath id="c4"><use href="#p4"/></clipPath>
   </defs>
-  <g stroke="#120C09" stroke-width="3.4" stroke-linejoin="round" stroke-linecap="round">
-    <!-- fût : ombre propre à droite, liseré clair, contour -->
+  <g stroke="#140E0A" stroke-width="3.6" stroke-linejoin="round" stroke-linecap="round">
+    <!-- corps : ombre propre à droite, liseré clair, contour -->
     <g clip-path="url(#c0)">
-      <use href="#p0" fill="#211913" stroke="none"/>
-      <use href="#p0" x="-5" y="-2.2" fill="#34281F" stroke="none"/>
-      <use href="#p0" fill="none" stroke="#A08670" stroke-width="6.4"/>
+      <use href="#p0" fill="#221A15" stroke="none"/>
+      <use href="#p0" x="-6.5" y="-2.6" fill="#2F251E" stroke="none"/>
+      <use href="#p0" fill="none" stroke="#C9AE90" stroke-width="7.8"/>
     </g>
     <use href="#p0" fill="none"/>
     <!-- créneaux : ombre propre à droite, liseré clair, contour -->
     <g clip-path="url(#c1)">
-      <use href="#p1" fill="#211913" stroke="none"/>
-      <use href="#p1" x="-5" y="-2.2" fill="#34281F" stroke="none"/>
-      <use href="#p1" fill="none" stroke="#A08670" stroke-width="6.4"/>
+      <use href="#p1" fill="#221A15" stroke="none"/>
+      <use href="#p1" x="-6.5" y="-2.6" fill="#2F251E" stroke="none"/>
+      <use href="#p1" fill="none" stroke="#C9AE90" stroke-width="7.8"/>
     </g>
     <use href="#p1" fill="none"/>
     <!-- collerette : ombre propre à droite, liseré clair, contour -->
     <g clip-path="url(#c2)">
-      <use href="#p2" fill="#211913" stroke="none"/>
-      <use href="#p2" x="-5" y="-2.2" fill="#34281F" stroke="none"/>
-      <use href="#p2" fill="none" stroke="#A08670" stroke-width="6.4"/>
+      <use href="#p2" fill="#221A15" stroke="none"/>
+      <use href="#p2" x="-6.5" y="-2.6" fill="#2F251E" stroke="none"/>
+      <use href="#p2" fill="none" stroke="#C9AE90" stroke-width="7.8"/>
     </g>
     <use href="#p2" fill="none"/>
-    <!-- anneau : ombre propre à droite, liseré clair, contour -->
+    <!-- socle : ombre propre à droite, liseré clair, contour -->
     <g clip-path="url(#c3)">
-      <use href="#p3" fill="#211913" stroke="none"/>
-      <use href="#p3" x="-5" y="-2.2" fill="#34281F" stroke="none"/>
-      <use href="#p3" fill="none" stroke="#A08670" stroke-width="6.4"/>
+      <use href="#p3" fill="#221A15" stroke="none"/>
+      <use href="#p3" x="-6.5" y="-2.6" fill="#2F251E" stroke="none"/>
+      <use href="#p3" fill="none" stroke="#C9AE90" stroke-width="7.8"/>
     </g>
     <use href="#p3" fill="none"/>
-    <!-- socle : ombre propre à droite, liseré clair, contour -->
-    <g clip-path="url(#c4)">
-      <use href="#p4" fill="#211913" stroke="none"/>
-      <use href="#p4" x="-5" y="-2.2" fill="#34281F" stroke="none"/>
-      <use href="#p4" fill="none" stroke="#A08670" stroke-width="6.4"/>
-    </g>
-    <use href="#p4" fill="none"/>
   </g>
 </svg>
