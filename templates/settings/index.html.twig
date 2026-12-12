@@ -121,7 +121,7 @@
     </form>
 
     <section class="flex flex-col gap-3">
-        <h2 class="section-title">Compte</h2>
+        <h2 class="section-title">{{ icon('user', 22) }} Compte</h2>
         <div class="sheet sheet-list">
             <a class="row" href="{{ path('profile_edit') }}"><span class="row-icon">{{ icon('edit', 20) }}</span><span class="row-main"><span class="row-title">Profil et avatar</span><span class="meta">Pseudo, pays, présentation</span></span><span class="chevron">{{ icon('chevron', 18) }}</span></a>
             <a class="row" href="{{ path('accounts_index') }}"><span class="row-icon">{{ icon('link', 20) }}</span><span class="row-main"><span class="row-title">Comptes liés</span><span class="meta">Lichess, Chess.com</span></span><span class="chevron">{{ icon('chevron', 18) }}</span></a>

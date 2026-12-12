@@ -15,7 +15,7 @@
             {% for field in [form.username, form.country, form.bio] %}
                 <div class="field">
                     {{ form_label(field) }}
-                    {{ form_widget(field, {attr: {class: 'input'}}) }}
+                    {{ form_widget(field, {attr: {class: 'input input-text'}}) }}
                     <div class="field-error">{{ form_errors(field) }}</div>
                 </div>
             {% endfor %}
