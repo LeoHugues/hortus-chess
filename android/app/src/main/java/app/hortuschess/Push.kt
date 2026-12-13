@@ -88,10 +88,12 @@ object Push {
         val body = data["body"].orEmpty()
         val path = data["path"]?.takeIf { PATH.matches(it) } ?: "/"
         val tag = data["tag"] ?: path
+        // The profile's test notice is asked for from the app on screen: always shown.
+        val test = data["channel"] == "test"
         Handler(Looper.getMainLooper()).post {
             // The game is on screen already: the board says it better.
             val showing = visible.get()?.currentLocation()?.let { Uri.parse(it).path }
-            if (showing != path) show(context, title, body, path, tag)
+            if (test || showing != path) show(context, title, body, path, tag)
         }
     }
 

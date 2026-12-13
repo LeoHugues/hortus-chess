@@ -29,6 +29,9 @@ class PushSender
     /** @var array{project_id: string, client_email: string, private_key: string, token_uri: string}|null */
     private ?array $account;
 
+    /** Why there are no notifications: null when there are. */
+    private ?string $problem = null;
+
     public function __construct(
         private readonly HttpClientInterface $http,
         private readonly CacheInterface $cache,
@@ -39,11 +42,21 @@ class PushSender
     ) {
         try {
             $this->account = self::readAccount($serviceAccount);
+            if (null === $this->account) {
+                $this->problem = 'La variable FIREBASE_SERVICE_ACCOUNT est vide sur le serveur : elle n’arrive pas jusqu’à l’application.';
+            }
         } catch (\InvalidArgumentException $e) {
             // A wrong key must not take the pages down: no notification, and the reason in the log.
             $this->account = null;
+            $this->problem = \sprintf('La clé FIREBASE_SERVICE_ACCOUNT du serveur est illisible (%d caractères reçus) : recopie le fichier JSON en base64.', \strlen(trim($serviceAccount)));
             $this->logger->error($e->getMessage());
         }
+    }
+
+    /** Why there are no notifications, in a sentence for the player; null when they work. */
+    public function problem(): ?string
+    {
+        return $this->problem;
     }
 
     public function isEnabled(): bool

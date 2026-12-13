@@ -70,7 +70,7 @@ final class NotificationsTest extends WebTestCase
         $this->signIn();
         $this->postJson('/api/notifications/test', []);
         self::assertResponseStatusCodeSame(503);
-        self::assertStringContainsString('pas encore branchées', json_decode((string) $this->client->getResponse()->getContent(), true)['error']);
+        self::assertStringContainsString('FIREBASE_SERVICE_ACCOUNT est vide', json_decode((string) $this->client->getResponse()->getContent(), true)['error']);
     }
 
     public function testItIsYourTurnOnceAPosition(): void

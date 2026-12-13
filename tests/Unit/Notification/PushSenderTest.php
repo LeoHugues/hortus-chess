@@ -21,6 +21,7 @@ final class PushSenderTest extends TestCase
     {
         $sender = new PushSender(new MockHttpClient([]), new ArrayAdapter(), self::createStub(PushDeviceRepository::class), new NullLogger(), '');
         self::assertFalse($sender->isEnabled());
+        self::assertStringContainsString('vide', (string) $sender->problem());
         self::assertSame(0, $sender->send(new User(), $this->notice()));
     }
 
@@ -28,6 +29,7 @@ final class PushSenderTest extends TestCase
     {
         $sender = new PushSender(new MockHttpClient([]), new ArrayAdapter(), self::createStub(PushDeviceRepository::class), new NullLogger(), 'pas du json');
         self::assertFalse($sender->isEnabled());
+        self::assertStringContainsString('illisible (11 caractères reçus)', (string) $sender->problem());
     }
 
     public function testSignsInToGoogleOnceThenSendsADataMessageToEveryPhone(): void
@@ -46,6 +48,7 @@ final class PushSenderTest extends TestCase
         $sender = new PushSender($http, new ArrayAdapter(), $devices, new NullLogger(), base64_encode($this->serviceAccount()));
 
         self::assertTrue($sender->isEnabled());
+        self::assertNull($sender->problem());
         self::assertSame(2, $sender->send($player, $this->notice()));
 
         self::assertCount(3, $requests, 'One sign-in, two messages.');
