@@ -51,6 +51,11 @@
           style="--board-light: {{ board_settings.colors.light }}; --board-dark: {{ board_settings.colors.dark }}; --room: {{ board_settings.room }}"
           {% endif %}>
         <div data-controller="haptics" hidden></div>
+        {% if app.user and ux_is_native() %}
+            {# In the app: asks once for the right to notify, and gives the server the phone's token
+               (assets/controllers/notifications_controller.ts). #}
+            <div data-controller="notifications" data-notifications-register-value="true" hidden></div>
+        {% endif %}
         <template id="michel-template">{{ include('_ui/michel.html.twig') }}</template>
         {% block main %}
             {# The messages after a form float over the top of the page: they never push it. #}

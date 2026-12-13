@@ -5,6 +5,12 @@ plugins {
     id("org.jetbrains.kotlin.android")
 }
 
+// The notifications (Push.kt) need the Firebase project's app/google-services.json, kept out of the
+// repository (docs/android.md). Without it the app builds all the same, and simply gets no notification.
+if (file("google-services.json").exists()) {
+    apply(plugin = "com.google.gms.google-services")
+}
+
 // The server the app shows: production, unless a build for a PC on the Wi-Fi asks for another one.
 val serverUrl = providers.gradleProperty("serverUrl").getOrElse("https://chess.thesweetspotgame.cloud")
 // Where the latest build is published (a GitHub release): the app updates itself from there (Updater.kt).
@@ -79,4 +85,7 @@ dependencies {
     implementation("androidx.browser:browser:1.8.0")
     implementation("androidx.core:core-ktx:1.16.0")
     implementation("com.google.android.material:material:1.12.0")
+    // The notifications (« À toi de jouer »), pushed by the server through Firebase Cloud Messaging (Push.kt).
+    implementation(platform("com.google.firebase:firebase-bom:34.6.0"))
+    implementation("com.google.firebase:firebase-messaging")
 }

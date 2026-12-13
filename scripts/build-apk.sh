@@ -25,6 +25,12 @@ if [ -z "$server" ] && [ -z "${HORTUS_KEYSTORE:-}" ]; then
     exit 1
 fi
 
+# Without the Firebase project's file, the app builds but gets no notification: never for production.
+if [ -z "$server" ] && [ ! -f "$root/android/app/google-services.json" ]; then
+    echo "Pas de android/app/google-services.json : l'appli n'aurait pas de notifications (voir docs/android.md)." >&2
+    exit 1
+fi
+
 # The version is the number of commits: every build installs over the previous one.
 version_code=$(git -C "$root" rev-list --count HEAD)
 args=(--no-daemon --console=plain assembleRelease "-PversionCode=$version_code")

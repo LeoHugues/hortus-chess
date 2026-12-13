@@ -28,3 +28,6 @@
 
 # Android app builds (scripts/build-apk.sh)
 /dist/
+
+# The Firebase project of the notifications (docs/android.md): downloaded from the Firebase console.
+android/app/google-services.json

@@ -1,0 +1,114 @@
+<?php
+
+namespace App\Notification;
+
+use App\Entity\User;
+use App\Lichess\LichessApi;
+use App\Repository\PushDeviceRepository;
+use App\Repository\SentNotificationRepository;
+use Doctrine\ORM\EntityManagerInterface;
+
+/**
+ * « À toi de jouer » : for every player who linked Lichess and has a phone to notify, asks Lichess for the
+ * games they are playing, and notifies once each position where it is their turn. Run every half minute
+ * by `app:notifications:watch` (src/Command/WatchTurnsCommand.php).
+ *
+ * The fast games (bullet, blitz) are left out: a notification half a minute late does not help there,
+ * and the player is on the board anyway. The app does not show the notice while it is on screen.
+ */
+class TurnWatcher
+{
+    /** Lichess speeds worth a notification. */
+    public const SPEEDS = ['rapid', 'classical', 'correspondence'];
+
+    public function __construct(
+        private readonly LichessApi $lichess,
+        private readonly PushDeviceRepository $devices,
+        private readonly SentNotificationRepository $sent,
+        private readonly PushSender $push,
+        private readonly EntityManagerInterface $entityManager,
+    ) {
+    }
+
+    /** One look at every player's games. @return int how many notices went out */
+    public function round(): int
+    {
+        $count = 0;
+        foreach ($this->devices->playersToWatch() as $player) {
+            $count += $this->watch($player);
+        }
+        // Fresh entities next round: the players may have unlinked Lichess or changed token meanwhile.
+        $this->entityManager->clear();
+
+        return $count;
+    }
+
+    public function watch(User $player): int
+    {
+        $count = 0;
+        foreach ($this->lichess->playing($player, 50) as $game) {
+            if (!($game['isMyTurn'] ?? false) || !\in_array($game['speed'] ?? null, self::SPEEDS, true)) {
+                continue;
+            }
+            $id = (string) ($game['gameId'] ?? '');
+            if ('' === $id) {
+                continue;
+            }
+            $key = self::key($game);
+            if ($this->sent->wasSent($player, $key)) {
+                continue;
+            }
+            // Noted even when no phone took it (Firebase out of reach): it is not worth a flood later.
+            $this->sent->remember($player, $key);
+            if ($this->push->send($player, self::notice($game)) > 0) {
+                ++$count;
+            }
+        }
+
+        return $count;
+    }
+
+    /** One key per game and position: the next move of the opponent is a new notice. @param array<string, mixed> $game */
+    public static function key(array $game): string
+    {
+        return 'turn:'.$game['gameId'].':'.substr(md5((string) ($game['fen'] ?? '').'|'.($game['lastMove'] ?? '')), 0, 12);
+    }
+
+    /** @param array<string, mixed> $game a game of Lichess's /api/account/playing */
+    public static function notice(array $game): Notice
+    {
+        $opponent = self::opponent($game['opponent'] ?? []);
+        $left = isset($game['secondsLeft']) ? ' Il te reste '.self::duration((int) $game['secondsLeft']).'.' : '';
+        $body = ($game['hasMoved'] ?? true) && !empty($game['lastMove'])
+            ? $opponent.' a joué.'.$left
+            : 'Ta partie contre '.$opponent.' commence.'.$left;
+
+        return new Notice(
+            title: 'À toi de jouer',
+            body: $body,
+            path: '/jouer/en-ligne/partie/'.$game['gameId'],
+            channel: 'turn',
+            tag: 'game-'.$game['gameId'],
+        );
+    }
+
+    /** @param array<string, mixed> $opponent */
+    private static function opponent(array $opponent): string
+    {
+        if (isset($opponent['ai'])) {
+            return 'Stockfish niveau '.$opponent['ai'];
+        }
+
+        return (string) ($opponent['username'] ?? 'ton adversaire');
+    }
+
+    /** « 2 j », « 5 h », « 12 min ». */
+    public static function duration(int $seconds): string
+    {
+        return match (true) {
+            $seconds >= 86400 => intdiv($seconds, 86400).' j',
+            $seconds >= 3600 => intdiv($seconds, 3600).' h',
+            default => max(1, intdiv($seconds, 60)).' min',
+        };
+    }
+}
