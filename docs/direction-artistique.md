@@ -66,13 +66,16 @@ en « sur mesure ». Tout est déclaré dans `App\Settings\Settings` (`TABLES`, 
   libre repris de Lichess (licences dans `public/pieces/LICENCES.md`). `scripts/build-piece-css.mjs` génère
   `assets/styles/piece-sets.css`. Les arches, avatars et jalons du parcours montrent toujours le jeu Hortus.
 - **Le jeu Hortus**, dessiné par `scripts/build-hortus-pieces.mjs` (viewBox 100 × 100, ligne de base à 89) :
-  des **Staunton nains**, simples et bien centrés : têtes et couronnes larges et basses, corps courts, **un seul
-  pied**, large et franc. Le pion a des épaules rondes et larges ; le fou est **percé** d’une fente ronde ; le
-  cavalier est **un loup**, celui du Pic Saint-Loup, de profil, oreilles dressées, fourrure au cou. Chaque volume
-  a son modelé : lumière en haut à gauche, ombre propre sur le flanc droit, un reflet clair le long de son bord
-  haut et gauche, et un contour fin et chaud (3). Blancs `#FFFBF3`, ombre `#D8C9B4`, contour `#3B2E25` ; noirs
-  brun-gris `#5E534C`, ombre `#3F3631`, reflet `#A09083`, contour `#1E1713`, l’œil du loup clair. Pour retoucher
-  une forme ou une teinte, modifier le script et le relancer : il écrit aussi le logo.
+  des **pièces-têtes**. Les grandes pièces n’ont pas de corps, seulement leur tête (couronne, mitre, créneau)
+  posée sur **un même pied** large ; le pion est une boule sur des épaules rondes et larges. Toutes tiennent la
+  même place dans la case : même pied, des têtes de largeurs voisines, une masse équilibrée (mesurée). Le fou
+  est **percé** d’un jour en feuille ; le cavalier est **un loup** stylisé, celui du Pic Saint-Loup : une oreille
+  dressée, la crinière en trois mèches le long du cou, l’œil en amande et la gueule d’un seul trait. Le dessin
+  reste sobre : **un seul contour**, autour de la silhouette (2,6), et à l’intérieur rien qu’une couture douce
+  entre la tête et son pied ; le modelé est une ombre propre sur le flanc droit. Blancs `#FFFBF3`, ombre
+  `#DCCDB8`, contour `#3B2E25` ; noirs brun-gris `#5E534C`, ombre `#433A34`, contour `#1E1713`, l’œil du loup
+  clair. Pour retoucher une forme ou une teinte, modifier le script et le relancer : il écrit aussi le logo et
+  les icônes Android.
 - **Le logo** (`public/icon.svg`, et l’icône Android `ic_launcher_foreground.xml`) : le loup blanc dans une arche
   terre cuite `#D97A4E`, sur le fond de l’appli. L’icône monochrome d’Android est le loup seul.
 - **Marques** : dernier coup soleil, sélection terre cuite cerclée, destinations et prises à l’encre, échec

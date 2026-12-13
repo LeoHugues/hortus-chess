@@ -1,23 +1,17 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
   <!-- Hortus · loup blanc. Jeu original de Hortus Chess, même licence que l’application. Dessiné par scripts/build-hortus-pieces.mjs. -->
-  <defs><linearGradient id="rim" x1="0" y1="0" x2="1" y2="0.35"><stop offset="0" stop-color="#FFFFFF" stop-opacity="1"/><stop offset="0.55" stop-color="#FFFFFF" stop-opacity="0"/></linearGradient><path id="p0" d="M27 80.5C26 71.5 29 64.5 35.5 59.5C37.6 57.9 39.4 56.4 40.2 54.8C35 54.6 29.6 54 24.8 52.8C20.6 51.8 17.8 49.4 17.8 46.4C17.8 43.6 20.2 41.8 23.4 41.2C29.6 39.8 35 36.2 39 31C40.6 28.8 42.4 27 44.6 25.6L46.2 13.2Q46.6 11.4 48 12.6L55.6 21.8C57.2 21.6 58.8 21.7 60.2 22L63.4 11.4Q64 9.8 65.2 11.2L68.6 26.6C75.6 32.6 79 42.4 78.6 53.2C78.2 62.8 80 71 82 80.5Z"/><clipPath id="c0"><use href="#p0"/></clipPath><path id="p1" d="M23 79.5H77Q79.4 79.5 80.2 81.7L81.8 86Q82.4 89 79.4 89H20.6Q17.6 89 18.2 86L19.8 81.7Q20.6 79.5 23 79.5Z"/><clipPath id="c1"><use href="#p1"/></clipPath></defs>
-  <!-- tête et encolure -->
+  <defs><path id="p0" d="M29.5 80C28 71 30 64 35.5 59.5C29.5 58.5 22.5 57 17.5 54.8C13 52.8 9.8 50 10.7 47.2C11.3 45 13.5 43.8 17 43.3C24 42.2 30.5 39.6 35 35C37 32.5 38.5 29 40 25.5L44 9.5Q45 7.5 46.5 9L55.5 23.5Q66.5 22 74 27.5Q69.5 29.5 67 33Q75.5 33.5 81 40Q75.5 41.5 73 45Q79.5 47 83 54.5Q78 55 75.5 58C76 66 75 73 74.5 80Z"/><clipPath id="c0"><use href="#p0"/></clipPath><path id="p1" d="M23.5 79H76.5Q79.4 79 80 81.6L81 86Q81.3 89 78.2 89H21.8Q18.7 89 19 86L20 81.6Q20.6 79 23.5 79Z"/><clipPath id="c1"><use href="#p1"/></clipPath><clipPath id="u1"><use href="#p0"/></clipPath></defs>
+  <use href="#p0" fill="#3B2E25" stroke="#3B2E25" stroke-width="5.2" stroke-linejoin="round"/>
+  <use href="#p1" fill="#3B2E25" stroke="#3B2E25" stroke-width="5.2" stroke-linejoin="round"/>
   <g clip-path="url(#c0)">
-  <use href="#p0" fill="#D8C9B4"/>
-  <use href="#p0" x="-8.5" y="-2.4" fill="#FFFBF3"/>
-  <use href="#p0" x="2.6" y="2.6" fill="none" stroke="url(#rim)" stroke-width="2.6"/>
+  <use href="#p0" fill="#DCCDB8"/>
+  <use href="#p0" x="-7" y="-2" fill="#FFFBF3"/>
   </g>
-  <use href="#p0" fill="none" stroke="#3B2E25" stroke-width="3" stroke-linejoin="round"/>
-  <!-- pied -->
   <g clip-path="url(#c1)">
-  <use href="#p1" fill="#D8C9B4"/>
-  <use href="#p1" x="-8.5" y="-2.4" fill="#FFFBF3"/>
-  <use href="#p1" x="2.6" y="2.6" fill="none" stroke="url(#rim)" stroke-width="2.6"/>
+  <use href="#p1" fill="#DCCDB8"/>
+  <use href="#p1" x="-7" y="-2" fill="#FFFBF3"/>
   </g>
-  <use href="#p1" fill="none" stroke="#3B2E25" stroke-width="3" stroke-linejoin="round"/>
-  <path d="M17.9 46.6C22.5 48.4 27.5 49.2 32 49.2" fill="none" stroke="#3B2E25" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
-  <path d="M48.4 17.6L52 24" fill="none" stroke="#3B2E25" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
-  <path d="M62.5 31C66.5 37 68 43 66.5 49.5L70.5 52.5L66 56L70 60.5L64.5 63" fill="none" stroke="#3B2E25" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-  <circle cx="20.4" cy="43.6" r="2.6" fill="#3B2E25"/>
-  <path d="M40 34.4Q43 30.4 47 32Q44.4 36 40 34.4Z" fill="#3B2E25"/>
+  <use href="#p1" clip-path="url(#u1)" fill="none" stroke="#B8A48C" stroke-width="1.5" stroke-linejoin="round"/>
+  <path d="M34 35.6Q38 31 42.5 32.4Q39 36.4 34 35.6Z" fill="#3B2E25"/>
+  <path d="M14 49C19.5 50.8 25 51.4 29.5 51Q31.1 50.8 31.9 49.4" fill="none" stroke="#3B2E25" stroke-width="2" stroke-linecap="round"/>
 </svg>
