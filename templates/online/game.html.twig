@@ -15,7 +15,7 @@
             <a class="back" href="{{ path('app_home') }}" aria-label="Retour">{{ icon('back', 20) }}</a>
             <div class="min-w-0">
                 <p class="screen-title">Partie en ligne</p>
-                <p class="screen-sub"><span class="screen-cadence" data-online-game-target="cadence">{% for speed in enum('App\\Enum\\Speed').cases() %}<span data-speed="{{ speed.value }}" hidden>{{ include('_ui/cadence.html.twig', {speed: speed, size: 16}) }} · </span>{% endfor %}</span>Sur Lichess · <a class="link" href="https://lichess.org/{{ game_id }}" target="_blank" rel="noopener">lichess.org/{{ game_id }}</a></p>
+                <p class="screen-sub"><span class="screen-cadence" data-online-game-target="cadence">{% for speed in enum('App\\Enum\\Speed').cases() %}<span data-speed="{{ speed.value }}" hidden>{{ include('_ui/cadence.html.twig', {speed: speed, size: 16}) }}{% if speed.value == 'correspondence' %}<span data-days></span>{% endif %} · </span>{% endfor %}</span>Sur Lichess · <a class="link" href="https://lichess.org/{{ game_id }}" target="_blank" rel="noopener">lichess.org/{{ game_id }}</a></p>
             </div>
             <div class="screen-actions">
                 <button class="btn-icon-sm" type="button" data-action="online-game#flip" aria-label="Retourner l’échiquier">{{ icon('flip', 20) }}</button>

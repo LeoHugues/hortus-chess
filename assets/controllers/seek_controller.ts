@@ -5,7 +5,7 @@ import { feedback } from '../chess/ui/page.ts';
 
 /** Looking for an opponent on Lichess: one tap on a cadence, a wait, then the game page. */
 export default class extends Controller<HTMLElement> {
-    static targets = ['choices', 'waiting', 'waitingLabel', 'error', 'rated'];
+    static targets = ['choices', 'waiting', 'waitingLabel', 'error', 'rated', 'correspondence'];
     static values = { gameUrl: String };
 
     declare readonly choicesTarget: HTMLElement;
@@ -13,6 +13,8 @@ export default class extends Controller<HTMLElement> {
     declare readonly waitingLabelTarget: HTMLElement;
     declare readonly errorTarget: HTMLElement;
     declare readonly ratedTarget: HTMLInputElement;
+    declare readonly hasCorrespondenceTarget: boolean;
+    declare readonly correspondenceTarget: HTMLElement;
     declare readonly gameUrlValue: string; // with "__ID__" for the game id
 
     private controller: AbortController | null = null;
@@ -25,6 +27,7 @@ export default class extends Controller<HTMLElement> {
         this.controller = new AbortController();
         this.errorTarget.hidden = true;
         this.choicesTarget.hidden = true;
+        if (this.hasCorrespondenceTarget) this.correspondenceTarget.hidden = true;
         this.waitingTarget.hidden = false;
         this.waitingLabelTarget.textContent = `${button.dataset.label ?? ''} · ${this.ratedTarget.checked ? 'classée' : 'amicale'}`;
         try {
@@ -43,6 +46,7 @@ export default class extends Controller<HTMLElement> {
         this.controller?.abort();
         this.controller = null;
         this.choicesTarget.hidden = false;
+        if (this.hasCorrespondenceTarget) this.correspondenceTarget.hidden = false;
         this.waitingTarget.hidden = true;
     }
 

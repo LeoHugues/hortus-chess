@@ -163,6 +163,9 @@ export default class extends Controller<HTMLElement> {
             for (const slot of this.cadenceTarget.children) {
                 if (slot instanceof HTMLElement) slot.hidden = slot.dataset.speed !== game.speed;
             }
+            // A correspondence game has no clock: the days per move instead.
+            const days = this.cadenceTarget.querySelector<HTMLElement>('[data-days]');
+            if (days) days.textContent = game.daysPerTurn ? `\u00a0${game.daysPerTurn}\u00a0j par coup` : '';
         }
         const me = this.usernameValue.toLowerCase();
         this.color = game.black.name.toLowerCase() === me ? 'black' : 'white';

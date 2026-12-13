@@ -33,14 +33,17 @@
     {% endif %}
     {% if playing %}
         <section class="online-section flex flex-col gap-3" aria-labelledby="playing-title">
-            <h2 class="section-title" id="playing-title">En cours sur Lichess <span class="count">{{ playing|length }}</span></h2>
+            <div class="section-head">
+                <h2 class="section-title" id="playing-title">En cours sur Lichess <span class="count">{{ playing|length }}</span></h2>
+                <a class="link" href="{{ path('online_games') }}">Tout voir</a>
+            </div>
             <div class="scroller">
                 {% for game in playing %}
                     <a class="mini-board {{ game.isMyTurn ? 'is-your-turn' }}" href="{{ path('online_game', {id: game.gameId}) }}">
                         {{ include('_ui/mini_board.html.twig', {fen: game.fen, orientation: game.color, last_move: game.lastMove ?? ''}) }}
                         <span class="flex flex-col min-w-0">
                             <span class="font-bold truncate">{{ game.opponent.username ?? ('Stockfish ' ~ (game.opponent.ai ?? '')) }}</span>
-                            <span class="meta num {{ game.isMyTurn ? 'text-[var(--color-clay-soft)] font-semibold' }}">{{ game.isMyTurn ? 'À toi de jouer' : 'Son tour' }}{% if game.secondsLeft is defined and game.secondsLeft %} · {{ (game.secondsLeft / 60)|round(0, 'floor') }} min{% endif %}</span>
+                            <span class="meta num {{ game.isMyTurn ? 'text-[var(--color-clay-soft)] font-semibold' }}">{{ game.isMyTurn ? 'À toi de jouer' : 'Son tour' }}{% if game.secondsLeft is defined and game.secondsLeft %} · {{ game.secondsLeft|time_left }}{% endif %}</span>
                         </span>
                     </a>
                 {% endfor %}

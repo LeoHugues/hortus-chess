@@ -25,9 +25,6 @@ final class OnlineController extends AbstractController
 {
     use JsonApi;
 
-    /** The cadences one may seek: the Board API only pairs rapid and classical games. */
-    public const SEEKS = ['10+0', '10+5', '15+10', '30+0', '30+20'];
-
     #[Route('', name: 'online_seek', methods: ['GET'])]
     public function seek(#[CurrentUser] User $user): Response
     {
@@ -37,7 +34,50 @@ final class OnlineController extends AbstractController
 
         return $this->render('online/seek.html.twig', [
             'include_lichess_token' => true,
-            'seeks' => array_map(fn (string $tc) => TimeControl::fromString($tc), self::SEEKS),
+            'seeks' => TimeControl::seeks(),
+            'correspondence' => TimeControl::correspondence(),
+        ]);
+    }
+
+    /**
+     * A seek for a correspondence game: Lichess keeps it in its lobby until someone joins, the player
+     * need not wait on the page. The game then shows among their games.
+     */
+    #[Route('/differe', name: 'online_seek_correspondence', methods: ['POST'])]
+    public function seekCorrespondence(#[CurrentUser] User $user, Request $request, LichessApi $lichess): RedirectResponse
+    {
+        if (!$this->isCsrfTokenValid('challenge', $request->request->getString('_token'))) {
+            throw $this->createAccessDeniedException();
+        }
+        $tc = TimeControl::fromOnline($request->request->getString('cadence'));
+        if (null === $tc || !$tc->isCorrespondence()) {
+            $this->addFlash('error', 'Choisis le nombre de jours par coup.');
+
+            return $this->redirectToRoute('online_seek');
+        }
+        try {
+            $lichess->seekCorrespondence($user, (int) $tc->days, $request->request->getBoolean('rated'));
+        } catch (LichessException $e) {
+            $this->addFlash('error', $e->getMessage());
+
+            return $this->redirectToRoute('online_seek');
+        }
+        $this->addFlash('success', \sprintf('Ta recherche en différé (%s par coup) attend un adversaire sur Lichess : la partie apparaîtra ici dès qu’il l’acceptera.', $tc->label()));
+
+        return $this->redirectToRoute('online_games');
+    }
+
+    /** The games under way on Lichess, correspondence ones included: those where it is the player's turn first. */
+    #[Route('/parties', name: 'online_games', methods: ['GET'])]
+    public function games(#[CurrentUser] User $user, LichessApi $lichess): Response
+    {
+        if (!$user->canPlayOnline()) {
+            return $this->redirectToRoute('accounts_index', ['besoin' => 'lichess']);
+        }
+
+        return $this->render('online/games.html.twig', [
+            'playing' => $lichess->playing($user, 50),
+            'challenges' => $lichess->challenges($user),
         ]);
     }
 
@@ -71,7 +111,7 @@ final class OnlineController extends AbstractController
             throw $this->createAccessDeniedException();
         }
         $username = trim($request->request->getString('other')) ?: trim($request->request->getString('username'));
-        $tc = TimeControl::fromString($request->request->getString('cadence')) ?? new TimeControl(10, 0);
+        $tc = TimeControl::fromOnline($request->request->getString('cadence')) ?? new TimeControl(10, 0);
         $color = \in_array($request->request->getString('couleur'), ['white', 'black'], true) ? $request->request->getString('couleur') : 'random';
         if (!preg_match('/^[A-Za-z0-9_-]{2,30}$/', $username)) {
             $this->addFlash('error', 'Ce nom Lichess n’est pas valide.');
@@ -79,11 +119,18 @@ final class OnlineController extends AbstractController
             return $this->redirectToRoute('play_index');
         }
         try {
-            $challenge = $lichess->challenge($user, $username, $tc->minutes, $tc->increment, $request->request->getBoolean('rated'), $color);
+            $challenge = $lichess->challenge($user, $username, $tc->minutes, $tc->increment, $request->request->getBoolean('rated'), $color, $tc->days);
         } catch (LichessException $e) {
             $this->addFlash('error', $e->getMessage());
 
             return $this->redirectToRoute('play_index');
+        }
+
+        if ($tc->isCorrespondence()) {
+            // A correspondence challenge waits as long as it takes: no need to stay on a waiting page.
+            $this->addFlash('success', \sprintf('Défi en différé envoyé à %s : la partie apparaîtra ici dès qu’il l’acceptera.', $username));
+
+            return $this->redirectToRoute('online_games');
         }
 
         return $this->redirectToRoute('online_challenge_wait', ['id' => $challenge['id'] ?? $challenge['challenge']['id'] ?? '', 'adversaire' => $username]);
@@ -107,10 +154,10 @@ final class OnlineController extends AbstractController
             throw $this->createAccessDeniedException();
         }
         $level = max(1, min(8, $request->request->getInt('level', 3)));
-        $tc = TimeControl::fromString($request->request->getString('cadence')) ?? new TimeControl(10, 0);
+        $tc = TimeControl::fromOnline($request->request->getString('cadence')) ?? new TimeControl(10, 0);
         $color = \in_array($request->request->getString('couleur'), ['white', 'black'], true) ? $request->request->getString('couleur') : 'random';
         try {
-            $game = $lichess->challengeAi($user, $level, $tc->minutes, $tc->increment, $color);
+            $game = $lichess->challengeAi($user, $level, $tc->minutes, $tc->increment, $color, $tc->days);
         } catch (LichessException $e) {
             $this->addFlash('error', $e->getMessage());
 
@@ -137,7 +184,11 @@ final class OnlineController extends AbstractController
 
             return $this->redirectToRoute('app_home');
         }
+        if ('accepter' === $answer) {
+            return $this->redirectToRoute('online_game', ['id' => $id]);
+        }
 
-        return 'accepter' === $answer ? $this->redirectToRoute('online_game', ['id' => $id]) : $this->redirectToRoute('app_home');
+        // Back to the list of games when the answer came from it.
+        return 'parties' === $request->request->getString('retour') ? $this->redirectToRoute('online_games') : $this->redirectToRoute('app_home');
     }
 }

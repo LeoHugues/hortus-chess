@@ -42,6 +42,7 @@ final class ChessExtension extends AbstractExtension
             new TwigFilter('french_san', self::frenchSan(...)),
             new TwigFilter('time_control', self::timeControl(...)),
             new TwigFilter('ago', self::ago(...)),
+            new TwigFilter('time_left', self::timeLeft(...)),
             new TwigFilter('termination', self::termination(...)),
         ];
     }
@@ -101,6 +102,19 @@ final class ChessExtension extends AbstractExtension
             $seconds < 172800 => 'hier',
             $seconds < 604800 => 'il y a '.intdiv($seconds, 86400).' jours',
             default => (new \IntlDateFormatter('fr_FR', \IntlDateFormatter::NONE, \IntlDateFormatter::NONE, null, null, $date->format('Y') === $now->format('Y') ? 'd MMMM' : 'd MMMM y'))->format($date),
+        };
+    }
+
+    /** The time left to move (Lichess's "secondsLeft"): "2 j 5 h", "5 h", "12 min", "40 s". */
+    public static function timeLeft(int|float $seconds): string
+    {
+        $seconds = max(0, (int) $seconds);
+
+        return match (true) {
+            $seconds >= 86400 => intdiv($seconds, 86400).' j'.(($hours = intdiv($seconds % 86400, 3600)) > 0 ? ' '.$hours.' h' : ''),
+            $seconds >= 3600 => intdiv($seconds, 3600).' h',
+            $seconds >= 60 => intdiv($seconds, 60).' min',
+            default => $seconds.' s',
         };
     }
 

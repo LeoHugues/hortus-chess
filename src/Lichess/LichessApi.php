@@ -34,12 +34,12 @@ final readonly class LichessApi
      *
      * @return list<array<string, mixed>>
      */
-    public function playing(User $player): array
+    public function playing(User $player, int $max = 20): array
     {
         if (!$player->canPlayOnline()) {
             return [];
         }
-        $answer = $this->getJson('/api/account/playing?nb=20', $player->getLichessToken());
+        $answer = $this->getJson('/api/account/playing?nb='.max(1, min(50, $max)), $player->getLichessToken());
 
         return array_values($answer['nowPlaying'] ?? []);
     }
@@ -79,19 +79,32 @@ final readonly class LichessApi
     }
 
     /**
-     * Challenges Lichess's own AI (Stockfish, levels 1 to 8): the game starts at once.
+     * Challenges Lichess's own AI (Stockfish, levels 1 to 8), with a clock or days per move: the game
+     * starts at once.
      *
      * @return array<string, mixed> the game (its "id")
      */
-    public function challengeAi(User $player, int $level, int $minutes, int $increment, string $color): array
+    public function challengeAi(User $player, int $level, int $minutes, int $increment, string $color, ?int $days = null): array
     {
-        return $this->post('/api/challenge/ai', $player, [
-            'level' => max(1, min(8, $level)),
-            'clock.limit' => $minutes * 60,
-            'clock.increment' => $increment,
-            'color' => $color,
-            'variant' => 'standard',
-        ]);
+        $body = ['level' => max(1, min(8, $level)), 'color' => $color, 'variant' => 'standard'];
+        if (null !== $days) {
+            $body['days'] = $days;
+        } else {
+            $body['clock.limit'] = $minutes * 60;
+            $body['clock.increment'] = $increment;
+        }
+
+        return $this->post('/api/challenge/ai', $player, $body);
+    }
+
+    /**
+     * A public seek for a correspondence game (https://lichess.org/api#tag/board/POST/api/board/seek):
+     * unlike a real-time one, Lichess answers at once and keeps the seek in its lobby until someone joins.
+     * The game then appears among the account's games.
+     */
+    public function seekCorrespondence(User $player, int $days, bool $rated): void
+    {
+        $this->post('/api/board/seek', $player, ['days' => $days, 'rated' => $rated ? 'true' : 'false', 'variant' => 'standard', 'color' => 'random']);
     }
 
     public function acceptChallenge(User $player, string $challengeId): void

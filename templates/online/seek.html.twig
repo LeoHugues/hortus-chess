@@ -22,8 +22,27 @@
                 <span class="flex flex-col"><span class="font-bold">Partie classée</span><span class="meta">Ton classement Lichess bouge selon le résultat</span></span>
                 <input class="switch" type="checkbox" data-seek-target="rated" checked>
             </label>
-            <p class="meta text-pretty">Lichess ne permet aux applications que les parties de 10 minutes ou plus. Pour le blitz, défie un ami depuis l’onglet « En ligne ».</p>
+            <p class="meta text-pretty">En recherche publique, Lichess ne permet aux applications que le rapide et le classique. Pour le blitz, défie un joueur depuis l’onglet « En ligne ».</p>
         </div>
+
+        {# Correspondence: Lichess answers at once and keeps the seek in its lobby; no waiting on this page. #}
+        <form class="sheet flex flex-col gap-4" method="post" action="{{ path('online_seek_correspondence') }}" data-seek-target="correspondence">
+            <div>
+                <h2 class="section-title inline-flex items-center gap-2">{{ include('_ui/cadence.html.twig', {speed: 'correspondence', size: 22}) }} En différé</h2>
+                <p class="meta mt-1 text-pretty">Un coup quand tu veux, dans le temps choisi. Ta recherche attend sur Lichess : pas besoin de rester ici, la partie apparaîtra dans tes parties en cours.</p>
+            </div>
+            <input type="hidden" name="_token" value="{{ csrf_token('challenge') }}">
+            <fieldset class="field">
+                <legend class="label mb-2">Temps par coup</legend>
+                <div class="pills">
+                    {% for tc in correspondence %}
+                        <label class="pill num"><input type="radio" name="cadence" value="{{ tc.key }}" {{ tc.days == 3 ? 'checked' }}>{{ tc.label }}</label>
+                    {% endfor %}
+                </div>
+            </fieldset>
+            <label class="switch-row !py-0 !min-h-11"><span class="font-semibold">Partie classée</span><input class="switch" type="checkbox" name="rated" value="1" checked></label>
+            <button class="btn btn-sheet w-full" type="submit">Publier ma recherche</button>
+        </form>
 
         <div class="sheet empty seek-waiting" data-seek-target="waiting" hidden>
             {{ include('_ui/arch.html.twig', {piece: 'N', tone: 'sun', class: 'arch-lg mb-2'}) }}
