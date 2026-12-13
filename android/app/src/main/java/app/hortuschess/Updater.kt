@@ -26,57 +26,96 @@ import kotlin.concurrent.thread
  * with the same key.
  *
  * The first time, Android asks once to allow Hortus Chess to install apps, and to confirm. Then, on
- * Android 12 and later, the next updates install silently when the app goes to the background.
+ * Android 12 and later, the next updates install silently when the app goes to the background; the app
+ * says so when it starts again ([announce]). « Rechercher une mise à jour » in the profile looks at once
+ * (UpdateComponent).
  */
 object Updater {
     private const val TAG = "HortusUpdate"
     private const val DESCRIPTION = "hortus-chess-apk.json"
     private const val CHECK_EVERY_MS = 30 * 60 * 1000L
 
+    /** What a check found: [status] is latest, offered, busy or failed; [version] the newest build's name. */
+    class Result(val status: String, val version: String? = null)
+
     @Volatile private var busy = false
     /** Downloaded and checked, waiting for the app to go to the background to be installed silently. */
     @Volatile private var ready: File? = null
+    @Volatile private var readyVersion: String? = null
 
-    /** On every return to the app: is there a newer build on the server? (At most every half hour.) */
-    fun check(activity: Activity) {
+    /**
+     * Is there a newer build on the server? On every return to the app, at most every half hour (a failed
+     * check does not count); [now] when the player asks, and then the update is offered at once, even one
+     * that could have waited to install silently. [onResult] is called on the main thread.
+     */
+    fun check(activity: Activity, now: Boolean = false, onResult: ((Result) -> Unit)? = null) {
         val prefs = activity.getSharedPreferences("updater", Context.MODE_PRIVATE)
-        val now = System.currentTimeMillis()
-        if (busy || ready != null || now - prefs.getLong("checkedAt", 0) < CHECK_EVERY_MS) return
+        fun answer(result: Result) = activity.runOnUiThread { onResult?.invoke(result) }
+        if (busy) return answer(Result("busy"))
+        ready?.let { apk ->
+            if (now) {
+                activity.runOnUiThread { offer(activity, apk, readyVersion.orEmpty()) }
+                answer(Result("offered", readyVersion))
+            }
+            return
+        }
+        if (!now && System.currentTimeMillis() - prefs.getLong("checkedAt", 0) < CHECK_EVERY_MS) return
         busy = true
-        prefs.edit { putLong("checkedAt", now) }
 
         val context = activity.applicationContext
         val releases = BuildConfig.RELEASES_URL
         thread(name = "hortus-update") {
             try {
                 val latest = JSONObject(read("$releases/$DESCRIPTION"))
-                if (latest.getLong("versionCode") <= BuildConfig.VERSION_CODE) return@thread
+                val version = latest.optString("versionName")
+                if (latest.getLong("versionCode") <= BuildConfig.VERSION_CODE) {
+                    prefs.edit { putLong("checkedAt", System.currentTimeMillis()) }
+                    answer(Result("latest", version))
+                    return@thread
+                }
 
                 val apk = File(context.cacheDir, "hortus-chess-update.apk")
                 download("$releases/" + latest.optString("file", "hortus-chess.apk"), apk)
                 if (!sha256(apk).equals(latest.getString("sha256"), ignoreCase = true)) {
-                    Log.w(TAG, "Downloaded build does not match its checksum")
                     apk.delete()
-                    return@thread
+                    throw IllegalStateException("la version $version téléchargée ne correspond pas à son empreinte")
                 }
+                prefs.edit { putLong("checkedAt", System.currentTimeMillis()) }
 
-                if (canInstallSilently(context)) {
+                if (!now && canInstallSilently(context)) {
                     ready = apk
+                    readyVersion = version
+                    CrashReport.note(context, "Mise à jour $version téléchargée, installée à la sortie de l'appli")
                 } else {
-                    activity.runOnUiThread { offer(activity, apk, latest.optString("versionName")) }
+                    activity.runOnUiThread { offer(activity, apk, version) }
+                    answer(Result("offered", version))
                 }
             } catch (e: Exception) {
                 Log.i(TAG, "No update: ${e.message}")
+                CrashReport.note(context, "Recherche de mise à jour impossible : ${e.message}")
+                answer(Result("failed"))
             } finally {
                 busy = false
             }
         }
     }
 
+    /** At the start: the app has just been updated? It says so (a silent update would go unnoticed). */
+    fun announce(activity: Activity) {
+        val prefs = activity.getSharedPreferences("updater", Context.MODE_PRIVATE)
+        val before = prefs.getInt("runningVersion", 0)
+        if (before == BuildConfig.VERSION_CODE) return
+        prefs.edit { putInt("runningVersion", BuildConfig.VERSION_CODE) }
+        if (before == 0) return
+        CrashReport.note(activity, "Mise à jour installée : ${BuildConfig.VERSION_NAME}")
+        Toast.makeText(activity, activity.getString(R.string.update_done, BuildConfig.VERSION_NAME), Toast.LENGTH_LONG).show()
+    }
+
     /** The app goes to the background: a build waiting to be installed silently is installed now. */
     fun installIfReady(context: Context) {
         val apk = ready ?: return
         ready = null
+        readyVersion = null
         install(context.applicationContext, apk)
     }
 
@@ -129,6 +168,7 @@ object Updater {
                 }
             } catch (e: Exception) {
                 Log.w(TAG, "Update could not be installed", e)
+                CrashReport.note(context, "Mise à jour non installée : ${e.message}")
             }
         }
     }
@@ -180,7 +220,11 @@ class UpdateReceiver : BroadcastReceiver() {
                 context.startActivity(confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             }
             PackageInstaller.STATUS_SUCCESS -> Log.i("HortusUpdate", "Updated")
-            else -> Log.w("HortusUpdate", "Update failed: ${intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE)}")
+            else -> {
+                val why = intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE)
+                Log.w("HortusUpdate", "Update failed: $why")
+                CrashReport.note(context, "Échec de l'installation de la mise à jour : $why")
+            }
         }
     }
 }

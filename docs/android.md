@@ -58,6 +58,15 @@ compte (`releases/latest`).
 Pour essayer avec un serveur sur le Wi-Fi : `scripts/build-apk.sh http://<IP du PC>:8000` (clé de
 débogage, à ne pas publier).
 
+## Voir sa version, chercher une mise à jour
+
+Dans l’appli, le profil montre « Appli Android » : la version installée ; un appui cherche tout de suite une
+version plus récente et propose de l’installer (`UpdateComponent.kt`). Sinon, l’appli cherche au plus une fois
+par demi-heure en revenant au premier plan ; sur Android 12+, une fois qu’elle s’est mise à jour elle-même,
+les versions suivantes s’installent sans question quand on la quitte, et elle l’annonce au démarrage suivant
+(« Hortus Chess est passé en version 1.0.n »). Les échecs de recherche et d’installation vont dans le journal
+de diagnostic.
+
 ## Comprendre un plantage
 
 L’appli tient un journal (`CrashReport.kt`, dans ses fichiers privés) :

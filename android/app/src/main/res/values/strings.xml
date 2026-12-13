@@ -9,6 +9,7 @@
     <string name="update_install">Mettre à jour</string>
     <string name="update_later">Plus tard</string>
     <string name="update_installing">Mise à jour de Hortus Chess…</string>
+    <string name="update_done">Hortus Chess est passé en version %1$s</string>
     <string name="crash_title">Hortus Chess s’est arrêté</string>
     <string name="crash_message">La dernière fois, l’appli a planté ou s’est figée. Le rapport dit ce qui s’est passé : partage-le pour qu’on corrige.</string>
     <string name="crash_share">Partager le rapport</string>

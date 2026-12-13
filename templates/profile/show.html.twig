@@ -131,9 +131,12 @@
         <div class="sheet sheet-list">
             <a class="row" href="{{ path('accounts_index') }}">{{ icon('link', 20) }}<span class="row-main"><span class="row-title">Comptes liés</span><span class="meta">{{ [player.lichessUsername ? 'Lichess', player.chesscomUsername ? 'Chess.com']|filter(v => v)|join(' · ') ?: 'Aucun compte relié' }}</span></span><span class="chevron">{{ icon('chevron', 18) }}</span></a>
             <a class="row" href="{{ path('settings_index') }}">{{ icon('settings', 20) }}<span class="row-main"><span class="row-title">Réglages</span><span class="meta">Table : {{ constant('App\\Settings\\Settings::TABLES')[board_settings.table].label ?? 'sur mesure' }}</span></span><span class="chevron">{{ icon('chevron', 18) }}</span></a>
+            {# The Android app, from the latest GitHub release (android/, docs/android.md). In the app: its version,
+               and a tap looks for a newer one (assets/controllers/app_update_controller.ts). #}
             {% if not ux_is_native() %}
-                {# The Android app, from the latest GitHub release (android/, docs/android.md). #}
                 <a class="row" href="https://github.com/LeoHugues/hortus-chess/releases/latest/download/hortus-chess.apk" data-turbo="false">{{ icon('download', 20) }}<span class="row-main"><span class="row-title">Appli Android</span><span class="meta">Télécharger Hortus Chess pour Android</span></span><span class="chevron">{{ icon('chevron', 18) }}</span></a>
+            {% else %}
+                <a class="row" href="https://github.com/LeoHugues/hortus-chess/releases/latest/download/hortus-chess.apk" data-turbo="false" data-controller="app-update" data-action="app-update#check">{{ icon('download', 20) }}<span class="row-main"><span class="row-title">Appli Android</span><span class="meta" data-app-update-target="meta">Télécharger la dernière version</span></span><span class="chevron">{{ icon('chevron', 18) }}</span></a>
             {% endif %}
             <a class="row" href="{{ path('analysis_board') }}">{{ icon('engine', 20) }}<span class="row-main"><span class="row-title">Échiquier d’analyse</span></span><span class="chevron">{{ icon('chevron', 18) }}</span></a>
             {% if ux_is_native() %}
