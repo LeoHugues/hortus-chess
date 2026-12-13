@@ -68,4 +68,23 @@ class XpEntryRepository extends ServiceEntityRepository
 
         return $perDay;
     }
+
+    /**
+     * How many times the player earned XP for one of these reasons (a puzzle solved, the puzzle of the
+     * day…), since a date if given: the app keeps no other trace of the puzzles, which are Lichess's.
+     *
+     * @param list<string> $reasons Rewarder::XP keys
+     */
+    public function countFor(User $player, array $reasons, ?\DateTimeImmutable $since = null): int
+    {
+        $query = $this->createQueryBuilder('x')
+            ->select('COUNT(x.id)')
+            ->where('x.player = :player')->andWhere('x.reason IN (:reasons)')
+            ->setParameter('player', $player)->setParameter('reasons', $reasons);
+        if (null !== $since) {
+            $query->andWhere('x.createdAt >= :since')->setParameter('since', $since);
+        }
+
+        return (int) $query->getQuery()->getSingleScalarResult();
+    }
 }

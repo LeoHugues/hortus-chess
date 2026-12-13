@@ -8,18 +8,13 @@ import { feedback } from '../chess/ui/page.ts';
 import { Coach, REACTION_DELAY } from '../chess/ui/Coach.ts';
 import { boardPill } from '../chess/ui/BoardPill.ts';
 import { rushEnd, rushSolved, rushStart, rushWrong } from '../chess/domain/Michel.ts';
+import { puzzleStart, type LichessPuzzleData } from '../chess/domain/LichessPuzzle.ts';
 
 /**
- * The puzzle rush: as many puzzles as possible before the time or the third mistake.
- * The run takes the whole screen (no page scroll, no tab bar), Michel counts the points.
+ * The puzzle rush: as many puzzles as possible before the time or the third mistake, Lichess's puzzles
+ * from the easiest to the hardest. The run takes the whole screen (no page scroll, no tab bar), Michel
+ * counts the points.
  */
-interface RushPuzzle {
-    id: string;
-    fen: string;
-    moves: string[];
-    rating: number;
-}
-
 export default class extends Controller<HTMLElement> {
     static targets = ['intro', 'game', 'board', 'frame', 'clock', 'score', 'strikes', 'turn', 'rating', 'timebar', 'coach', 'end', 'endScore', 'endText', 'endRecord', 'endCoach'];
     static values = { puzzles: Array, minutes: Number, resultUrl: String };
@@ -40,7 +35,7 @@ export default class extends Controller<HTMLElement> {
     declare readonly endTextTarget: HTMLElement;
     declare readonly endRecordTarget: HTMLElement;
     declare readonly endCoachTarget: HTMLElement;
-    declare readonly puzzlesValue: RushPuzzle[];
+    declare readonly puzzlesValue: LichessPuzzleData[];
     declare readonly minutesValue: number;
     declare readonly resultUrlValue: string;
 
@@ -81,7 +76,8 @@ export default class extends Controller<HTMLElement> {
             void this.end();
             return;
         }
-        this.puzzle = new PuzzleBoard(this.boardTarget, data.fen, data.moves, {
+        const start = puzzleStart(data);
+        this.puzzle = new PuzzleBoard(this.boardTarget, start.fen, start.moves, {
             onSolved: () => this.done(data.id, true),
             onWrong: () => this.done(data.id, false),
         }, 250);

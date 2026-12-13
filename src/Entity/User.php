@@ -10,8 +10,8 @@ use Symfony\Component\Security\Core\User\UserInterface;
 use Symfony\Component\Validator\Constraints as Assert;
 
 /**
- * A player of the app: their account, their progress (XP, streak, puzzle rating and path) and the
- * online accounts they linked (Lichess to play, Chess.com to import their games).
+ * A player of the app: their account, their progress (XP, streak, rush record) and the online accounts
+ * they linked (Lichess to play and solve puzzles, Chess.com to import their games).
  */
 #[ORM\Entity(repositoryClass: UserRepository::class)]
 #[ORM\Table(name: 'player')]
@@ -78,26 +78,6 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
     #[ORM\Column(type: 'date_immutable', nullable: true)]
     private ?\DateTimeImmutable $lastActiveOn = null;
 
-    /** Glicko-2 puzzle rating, as on Lichess: 1500 ± 500 to begin with. */
-    #[ORM\Column]
-    private float $puzzleRating = 1500.0;
-
-    #[ORM\Column]
-    private float $puzzleDeviation = 500.0;
-
-    #[ORM\Column]
-    private float $puzzleVolatility = 0.09;
-
-    #[ORM\Column]
-    private int $puzzleRatedCount = 0;
-
-    /** The level of the puzzle path being played, and how many of its puzzles are solved. */
-    #[ORM\Column]
-    private int $pathLevel = 1;
-
-    #[ORM\Column]
-    private int $pathProgress = 0;
-
     #[ORM\Column]
     private int $bestRush = 0;
 
@@ -110,9 +90,23 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
     #[ORM\Column(length: 30, nullable: true)]
     private ?string $lichessUsername = null;
 
-    /** The OAuth token Lichess gave (scopes in LichessOAuth::SCOPES): it plays the user's online games. */
+    /** The OAuth token Lichess gave: it plays the user's online games and solves their puzzles. */
     #[ORM\Column(length: 255, nullable: true)]
     private ?string $lichessToken = null;
+
+    /**
+     * What the token may do (LichessOAuth::SCOPES when it was given): a token from before a scope was
+     * asked for lacks it, and the player is asked to link the account again.
+     */
+    #[ORM\Column(length: 255, nullable: true)]
+    private ?string $lichessScopes = null;
+
+    /**
+     * The puzzle rating Lichess last gave (after a puzzle, on the puzzle screens): only a copy, for the
+     * pages that show it without asking Lichess (profile, badges). Lichess keeps the real one.
+     */
+    #[ORM\Column(nullable: true)]
+    private ?int $lichessPuzzleRating = null;
 
     #[ORM\Column(length: 30, nullable: true)]
     #[Assert\Regex(pattern: '/^[A-Za-z0-9_-]+$/', message: 'Ce pseudo Chess.com ne semble pas valide.')]
@@ -284,60 +278,6 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
         return $this;
     }
 
-    public function getPuzzleRating(): float
-    {
-        return $this->puzzleRating;
-    }
-
-    public function getPuzzleDeviation(): float
-    {
-        return $this->puzzleDeviation;
-    }
-
-    public function getPuzzleVolatility(): float
-    {
-        return $this->puzzleVolatility;
-    }
-
-    public function getPuzzleRatedCount(): int
-    {
-        return $this->puzzleRatedCount;
-    }
-
-    /** A rating is provisional, shown with a "?", while it is still this uncertain (as on Lichess). */
-    public function isPuzzleRatingProvisional(): bool
-    {
-        return $this->puzzleDeviation > 110;
-    }
-
-    public function setPuzzleRating(float $rating, float $deviation, float $volatility): static
-    {
-        $this->puzzleRating = $rating;
-        $this->puzzleDeviation = $deviation;
-        $this->puzzleVolatility = $volatility;
-        ++$this->puzzleRatedCount;
-
-        return $this;
-    }
-
-    public function getPathLevel(): int
-    {
-        return $this->pathLevel;
-    }
-
-    public function getPathProgress(): int
-    {
-        return $this->pathProgress;
-    }
-
-    public function setPath(int $level, int $progress): static
-    {
-        $this->pathLevel = max(1, $level);
-        $this->pathProgress = max(0, $progress);
-
-        return $this;
-    }
-
     public function getBestRush(): int
     {
         return $this->bestRush;
@@ -375,10 +315,15 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
         return $this->lichessToken;
     }
 
-    public function linkLichess(string $username, string $token): static
+    /** @param list<string> $scopes what the token may do */
+    public function linkLichess(string $username, string $token, array $scopes): static
     {
+        if (null !== $this->lichessUsername && 0 !== strcasecmp($this->lichessUsername, $username)) {
+            $this->lichessPuzzleRating = null;
+        }
         $this->lichessUsername = $username;
         $this->lichessToken = $token;
+        $this->lichessScopes = implode(' ', $scopes);
 
         return $this;
     }
@@ -386,14 +331,16 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
     public function unlinkLichess(): static
     {
         $this->lichessToken = null;
+        $this->lichessScopes = null;
 
         return $this;
     }
 
     public function forgetLichess(): static
     {
-        $this->lichessToken = null;
+        $this->unlinkLichess();
         $this->lichessUsername = null;
+        $this->lichessPuzzleRating = null;
 
         return $this;
     }
@@ -401,6 +348,30 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
     public function canPlayOnline(): bool
     {
         return null !== $this->lichessToken;
+    }
+
+    /** Whether the token may do this (a scope of LichessOAuth::SCOPES). */
+    public function hasLichessScope(string $scope): bool
+    {
+        return null !== $this->lichessToken && \in_array($scope, explode(' ', (string) $this->lichessScopes), true);
+    }
+
+    /** The puzzles come from Lichess and go back to it: the token must read and write them. */
+    public function canSolvePuzzles(): bool
+    {
+        return $this->hasLichessScope('puzzle:read') && $this->hasLichessScope('puzzle:write');
+    }
+
+    public function getLichessPuzzleRating(): ?int
+    {
+        return $this->lichessPuzzleRating;
+    }
+
+    public function setLichessPuzzleRating(?int $rating): static
+    {
+        $this->lichessPuzzleRating = $rating;
+
+        return $this;
     }
 
     public function getChesscomUsername(): ?string

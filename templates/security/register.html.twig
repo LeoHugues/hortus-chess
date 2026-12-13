@@ -28,23 +28,6 @@
             <div class="sheet flex flex-col gap-4">{{ include('security/_avatar_fields.html.twig') }}</div>
         </section>
 
-        <section class="flex flex-col gap-3">
-            <h2 class="section-title">Ton niveau</h2>
-            <p class="meta -mt-1">Pour démarrer le parcours de problèmes au bon endroit.</p>
-            <div class="sheet sheet-list">
-                {% for choice in form.start %}
-                    {% set start = constant('App\\Progress\\PathPlan::STARTS')[choice.vars.value] %}
-                    <label class="row cursor-pointer">
-                        {{ form_widget(choice, {attr: {class: 'radio-dot'}}) }}
-                        <span class="row-main">
-                            <span class="row-title">{{ start.label }}</span>
-                            <span class="meta num">{{ start.detail }} · niveau {{ start.level }} du parcours</span>
-                        </span>
-                    </label>
-                {% endfor %}
-            </div>
-        </section>
-
         <button class="btn btn-primary btn-lg w-full" type="submit">C’est parti</button>
         <p class="text-center meta text-pretty -mt-2">Tes parties et ton compte restent chez toi : rien n’est partagé sans ton accord.</p>
     {{ form_end(form) }}

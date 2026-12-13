@@ -16,3 +16,9 @@ framework:
                 base_uri: 'https://api.chess.com'
                 headers:
                     'User-Agent': '%env(APP_USER_AGENT)%'
+
+# In the tests, Lichess and Chess.com are faked (tests/Lichess/FakeLichess.php): no test reaches the network.
+when@test:
+    framework:
+        http_client:
+            mock_response_factory: App\Tests\Lichess\FakeLichess

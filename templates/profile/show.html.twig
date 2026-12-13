@@ -67,8 +67,9 @@
             {% endfor %}
             <div class="sheet rating-card">
                 <span class="rating-icon tone-sun" aria-hidden="true">{{ icon('puzzle', 26) }}</span>
-                <strong class="stat-value num">{{ player.puzzleRating|round|fr_number }}{% if player.puzzleRatingProvisional %}<span class="muted text-title align-top ml-0.5" title="Provisoire">?</span>{% endif %}</strong>
-                <span class="meta num">Problèmes · {{ puzzles.total|fr_number }} faits</span>
+                {# The puzzle rating is Lichess's: the copy kept from the last puzzle. #}
+                <strong class="stat-value num">{{ player.lichessPuzzleRating ? player.lichessPuzzleRating|fr_number : '—' }}</strong>
+                <span class="meta num">Problèmes · {{ puzzles_solved|fr_number }} résolu{{ puzzles_solved > 1 ? 's' }}</span>
             </div>
             <div class="sheet rating-card">
                 <span class="rating-icon tone-lilac" aria-hidden="true">{{ icon('trophy', 26) }}</span>
@@ -76,9 +77,6 @@
                 <span class="meta">Rush · record</span>
             </div>
         </div>
-        {% if history|length > 1 %}
-            <div class="sheet">{{ include('_ui/chart.html.twig', {values: history|map(h => h.rating)}) }}</div>
-        {% endif %}
     </section>
 
     <section class="flex flex-col gap-3">

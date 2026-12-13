@@ -3,6 +3,8 @@
 namespace App\Tests\Functional;
 
 use App\DataFixtures\AppFixtures;
+use App\Entity\User;
+use App\Lichess\LichessOAuth;
 use Doctrine\Common\DataFixtures\Executor\ORMExecutor;
 use Doctrine\Common\DataFixtures\Loader;
 use Doctrine\Common\DataFixtures\Purger\ORMPurger;
@@ -33,6 +35,9 @@ final class DemoDatabase
         $loader = new Loader();
         $loader->addFixture($container->get(AppFixtures::class));
         (new ORMExecutor($em, new ORMPurger()))->execute($loader->getFixtures());
+        // The demo player has a Lichess account allowed to do everything (Lichess itself is faked: FakeLichess).
+        $em->getRepository(User::class)->findOneBy(['username' => 'demo'])->linkLichess('demo_lichess', 'jeton-de-test', LichessOAuth::SCOPES);
+        $em->flush();
         \DAMA\DoctrineTestBundle\Doctrine\DBAL\StaticDriver::setKeepStaticConnections(true);
         self::$loaded = true;
     }

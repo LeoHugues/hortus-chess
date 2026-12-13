@@ -31,7 +31,6 @@ final class ChessExtension extends AbstractExtension
             new TwigFunction('piece_class', self::pieceClass(...)),
             new TwigFunction('theme_name', PuzzleThemes::name(...)),
             new TwigFunction('puzzle_motifs', PuzzleThemes::motifs(...)),
-            new TwigFunction('path_milestone', \App\Progress\PathPlan::milestone(...)),
             new TwigFunction('player_settings', static fn (User $user): array => Settings::of($user)),
         ];
     }

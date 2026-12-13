@@ -3,7 +3,6 @@
 namespace App\Form;
 
 use App\Entity\User;
-use App\Progress\PathPlan;
 use Symfony\Component\Form\AbstractType;
 use Symfony\Component\Form\Extension\Core\Type\ChoiceType;
 use Symfony\Component\Form\Extension\Core\Type\EmailType;
@@ -36,13 +35,6 @@ final class RegistrationType extends AbstractType
                 'label' => 'Pièce',
                 'choices' => ['Cavalier' => 'N', 'Fou' => 'B', 'Tour' => 'R', 'Dame' => 'Q', 'Roi' => 'K', 'Pion' => 'P'],
                 'expanded' => true,
-            ])
-            ->add('start', ChoiceType::class, [
-                'label' => 'Ton niveau',
-                'mapped' => false,
-                'choices' => array_combine(array_column(PathPlan::STARTS, 'label'), array_keys(PathPlan::STARTS)),
-                'expanded' => true,
-                'data' => 'debutant',
             ]);
     }
 

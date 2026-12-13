@@ -5,16 +5,15 @@ namespace App\Progress;
 use App\Entity\EarnedBadge;
 use App\Entity\Game;
 use App\Entity\Mistake;
-use App\Entity\PuzzleAttempt;
 use App\Entity\User;
 use App\Enum\GameResult;
 use App\Enum\GameSource;
-use App\Enum\PuzzleMode;
 use App\Learn\LessonCatalog;
 use App\Play\BotRoster;
 use App\Repository\EarnedBadgeRepository;
 use App\Repository\FriendshipRepository;
 use App\Repository\LessonProgressRepository;
+use App\Repository\XpEntryRepository;
 use Doctrine\ORM\EntityManagerInterface;
 
 /**
@@ -29,6 +28,7 @@ final readonly class BadgeAwarder
         private FriendshipRepository $friendships,
         private LessonProgressRepository $lessons,
         private LessonCatalog $catalog,
+        private XpEntryRepository $xp,
     ) {
     }
 
@@ -59,7 +59,7 @@ final readonly class BadgeAwarder
             Badge::Puzzles10 => $this->solvedPuzzles($player) >= 10,
             Badge::Puzzles100 => $this->solvedPuzzles($player) >= 100,
             Badge::Puzzles1000 => $this->solvedPuzzles($player) >= 1000,
-            Badge::Path5, Badge::Path10, Badge::Path15, Badge::Path20, Badge::Path25, Badge::Path30 => $player->getPathLevel() > (int) $badge->pathLevel(),
+            Badge::Path5, Badge::Path10, Badge::Path15, Badge::Path20, Badge::Path25, Badge::Path30 => ($player->getLichessPuzzleRating() ?? 0) >= (int) $badge->puzzleRating(),
             Badge::Rush15 => $player->getBestRush() >= 15,
             Badge::Rush25 => $player->getBestRush() >= 25,
             Badge::Rush35 => $player->getBestRush() >= 35,
@@ -72,13 +72,14 @@ final readonly class BadgeAwarder
             Badge::Repertoire => $this->lessons->countCompleted($player, 'opening:') >= 5,
             Badge::FirstFriend => [] !== $this->friendships->friendsOf($player),
             Badge::Mistakes10 => $this->count(Mistake::class, 'e.player = :player AND e.streak >= '.Mistake::MASTERED_AFTER, $player) >= 10,
-            Badge::Daily7 => $this->count(PuzzleAttempt::class, "e.player = :player AND e.solved = true AND e.mode = '".PuzzleMode::Daily->value."'", $player) >= 7,
+            Badge::Daily7 => $this->xp->countFor($player, ['daily_puzzle']) >= 7,
         };
     }
 
+    /** The puzzles solved, as the XP counts them (the puzzles themselves are Lichess's). */
     private function solvedPuzzles(User $player): int
     {
-        return $this->count(PuzzleAttempt::class, 'e.player = :player AND e.solved = true', $player);
+        return $this->xp->countFor($player, ['puzzle_clean', 'puzzle_helped']);
     }
 
     private function botWins(User $player, ?string $bot = null): int

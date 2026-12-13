@@ -7,26 +7,26 @@ import { toast } from '../chess/ui/Toast.ts';
 import { Coach, REACTION_DELAY } from '../chess/ui/Coach.ts';
 import { confetti } from '../chess/ui/Celebration.ts';
 import { puzzleCorrect, puzzleHint, puzzleRetry, puzzleSolution, puzzleSolved, puzzleStart, puzzleWrong } from '../chess/domain/Michel.ts';
+import { puzzleStart as lichessPuzzleStart, type LichessPuzzleData } from '../chess/domain/LichessPuzzle.ts';
 
 /**
- * One puzzle (of the path, the rated training, a theme, the day, or one to replay). The result is sent
- * once, at the first verdict: solved, or the first mistake (as on Lichess); going on afterwards is
- * for learning only.
+ * One puzzle from Lichess (the training, a theme, the day, or one to replay). The result is sent once, at
+ * the first verdict: solved, or the first mistake (as on Lichess); going on afterwards is for learning
+ * only. The server sends it on to Lichess, which moves the rating.
  */
 /** The reward (XP, confetti) comes after the square, the sound and Michel (docs/refonte-ui.md, « Retours »). */
 const REWARD_DELAY = 450;
 
 interface ResultAnswer {
-    rating: number;
+    rating: number | null;
     ratingDiff: number | null;
     provisional: boolean;
-    path: { level: number; progress: number; levelUp: boolean; milestone: { piece: string; name: string } | null } | null;
     reward: Reward;
 }
 
 export default class extends Controller<HTMLElement> {
-    static targets = ['board', 'coach', 'playing', 'failed', 'done', 'rating', 'ratingDiff', 'details', 'progress', 'progressBar'];
-    static values = { fen: String, moves: Array, resultUrl: String, nextUrl: String, puzzleRating: Number, rated: Boolean, perLevel: Number };
+    static targets = ['board', 'coach', 'playing', 'failed', 'done', 'rating', 'ratingDiff', 'details', 'analysis'];
+    static values = { puzzle: Object, resultUrl: String, nextUrl: String, analysisUrl: String };
 
     declare readonly boardTarget: HTMLElement;
     declare readonly coachTarget: HTMLElement;
@@ -37,15 +37,11 @@ export default class extends Controller<HTMLElement> {
     declare readonly ratingTarget: HTMLElement;
     declare readonly ratingDiffTarget: HTMLElement;
     declare readonly detailsTarget: HTMLElement;
-    declare readonly hasProgressTarget: boolean;
-    declare readonly progressTarget: HTMLElement;
-    declare readonly progressBarTarget: HTMLElement;
-    declare readonly fenValue: string;
-    declare readonly movesValue: string[];
+    declare readonly analysisTarget: HTMLAnchorElement;
+    declare readonly puzzleValue: LichessPuzzleData;
     declare readonly resultUrlValue: string;
     declare readonly nextUrlValue: string;
-    declare readonly ratedValue: boolean;
-    declare readonly perLevelValue: number;
+    declare readonly analysisUrlValue: string;
 
     private puzzle!: PuzzleBoard;
     private coach!: Coach;
@@ -54,7 +50,8 @@ export default class extends Controller<HTMLElement> {
 
     connect(): void {
         this.coach = new Coach(this.coachTarget);
-        this.puzzle = new PuzzleBoard(this.boardTarget, this.fenValue, this.movesValue, {
+        const start = lichessPuzzleStart(this.puzzleValue);
+        this.puzzle = new PuzzleBoard(this.boardTarget, start.fen, start.moves, {
             onCorrect: (progress) => this.coach.say(puzzleCorrect(progress.found, progress.total), { delay: REACTION_DELAY }),
             onWrong: () => {
                 this.coach.say(puzzleWrong(), { delay: REACTION_DELAY });
@@ -70,6 +67,8 @@ export default class extends Controller<HTMLElement> {
             },
         });
         this.coach.say(puzzleStart(this.puzzle.session.playerColor), { animate: false });
+        // The position to analyse: the one the player faces, after the opponent's move.
+        this.analysisTarget.href = `${this.analysisUrlValue}?${new URLSearchParams({ fen: start.faced, orientation: this.puzzle.session.playerColor })}`;
     }
 
     disconnect(): void {
@@ -111,18 +110,12 @@ export default class extends Controller<HTMLElement> {
             const answer = await postJson<ResultAnswer>(this.resultUrlValue, {
                 solved,
                 helped: this.puzzle.session.wasHelped(),
-                seconds: this.puzzle.seconds,
             });
-            if (this.hasRatingTarget) this.ratingTarget.textContent = `${answer.rating}${answer.provisional ? ' ?' : ''}`;
+            if (this.hasRatingTarget && answer.rating !== null) this.ratingTarget.textContent = `${answer.rating}${answer.provisional ? ' ?' : ''}`;
             if (this.hasRatingTarget && answer.ratingDiff !== null) {
                 this.ratingDiffTarget.textContent = `${answer.ratingDiff >= 0 ? '+' : '−'}${Math.abs(answer.ratingDiff)}`;
                 this.ratingDiffTarget.dataset.tone = answer.ratingDiff >= 0 ? 'up' : 'down';
                 this.ratingDiffTarget.hidden = false;
-            }
-            if (answer.path && this.hasProgressTarget) {
-                const per = this.perLevelValue || 10;
-                this.progressTarget.textContent = answer.path.levelUp ? `Niveau ${answer.path.level} débloqué !` : `${answer.path.progress} / ${per}`;
-                this.progressBarTarget.style.width = `${answer.path.levelUp ? 100 : (answer.path.progress / per) * 100}%`;
             }
             this.detailsTarget.hidden = false;
             // The reward comes last, once Michel has spoken.

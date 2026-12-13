@@ -4,7 +4,6 @@ namespace App\Controller;
 
 use App\Entity\User;
 use App\Form\RegistrationType;
-use App\Progress\PathPlan;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Bundle\SecurityBundle\Security;
@@ -38,9 +37,6 @@ final class SecurityController extends AbstractController
         $form->handleRequest($request);
         if ($form->isSubmitted() && $form->isValid()) {
             $user->setPassword($hasher->hashPassword($user, (string) $form->get('plainPassword')->getData()));
-            $start = PathPlan::STARTS[(string) $form->get('start')->getData()] ?? PathPlan::STARTS['debutant'];
-            $user->setPath($start['level'], 0);
-            $user->setPuzzleRating($start['rating'], 350, 0.09);
             $em->persist($user);
             $em->flush();
             // Remembered, like a sign-in with the password (remember_me in security.yaml).

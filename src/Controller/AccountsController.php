@@ -18,11 +18,13 @@ use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
 use Symfony\Component\Security\Http\Attribute\CurrentUser;
 
 /**
- * The accounts linked: Lichess (OAuth, to play online and import) and Chess.com (a public name,
- * to import). Nothing is ever sent to these sites but what the player asks for.
+ * The accounts linked: Lichess (OAuth, to play online, solve puzzles and import) and Chess.com (a public
+ * name, to import). Nothing is ever sent to these sites but what the player asks for.
  */
 final class AccountsController extends AbstractController
 {
+    private const BACK_KEY = 'lichess_back';
+
     #[Route('/comptes', name: 'accounts_index', methods: ['GET'])]
     public function index(#[CurrentUser] User $user, GameRepository $games, Request $request): Response
     {
@@ -66,6 +68,10 @@ final class AccountsController extends AbstractController
             throw $this->createAccessDeniedException();
         }
 
+        // Where to go once linked (the page that asked for it), a path of the app only.
+        $back = $request->request->getString('back');
+        $request->getSession()->set(self::BACK_KEY, preg_match('#^/(?![/\\\\])#', $back) ? $back : null);
+
         return $this->redirect($oauth->authorizationUrl($request->getSession(), $this->callbackUrl()));
     }
 
@@ -91,11 +97,12 @@ final class AccountsController extends AbstractController
         if ($user->getLichessUsername() && 0 !== strcasecmp($user->getLichessUsername(), $account['username'])) {
             $user->setGamesImportedAt(null);
         }
-        $user->linkLichess($account['username'], $account['token']);
+        $user->linkLichess($account['username'], $account['token'], LichessOAuth::SCOPES);
         $em->flush();
         $this->addFlash('success', \sprintf('Compte Lichess « %s » relié.', $account['username']));
+        $back = $request->getSession()->remove(self::BACK_KEY);
 
-        return $this->redirectToRoute('accounts_index');
+        return \is_string($back) ? $this->redirect($back) : $this->redirectToRoute('accounts_index');
     }
 
     #[Route('/lichess/deconnexion', name: 'accounts_lichess_disconnect', methods: ['POST'])]

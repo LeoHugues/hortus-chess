@@ -1,0 +1,74 @@
+<?php
+
+namespace App\Tests\Lichess;
+
+use Symfony\Component\HttpClient\Response\JsonMockResponse;
+use Symfony\Component\HttpClient\Response\MockResponse;
+
+/**
+ * Lichess as the tests see it (framework.http_client.mock_response_factory, when@test): the answers of
+ * the puzzle API and of the account, taken from real ones. Anything else answers 404, so that no test
+ * ever reaches the network. The results sent are kept, to be checked.
+ */
+final class FakeLichess
+{
+    /** A real puzzle of /api/puzzle/next (jmoKJ): a rook endgame, black to play. */
+    public const PUZZLE = [
+        'game' => [
+            'id' => 'GyMT51sn',
+            'perf' => ['key' => 'blitz', 'name' => 'Blitz'],
+            'rated' => true,
+            'players' => [['name' => 'AgileHunter', 'id' => 'agilehunter', 'color' => 'white', 'rating' => 2337], ['name' => 'Cangaroo64', 'id' => 'cangaroo64', 'color' => 'black', 'rating' => 2398]],
+            'pgn' => 'e4 g6 d4 Bg7 Nc3 d6 Bf4 a6 a4 Nc6 Nf3 Bg4 Be3 Bxf3 gxf3 e5 d5 Nd4 Bg2 Ne7 Ne2 c5 dxc6 bxc6 Nxd4 exd4 Bxd4 Qa5+ c3 Bxd4 Qxd4 Qe5 Qxe5 dxe5 Bf1 a5 Bc4 O-O h4 Rfb8 O-O-O Rd8 h5 g5 h6 Kf8 Rh5 f6 Rhh1 Ng6 Be6 Nh4 Bg4 c5 Kc2 Ke7 Kb3 Rab8+ Kc4 Rxb2 Rxd8 Kxd8 Rd1+ Ke7 Rd7+ Kf8 Rxh7 Rxf2 Be6 Rxf3 Rc7 Ng6 Rg7 Nf4 Bf5 Rf1 Kxc5 Rh1 Rh7 g4 Bxg4 Ng6 Bf5 Ne7 Kd6 Nxf5+ exf5 e4 Ke6 e3 Kxf6 Ke8 Ke6 Kd8 Kd6',
+            'clock' => '3+0',
+        ],
+        'puzzle' => [
+            'id' => 'jmoKJ',
+            'rating' => 1816,
+            'plays' => 2058,
+            'solution' => ['h1d1', 'd6c6', 'e3e2', 'f5f6', 'e2e1q'],
+            'themes' => ['endgame', 'advancedPawn', 'crushing', 'rookEndgame', 'long', 'promotion'],
+            'initialPly' => 94,
+        ],
+    ];
+
+    /** @var list<array{angle: string, body: array<mixed>}> the results sent to POST /api/puzzle/batch/{angle} */
+    public static array $solved = [];
+
+    /** @param array<string, mixed> $options */
+    public function __invoke(string $method, string $url, array $options = []): MockResponse
+    {
+        $path = (string) parse_url($url, \PHP_URL_PATH);
+        if (!str_contains($url, 'lichess.org')) {
+            return new MockResponse('', ['http_code' => 404]);
+        }
+
+        return match (true) {
+            'POST' === $method && preg_match('#^/api/puzzle/batch/(\w+)$#', $path, $m) => $this->solve($m[1], (string) ($options['body'] ?? '')),
+            '/api/puzzle/next' === $path, '/api/puzzle/daily' === $path, '/api/puzzle/jmoKJ' === $path => new JsonMockResponse(self::PUZZLE),
+            (bool) preg_match('#^/api/puzzle/batch/\w+$#', $path) => new JsonMockResponse(['puzzles' => [self::PUZZLE]]),
+            (bool) preg_match('#^/api/puzzle/replay/\d+/\w+$#', $path) => new JsonMockResponse(['replay' => ['days' => 30, 'theme' => 'mix', 'nb' => 1, 'remaining' => ['jmoKJ']], 'angle' => ['key' => 'mix', 'name' => 'Healthy mix', 'desc' => '']]),
+            (bool) preg_match('#^/api/puzzle/dashboard/\d+$#', $path) => new JsonMockResponse([
+                'days' => 30,
+                'global' => ['nb' => 12, 'firstWins' => 9, 'replayWins' => 1, 'puzzleRatingAvg' => 1500, 'performance' => 1560],
+                'themes' => [
+                    'fork' => ['theme' => 'fork', 'results' => ['nb' => 5, 'firstWins' => 4, 'replayWins' => 0, 'puzzleRatingAvg' => 1500, 'performance' => 1620]],
+                    'pin' => ['theme' => 'pin', 'results' => ['nb' => 4, 'firstWins' => 1, 'replayWins' => 1, 'puzzleRatingAvg' => 1480, 'performance' => 1310]],
+                ],
+            ]),
+            '/api/puzzle/activity' === $path => new MockResponse(json_encode(['date' => 1765600000000, 'win' => true, 'puzzle' => ['id' => 'jmoKJ', 'fen' => '3k4/7R/3K3P/p4P2/P7/2P1p3/8/7r b - - 1 1', 'lastMove' => 'e6d6', 'plays' => 2058, 'rating' => 1816, 'solution' => ['h1d1'], 'themes' => ['endgame', 'rookEndgame']]])."\n"),
+            '/api/account' === $path => new JsonMockResponse(['id' => 'demo_lichess', 'username' => 'demo_lichess', 'perfs' => ['puzzle' => ['games' => 40, 'rating' => 1500, 'rd' => 80, 'prog' => 12, 'prov' => false]]]),
+            (bool) preg_match('#^/api/user/[\w-]+/rating-history$#', $path) => new JsonMockResponse([['name' => 'Puzzles', 'points' => [[2026, 10, 1, 1450], [2026, 11, 1, 1500]]]]),
+            default => new MockResponse('{}', ['http_code' => 404]),
+        };
+    }
+
+    private function solve(string $angle, string $body): JsonMockResponse
+    {
+        $data = json_decode($body, true) ?: [];
+        self::$solved[] = ['angle' => $angle, 'body' => $data];
+        $rounds = array_map(fn (array $s) => ['id' => $s['id'], 'win' => $s['win'], 'ratingDiff' => $s['rated'] ? ($s['win'] ? 12 : -10) : 0], $data['solutions'] ?? []);
+
+        return new JsonMockResponse(['glicko' => ['rating' => 1512.4, 'deviation' => 78.0, 'provisional' => false], 'rounds' => $rounds, 'puzzles' => []]);
+    }
+}

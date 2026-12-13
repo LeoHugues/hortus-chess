@@ -5,40 +5,34 @@
 {% block body_class %}is-screen{% endblock %}
 
 {% block main %}
-    {% set rated = mode.rated %}
+    {% set rated = mode.rated() %}
     <main class="screen"
           data-controller="puzzle"
           data-tone="neutral"
-          data-puzzle-fen-value="{{ puzzle.fen }}"
-          data-puzzle-moves-value="{{ puzzle.moves|json_encode }}"
+          data-puzzle-puzzle-value="{{ puzzle.toArray|json_encode }}"
           data-puzzle-result-url-value="{{ result_url }}"
           data-puzzle-next-url-value="{{ next_url }}"
-          data-puzzle-rated-value="{{ rated ? 'true' : 'false' }}"
-          data-puzzle-per-level-value="{{ per_level }}">
+          data-puzzle-analysis-url-value="{{ path('analysis_board') }}">
 
         <header class="screen-header">
-            <a class="back" href="{{ path(mode.value == 'theme' ? 'puzzle_themes' : 'puzzle_path') }}" aria-label="Retour">{{ icon('back', 20) }}</a>
+            <a class="back" href="{{ path(mode.value == 'theme' ? 'puzzle_themes' : 'puzzle_index') }}" aria-label="Retour">{{ icon('back', 20) }}</a>
             <div class="min-w-0">
                 <p class="screen-title">{{ context.title }}</p>
                 <p class="screen-sub">
-                    {%- if mode.value == 'daily' %}{{ 'now'|format_date(pattern: 'd MMMM', locale: 'fr') }} · non classé
-                    {%- elseif mode.value == 'replay' %}{{ context.remaining is defined ? context.remaining ~ ' à refaire · ' }}non classé
-                    {%- else %}Classé · <span data-puzzle-target="rating">{{ app.user.puzzleRating|round|fr_number }}</span> <span class="rating-diff font-bold" data-puzzle-target="ratingDiff" hidden></span>
-                        {%- if mode.value == 'path' %} · <span data-puzzle-target="progress">{{ context.progress }} / {{ per_level }}</span>{% endif %}
-                    {%- endif -%}
+                    {%- if context.sub is defined %}{{ context.sub }} · {% endif -%}
+                    {%- if mode.value == 'daily' %}{{ 'now'|format_date(pattern: 'd MMMM', locale: 'fr') }} · {% endif -%}
+                    {%- if rated %}Classé sur Lichess · <span data-puzzle-target="rating">{{ app.user.lichessPuzzleRating ? app.user.lichessPuzzleRating|fr_number : '…' }}</span> <span class="rating-diff font-bold" data-puzzle-target="ratingDiff" hidden></span>
+                    {%- else %}Non classé{% endif -%}
                 </p>
             </div>
             <div class="screen-actions">
                 <button class="btn-icon-sm" type="button" data-action="puzzle#flip" aria-label="Retourner l’échiquier">{{ icon('flip', 20) }}</button>
             </div>
-            {% if mode.value == 'path' %}
-                <div class="screen-progress"><span data-puzzle-target="progressBar" style="width: {{ (context.progress / per_level * 100)|round }}%"></span></div>
-            {% endif %}
         </header>
 
         {{ include('_ui/coach.html.twig', {
             size: 'dock',
-            text: 'À toi ! Trouve le meilleur coup pour ' ~ (puzzle.playerColor == 'white' ? 'les Blancs.' : 'les Noirs.'),
+            text: 'À toi ! Trouve le meilleur coup pour ' ~ (puzzle.playerColor() == 'white' ? 'les Blancs.' : 'les Noirs.'),
             attrs: 'data-puzzle-target="coach"',
         }) }}
 
@@ -51,8 +45,8 @@
             <div class="board-rest">
                 {# Who plays and how hard it is, from the start; the motifs once it is over (they would give it away). #}
                 <div class="board-details">
-                    <span class="puzzle-turn"><span class="side-dot" data-color="{{ puzzle.playerColor }}"></span>{{ puzzle.playerColor == 'white' ? 'Les Blancs jouent' : 'Les Noirs jouent' }}</span>
-                    <span class="meta">Problème <strong class="text-[var(--color-soft)]">{{ puzzle.rating|fr_number }}</strong> · {{ (puzzle.length / 2)|round(0, 'floor') }} coup{{ puzzle.length > 3 ? 's' }}</span>
+                    <span class="puzzle-turn"><span class="side-dot" data-color="{{ puzzle.playerColor() }}"></span>{{ puzzle.playerColor() == 'white' ? 'Les Blancs jouent' : 'Les Noirs jouent' }}</span>
+                    <span class="meta">Problème <strong class="text-[var(--color-soft)]">{{ puzzle.rating|fr_number }}</strong> · {{ puzzle.moves() }} coup{{ puzzle.moves() > 1 ? 's' }}</span>
                 </div>
                 <div class="board-details justify-start" data-puzzle-target="details" hidden>
                     <span class="flex flex-wrap gap-1">
@@ -72,7 +66,8 @@
                 <button class="btn btn-sheet btn-lg" type="button" data-action="puzzle#solution">{{ icon('eye', 20) }} Solution</button>
             </div>
             <div class="grid grid-cols-[auto_1fr] gap-2" data-puzzle-target="done" hidden>
-                <a class="btn btn-sheet btn-lg !px-0 w-14" href="{{ path('analysis_board', {fen: puzzle.fen, orientation: puzzle.playerColor}) }}" aria-label="Analyser la position">{{ icon('engine', 20) }}</a>
+                {# The position is known once the board has replayed the game: the link is completed then. #}
+                <a class="btn btn-sheet btn-lg !px-0 w-14" href="{{ path('analysis_board') }}" data-puzzle-target="analysis" aria-label="Analyser la position">{{ icon('engine', 20) }}</a>
                 <button class="btn btn-primary btn-lg w-full" type="button" data-action="puzzle#next">Problème suivant {{ icon('next', 20) }}</button>
             </div>
         </div>
