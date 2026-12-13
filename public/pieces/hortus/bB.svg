@@ -1,39 +1,27 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
   <!-- Hortus · fou noir. Jeu original de Hortus Chess, même licence que l’application. Dessiné par scripts/build-hortus-pieces.mjs. -->
-  <defs><linearGradient id="rim" x1="0" y1="0" x2="1" y2="0.35"><stop offset="0" stop-color="#A09083" stop-opacity="0.9"/><stop offset="0.55" stop-color="#A09083" stop-opacity="0"/></linearGradient><path id="p0" d="M38 55H62C62.5 67.5 68 77 74 80H26C32 77 37.5 67.5 38 55Z"/><clipPath id="c0"><use href="#p0"/></clipPath><path id="p1" d="M50 22C61.5 27 68 36.5 66 45.5Q64.5 52.5 50 52.5Q35.5 52.5 34 45.5C32 36.5 38.5 27 50 22ZM54.58 29.9L47.08 38.9A2.5 2.5 0 0 0 50.92 42.1L58.42 33.1A2.5 2.5 0 0 0 54.58 29.9Z" fill-rule="evenodd" clip-rule="evenodd"/><clipPath id="c1"><use href="#p1"/></clipPath><path id="p2" d="M45.4 18.5A4.6 4.6 0 1 1 54.6 18.5A4.6 4.6 0 1 1 45.4 18.5Z"/><clipPath id="c2"><use href="#p2"/></clipPath><path id="p3" d="M35.2 50.5H64.8Q68 50.5 68 53.7V53.8Q68 57 64.8 57H35.2Q32 57 32 53.8V53.7Q32 50.5 35.2 50.5Z"/><clipPath id="c3"><use href="#p3"/></clipPath><path id="p4" d="M24 79.5H76Q78.4 79.5 79.2 81.7L80.8 86Q81.4 89 78.4 89H21.6Q18.6 89 19.2 86L20.8 81.7Q21.6 79.5 24 79.5Z"/><clipPath id="c4"><use href="#p4"/></clipPath></defs>
-  <!-- corps -->
+  <defs><path id="p0" d="M34 64H66Q69 64 69 67V77Q69 80 66 80H34Q31 80 31 77V67Q31 64 34 64Z"/><clipPath id="c0"><use href="#p0"/></clipPath><path id="p1" d="M50 17C62 22.5 75.5 36.5 75.5 51.5C75.5 63.5 64.5 70.5 50 70.5C35.5 70.5 24.5 63.5 24.5 51.5C24.5 36.5 38 22.5 50 17ZM65 29Q47.19 32.02 45.5 50Q63.31 46.98 65 29Z" fill-rule="evenodd" clip-rule="evenodd"/><clipPath id="c1"><use href="#p1"/></clipPath><clipPath id="u1"><use href="#p0"/></clipPath><path id="p2" d="M45 13.5A5 5 0 1 1 55 13.5A5 5 0 1 1 45 13.5Z"/><clipPath id="c2"><use href="#p2"/></clipPath><clipPath id="u2"><use href="#p0"/><use href="#p1"/></clipPath><path id="p3" d="M23.5 79H76.5Q79.4 79 80 81.6L81 86Q81.3 89 78.2 89H21.8Q18.7 89 19 86L20 81.6Q20.6 79 23.5 79Z"/><clipPath id="c3"><use href="#p3"/></clipPath><clipPath id="u3"><use href="#p0"/><use href="#p1"/><use href="#p2"/></clipPath></defs>
+  <use href="#p0" fill="#1E1713" stroke="#1E1713" stroke-width="5.2" stroke-linejoin="round"/>
+  <use href="#p1" fill="#1E1713" stroke="#1E1713" stroke-width="5.2" stroke-linejoin="round"/>
+  <use href="#p2" fill="#1E1713" stroke="#1E1713" stroke-width="5.2" stroke-linejoin="round"/>
+  <use href="#p3" fill="#1E1713" stroke="#1E1713" stroke-width="5.2" stroke-linejoin="round"/>
   <g clip-path="url(#c0)">
-  <use href="#p0" fill="#3F3631"/>
-  <use href="#p0" x="-8.5" y="-2.4" fill="#5E534C"/>
-  <use href="#p0" x="2.6" y="2.6" fill="none" stroke="url(#rim)" stroke-width="2.6"/>
+  <use href="#p0" fill="#433A34"/>
+  <use href="#p0" x="-7" y="-2" fill="#5E534C"/>
   </g>
-  <use href="#p0" fill="none" stroke="#1E1713" stroke-width="3" stroke-linejoin="round"/>
-  <!-- mitre -->
   <g clip-path="url(#c1)">
-  <use href="#p1" fill="#3F3631"/>
-  <use href="#p1" x="-8.5" y="-2.4" fill="#5E534C"/>
-  <use href="#p1" x="2.6" y="2.6" fill="none" stroke="url(#rim)" stroke-width="2.6"/>
+  <use href="#p1" fill="#433A34"/>
+  <use href="#p1" x="-7" y="-2" fill="#5E534C"/>
   </g>
-  <use href="#p1" fill="none" stroke="#1E1713" stroke-width="3" stroke-linejoin="round"/>
-  <!-- bouton -->
   <g clip-path="url(#c2)">
-  <use href="#p2" fill="#3F3631"/>
-  <use href="#p2" x="-8.5" y="-2.4" fill="#5E534C"/>
-  <use href="#p2" x="2.6" y="2.6" fill="none" stroke="url(#rim)" stroke-width="2.6"/>
+  <use href="#p2" fill="#433A34"/>
+  <use href="#p2" x="-7" y="-2" fill="#5E534C"/>
   </g>
-  <use href="#p2" fill="none" stroke="#1E1713" stroke-width="3" stroke-linejoin="round"/>
-  <!-- collerette -->
   <g clip-path="url(#c3)">
-  <use href="#p3" fill="#3F3631"/>
-  <use href="#p3" x="-8.5" y="-2.4" fill="#5E534C"/>
-  <use href="#p3" x="2.6" y="2.6" fill="none" stroke="url(#rim)" stroke-width="2.6"/>
+  <use href="#p3" fill="#433A34"/>
+  <use href="#p3" x="-7" y="-2" fill="#5E534C"/>
   </g>
-  <use href="#p3" fill="none" stroke="#1E1713" stroke-width="3" stroke-linejoin="round"/>
-  <!-- pied -->
-  <g clip-path="url(#c4)">
-  <use href="#p4" fill="#3F3631"/>
-  <use href="#p4" x="-8.5" y="-2.4" fill="#5E534C"/>
-  <use href="#p4" x="2.6" y="2.6" fill="none" stroke="url(#rim)" stroke-width="2.6"/>
-  </g>
-  <use href="#p4" fill="none" stroke="#1E1713" stroke-width="3" stroke-linejoin="round"/>
+  <use href="#p1" clip-path="url(#u1)" fill="none" stroke="#2E2621" stroke-width="1.5" stroke-linejoin="round"/>
+  <use href="#p2" clip-path="url(#u2)" fill="none" stroke="#2E2621" stroke-width="1.5" stroke-linejoin="round"/>
+  <use href="#p3" clip-path="url(#u3)" fill="none" stroke="#2E2621" stroke-width="1.5" stroke-linejoin="round"/>
 </svg>
