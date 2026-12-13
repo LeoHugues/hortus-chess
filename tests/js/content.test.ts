@@ -5,6 +5,8 @@ import { Chess } from 'chess.js';
 
 /** Every position and move of the lessons and openings (content/*.yaml) is legal. */
 const lessons = parse(readFileSync(new URL('../../content/lessons.yaml', import.meta.url), 'utf8')) as Array<Record<string, any>>;
+const endgames = (parse(readFileSync(new URL('../../content/endgames.yaml', import.meta.url), 'utf8')) as Array<Record<string, any>>)
+    .flatMap((chapter) => chapter.endgames.map((e: Record<string, any>) => ({ ...e, theme: chapter.theme })));
 const openings = parse(readFileSync(new URL('../../content/openings.yaml', import.meta.url), 'utf8')) as Array<Record<string, any>>;
 
 describe('lessons', () => {
@@ -36,5 +38,23 @@ describe('openings', () => {
             expect(() => chess.move(san), `${opening.slug}: ${san}`).not.toThrow();
         }
         expect(['white', 'black']).toContain(opening.color);
+    });
+});
+
+describe('endgames', () => {
+    it.each(endgames.map((e) => [e.slug, e]))('%s can be played against the tablebase', (_slug, endgame) => {
+        const chess = new Chess(endgame.fen);
+        expect(chess.isGameOver()).toBe(false);
+        // The tablebase knows positions of seven pieces or fewer.
+        expect(endgame.fen.split(' ')[0].match(/[pnbrqk]/gi).length).toBeLessThanOrEqual(7);
+        expect(['mate', 'promote', 'capture', 'draw']).toContain(endgame.goal);
+        if (endgame.goal === 'draw') expect(endgame.moves).toBeGreaterThan(0);
+        if (endgame.goal === 'promote') expect(chess.board().flat().some((s) => s?.type === 'p' && s.color === chess.turn())).toBe(true);
+        expect(['K', 'Q', 'R', 'B', 'N', 'P']).toContain(endgame.piece);
+        for (const key of ['title', 'summary', 'body', 'hint', 'success', 'theme']) expect(endgame[key], key).toBeTruthy();
+    });
+
+    it('has a slug of its own for each endgame', () => {
+        expect(new Set(endgames.map((e) => e.slug)).size).toBe(endgames.length);
     });
 });

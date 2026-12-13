@@ -60,6 +60,7 @@ final class PagesTest extends WebTestCase
             '/problemes/entrainement?difficulte=easiest', '/problemes/themes', '/problemes/themes/rookEndgame', '/problemes/du-jour',
             '/problemes/a-refaire', '/problemes/rush', '/problemes/tableau-de-bord', '/problemes/jmoKJ', '/jouer/en-ligne',
             '/jouer/en-ligne/parties', '/erreurs', '/apprendre', '/apprendre/lecon/la-fourchette', '/apprendre/ouverture/italienne',
+            '/apprendre/finale/le-carre-du-pion', '/apprendre/finale/le-fou-et-le-cavalier',
             '/regarder', '/regarder/tv/blitz', '/profil', '/joueur/margot_k', '/profil/modifier', '/reglages', '/comptes', '/amis',
             '/amis?q=ma', '/parties', '/parties?source=bot&resultat=win', '/analyse', '/analyse?pgn=1.e4%20e5'] as $url) {
             yield $url => [$url];
@@ -180,6 +181,19 @@ final class PagesTest extends WebTestCase
         $this->client->submit($form);
         self::assertResponseRedirects('/jouer/en-ligne/partie/aigame01');
         self::assertSame('1', FakeLichess::$posted[1]['body']['days']);
+    }
+
+    public function testAnEndgameDoneEarnsItsXpOnce(): void
+    {
+        $this->signIn();
+        $crawler = $this->client->request('GET', '/apprendre');
+        self::assertSelectorTextContains('#finales', 'La position de Lucena');
+        self::assertCount(4, $crawler->filter('#finales a[href^="/problemes/themes/"]'));
+
+        self::assertSame(30, $this->postJson('/apprendre/finale/la-position-de-lucena/reussie', [])['reward']['xp']);
+        self::assertSame(0, $this->postJson('/apprendre/finale/la-position-de-lucena/reussie', [])['reward']['xp']);
+        $this->client->request('GET', '/apprendre');
+        self::assertSelectorTextContains('#finales', '1 / 11');
     }
 
     public function testJsonEndpointsNeedTheCsrfToken(): void

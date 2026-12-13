@@ -39,6 +39,7 @@ final class LearnController extends AbstractController
             'lessons' => $lessons,
             'openings_white' => $this->catalog->openings('white'),
             'openings_black' => $this->catalog->openings('black'),
+            'endgame_chapters' => $this->catalog->endgameChapters(),
             'progress' => $progress,
             'done' => $done,
             'lesson_of_the_day' => $this->catalog->lessonOfTheDay(new \DateTimeImmutable('today')),
@@ -102,6 +103,31 @@ final class LearnController extends AbstractController
         $this->readJson($request);
         $progress = $this->progress->findOrCreate($user, 'opening:'.$slug);
         $reward = $progress->complete() ? $rewarder->grant($user, 'opening_learnt') : new Reward();
+        $em->flush();
+
+        return new JsonResponse(['reward' => $reward->toArray()]);
+    }
+
+    #[Route('/finale/{slug}', name: 'learn_endgame', requirements: ['slug' => '[a-z0-9-]+'], methods: ['GET'])]
+    public function endgame(#[CurrentUser] User $user, string $slug): Response
+    {
+        $endgame = $this->catalog->endgame($slug) ?? throw $this->createNotFoundException();
+
+        return $this->render('learn/endgame.html.twig', [
+            'endgame' => $endgame,
+            'next' => $this->catalog->nextEndgame($slug),
+            'completed' => ($this->progress->bySlug($user)['endgame:'.$slug] ?? null)?->isCompleted() ?? false,
+        ]);
+    }
+
+    /** An endgame won or held against the tablebase: XP the first time. */
+    #[Route('/finale/{slug}/reussie', name: 'learn_endgame_done', requirements: ['slug' => '[a-z0-9-]+'], methods: ['POST'])]
+    public function endgameDone(#[CurrentUser] User $user, string $slug, Request $request, Rewarder $rewarder, EntityManagerInterface $em): JsonResponse
+    {
+        $this->catalog->endgame($slug) ?? throw $this->createNotFoundException();
+        $this->readJson($request);
+        $progress = $this->progress->findOrCreate($user, 'endgame:'.$slug);
+        $reward = $progress->complete() ? $rewarder->grant($user, 'endgame_done') : new Reward();
         $em->flush();
 
         return new JsonResponse(['reward' => $reward->toArray()]);

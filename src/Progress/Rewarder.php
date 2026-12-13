@@ -27,6 +27,7 @@ final readonly class Rewarder
         'lesson_step' => 4,
         'lesson_done' => 40,
         'opening_learnt' => 25,
+        'endgame_done' => 30,
     ];
 
     public function __construct(

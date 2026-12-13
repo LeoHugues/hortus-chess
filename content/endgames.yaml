@@ -1,0 +1,139 @@
+# Les finales de l'onglet « Apprendre », jouées contre la table de finales de Lichess : sa défense est
+# parfaite, et son verdict juge chaque coup (assets/chess/domain/Endgame.ts). Chaque finale est :
+#  - fen  : la position de départ, le joueur au trait (sept pièces au plus) ;
+#  - goal : mate (mater), promote (aller à dame en gardant le gain), capture (prendre toutes les pièces
+#           adverses sauf le roi, en gardant le gain) ou draw (tenir la nulle) ;
+#  - moves: pour draw, le nombre de coups à tenir (la nulle est acquise plus tôt si elle ne peut plus se perdre) ;
+#  - body, hint, success : ce que dit Michel au départ, sur l'indice et à la fin.
+# Chaque chapitre propose ensuite les problèmes Lichess de son thème (theme).
+# tests/js/content.test.ts vérifie les positions, scripts/check-endgames.mjs leur verdict auprès de Lichess.
+- chapter: Finales de pions
+  theme: pawnEndgame
+  endgames:
+    - slug: le-carre-du-pion
+      title: Le carré du pion
+      summary: Ton roi rattrape-t-il le pion ?
+      piece: K
+      tone: sand
+      fen: 8/8/8/8/7P/2k5/8/K7 b - - 0 1
+      goal: draw
+      moves: 8
+      body: "Le pion blanc file vers h8. Trace son carré : de h4 à h8, puis jusqu’à d8 et d4. Si ton roi entre dans ce carré, il attrape le pion."
+      hint: Un seul coup fait entrer ton roi dans le carré du pion.
+      success: Ton roi est entré dans le carré, le pion ne pouvait plus lui échapper.
+    - slug: la-prise-d-opposition
+      title: La prise d’opposition
+      summary: Le roi passe devant son pion.
+      piece: K
+      tone: sun
+      fen: 8/8/8/3k4/8/8/3PK3/8 w - - 0 1
+      goal: promote
+      body: "Pour gagner, ton roi doit passer devant ton pion. Prends l’opposition : les deux rois face à face, une case entre eux, et c’est à l’autre de jouer."
+      hint: Place ton roi face au roi noir, une case entre eux.
+      success: Opposition prise, roi devant le pion, et la promotion était inévitable.
+    - slug: le-roi-en-sixieme
+      title: Le roi en sixième
+      summary: Devant son pion, et sans reculer.
+      piece: P
+      tone: sage
+      fen: 4k3/8/4K3/4P3/8/8/8/8 w - - 0 1
+      goal: promote
+      body: Ton roi est en sixième, devant son pion. C’est gagné quoi qu’il arrive… si tu ne recules pas.
+      hint: Écarte ton roi sur le côté, en restant sur la sixième rangée.
+      success: Un roi en sixième devant son pion gagne toujours. Retiens-le !
+    - slug: defendre-par-l-opposition
+      title: Défendre par l’opposition
+      summary: Le roi blanc ne passera pas.
+      piece: K
+      tone: lilac
+      fen: 8/8/4k3/8/8/4K3/4P3/8 b - - 0 1
+      goal: draw
+      moves: 10
+      body: Cette fois, tu défends. Le roi blanc veut passer devant son pion. Prends-lui l’opposition et il ne passera pas.
+      hint: Place ton roi face au roi blanc, une case entre eux.
+      success: Tant que tu gardes l’opposition, le pion ne passe pas. C’est nul !
+    - slug: le-pion-tour
+      title: Le pion tour
+      summary: Le coin, le refuge du défenseur.
+      piece: P
+      tone: teal
+      fen: 5k2/8/6K1/7P/8/8/8/8 b - - 0 1
+      goal: draw
+      moves: 6
+      body: Contre un pion tour, le coin est ton refuge. Si ton roi l’atteint, le pion ne passera jamais.
+      hint: Rapproche ton roi du coin h8.
+      success: Le roi dans le coin, le pion tour ne passe jamais. C’est nul !
+
+- chapter: Finales de tours
+  theme: rookEndgame
+  endgames:
+    - slug: la-position-de-lucena
+      title: La position de Lucena
+      summary: Faire le pont pour aller à dame.
+      piece: R
+      tone: clay
+      fen: 1K1k4/1P6/8/8/8/8/r7/2R5 w - - 0 1
+      goal: promote
+      body: "Ton pion est en septième, ton roi devant lui, coincé. L’idée : chasser le roi noir, puis faire le pont avec ta tour pour abriter ton roi des échecs."
+      hint: Commence par un échec qui écarte le roi noir de ton pion.
+      success: Le pont est fait, et ton pion va à dame. C’est la position de Lucena !
+    - slug: la-defense-philidor
+      title: La défense Philidor
+      summary: La tour en sixième, puis par derrière.
+      piece: R
+      tone: coral
+      fen: 3k4/R7/8/4KP2/8/8/8/1r6 b - - 0 1
+      goal: draw
+      moves: 10
+      body: Ta tour garde la sixième rangée tant que le pion n’y est pas. Quand il y arrive, elle file donner les échecs par derrière.
+      hint: Ta tour sur la sixième rangée barre la route au roi blanc.
+      success: La défense Philidor tient. C’est nul !
+
+- chapter: Dame contre pion
+  theme: queenEndgame
+  endgames:
+    - slug: la-dame-contre-le-pion
+      title: La dame contre le pion
+      summary: Échec après échec, jusqu’au pion.
+      piece: Q
+      tone: sun
+      fen: 8/8/8/8/8/1K6/3pk3/7Q w - - 0 1
+      goal: capture
+      body: Le pion noir est à un pas de la dame. Échec après échec, rapproche ta dame jusqu’à forcer le roi devant son pion, puis rapproche ton roi.
+      hint: Donne un échec qui rapproche ta dame du pion.
+      success: Le pion est tombé. Il ne reste plus qu’à mater !
+    - slug: le-pion-fou-en-septieme
+      title: Le pion fou en septième
+      summary: Le pat sauve le défenseur.
+      piece: P
+      tone: lilac
+      fen: K7/8/8/8/8/8/2pk2Q1/8 b - - 0 1
+      goal: draw
+      moves: 8
+      body: "Cette fois, c’est toi qui as le pion. Le roi blanc est loin : reste au contact de ton pion. Si la dame le prend quand ton roi est dans le coin, c’est pat."
+      hint: Garde ton roi au contact de ton pion.
+      success: Ton roi n’a pas lâché le pion. Le pion fou en septième, avec le roi adverse loin, c’est nul !
+
+- chapter: Mater avec les pièces légères
+  theme: mate
+  endgames:
+    - slug: les-deux-fous
+      title: Les deux fous
+      summary: Un mur que le roi ne franchit pas.
+      piece: B
+      tone: sage
+      fen: 8/8/8/4k3/8/8/8/2B1KB2 w - - 0 1
+      goal: mate
+      body: Côte à côte, tes deux fous forment un mur. Repousse le roi noir vers un bord, puis dans un coin, avec l’aide de ton roi.
+      hint: Avance ton roi, car les fous seuls ne suffisent pas.
+      success: Mat avec les deux fous !
+    - slug: le-fou-et-le-cavalier
+      title: Le fou et le cavalier
+      summary: Le plus dur des mats de base.
+      piece: N
+      tone: coral
+      fen: 8/8/8/4k3/8/8/8/1N2KB2 w - - 0 1
+      goal: mate
+      body: "Le plus dur des mats de base : chasse le roi noir vers un coin de la couleur de ton fou. Ton fou va sur les cases blanches, alors vise a8 ou h1."
+      hint: Rapproche d’abord ton roi et ton cavalier du centre.
+      success: Mat avec le fou et le cavalier ! Peu de joueurs savent le faire.
