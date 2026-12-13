@@ -65,29 +65,29 @@ en « sur mesure ». Tout est déclaré dans `App\Settings\Settings` (`TABLES`, 
 - **Le jeu Hortus**, dessiné pour l’appli (`public/pieces/hortus/`), puis **12 jeux de pièces** sous licence
   libre repris de Lichess (licences dans `public/pieces/LICENCES.md`). `scripts/build-piece-css.mjs` génère
   `assets/styles/piece-sets.css`. Les arches, avatars et jalons du parcours montrent toujours le jeu Hortus.
-- **Le jeu Hortus**, dessiné par `scripts/build-hortus-pieces.mjs` (viewBox 100 × 100, ligne de base à 89) :
-  des **pièces-têtes**, sur le principe des jeux de référence mais avec nos formes. Les grandes pièces n’ont
-  pas de corps ni de col : leur tête part directement d’**un même pied**, une dalle large aux arrondis généreux
-  que l’ombre souligne par-dessous. Le roi : la couronne ronde classique, deux lobes percés chacun d’un jour en
-  goutte et un fût, sous une croix aux bras évasés, ombrée en facettes. La dame : quatre branches en coin,
-  larges au creux et parties bas, chacune coiffée d’une perle. Le fou : une mitre ouverte d’une entaille en
-  biais, du flanc droit vers le sommet. Le pion : une boule, un
-  collier, des épaules rondes, l’ombre du flanc effilée vers le bas. Toutes tiennent la même place dans la case (masses mesurées,
-  de 39 à 43 % de la case pour les grandes pièces). Le dessin reste sobre : **un seul contour** autour de la
-  silhouette (2,6), des coutures douces entre les volumes, et pour chaque volume une ombre propre à sa forme.
-  Blancs `#FFFBF3`, ombre `#DCCDB8`, contour `#3B2E25` ; noirs brun-gris `#5E534C`, ombre `#433A34`, contour
-  `#1E1713`. Pour retoucher une forme ou une teinte, modifier le script et le relancer : il écrit aussi le logo
-  et les icônes Android.
-- **Le jeu Hortus, refait pièce par pièce** (`scripts/hortus/`) : la tour (`tour.mjs`) et le cavalier
-  (`loup.mjs`) ont été redessinés, et `build-hortus-pieces.mjs` ne les écrit plus. Règles de cette refonte,
-  à reprendre pour les pièces suivantes : ligne de base à 90 et **le pied de la tour** pour toutes (épaulement
-  bombé, reflet courbe) ; contour de **2,8** ; blancs `#F6EAD4`, ombre `#E0C9A3`, contour `#2E1E14`, reflets
-  blancs ; noirs `#2F251E`, ombre `#221A15`, contour `#140E0A`, reflets `#9C8670`, **sans liseré clair**. Les
-  ombres et les reflets sont **arrondis** et suivent le contour (rubans parallèles, `geo.mjs`), jamais des
-  aplats carrés. La tour : silhouette fine, couronne plus étroite que le pied, créneaux arrondis, dessous de la
-  muraille cintré vers le haut. Le cavalier est **un loup** : la tête du tracé d’origine (oreille, deux mèches
-  de crinière, œil en amande), pivotée de 8° vers la posture du cavalier classique, museau qui déborde du pied
-  à gauche, encolure en diagonale franche (pas de ventre), ombre du dos qui passe sous chaque mèche.
+- **Le jeu Hortus**, dessiné pièce par pièce dans `scripts/hortus/` (`roi.mjs`, `dame.mjs`, `tour.mjs`,
+  `fou.mjs`, `loup.mjs`, `pion.mjs`) ; `node scripts/build-hortus-pieces.mjs` les relance tous, avec le logo.
+  Règles communes : viewBox 100 × 100, ligne de base à 90, **le pied de la tour** pour toutes les grandes
+  pièces (épaulement bombé, reflet courbe) ; **chaque pièce d’un seul bloc**, sans trait intérieur ; contour de **2,8** centré sur
+  le bord ; les couleurs du jeu (`palette.mjs`) : blancs `#FFFBF3`, ombre `#DCCDB8`, contour `#3B2E25` ; noirs
+  brun-gris `#5E534C`, ombre `#433A34`, contour `#1E1713`, reflets `#8E8279`, **sans liseré clair**. Les ombres
+  (à droite) et les reflets (à gauche) sont **arrondis** et suivent le contour (rubans parallèles, `geo.mjs`),
+  jamais des aplats carrés ; l’ombre du flanc droit s’élargit en s’arrondissant vers le pied.
+  - Le roi : deux lobes ronds percés chacun d’un jour en goutte, fondus avec le fût et la croix aux bras évasés
+    en une seule silhouette ; la croix s’assoit dans le creux des lobes.
+  - La dame : quatre branches en coin, larges au creux, chacune coiffée d’une perle ; chaque branche a son ombre
+    et son reflet, les perles une ombre en croissant.
+  - La tour : silhouette fine, couronne plus étroite que le pied, créneaux arrondis, dessous de la muraille
+    cintré vers le haut.
+  - Le fou : une mitre à tête ronde fondue dans la forme, fendue d’une entaille profonde, presque verticale,
+    jusqu’au milieu de la pièce, avec sa propre ombre (paroi gauche) et son reflet (paroi droite) ; une pointe à
+    droite plus basse que la tête ; un tronc qui se resserre avant le pied.
+  - Le cavalier est **un loup** : la tête du tracé d’origine (oreille, deux mèches de crinière, œil en amande),
+    pivotée de 8° vers la posture du cavalier classique, museau qui déborde du pied à gauche, encolure en
+    diagonale franche, ombre du dos qui passe sous chaque mèche.
+  - Le pion, **sans pied** : une tête ronde, un col souple et asymétrique (il naît en pente douce du cou et
+    rentre vite dessous, en se pinçant), un corps qui s’évase en cloche jusqu’à sa base au bord arrondi ; le
+    col porte une ombre douce sur le corps.
 - **Le logo** (`public/icon.svg`, icônes Android `ic_launcher_foreground.xml` et `ic_launcher_monochrome.xml`,
   écrits par `scripts/hortus/logo.mjs`) : le loup du cavalier **d’un seul trait** crème `#F6EAD4` sur le fond de
   l’appli. Le trait suit le profil (mâchoire, museau, front, oreille, mèche de crinière), puis la mèche se

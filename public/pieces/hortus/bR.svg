@@ -8,31 +8,31 @@
     <path id="p2" d="M20.6 85C20.6 79.3 24.4 76.6 31.5 76.3Q50 75.4 68.5 76.3C75.6 76.6 79.4 79.3 79.4 85L79.6 87.4Q79.8 90 77.2 90L22.8 90Q20.2 90 20.4 87.4Z"/><!-- socle -->
     <clipPath id="c2"><use href="#p2"/></clipPath>
   </defs>
-  <g stroke="#140E0A" stroke-width="2.8" stroke-linejoin="round" stroke-linecap="round">
+  <g stroke="#1E1713" stroke-width="2.8" stroke-linejoin="round" stroke-linecap="round">
     <!-- corps : ombre arrondie à droite, contour -->
     <g clip-path="url(#c0)">
-      <use href="#p0" fill="#2F251E" stroke="none"/>
-      <path d="M58.2 34C57.6 48 57.4 60 59 68.5C60.2 74 63 77.5 67 81L95 81L95 34Z" fill="#221A15" stroke="none"/>
-      <path d="M20 44.6Q50 39.4 80 44.6L80 30L20 30Z" fill="#221A15" stroke="none"/>
+      <use href="#p0" fill="#5E534C" stroke="none"/>
+      <path d="M58.2 34C57.6 48 57.4 60 59 68.5C60.2 74 63 77.5 67 81L95 81L95 34Z" fill="#433A34" stroke="none"/>
+      <path d="M20 44.6Q50 39.4 80 44.6L80 30L20 30Z" fill="#433A34" stroke="none"/>
     </g>
     <use href="#p0" fill="none"/>
     <!-- couronne : ombre arrondie à droite, contour -->
     <g clip-path="url(#c1)">
-      <use href="#p1" fill="#2F251E" stroke="none"/>
-      <path d="M65.6 12C67 22 66.8 32 62 44L95 44L95 12Z" fill="#221A15" stroke="none"/>
-      <path d="M20 39.4Q50 33 80 39.4L80 50L20 50Z" fill="#221A15" stroke="none"/>
+      <use href="#p1" fill="#5E534C" stroke="none"/>
+      <path d="M65.6 12C67 22 66.8 32 62 44L95 44L95 12Z" fill="#433A34" stroke="none"/>
+      <path d="M20 39.4Q50 33 80 39.4L80 50L20 50Z" fill="#433A34" stroke="none"/>
     </g>
     <use href="#p1" fill="none"/>
     <!-- socle : ombre arrondie à droite, contour -->
     <g clip-path="url(#c2)">
-      <use href="#p2" fill="#2F251E" stroke="none"/>
-      <path d="M71.6 70C75 77 75.4 84 72.6 95L95 95L95 70Z" fill="#221A15" stroke="none"/>
-      <path d="M10 86.2Q50 88.6 90 86.2L90 96L10 96Z" fill="#221A15" stroke="none"/>
+      <use href="#p2" fill="#5E534C" stroke="none"/>
+      <path d="M71.6 70C75 77 75.4 84 72.6 95L95 95L95 70Z" fill="#433A34" stroke="none"/>
+      <path d="M10 86.2Q50 88.6 90 86.2L90 96L10 96Z" fill="#433A34" stroke="none"/>
     </g>
     <use href="#p2" fill="none"/>
   </g>
   <!-- reflets arrondis -->
-  <g fill="#9C8670">
+  <g fill="#8E8279">
     <path d="M42.1 45.5C42 53 41.4 60.5 40 67.2C39.7 68.4 38.5 68.2 38.6 67C39.6 60 40 53 40 45.5C40 44.2 42.1 44.2 42.1 45.5Z"/>
     <path d="M32.6 22.5C33.4 21.2 35.4 21 36.3 21.7C36.7 22.1 36.3 22.8 35.7 22.8C34.8 22.7 34 23 33.3 23.5C32.8 23.9 32.2 23.1 32.6 22.5Z"/>
     <path d="M47.7 22.2C48.4 21.1 50 20.9 50.8 21.5C51.2 21.9 50.8 22.5 50.2 22.5C49.5 22.5 48.9 22.7 48.4 23.2C48 23.6 47.4 22.8 47.7 22.2Z"/>

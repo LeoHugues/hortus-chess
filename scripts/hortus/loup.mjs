@@ -6,6 +6,7 @@ import { writeFileSync, mkdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ribbon, taper, ease, f } from './geo.mjs';
+import { PALETTE } from './palette.mjs';
 
 const out = process.argv[2] ?? join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'public', 'pieces', 'hortus');
 const ANGLE = +(process.argv[3] ?? 8);
@@ -59,10 +60,6 @@ const SHINES = [
     'M25 84.6C26.4 81.9 29.4 80.9 33.9 80.6Q50.4 79.9 66.9 80.6C68.4 80.7 68.4 81.7 66.9 81.7Q50.4 81.2 34 82C30.2 82.2 27.8 83.1 26.4 85C25.8 85.8 24.6 85.4 25 84.6Z', // pied
 ];
 
-const PALETTE = {
-    w: { name: 'blanc', fill: '#F6EAD4', shade: '#E0C9A3', shine: '#FFFFFF', stroke: '#2E1E14', eye: '#2E1E14' },
-    b: { name: 'noir', fill: '#2F251E', shade: '#221A15', shine: '#9C8670', stroke: '#140E0A', eye: '#E8D6BA' },
-};
 for (const [color, p] of Object.entries(PALETTE)) {
     writeFileSync(join(out, `${color}N.svg`), `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
   <!-- Hortus · cavalier ${p.name} (un loup). Jeu original de Hortus Chess, même licence que l’application. -->
