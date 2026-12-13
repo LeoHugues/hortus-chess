@@ -12,7 +12,8 @@
  * tient le flanc droit. Les noirs sont d'un brun-gris moyen plutôt que noirs : ils se lisent sur les cases
  * sombres sans liseré.
  *
- * Le même script écrit le logo (public/icon.svg) : le loup blanc dans une arche terre cuite.
+ * La tour et le cavalier ont été redessinés une à une dans scripts/hortus/ (tour.mjs, loup.mjs), comme le logo
+ * (logo.mjs) : ce script ne les écrit plus. Les autres pièces y passeront à leur tour.
  */
 import { writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -264,72 +265,12 @@ function svg(color, letter) {
     ].join('\n');
 }
 
+/** Les pièces redessinées dans scripts/hortus/ : ce script ne les touche plus. */
+const REDRAWN = new Set(['R', 'N']);
+
 for (const color of ['w', 'b']) {
-    for (const letter of Object.keys(PIECES)) {
+    for (const letter of Object.keys(PIECES).filter((l) => !REDRAWN.has(l))) {
         writeFileSync(join(OUT, `${color}${letter}.svg`), svg(color, letter));
     }
 }
-console.log(`12 pièces écrites dans ${OUT}`);
-
-// Le logo : le loup blanc dans une arche terre cuite, sur le fond de l'appli (public/icon.svg).
-const logoWolf = svg('w', 'N').replace('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">', '<svg x="116.5" y="137" width="300" height="300" viewBox="0 0 100 100">').trimEnd();
-const logo = [
-    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">',
-    '  <!-- Hortus Chess : le loup du Pic Saint-Loup, cavalier du jeu Hortus, dans une arche terre cuite. Dessiné par scripts/build-hortus-pieces.mjs. -->',
-    '  <rect width="512" height="512" rx="112" fill="#1A1613"/>',
-    '  <path d="M124 400V244a132 132 0 0 1 264 0v156a20 20 0 0 1-20 20H144a20 20 0 0 1-20-20z" fill="#D97A4E"/>',
-    '  <ellipse cx="256" cy="402" rx="104" ry="13" fill="#281408" fill-opacity=".18"/>',
-    ...logoWolf.split('\n').map((line) => `  ${line}`),
-    '</svg>',
-    '',
-].join('\n');
-writeFileSync(join(OUT, '..', '..', 'icon.svg'), logo);
-
-// L'icône Android (VectorDrawable) : le même loup, mêmes volumes, dans la zone sûre de l'icône adaptative ;
-// et l'icône monochrome (à thème), le loup seul, que le système teinte.
-const RES = join(OUT, '..', '..', '..', 'android', 'app', 'src', 'main', 'res', 'drawable');
-const W = COLORS.w;
-const wolfParts = PIECES.N.parts.map((part) => part.d);
-const androidWolf = [
-    ...wolfParts.map((d) => `<path android:fillColor="${W.line}" android:strokeColor="${W.line}" android:strokeWidth="${OUTLINE * 2}" android:strokeLineJoin="round" android:pathData="${d}" />`),
-    ...wolfParts.flatMap((d, i) => [
-        '<group>',
-        `    <clip-path android:pathData="${d}" />`,
-        `    <path android:fillColor="${W.shade}" android:pathData="${d}" />`,
-        `    <group android:translateX="${(PIECES.N.parts[i].shade ?? SHADE).x}" android:translateY="${(PIECES.N.parts[i].shade ?? SHADE).y}">`,
-        `        <path android:fillColor="${W.light}" android:pathData="${d}" />`,
-        '    </group>',
-        '</group>',
-        ...(i > 0 ? ['<group>', `    <clip-path android:pathData="${wolfParts[0]}" />`, `    <path android:strokeColor="${W.seam}" android:strokeWidth="${SEAM}" android:pathData="${d}" />`, '</group>'] : []),
-    ]),
-    ...PIECES.N.marks.map((mark) => mark.fill
-        ? `<path android:fillColor="${W[mark.tone ?? 'mark']}" android:pathData="${mark.fill}" />${mark.glint ? `\n<path android:fillColor="${W.light}" android:pathData="${circle(...mark.glint)}" />` : ''}`
-        : `<path android:strokeColor="${W.mark}" android:strokeWidth="${mark.width}" android:strokeLineCap="round" android:pathData="${mark.d}" />`),
-];
-const vector = (comment, body) => [
-    '<?xml version="1.0" encoding="utf-8"?>',
-    `<!-- ${comment} Écrit par scripts/build-hortus-pieces.mjs. -->`,
-    '<vector xmlns:android="http://schemas.android.com/apk/res/android"',
-    '    android:width="108dp"',
-    '    android:height="108dp"',
-    '    android:viewportWidth="512"',
-    '    android:viewportHeight="512">',
-    ...body.map((line) => `    ${line}`),
-    '</vector>',
-    '',
-].join('\n');
-const indent = (lines, n) => lines.flatMap((line) => line.split('\n')).map((line) => ' '.repeat(n) + line);
-writeFileSync(join(RES, 'ic_launcher_foreground.xml'), vector('L’arche et le loup de public/icon.svg, centrés dans la zone sûre de l’icône adaptative.', [
-    '<group android:scaleX="0.75" android:scaleY="0.75" android:pivotX="256" android:pivotY="256" android:translateY="-20">',
-    '    <path android:fillColor="#D97A4E" android:pathData="M124,400V244a132,132 0,0 1,264 0v156a20,20 0,0 1,-20 20H144a20,20 0,0 1,-20 -20z" />',
-    '    <group android:scaleX="3" android:scaleY="3" android:translateX="116.5" android:translateY="137">',
-    ...indent(androidWolf, 8),
-    '    </group>',
-    '</group>',
-]));
-writeFileSync(join(RES, 'ic_launcher_monochrome.xml'), vector('Le loup seul, pour l’icône à thème : le système le teinte.', [
-    '<group android:scaleX="3.1" android:scaleY="3.1" android:translateX="112" android:translateY="107">',
-    ...wolfParts.map((d) => `    <path android:fillColor="#FFFFFF" android:pathData="${d}" />`),
-    '</group>',
-]));
-console.log('Logo écrit dans public/icon.svg, icônes Android dans android/app/src/main/res/drawable');
+console.log(`${2 * (Object.keys(PIECES).length - REDRAWN.size)} pièces écrites dans ${OUT} (tour et cavalier : scripts/hortus/)`);
