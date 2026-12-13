@@ -68,6 +68,16 @@ final class PagesTest extends WebTestCase
         }
     }
 
+    /** In the Android app, the profile shows the app's version (a tap looks for an update) and its diagnostic report. */
+    public function testTheProfileInTheAppShowsItsVersion(): void
+    {
+        $this->signIn();
+        $this->client->request('GET', '/profil', server: ['HTTP_USER_AGENT' => 'HortusChess; Hotwire Native Android; bridge-components: [haptics diagnostic update]']);
+        self::assertResponseIsSuccessful();
+        self::assertSelectorExists('[data-controller="app-update"] [data-app-update-target="meta"]');
+        self::assertSelectorExists('[data-controller="diagnostic"]');
+    }
+
     public function testAGameAndItsReview(): void
     {
         $this->signIn();

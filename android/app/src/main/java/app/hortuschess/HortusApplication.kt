@@ -31,6 +31,8 @@ class HortusApplication : Application() {
             BridgeComponentFactory("haptics", ::HapticsComponent),
             // « Rapport de diagnostic » in the profile: shares what CrashReport noted.
             BridgeComponentFactory("diagnostic", ::DiagnosticComponent),
+            // « Appli Android » in the profile: the version, and « Rechercher une mise à jour ».
+            BridgeComponentFactory("update", ::UpdateComponent),
         )
         // Sign-in pages first (Lichess in the app, the shared account in the browser), then Hotwire’s own routes.
         Hotwire.registerRouteDecisionHandlers(

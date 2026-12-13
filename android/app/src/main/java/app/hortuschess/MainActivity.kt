@@ -39,7 +39,11 @@ class MainActivity : HotwireActivity() {
             WindowInsetsCompat.CONSUMED
         }
         // Did the app crash or freeze last time? Noted, and offered to share (CrashReport).
-        if (savedInstanceState == null) CrashReport.check(this)
+        if (savedInstanceState == null) {
+            CrashReport.check(this)
+            // Just updated (maybe silently)? « Hortus Chess est passé en 1.0.n ».
+            Updater.announce(this)
+        }
     }
 
     override fun onResume() {
