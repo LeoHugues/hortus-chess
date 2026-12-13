@@ -1,5 +1,6 @@
 package app.hortuschess
 
+import android.Manifest
 import android.content.Intent
 import android.os.Bundle
 import android.view.View
@@ -21,6 +22,13 @@ class MainActivity : HotwireActivity() {
     private val lichess = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         val location = result.data?.getStringExtra(AuthActivity.EXTRA_RETURN) ?: return@registerForActivityResult
         delegate.currentNavigator?.route(location)
+    }
+
+    /** Android 13+'s question « Autoriser Hortus Chess à envoyer des notifications ? », answered. */
+    private var onNotificationAnswer: ((Boolean) -> Unit)? = null
+    private val notificationPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        onNotificationAnswer?.invoke(granted)
+        onNotificationAnswer = null
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -46,6 +54,12 @@ class MainActivity : HotwireActivity() {
         }
     }
 
+    override fun onStart() {
+        super.onStart()
+        // On screen: a notice about the page shown is not shown (Push).
+        Push.onScreen(this)
+    }
+
     override fun onResume() {
         super.onResume()
         recoverClosedPage()
@@ -55,6 +69,7 @@ class MainActivity : HotwireActivity() {
 
     override fun onStop() {
         super.onStop()
+        Push.offScreen(this)
         // The sign-in's cookies on disk now: the WebView writes them only from time to time, and Android
         // may close the app before it has (a fresh sign-in would then be lost).
         CookieManager.getInstance().flush()
@@ -81,7 +96,18 @@ class MainActivity : HotwireActivity() {
         super.onNewIntent(intent)
         // In place of the preparing page, so that going back does not lead to it.
         SignIn.finishingPage(intent)?.let { delegate.currentNavigator?.route(it, VisitOptions(action = VisitAction.REPLACE)) }
+        // A notification tapped: the page it is about (« À toi de jouer » : the game).
+        Push.pageOf(intent)?.let { delegate.currentNavigator?.route(it) }
     }
+
+    /** Asks Android 13+ for the right to notify; [answer] gets whether it was given. */
+    fun askNotificationPermission(answer: (Boolean) -> Unit) {
+        onNotificationAnswer = answer
+        notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+    }
+
+    /** The page on screen. */
+    fun currentLocation(): String? = delegate.currentNavigator?.location
 
     fun signInWithLichess(location: String) {
         lichess.launch(Intent(this, AuthActivity::class.java).putExtra(AuthActivity.EXTRA_LOCATION, location))
@@ -91,7 +117,8 @@ class MainActivity : HotwireActivity() {
         NavigatorConfiguration(
             name = "main",
             // Started by the browser's return (the app had been closed meanwhile): the sign-in is finished first.
-            startLocation = SignIn.finishingPage(intent) ?: "${BuildConfig.SERVER_URL}/",
+            // Or by a tapped notification: its page.
+            startLocation = SignIn.finishingPage(intent) ?: Push.pageOf(intent) ?: "${BuildConfig.SERVER_URL}/",
             navigatorHostId = R.id.main_nav_host,
         )
     )

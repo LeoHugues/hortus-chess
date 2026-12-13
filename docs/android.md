@@ -27,6 +27,36 @@ Côté Symfony, Symfony UX Native sert les règles de navigation (`/native/andro
 - **Téléchargement** : https://github.com/LeoHugues/hortus-chess/releases/latest/download/hortus-chess.apk,
   aussi proposé dans le profil (ligne « Appli Android », masquée dans l’appli).
 
+## Les notifications
+
+« À toi de jouer » : quand l’adversaire a joué dans une partie Lichess (rapide, classique ou par
+correspondance ; pas le blitz ni le bullet, où l’on est devant l’échiquier), le téléphone sonne même appli
+fermée. Le serveur pousse la notification par **Firebase Cloud Messaging** : c’est la seule façon pour
+qu’Android réveille l’appli aussitôt. Une tâche de fond qui interroge le serveur (WorkManager, comme dans
+Companero) est repoussée de plusieurs heures par Android dès qu’on ouvre peu l’appli, et coupée par
+les économiseurs de batterie des fabricants.
+
+- **Serveur** : `app:notifications:watch` (lancée par `docker/prod/entrypoint.sh`) demande à Lichess
+  toutes les 30 s les parties de chaque joueur qui a relié Lichess et un téléphone, et envoie une
+  notification par position (`src/Notification/TurnWatcher.php`, `PushSender.php`, table
+  `sent_notification`).
+- **Appli** : à la première page après la connexion, elle demande l’autorisation de notifier (Android 13+),
+  puis donne son jeton Firebase à la page, qui l’envoie au serveur (`NotificationsComponent.kt`,
+  `assets/controllers/notifications_controller.ts`, table `push_device`). Les messages ne portent que des
+  données : l’appli les affiche elle-même (`Push.kt`), sauf si la partie est déjà à l’écran, et un appui
+  ouvre la partie. Se déconnecter oublie le téléphone.
+- **Profil › Notifications** : dit si elles sont autorisées ; un appui les demande (ou ouvre les réglages
+  du téléphone), ou envoie une notification de test par tout le circuit.
+
+### Le projet Firebase (une seule fois)
+
+1. https://console.firebase.google.com → *Ajouter un projet* « Hortus Chess » (Google Analytics inutile).
+2. *Ajouter une application* → **Android**, package `app.hortuschess` → télécharger
+   `google-services.json` dans `android/app/` (hors du dépôt, voir `.gitignore` ; il se retélécharge
+   depuis la console). Sans lui, `scripts/build-apk.sh` refuse de compiler une version publiée.
+3. *Paramètres du projet* → *Comptes de service* → *Générer une nouvelle clé privée* : ce fichier JSON va
+   dans Coolify (`FIREBASE_SERVICE_ACCOUNT`, voir `docs/deploiement.md`), **jamais dans le dépôt**.
+
 ## La clé de signature
 
 Toutes les versions doivent être signées avec **la même clé**, sinon Android refuse la mise à jour et il

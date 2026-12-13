@@ -113,6 +113,20 @@ Sans ces variables, la page de connexion n'affiche simplement pas le bouton. Une
 joueur ; un joueur qui a déjà un mot de passe relie le compte depuis « Comptes liés » (jamais de rattachement
 automatique par l'adresse e-mail, qui se change dans Pocket ID).
 
+### 6. Les notifications (Firebase)
+
+Le projet Firebase se crée comme dit dans `docs/android.md`. Sa clé de compte de service (le fichier JSON
+téléchargé) va dans les variables de l’application Coolify, encodée en base64 pour tenir sur une ligne :
+
+```powershell
+[Convert]::ToBase64String([IO.File]::ReadAllBytes("$HOME\Downloads\hortus-chess-firebase-adminsdk.json")) | Set-Clipboard
+```
+
+`FIREBASE_SERVICE_ACCOUNT=<le texte copié>`, puis redéployer. C’est un secret : ni dans le dépôt, ni dans
+un fichier versionné. Sans cette variable, la veille « À toi de jouer » (`app:notifications:watch`,
+lancée par `docker/prod/entrypoint.sh` à côté du serveur web) attend sans rien faire, et le test du profil
+le dit. Ses messages sont dans les journaux de l’application Coolify.
+
 ## Restaurer une sauvegarde
 
 Depuis le *Terminal* de Coolify : `ls /app/var/backups`, puis copier le fichier voulu sur

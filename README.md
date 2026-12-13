@@ -81,7 +81,8 @@ La configuration des chemins est servie sur `/native/android_v1.json` et `/nativ
 `haptics` (Bridge).
 
 L’appli Android (`android/`, sur le modèle de Companero) se télécharge depuis la dernière *release* GitHub
-et se met à jour seule : voir `docs/android.md` (compilation, clé de signature, publication). La coque iOS
+et se met à jour seule : voir `docs/android.md` (compilation, clé de signature, publication). Elle
+reçoit les notifications « À toi de jouer » (Firebase Cloud Messaging, envoyées par `app:notifications:watch`). La coque iOS
 reste à créer.
 
 ## Licences

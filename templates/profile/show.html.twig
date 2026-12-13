@@ -138,6 +138,11 @@
             {% endif %}
             <a class="row" href="{{ path('analysis_board') }}">{{ icon('engine', 20) }}<span class="row-main"><span class="row-title">Échiquier d’analyse</span></span><span class="chevron">{{ icon('chevron', 18) }}</span></a>
             {% if ux_is_native() %}
+                {# The phone's notifications (assets/controllers/notifications_controller.ts): allowed or not, and a
+                   test one through the server. An app too old to know them keeps this text. #}
+                <a class="row" href="#" data-controller="notifications" data-action="notifications#tap">{{ icon('bell', 20) }}<span class="row-main"><span class="row-title">Notifications</span><span class="meta" data-notifications-target="meta">Mets l’appli à jour pour les recevoir</span></span><span class="chevron">{{ icon('chevron', 18) }}</span></a>
+            {% endif %}
+            {% if ux_is_native() %}
                 {# The app's journal (crashes, page closed by Android…), shared from the phone (android/…/CrashReport.kt). #}
                 <a class="row" href="#" data-controller="diagnostic" data-action="diagnostic#share">{{ icon('info', 20) }}<span class="row-main"><span class="row-title">Rapport de diagnostic</span><span class="meta">Si l’appli plante ou se fige : à partager</span></span><span class="chevron">{{ icon('share', 18) }}</span></a>
             {% endif %}

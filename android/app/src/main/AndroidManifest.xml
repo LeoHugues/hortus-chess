@@ -6,6 +6,8 @@
     <uses-permission android:name="android.permission.VIBRATE" />
     <!-- Updates itself from the latest release (Updater.kt): no need to uninstall for a new build. -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <!-- « À toi de jouer », pushed by the server through Firebase (Push.kt): asked for on the first page. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
     <application
         android:name=".HortusApplication"
@@ -43,5 +45,20 @@
             android:screenOrientation="portrait" />
 
         <receiver android:name=".UpdateReceiver" android:exported="false" />
+
+        <!-- The server's notices, through Firebase Cloud Messaging (Push.kt). -->
+        <service
+            android:name=".HortusMessagingService"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="com.google.firebase.MESSAGING_EVENT" />
+            </intent-filter>
+        </service>
+        <meta-data
+            android:name="com.google.firebase.messaging.default_notification_channel_id"
+            android:value="turn" />
+        <meta-data
+            android:name="com.google.firebase.messaging.default_notification_icon"
+            android:resource="@drawable/ic_notification" />
     </application>
 </manifest>

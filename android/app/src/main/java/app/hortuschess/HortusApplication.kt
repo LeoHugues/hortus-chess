@@ -34,7 +34,11 @@ class HortusApplication : Application() {
             BridgeComponentFactory("diagnostic", ::DiagnosticComponent),
             // « Appli Android » in the profile: the version, and « Rechercher une mise à jour ».
             BridgeComponentFactory("update", ::UpdateComponent),
+            // The notifications: asked for once, the phone's token for the server, « Notifications » in the profile.
+            BridgeComponentFactory("notifications", ::NotificationsComponent),
         )
+        // « À toi de jouer », pushed by the server (Push).
+        Push.setUp(this)
         // Sign-in pages first (Lichess in the app, the shared account in the browser), then Hotwire’s own routes.
         Hotwire.registerRouteDecisionHandlers(
             SignInRouteDecisionHandler(),

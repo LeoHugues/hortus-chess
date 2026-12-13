@@ -12,4 +12,6 @@
     <string name="crash_copy">Copier</string>
     <string name="crash_later">Plus tard</string>
     <string name="crash_copied">Rapport copié</string>
+    <string name="notification_channel_turn">À toi de jouer</string>
+    <string name="notification_channel_turn_description">Quand ton adversaire a joué dans une partie en ligne</string>
 </resources>
