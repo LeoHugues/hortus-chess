@@ -1,46 +1,36 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
   <!-- Hortus · dame blanc. Jeu original de Hortus Chess, même licence que l’application. Dessiné par scripts/build-hortus-pieces.mjs. -->
-  <defs><path id="p0" d="M32 64H68Q71 64 71 67V77Q71 80 68 80H32Q29 80 29 77V67Q29 64 32 64Z"/><clipPath id="c0"><use href="#p0"/></clipPath><path id="p1" d="M24 31.5L34.5 42.5L37.5 26L45 38L50 22.5L55 38L62.5 26L65.5 42.5L76 31.5L71 62.5Q69 70.5 50 70.5Q31 70.5 29 62.5Z"/><clipPath id="c1"><use href="#p1"/></clipPath><clipPath id="u1"><use href="#p0"/></clipPath><path id="p2" d="M19.5 29.5A4.5 4.5 0 1 1 28.5 29.5A4.5 4.5 0 1 1 19.5 29.5Z"/><clipPath id="c2"><use href="#p2"/></clipPath><path id="p3" d="M33 24A4.5 4.5 0 1 1 42 24A4.5 4.5 0 1 1 33 24Z"/><clipPath id="c3"><use href="#p3"/></clipPath><path id="p4" d="M45.2 20A4.8 4.8 0 1 1 54.8 20A4.8 4.8 0 1 1 45.2 20Z"/><clipPath id="c4"><use href="#p4"/></clipPath><path id="p5" d="M58 24A4.5 4.5 0 1 1 67 24A4.5 4.5 0 1 1 58 24Z"/><clipPath id="c5"><use href="#p5"/></clipPath><path id="p6" d="M71.5 29.5A4.5 4.5 0 1 1 80.5 29.5A4.5 4.5 0 1 1 71.5 29.5Z"/><clipPath id="c6"><use href="#p6"/></clipPath><path id="p7" d="M23.5 79H76.5Q79.4 79 80 81.6L81 86Q81.3 89 78.2 89H21.8Q18.7 89 19 86L20 81.6Q20.6 79 23.5 79Z"/><clipPath id="c7"><use href="#p7"/></clipPath><clipPath id="u7"><use href="#p0"/><use href="#p1"/><use href="#p2"/><use href="#p3"/><use href="#p4"/><use href="#p5"/><use href="#p6"/></clipPath></defs>
+  <defs><path id="p0" d="M31.5 80C30.5 66 26 52 24.5 31C27.5 39 29 45 32.5 45C36 45 37.5 32 40.5 24C43.5 32 46.5 41 50 41C53.5 41 56.5 32 59.5 24C62.5 32 64 45 67.5 45C71 45 72.5 39 75.5 31C74 52 69.5 66 68.5 80Z"/><clipPath id="c0"><use href="#p0"/></clipPath><path id="p1" d="M19.3 28.5A5.2 5.2 0 1 1 29.7 28.5A5.2 5.2 0 1 1 19.3 28.5Z"/><clipPath id="c1"><use href="#p1"/></clipPath><path id="p2" d="M35.3 21.5A5.2 5.2 0 1 1 45.7 21.5A5.2 5.2 0 1 1 35.3 21.5Z"/><clipPath id="c2"><use href="#p2"/></clipPath><path id="p3" d="M54.3 21.5A5.2 5.2 0 1 1 64.7 21.5A5.2 5.2 0 1 1 54.3 21.5Z"/><clipPath id="c3"><use href="#p3"/></clipPath><path id="p4" d="M70.3 28.5A5.2 5.2 0 1 1 80.7 28.5A5.2 5.2 0 1 1 70.3 28.5Z"/><clipPath id="c4"><use href="#p4"/></clipPath><path id="p5" d="M26 79H74C78.5 79 80 81 80.7 83.5L81.4 86Q81.8 89 78.5 89H21.5Q18.2 89 18.6 86L19.3 83.5C20 81 21.5 79 26 79Z"/><clipPath id="c5"><use href="#p5"/></clipPath><clipPath id="u5"><use href="#p0"/><use href="#p1"/><use href="#p2"/><use href="#p3"/><use href="#p4"/></clipPath></defs>
   <use href="#p0" fill="#3B2E25" stroke="#3B2E25" stroke-width="5.2" stroke-linejoin="round"/>
   <use href="#p1" fill="#3B2E25" stroke="#3B2E25" stroke-width="5.2" stroke-linejoin="round"/>
   <use href="#p2" fill="#3B2E25" stroke="#3B2E25" stroke-width="5.2" stroke-linejoin="round"/>
   <use href="#p3" fill="#3B2E25" stroke="#3B2E25" stroke-width="5.2" stroke-linejoin="round"/>
   <use href="#p4" fill="#3B2E25" stroke="#3B2E25" stroke-width="5.2" stroke-linejoin="round"/>
   <use href="#p5" fill="#3B2E25" stroke="#3B2E25" stroke-width="5.2" stroke-linejoin="round"/>
-  <use href="#p6" fill="#3B2E25" stroke="#3B2E25" stroke-width="5.2" stroke-linejoin="round"/>
-  <use href="#p7" fill="#3B2E25" stroke="#3B2E25" stroke-width="5.2" stroke-linejoin="round"/>
   <g clip-path="url(#c0)">
   <use href="#p0" fill="#DCCDB8"/>
   <use href="#p0" x="-7" y="-2" fill="#FFFBF3"/>
   </g>
   <g clip-path="url(#c1)">
   <use href="#p1" fill="#DCCDB8"/>
-  <use href="#p1" x="-7" y="-2" fill="#FFFBF3"/>
+  <use href="#p1" x="-3" y="-2.4" fill="#FFFBF3"/>
   </g>
   <g clip-path="url(#c2)">
   <use href="#p2" fill="#DCCDB8"/>
-  <use href="#p2" x="-7" y="-2" fill="#FFFBF3"/>
+  <use href="#p2" x="-3" y="-2.4" fill="#FFFBF3"/>
   </g>
   <g clip-path="url(#c3)">
   <use href="#p3" fill="#DCCDB8"/>
-  <use href="#p3" x="-7" y="-2" fill="#FFFBF3"/>
+  <use href="#p3" x="-3" y="-2.4" fill="#FFFBF3"/>
   </g>
   <g clip-path="url(#c4)">
   <use href="#p4" fill="#DCCDB8"/>
-  <use href="#p4" x="-7" y="-2" fill="#FFFBF3"/>
+  <use href="#p4" x="-3" y="-2.4" fill="#FFFBF3"/>
   </g>
   <g clip-path="url(#c5)">
   <use href="#p5" fill="#DCCDB8"/>
-  <use href="#p5" x="-7" y="-2" fill="#FFFBF3"/>
+  <use href="#p5" x="-4.5" y="-3.2" fill="#FFFBF3"/>
   </g>
-  <g clip-path="url(#c6)">
-  <use href="#p6" fill="#DCCDB8"/>
-  <use href="#p6" x="-7" y="-2" fill="#FFFBF3"/>
-  </g>
-  <g clip-path="url(#c7)">
-  <use href="#p7" fill="#DCCDB8"/>
-  <use href="#p7" x="-7" y="-2" fill="#FFFBF3"/>
-  </g>
-  <use href="#p1" clip-path="url(#u1)" fill="none" stroke="#B8A48C" stroke-width="1.5" stroke-linejoin="round"/>
-  <use href="#p7" clip-path="url(#u7)" fill="none" stroke="#B8A48C" stroke-width="1.5" stroke-linejoin="round"/>
+  <use href="#p5" clip-path="url(#u5)" fill="none" stroke="#B8A48C" stroke-width="1.5" stroke-linejoin="round"/>
+  <path d="M31.2 70Q50 73.5 68.8 70" fill="none" stroke="#B8A48C" stroke-width="1.5" stroke-linecap="round"/>
 </svg>
