@@ -1,29 +1,29 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-  <!-- Hortus Chess : le cavalier du jeu Hortus dans une arche terre cuite, comme les vignettes de l’appli. -->
+  <!-- Hortus Chess : le loup du Pic Saint-Loup, cavalier du jeu Hortus, dans une arche terre cuite. Dessiné par scripts/build-hortus-pieces.mjs. -->
   <rect width="512" height="512" rx="112" fill="#1A1613"/>
-  <path d="M128 392V240a128 128 0 0 1 256 0v152a24 24 0 0 1-24 24H152a24 24 0 0 1-24-24z" fill="#E8692C"/>
-  <svg x="126" y="170" width="260" height="260" viewBox="0 0 100 100">
-  <defs>
-    <path id="p0" d="M78.88 78.35C84.72 58.92 83.45 38.94 70.12 22.85C68.21 16.74 65.67 10.75 61.61 4.53C58.56 6.53 55.77 10.3 54.24 13.63C46.62 13.85 39.76 16.52 34.43 20.74C29.35 24.73 26.3 28.95 23.25 32.5C18.17 36.05 13.09 40.49 13.86 46.27C14.62 52.26 20.71 55.81 27.83 55.37C34.94 54.92 42.3 52.26 48.15 48.04C47.38 58.48 34.68 65.14 30.62 78.35Z"/>
-    <clipPath id="c0"><use href="#p0"/></clipPath>
-    <path id="p1" d="M50 77L76.9 77Q79.5 77 80.04 79.54L80.11 79.83Q80.4 81.2 81.79 81.36L81.81 81.37Q83.8 81.6 84.08 83.58L84.6 87.23Q85 90 82.2 90L50 90L17.8 90Q15 90 15.4 87.23L15.92 83.58Q16.2 81.6 18.19 81.37L18.21 81.36Q19.6 81.2 19.89 79.83L19.96 79.54Q20.5 77 23.1 77L50 77Z"/>
-    <clipPath id="c1"><use href="#p1"/></clipPath>
-  </defs>
-  <g stroke="#2E1E14" stroke-width="3.6" stroke-linejoin="round" stroke-linecap="round">
+  <path d="M124 400V244a132 132 0 0 1 264 0v156a20 20 0 0 1-20 20H144a20 20 0 0 1-20-20z" fill="#D97A4E"/>
+  <ellipse cx="256" cy="402" rx="104" ry="13" fill="#281408" fill-opacity=".18"/>
+  <svg x="91" y="108" width="330" height="330" viewBox="0 0 100 100">
+    <!-- Hortus · loup blanc. Jeu original de Hortus Chess, même licence que l’application. Dessiné par scripts/build-hortus-pieces.mjs. -->
+    <defs><linearGradient id="rim" x1="0" y1="0" x2="1" y2="0.35"><stop offset="0" stop-color="#FFFFFF" stop-opacity="1"/><stop offset="0.55" stop-color="#FFFFFF" stop-opacity="0"/></linearGradient><path id="p0" d="M27 80.5C26 71.5 29 64.5 35.5 59.5C37.6 57.9 39.4 56.4 40.2 54.8C35 54.6 29.6 54 24.8 52.8C20.6 51.8 17.8 49.4 17.8 46.4C17.8 43.6 20.2 41.8 23.4 41.2C29.6 39.8 35 36.2 39 31C40.6 28.8 42.4 27 44.6 25.6L46.2 13.2Q46.6 11.4 48 12.6L55.6 21.8C57.2 21.6 58.8 21.7 60.2 22L63.4 11.4Q64 9.8 65.2 11.2L68.6 26.6C75.6 32.6 79 42.4 78.6 53.2C78.2 62.8 80 71 82 80.5Z"/><clipPath id="c0"><use href="#p0"/></clipPath><path id="p1" d="M23 79.5H77Q79.4 79.5 80.2 81.7L81.8 86Q82.4 89 79.4 89H20.6Q17.6 89 18.2 86L19.8 81.7Q20.6 79.5 23 79.5Z"/><clipPath id="c1"><use href="#p1"/></clipPath></defs>
+    <!-- tête et encolure -->
     <g clip-path="url(#c0)">
-      <use href="#p0" fill="#E0C9A3" stroke="none"/>
-      <use href="#p0" x="-6.5" y="-2.6" fill="#F6EAD4" stroke="none"/>
-      <path d="M68.97 20.74C66.43 24.29 62.62 26.73 58.56 27.84C64.4 29.39 68.47 32.5 70.24 36.5C69.23 40.49 65.93 43.6 62.12 45.16C68.21 46.71 72.53 50.04 74.56 54.26C74.05 58.48 71.01 61.81 67.45 63.58C73.29 65.14 78.12 68.69 80.4 73.79L93.61 77.79L93.61 1.2Z" fill="#E0C9A3" stroke="none"/>
-      <path d="M68.97 20.74C66.43 24.29 62.62 26.73 58.56 27.84C64.4 29.39 68.47 32.5 70.24 36.5C69.23 40.49 65.93 43.6 62.12 45.16C68.21 46.71 72.53 50.04 74.56 54.26C74.05 58.48 71.01 61.81 67.45 63.58C73.29 65.14 78.12 68.69 80.4 73.79" fill="none" stroke="#2E1E14" stroke-width="3.2"/>
+    <use href="#p0" fill="#D8C9B4"/>
+    <use href="#p0" x="-8.5" y="-2.4" fill="#FFFBF3"/>
+    <use href="#p0" x="2.6" y="2.6" fill="none" stroke="url(#rim)" stroke-width="2.6"/>
     </g>
-    <use href="#p0" fill="none"/>
+    <use href="#p0" fill="none" stroke="#3B2E25" stroke-width="3" stroke-linejoin="round"/>
+    <!-- pied -->
     <g clip-path="url(#c1)">
-      <use href="#p1" fill="#E0C9A3" stroke="none"/>
-      <use href="#p1" x="-6.5" y="-2.6" fill="#F6EAD4" stroke="none"/>
+    <use href="#p1" fill="#D8C9B4"/>
+    <use href="#p1" x="-8.5" y="-2.4" fill="#FFFBF3"/>
+    <use href="#p1" x="2.6" y="2.6" fill="none" stroke="url(#rim)" stroke-width="2.6"/>
     </g>
-    <use href="#p1" fill="none"/>
-    <path d="M20.46 40.72C22.24 40.05 24.02 40.72 24.52 42.27" fill="none" stroke="#2E1E14" stroke-width="3.2"/>
-    <circle cx="43.07" cy="24.95" r="3.2" fill="#2E1E14" stroke="none"/>
-  </g>
-</svg>
+    <use href="#p1" fill="none" stroke="#3B2E25" stroke-width="3" stroke-linejoin="round"/>
+    <path d="M17.9 46.6C22.5 48.4 27.5 49.2 32 49.2" fill="none" stroke="#3B2E25" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M48.4 17.6L52 24" fill="none" stroke="#3B2E25" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M62.5 31C66.5 37 68 43 66.5 49.5L70.5 52.5L66 56L70 60.5L64.5 63" fill="none" stroke="#3B2E25" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="20.4" cy="43.6" r="2.6" fill="#3B2E25"/>
+    <path d="M40 34.4Q43 30.4 47 32Q44.4 36 40 34.4Z" fill="#3B2E25"/>
+  </svg>
 </svg>

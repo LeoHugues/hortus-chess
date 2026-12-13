@@ -1,7 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
-  <!-- Hortus · cavalier noir. Jeu original de Hortus Chess, même licence que l’application. Dessiné par scripts/build-hortus-pieces.mjs. -->
-  <defs><linearGradient id="rim" x1="0" y1="0" x2="1" y2="0.35"><stop offset="0" stop-color="#A09083" stop-opacity="0.9"/><stop offset="0.55" stop-color="#A09083" stop-opacity="0"/></linearGradient><path id="p0" d="M29 77.5C30 67.5 37 60.5 46.5 54.5C40.5 52.5 33 54.5 26.5 55C21.5 55.3 18.2 51.6 18.8 47.3C19.4 43 22.6 40 26.5 37C30.5 32.5 34.5 27 38.5 23C42 19.4 45.8 16.6 49.8 15.4L53.2 8.8C56 10.6 58 13.6 59.2 16.8C70.5 20.8 79.4 33 80.4 47.6C81.2 59.6 78.6 69.8 76 77.5Z"/><clipPath id="c0"><use href="#p0"/></clipPath><path id="p1" d="M28.4 77H71.6Q74 77 74 79.4V80.1Q74 82.5 71.6 82.5H28.4Q26 82.5 26 80.1V79.4Q26 77 28.4 77Z"/><clipPath id="c1"><use href="#p1"/></clipPath><path id="p2" d="M23.2 82H76.8Q80 82 80 85.2V85.8Q80 89 76.8 89H23.2Q20 89 20 85.8V85.2Q20 82 23.2 82Z"/><clipPath id="c2"><use href="#p2"/></clipPath></defs>
-  <g transform="translate(50 89) scale(0.95) translate(-50 -89)">
+  <!-- Hortus · loup noir. Jeu original de Hortus Chess, même licence que l’application. Dessiné par scripts/build-hortus-pieces.mjs. -->
+  <defs><linearGradient id="rim" x1="0" y1="0" x2="1" y2="0.35"><stop offset="0" stop-color="#A09083" stop-opacity="0.9"/><stop offset="0.55" stop-color="#A09083" stop-opacity="0"/></linearGradient><path id="p0" d="M27 80.5C26 71.5 29 64.5 35.5 59.5C37.6 57.9 39.4 56.4 40.2 54.8C35 54.6 29.6 54 24.8 52.8C20.6 51.8 17.8 49.4 17.8 46.4C17.8 43.6 20.2 41.8 23.4 41.2C29.6 39.8 35 36.2 39 31C40.6 28.8 42.4 27 44.6 25.6L46.2 13.2Q46.6 11.4 48 12.6L55.6 21.8C57.2 21.6 58.8 21.7 60.2 22L63.4 11.4Q64 9.8 65.2 11.2L68.6 26.6C75.6 32.6 79 42.4 78.6 53.2C78.2 62.8 80 71 82 80.5Z"/><clipPath id="c0"><use href="#p0"/></clipPath><path id="p1" d="M23 79.5H77Q79.4 79.5 80.2 81.7L81.8 86Q82.4 89 79.4 89H20.6Q17.6 89 18.2 86L19.8 81.7Q20.6 79.5 23 79.5Z"/><clipPath id="c1"><use href="#p1"/></clipPath></defs>
   <!-- tête et encolure -->
   <g clip-path="url(#c0)">
   <use href="#p0" fill="#3F3631"/>
@@ -9,23 +8,16 @@
   <use href="#p0" x="2.6" y="2.6" fill="none" stroke="url(#rim)" stroke-width="2.6"/>
   </g>
   <use href="#p0" fill="none" stroke="#1E1713" stroke-width="3" stroke-linejoin="round"/>
-  <!-- gradin -->
+  <!-- pied -->
   <g clip-path="url(#c1)">
   <use href="#p1" fill="#3F3631"/>
   <use href="#p1" x="-8.5" y="-2.4" fill="#5E534C"/>
   <use href="#p1" x="2.6" y="2.6" fill="none" stroke="url(#rim)" stroke-width="2.6"/>
   </g>
   <use href="#p1" fill="none" stroke="#1E1713" stroke-width="3" stroke-linejoin="round"/>
-  <!-- socle -->
-  <g clip-path="url(#c2)">
-  <use href="#p2" fill="#3F3631"/>
-  <use href="#p2" x="-8.5" y="-2.4" fill="#5E534C"/>
-  <use href="#p2" x="2.6" y="2.6" fill="none" stroke="url(#rim)" stroke-width="2.6"/>
-  </g>
-  <use href="#p2" fill="none" stroke="#1E1713" stroke-width="3" stroke-linejoin="round"/>
-  <path d="M60.5 19.5C69.5 25 74.5 37 73.5 52.5" fill="none" stroke="#1E1713" stroke-width="2" stroke-linecap="round"/>
-  <path d="M19.6 50.6C21.6 51 23.6 51 25.4 50.4" fill="none" stroke="#1E1713" stroke-width="1.8" stroke-linecap="round"/>
-  <circle cx="40.4" cy="29.6" r="2.7" fill="#1E1713"/>
-  <circle cx="23.4" cy="45.6" r="1.3" fill="#1E1713"/>
-  </g>
+  <path d="M17.9 46.6C22.5 48.4 27.5 49.2 32 49.2" fill="none" stroke="#1E1713" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M48.4 17.6L52 24" fill="none" stroke="#1E1713" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M62.5 31C66.5 37 68 43 66.5 49.5L70.5 52.5L66 56L70 60.5L64.5 63" fill="none" stroke="#1E1713" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="20.4" cy="43.6" r="2.6" fill="#1E1713"/>
+  <path d="M40 34.4Q43 30.4 47 32Q44.4 36 40 34.4Z" fill="#EAD9BE"/>
 </svg>

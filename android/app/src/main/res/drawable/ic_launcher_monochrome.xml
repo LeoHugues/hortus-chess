@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The wolf alone, for the themed (monochrome) icon: the system tints it. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="512"
+    android:viewportHeight="512">
+    <group
+        android:scaleX="3.1"
+        android:scaleY="3.1"
+        android:translateX="101"
+        android:translateY="100">
+        <path
+            android:fillColor="#FFFFFF"
+            android:pathData="M27 80.5C26 71.5 29 64.5 35.5 59.5C37.6 57.9 39.4 56.4 40.2 54.8C35 54.6 29.6 54 24.8 52.8C20.6 51.8 17.8 49.4 17.8 46.4C17.8 43.6 20.2 41.8 23.4 41.2C29.6 39.8 35 36.2 39 31C40.6 28.8 42.4 27 44.6 25.6L46.2 13.2Q46.6 11.4 48 12.6L55.6 21.8C57.2 21.6 58.8 21.7 60.2 22L63.4 11.4Q64 9.8 65.2 11.2L68.6 26.6C75.6 32.6 79 42.4 78.6 53.2C78.2 62.8 80 71 82 80.5Z" />
+        <path
+            android:fillColor="#FFFFFF"
+            android:pathData="M23 79.5H77Q79.4 79.5 80.2 81.7L81.8 86Q82.4 89 79.4 89H20.6Q17.6 89 18.2 86L19.8 81.7Q20.6 79.5 23 79.5Z" />
+    </group>
+</vector>
