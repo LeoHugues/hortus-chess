@@ -70,16 +70,15 @@ en « sur mesure ». Tout est déclaré dans `App\Settings\Settings` (`TABLES`, 
   pas de corps ni de col : leur tête part directement d’**un même pied**, une dalle large aux arrondis généreux
   que l’ombre souligne par-dessous. Le roi : la couronne ronde classique, deux lobes percés chacun d’un jour en
   goutte et un fût, sous une croix aux bras évasés, ombrée en facettes. La dame : quatre branches en coin,
-  larges au creux et parties bas, chacune coiffée d’une perle. Le fou : une mitre ouverte d’une entaille en
-  biais, du flanc droit vers le sommet. Le pion : une boule, un
+  larges au creux et parties bas, chacune coiffée d’une perle. Le pion : une boule, un
   collier, des épaules rondes, l’ombre du flanc effilée vers le bas. Toutes tiennent la même place dans la case (masses mesurées,
   de 39 à 43 % de la case pour les grandes pièces). Le dessin reste sobre : **un seul contour** autour de la
   silhouette (2,6), des coutures douces entre les volumes, et pour chaque volume une ombre propre à sa forme.
   Blancs `#FFFBF3`, ombre `#DCCDB8`, contour `#3B2E25` ; noirs brun-gris `#5E534C`, ombre `#433A34`, contour
   `#1E1713`. Pour retoucher une forme ou une teinte, modifier le script et le relancer : il écrit aussi le logo
   et les icônes Android.
-- **Le jeu Hortus, refait pièce par pièce** (`scripts/hortus/`) : la tour (`tour.mjs`) et le cavalier
-  (`loup.mjs`) ont été redessinés, et `build-hortus-pieces.mjs` ne les écrit plus. Règles de cette refonte,
+- **Le jeu Hortus, refait pièce par pièce** (`scripts/hortus/`) : la tour (`tour.mjs`), le cavalier
+  (`loup.mjs`) et le fou (`fou.mjs`) ont été redessinés, et `build-hortus-pieces.mjs` ne les écrit plus. Règles de cette refonte,
   à reprendre pour les pièces suivantes : ligne de base à 90 et **le pied de la tour** pour toutes (épaulement
   bombé, reflet courbe) ; contour de **2,8** ; **les couleurs du jeu** (`scripts/hortus/palette.mjs`, les mêmes que les autres
   pièces) : blancs `#FFFBF3`, ombre `#DCCDB8`, contour `#3B2E25` ; noirs brun-gris `#5E534C`, ombre `#433A34`,
@@ -88,7 +87,11 @@ en « sur mesure ». Tout est déclaré dans `App\Settings\Settings` (`TABLES`, 
   aplats carrés. La tour : silhouette fine, couronne plus étroite que le pied, créneaux arrondis, dessous de la
   muraille cintré vers le haut. Le cavalier est **un loup** : la tête du tracé d’origine (oreille, deux mèches
   de crinière, œil en amande), pivotée de 8° vers la posture du cavalier classique, museau qui déborde du pied
-  à gauche, encolure en diagonale franche (pas de ventre), ombre du dos qui passe sous chaque mèche.
+  à gauche, encolure en diagonale franche (pas de ventre), ombre du dos qui passe sous chaque mèche. Le fou : une
+  mitre à tête ronde fondue dans la forme (pas de boule à part), fendue d’une entaille profonde, presque
+  verticale, jusqu’au milieu de la pièce ; une pointe à droite plus basse que la tête ; un tronc qui se resserre
+  avant le pied. L’entaille a ses propres ombre (paroi gauche) et reflet (paroi droite), et l’ombre du flanc
+  droit s’élargit vers le bas du tronc.
 - **Le logo** (`public/icon.svg`, icônes Android `ic_launcher_foreground.xml` et `ic_launcher_monochrome.xml`,
   écrits par `scripts/hortus/logo.mjs`) : le loup du cavalier **d’un seul trait** crème `#F6EAD4` sur le fond de
   l’appli. Le trait suit le profil (mâchoire, museau, front, oreille, mèche de crinière), puis la mèche se
