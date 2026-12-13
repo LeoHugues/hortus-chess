@@ -5,7 +5,7 @@ import { Chessground } from 'chessground';
 import type { Api } from 'chessground/api';
 import type { Key } from 'chessground/types';
 import { BoardView } from '../chess/ui/BoardView.ts';
-import { frenchSan } from '../chess/ui/MoveList.ts';
+import { frenchSan, renderMoveList } from '../chess/ui/MoveList.ts';
 import { renderMoveTable } from '../chess/ui/MoveTable.ts';
 import { toWhitePov } from '../chess/ui/EvalBar.ts';
 import { StockfishEngine } from '../chess/infrastructure/StockfishEngine.ts';
@@ -74,7 +74,7 @@ type View = 'summary' | 'review';
 type State = 'offer' | 'progress' | 'done' | 'error';
 
 export default class extends Controller<HTMLElement> {
-    static targets = ['board', 'frame', 'badges', 'arrows', 'bestButton', 'nextHint', 'evalBar', 'moves', 'lines', 'engineToggle', 'engineStatus', 'explorer', 'explorerTab', 'tablebase',
+    static targets = ['board', 'frame', 'badges', 'arrows', 'bestButton', 'explainButton', 'nextHint', 'evalBar', 'moves', 'lines', 'topLines', 'engineToggle', 'engineStatus', 'explorer', 'explorerTab', 'tablebase',
         'panelTab', 'panelBody', 'panelArea', 'panelCard', 'moveCard', 'miniGraph', 'coach', 'viewTab', 'reviewView', 'summaryView', 'summaryScroll',
         'graph', 'readout', 'readoutText', 'readoutGo', 'phases', 'accuracyHint', 'moments', 'momentsHint', 'classBars', 'classTable',
         'nextMistakes', 'nextMistakesText', 'nextTheme', 'nextThemeTitle', 'nextThemeText', 'rerunButton', 'nextButton',
@@ -88,6 +88,11 @@ export default class extends Controller<HTMLElement> {
     declare readonly bestButtonTarget: HTMLButtonElement;
     declare readonly nextButtonTarget: HTMLButtonElement;
     declare readonly nextHintTarget: HTMLElement;
+    declare readonly hasNextHintTarget: boolean;
+    declare readonly explainButtonTarget: HTMLButtonElement;
+    declare readonly hasExplainButtonTarget: boolean;
+    declare readonly topLinesTarget: HTMLElement;
+    declare readonly hasTopLinesTarget: boolean;
     declare readonly explorerUrlValue: string;
     declare readonly evalBarTarget: HTMLElement;
     declare readonly movesTarget: HTMLElement;
@@ -247,6 +252,11 @@ export default class extends Controller<HTMLElement> {
         this.element.removeEventListener('keydown', this.onKey);
     }
 
+    /** The free analysis's layout (eval bar and engine lines over the board, score sheet, toolbar). */
+    private get isBoardLayout(): boolean {
+        return this.element.dataset.layout === 'board';
+    }
+
     private get isGame(): boolean {
         return this.playerValue !== '';
     }
@@ -368,13 +378,6 @@ export default class extends Controller<HTMLElement> {
         this.element.classList.remove('is-playing');
     }
 
-    /** The toolbar's middle button: « Expliquer » after a mistake of the game, « Meilleur » otherwise. */
-    mainAction(): void {
-        this.stopPlayback();
-        if (this.explainable()) void this.explain();
-        else void this.playBest();
-    }
-
     private explainable(): boolean {
         const ply = this.plyAt(this.current);
         return !!ply && ERRORS.includes(ply.class);
@@ -489,21 +492,21 @@ export default class extends Controller<HTMLElement> {
         const better = ply?.best && ply.best !== played;
         this.bestButtonTarget.disabled = !better && over;
         this.bestButtonTarget.title = better ? 'Jouer le meilleur coup et sa suite' : 'La meilleure suite depuis ici';
-        const explain = this.explainable();
-        this.bestButtonTarget.dataset.mode = explain ? 'explain' : 'best';
-        if (explain) {
-            this.bestButtonTarget.disabled = false;
-            this.bestButtonTarget.title = 'Pourquoi ce coup est mauvais : la réponse qui le punit';
+        if (this.hasExplainButtonTarget) this.explainButtonTarget.disabled = !this.explainable();
+        if (!this.hasNextHintTarget) {
+            // The free analysis: « Suivant » is the next move.
+            this.nextButtonTarget.disabled = this.current >= this.moves.length;
+            return;
         }
         if (this.playTarget !== null) {
             this.nextButtonTarget.disabled = false;
-            this.nextHintTarget.textContent = 'Passer';
+            this.nextHintTarget.textContent = `Passer → ${this.moveName(this.playTarget - 1)}`;
             this.nextButtonTarget.setAttribute('aria-label', `Aller directement à ${this.moveName(this.playTarget - 1)}`);
             return;
         }
         const target = this.nextStop();
         this.nextButtonTarget.disabled = target === null;
-        this.nextHintTarget.textContent = 'Suivant';
+        this.nextHintTarget.textContent = target !== null && target > this.current + 1 ? this.moveName(target - 1) : '';
         this.nextButtonTarget.setAttribute('aria-label', target !== null && target > this.current + 1 ? `Suivant : les coups jusqu’à ${this.moveName(target - 1)}` : 'Coup suivant');
     }
 
@@ -805,9 +808,18 @@ export default class extends Controller<HTMLElement> {
         void this.tablebase();
     }
 
-    /** The score sheet: the game, and the variation under the move it leaves from. */
+    /**
+     * The moves: a game's review writes them in a strip, a variation's in its colour; the free analysis
+     * on a score sheet.
+     */
     private renderMoves(): void {
         const from = this.variationFrom;
+        if (!this.isBoardLayout) {
+            const limit = from ?? Infinity;
+            renderMoveList(this.movesTarget, this.moves.map((m, i) => ({ san: m.san, badge: i < limit ? this.reviewed?.[i]?.class ?? null : null })), this.current, (p) => this.show(p));
+            if (from !== null) this.movesTarget.querySelectorAll<HTMLElement>('.move').forEach((button, i) => i >= limit && button.classList.add('is-variation'));
+            return;
+        }
         renderMoveTable(this.movesTarget, {
             game: this.gameMoves.map((m, i) => ({ san: m.san, badge: this.reviewed?.[i]?.class ?? null })),
             variation: from === null ? null : { from, moves: this.moves.slice(from).map((m) => ({ san: m.san })) },
@@ -1004,6 +1016,7 @@ export default class extends Controller<HTMLElement> {
         if (!this.engineToggleTarget.checked) {
             this.engine?.stop();
             this.linesTarget.replaceChildren();
+            this.renderTopLinesOff();
             this.engineStatusTarget.textContent = 'Stockfish 19, dans ton téléphone';
             const stored = this.plyAt(this.current);
             this.renderEval(stored ? { cp: stored.cp, mate: stored.mate } : this.current === 0 && this.reviewed ? START_EVAL : null);
@@ -1015,6 +1028,7 @@ export default class extends Controller<HTMLElement> {
             line.className = 'engine-end';
             line.textContent = chess.isCheckmate() ? 'Échec et mat.' : 'Partie nulle.';
             this.linesTarget.replaceChildren(line);
+            if (this.hasTopLinesTarget) this.topLinesTarget.replaceChildren(line.cloneNode(true));
             this.renderEval(chess.isCheckmate() ? { cp: null, mate: chess.turn() === 'w' ? -1 : 1 } : { cp: 0, mate: null });
             return;
         }
@@ -1027,8 +1041,9 @@ export default class extends Controller<HTMLElement> {
     }
 
     /**
-     * The evaluation, a bar over the board: White's share fills from the left, the score written at the
-     * leader's end.
+     * The evaluation. A game's review: a gauge against the board's left edge, White's share from White's
+     * side (the bottom, or the top when the board is turned). The free analysis: a bar over the board,
+     * White's share from the left. The score is written at the leader's end.
      */
     private renderEval(whitePov: { cp: number | null; mate: number | null } | null): void {
         const bar = this.evalBarTarget;
@@ -1037,14 +1052,14 @@ export default class extends Controller<HTMLElement> {
         this.renderEvalSide();
         if (!whitePov) {
             bar.classList.add('is-idle');
-            fill.style.transform = 'scaleX(.5)';
+            fill.style.transform = this.isBoardLayout ? 'scaleX(.5)' : 'scaleY(.5)';
             label.textContent = '';
             return;
         }
         bar.classList.remove('is-idle');
         const share = winPercent(whitePov);
-        fill.style.transform = `scaleX(${share / 100})`;
-        label.textContent = frenchEval(whitePov);
+        fill.style.transform = this.isBoardLayout ? `scaleX(${share / 100})` : `scaleY(${share / 100})`;
+        label.textContent = this.isBoardLayout ? frenchEval(whitePov) : frenchEval(whitePov).replace(/^\+/, '');
         bar.classList.toggle('is-black-ahead', share < 50);
     }
 
@@ -1057,7 +1072,7 @@ export default class extends Controller<HTMLElement> {
         const best = lines[0];
         if (best) this.renderEval(toWhitePov(best, turn));
         this.engineStatusTarget.textContent = `Profondeur ${best?.depth ?? 0} · Stockfish 19`;
-        this.linesTarget.replaceChildren(...lines.map((line) => {
+        const rows = lines.map((line) => {
             const row = document.createElement('button');
             row.type = 'button';
             row.className = 'engine-line';
@@ -1077,8 +1092,32 @@ export default class extends Controller<HTMLElement> {
             row.append(score, text);
             row.addEventListener('click', () => line.pv[0] && this.playUci(line.pv[0]));
             return row;
-        }));
+        });
+        // Over the board, the two best lines; in the options, all three.
+        if (this.hasTopLinesTarget) {
+            this.topLinesTarget.replaceChildren(...rows.slice(0, 2).map((row) => {
+                const copy = row.cloneNode(true) as HTMLButtonElement;
+                copy.addEventListener('click', () => row.click());
+                return copy;
+            }));
+        }
+        this.linesTarget.replaceChildren(...rows);
         if (best?.pv[0]) this.board.setShapes([this.board.arrow(best.pv[0], 'paleBlue')]);
+    }
+
+    /** The engine off: over the board, a button to turn it on. */
+    private renderTopLinesOff(): void {
+        if (!this.hasTopLinesTarget) return;
+        const on = document.createElement('button');
+        on.type = 'button';
+        on.className = 'engine-peek-off';
+        on.textContent = 'Moteur éteint · l’allumer';
+        on.addEventListener('click', () => {
+            this.engineToggleTarget.checked = true;
+            feedback().play('select');
+            this.analyse();
+        });
+        this.topLinesTarget.replaceChildren(on);
     }
 
     private playUci(uci: Uci): void {
@@ -1100,9 +1139,12 @@ export default class extends Controller<HTMLElement> {
         if (available === 'move') this.renderMiniCurve();
     }
 
-    /** A phone: the options open as a sheet over the board from « Options »; a wide screen shows them beside it. */
+    /**
+     * Where the options go. The free analysis: a sheet over the board on a phone, beside it on a wide
+     * screen. A game's review: under the board when they fit, else over it from the last button.
+     */
     private layout(): void {
-        const compact = !window.matchMedia(WIDE).matches;
+        const compact = this.isBoardLayout ? !window.matchMedia(WIDE).matches : this.panelAreaTarget.clientHeight < 96;
         this.element.classList.toggle('is-compact', compact);
         if (!compact) this.closePanel();
         if (this.reviewed && this.hasSummaryViewTarget) this.renderCurves();
