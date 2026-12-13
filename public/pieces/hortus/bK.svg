@@ -1,24 +1,23 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
   <!-- Hortus · roi noir. Jeu original de Hortus Chess, même licence que l’application. Dessiné par scripts/build-hortus-pieces.mjs. -->
-  <defs><path id="p0" d="M47.6 12.6Q47.4 8.6 46.4 5.4H53.6Q52.6 8.6 52.4 12.6Q56.4 12.4 59.6 11.4V18.6Q56.4 17.6 52.4 17.4Q52.5 23 53.4 29.5H46.6Q47.5 23 47.6 17.4Q43.6 17.6 40.4 18.6V11.4Q43.6 12.4 47.6 12.6Z"/><clipPath id="c0"><use href="#p0"/></clipPath><path id="p1" d="M34 70C29 62.5 21 57.5 21 47C21 37.5 27.5 31 35.5 31C43 31 47.5 37 47.5 45.5V70Z"/><clipPath id="c1"><use href="#p1"/></clipPath><clipPath id="u1"><use href="#p0"/></clipPath><path id="p2" d="M66 70C71 62.5 79 57.5 79 47C79 37.5 72.5 31 64.5 31C57 31 52.5 37 52.5 45.5V70Z"/><clipPath id="c2"><use href="#p2"/></clipPath><clipPath id="u2"><use href="#p0"/><use href="#p1"/></clipPath><path id="p3" d="M50 26.5C55.8 26.5 58.5 33.5 58.5 44C58.5 54 57.5 62 57.5 70H42.5C42.5 62 41.5 54 41.5 44C41.5 33.5 44.2 26.5 50 26.5Z"/><clipPath id="c3"><use href="#p3"/></clipPath><clipPath id="u3"><use href="#p0"/><use href="#p1"/><use href="#p2"/></clipPath><path id="p4" d="M33 63H67Q70 63 70 66V77Q70 80 67 80H33Q30 80 30 77V66Q30 63 33 63Z"/><clipPath id="c4"><use href="#p4"/></clipPath><clipPath id="u4"><use href="#p0"/><use href="#p1"/><use href="#p2"/><use href="#p3"/></clipPath><path id="p5" d="M26 79H74C78.5 79 80 81 80.7 83.5L81.4 86Q81.8 89 78.5 89H21.5Q18.2 89 18.6 86L19.3 83.5C20 81 21.5 79 26 79Z"/><clipPath id="c5"><use href="#p5"/></clipPath><clipPath id="u5"><use href="#p0"/><use href="#p1"/><use href="#p2"/><use href="#p3"/><use href="#p4"/></clipPath></defs>
+  <defs><path id="p0" d="M47.6 12.6Q47.4 8.6 46.4 5.4H53.6Q52.6 8.6 52.4 12.6Q56.4 12.4 59.6 11.4V18.6Q56.4 17.6 52.4 17.4Q52.5 22.5 53.4 28.5H46.6Q47.5 22.5 47.6 17.4Q43.6 17.6 40.4 18.6V11.4Q43.6 12.4 47.6 12.6Z"/><clipPath id="c0"><use href="#p0"/></clipPath><clipPath id="l0"><path d="M0 0H50V11.2H100V15H50V100H0Z"/></clipPath><path id="p1" d="M33 80C24.5 72 17.5 63 17.5 50.5C17.5 38.5 25.5 31 35 31C43.5 31 48.5 37 48.5 45V80ZM33.5 38C38.6 38 41.6 42.2 41.6 47C41.6 52 40.6 56.5 39.4 61.5C36.6 58.6 25.6 54.6 25.6 46.5C25.6 41.8 28.8 38 33.5 38Z" fill-rule="evenodd" clip-rule="evenodd"/><clipPath id="c1"><use href="#p1"/></clipPath><path id="m1" d="M33 80C24.5 72 17.5 63 17.5 50.5C17.5 38.5 25.5 31 35 31C43.5 31 48.5 37 48.5 45V80Z"/><clipPath id="u1"><use href="#p0"/></clipPath><path id="p2" d="M67 80C75.5 72 82.5 63 82.5 50.5C82.5 38.5 74.5 31 65 31C56.5 31 51.5 37 51.5 45V80ZM66.5 38C61.4 38 58.4 42.2 58.4 47C58.4 52 59.4 56.5 60.6 61.5C63.4 58.6 74.4 54.6 74.4 46.5C74.4 41.8 71.2 38 66.5 38Z" fill-rule="evenodd" clip-rule="evenodd"/><clipPath id="c2"><use href="#p2"/></clipPath><path id="m2" d="M67 80C75.5 72 82.5 63 82.5 50.5C82.5 38.5 74.5 31 65 31C56.5 31 51.5 37 51.5 45V80Z"/><clipPath id="u2"><use href="#p0"/><use href="#p1"/></clipPath><path id="p3" d="M50 26C55.8 26 58.5 33 58.5 43.5C58.5 57 56.5 69 56.5 80H43.5C43.5 69 41.5 57 41.5 43.5C41.5 33 44.2 26 50 26Z"/><clipPath id="c3"><use href="#p3"/></clipPath><clipPath id="u3"><use href="#p0"/><use href="#p1"/><use href="#p2"/></clipPath><path id="p4" d="M26 79H74C78.5 79 80 81 80.7 83.5L81.4 86Q81.8 89 78.5 89H21.5Q18.2 89 18.6 86L19.3 83.5C20 81 21.5 79 26 79Z"/><clipPath id="c4"><use href="#p4"/></clipPath><clipPath id="u4"><use href="#p0"/><use href="#p1"/><use href="#p2"/><use href="#p3"/></clipPath></defs>
   <use href="#p0" fill="#1E1713" stroke="#1E1713" stroke-width="5.2" stroke-linejoin="round"/>
   <use href="#p1" fill="#1E1713" stroke="#1E1713" stroke-width="5.2" stroke-linejoin="round"/>
   <use href="#p2" fill="#1E1713" stroke="#1E1713" stroke-width="5.2" stroke-linejoin="round"/>
   <use href="#p3" fill="#1E1713" stroke="#1E1713" stroke-width="5.2" stroke-linejoin="round"/>
   <use href="#p4" fill="#1E1713" stroke="#1E1713" stroke-width="5.2" stroke-linejoin="round"/>
-  <use href="#p5" fill="#1E1713" stroke="#1E1713" stroke-width="5.2" stroke-linejoin="round"/>
   <g clip-path="url(#c0)">
   <use href="#p0" fill="#433A34"/>
-  <use href="#p0" x="-3" y="-1.5" fill="#5E534C"/>
+  <use href="#p0" clip-path="url(#l0)" fill="#5E534C"/>
   </g>
   <g clip-path="url(#c1)">
   <use href="#p1" fill="#433A34"/>
-  <use href="#p1" x="-5" y="-2.5" fill="#5E534C"/>
+  <use href="#m1" x="-5" y="-2.5" fill="#5E534C"/>
   </g>
   <use href="#p1" clip-path="url(#u1)" fill="none" stroke="#2E2621" stroke-width="1.5" stroke-linejoin="round"/>
   <g clip-path="url(#c2)">
   <use href="#p2" fill="#433A34"/>
-  <use href="#p2" x="-5" y="-2.5" fill="#5E534C"/>
+  <use href="#m2" x="-5" y="-2.5" fill="#5E534C"/>
   </g>
   <use href="#p2" clip-path="url(#u2)" fill="none" stroke="#2E2621" stroke-width="1.5" stroke-linejoin="round"/>
   <g clip-path="url(#c3)">
@@ -28,12 +27,7 @@
   <use href="#p3" clip-path="url(#u3)" fill="none" stroke="#2E2621" stroke-width="1.5" stroke-linejoin="round"/>
   <g clip-path="url(#c4)">
   <use href="#p4" fill="#433A34"/>
-  <use href="#p4" x="-7" y="-2" fill="#5E534C"/>
+  <use href="#p4" x="-4.5" y="-3.2" fill="#5E534C"/>
   </g>
   <use href="#p4" clip-path="url(#u4)" fill="none" stroke="#2E2621" stroke-width="1.5" stroke-linejoin="round"/>
-  <g clip-path="url(#c5)">
-  <use href="#p5" fill="#433A34"/>
-  <use href="#p5" x="-4.5" y="-3.2" fill="#5E534C"/>
-  </g>
-  <use href="#p5" clip-path="url(#u5)" fill="none" stroke="#2E2621" stroke-width="1.5" stroke-linejoin="round"/>
 </svg>
