@@ -41,7 +41,7 @@ final class NotificationController extends AbstractController
     {
         $this->readJson($request);
         if (!$push->isEnabled()) {
-            return $this->jsonError('Les notifications ne sont pas encore branchées sur le serveur.', 503);
+            return $this->jsonError($push->problem() ?? 'Les notifications ne sont pas encore branchées sur le serveur.', 503);
         }
         if ([] === $devices->ofPlayer($user)) {
             return $this->jsonError('Aucun téléphone enregistré : ouvre l’appli et autorise les notifications.', 409);
@@ -49,7 +49,9 @@ final class NotificationController extends AbstractController
         $sent = $push->send($user, new Notice(
             title: 'Hortus Chess',
             body: 'Les notifications marchent : tu sauras quand c’est à toi de jouer.',
-            path: '/profil',
+            // Not the profile, where the test is asked for: the app 1.0.105 does not show a notice about
+            // the page on screen.
+            path: '/',
             channel: 'test',
             tag: 'test',
         ));

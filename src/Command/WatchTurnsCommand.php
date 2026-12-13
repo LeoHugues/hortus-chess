@@ -34,7 +34,7 @@ final readonly class WatchTurnsCommand
         $end = $timeLimit > 0 ? time() + $timeLimit : \PHP_INT_MAX;
         if (!$this->push->isEnabled()) {
             // Not configured: nothing to do, and no need to be started again every few seconds.
-            $io->note('FIREBASE_SERVICE_ACCOUNT est vide : pas de notification.');
+            $io->note((string) $this->push->problem());
             if (!$once) {
                 sleep(max(0, min($end, time() + 3600) - time()));
             }
