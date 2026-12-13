@@ -6,6 +6,7 @@ import type { Key } from 'chessground/types';
 import { Chess, type Move } from 'chess.js';
 import { colorOfTurn, parseUci, type Color, type Uci } from '../domain/types.ts';
 import { choosePromotion } from './Promotion.ts';
+import { DragFeel } from './DragFeel.ts';
 
 /**
  * A board one can play on: Chessground draws it, chess.js knows the legal moves. The page decides who
@@ -52,6 +53,7 @@ export class BoardView {
     private movable: Color | 'both' | 'none';
     private readonly settings: BoardSettings;
     private readonly onMove: ((uci: Uci, move: Move) => void) | undefined;
+    private readonly feel: DragFeel;
 
     constructor(private readonly element: HTMLElement, options: BoardOptions) {
         this.chess = new Chess(options.fen);
@@ -69,6 +71,7 @@ export class BoardView {
             draggable: { showGhost: true },
             movable: { free: false, showDests: this.settings.legalMoves, events: { after: (orig, dest) => void this.userMove(orig, dest) } },
         } satisfies Config);
+        this.feel = new DragFeel(element, this.ground);
         this.sync();
     }
 
@@ -139,6 +142,7 @@ export class BoardView {
     }
 
     destroy(): void {
+        this.feel.destroy();
         this.ground.destroy();
     }
 

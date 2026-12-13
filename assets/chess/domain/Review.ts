@@ -6,7 +6,10 @@ import type { Color, Evaluation, Uci } from './types.ts';
  * (in winning chances), its class, and each side's accuracy. The formulas are those of Lichess
  * (https://lichess.org/page/accuracy).
  */
-export type MoveClass = 'best' | 'excellent' | 'good' | 'inaccuracy' | 'mistake' | 'blunder' | 'forced';
+export type MoveClass = 'great' | 'best' | 'excellent' | 'good' | 'book' | 'inaccuracy' | 'mistake' | 'miss' | 'blunder' | 'forced';
+
+/** Every class, from the finest to the worst (the order of the tables). */
+export const CLASSES: MoveClass[] = ['great', 'best', 'excellent', 'good', 'book', 'inaccuracy', 'mistake', 'miss', 'blunder', 'forced'];
 
 export interface ReviewedPly {
     ply: number;
@@ -30,23 +33,36 @@ export interface PlyInput {
     uci: Uci;
     fen: string; // before the move
     legalMoves: number;
+    /** A move known to the opening books (the masters' games, the explorer). */
+    book?: boolean;
+    /** The capture back of a piece just taken on the same square (never a « très bien »). */
+    recapture?: boolean;
 }
 
 /** An evaluation from White's point of view, and the engine's best move in that position. */
 export interface PositionEval extends Pick<Evaluation, 'cp' | 'mate'> {
     best: Uci | null;
     bestSan?: string | null;
+    /** The engine's second choice, when it was asked for two (a move « très bien » is the only good one). */
+    second?: Pick<Evaluation, 'cp' | 'mate'> | null;
 }
 
 export const LABELS: Record<MoveClass, string> = {
+    great: 'Très bien',
     best: 'Meilleur coup',
     excellent: 'Excellent',
     good: 'Bon coup',
+    book: 'Théorique',
     inaccuracy: 'Imprécision',
     mistake: 'Erreur',
+    miss: 'Occasion manquée',
     blunder: 'Gaffe',
     forced: 'Coup forcé',
 };
+
+/** The thresholds of « très bien » and of the missed chance, in winning-chance points. */
+export const GREAT_GAP = 15;
+export const MISS_KEEP = 5;
 
 /** Lichess's thresholds, in winning-chance points lost. */
 export function classify(loss: number, playedBest: boolean, forced: boolean): MoveClass {
@@ -81,6 +97,22 @@ export function review(plies: PlyInput[], evals: PositionEval[]): ReviewedPly[] 
         const winAfter = color === 'white' ? winPercent(after) : 100 - winPercent(after);
         const loss = Math.max(0, winBefore - winAfter);
         const playedBest = before.best === ply.uci;
+        let cls = classify(loss, playedBest, ply.legalMoves === 1);
+        // Theory: a move of the books that loses nothing much.
+        if (ply.book && cls !== 'forced' && loss < 10) cls = 'book';
+        // « Très bien »: the best move when the second best was far worse (the only move), not a mere recapture.
+        if (cls === 'best' && before.second && !ply.recapture) {
+            const winSecond = color === 'white' ? winPercent(before.second) : 100 - winPercent(before.second);
+            if (winBefore - winSecond >= GREAT_GAP && winAfter >= 30) cls = 'great';
+        }
+        // A missed chance: the opponent had just erred, and the move gives back what they gave, without
+        // falling below where one stood before their mistake.
+        if (i > 0 && ['inaccuracy', 'mistake', 'blunder'].includes(cls)) {
+            const gift = evals[i - 1]!;
+            const winBeforeGift = color === 'white' ? winPercent(gift) : 100 - winPercent(gift);
+            const gave = winBefore - winBeforeGift;
+            if (gave >= 10 && winAfter >= winBeforeGift - MISS_KEEP) cls = 'miss';
+        }
         return {
             ply: i + 1,
             color,
@@ -93,7 +125,7 @@ export function review(plies: PlyInput[], evals: PositionEval[]): ReviewedPly[] 
             bestSan: before.bestSan ?? null,
             loss: Math.round(loss * 10) / 10,
             accuracy: moveAccuracy(winBefore, winAfter),
-            class: classify(loss, playedBest, ply.legalMoves === 1),
+            class: cls,
         };
     });
 }
@@ -119,11 +151,16 @@ export function gameAccuracy(reviewed: ReviewedPly[], evals: PositionEval[], col
 
 /** How many moves of each class a side played. */
 export function tally(reviewed: ReviewedPly[], color: Color): Record<MoveClass, number> {
-    const counts: Record<MoveClass, number> = { best: 0, excellent: 0, good: 0, inaccuracy: 0, mistake: 0, blunder: 0, forced: 0 };
+    const counts = emptyCounts();
     for (const ply of reviewed) {
         if (ply.color === color) counts[ply.class]++;
     }
     return counts;
+}
+
+/** A count at zero for every class. */
+export function emptyCounts(): Record<MoveClass, number> {
+    return Object.fromEntries(CLASSES.map((cls) => [cls, 0])) as Record<MoveClass, number>;
 }
 
 function standardDeviation(values: number[]): number {

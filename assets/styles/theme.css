@@ -62,6 +62,12 @@
   --color-move-mistake-deep: #A4461A;
   --color-move-blunder: var(--color-red);
   --color-move-blunder-deep: #A8352A;
+  --color-move-great: #6FA9E3;
+  --color-move-great-deep: #2C5F93;
+  --color-move-book: var(--color-sand);
+  --color-move-book-deep: #6B5137;
+  --color-move-miss: #F07F9C;
+  --color-move-miss-deep: #9E3550;
   --color-move-forced: var(--color-muted);
   --color-move-forced-deep: #5E554B;
   /* The dark well under curves, eval strips and explorer bars (below the ground). */
@@ -165,5 +171,7 @@
 ::view-transition-old(root) { animation: var(--dur-fast) ease both vt-out; }
 ::view-transition-new(root) { animation: var(--dur-base) var(--ease-out) both vt-in; }
 ::view-transition-group(tabbar) { animation: none; }
+/* The current tab's pill glides to the new tab. */
+::view-transition-group(tab-pill) { animation-duration: 380ms; animation-timing-function: var(--ease-spring); }
 @keyframes vt-out { to { opacity: 0; } }
 @keyframes vt-in { from { opacity: 0; } }

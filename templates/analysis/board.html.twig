@@ -2,5 +2,6 @@
 {% block title %}Analyse · Hortus Chess{% endblock %}
 {% block body_class %}is-screen{% endblock %}
 {% block main %}
-    {{ include('analysis/_analysis.html.twig', {title: 'Analyse', subtitle: 'Moteur, ouvertures et tables de finales', back: path('app_home'), pgn: pgn, fen: fen, orientation: orientation}) }}
+    {# Opened from a game's review (the loupe), it is that position's explorer, and takes one back to the game. #}
+    {{ include('analysis/_analysis.html.twig', back ? {title: 'Explorateur', subtitle: 'Joue tes lignes : moteur et ouvertures', back: back, pgn: pgn, fen: fen, orientation: orientation} : {title: 'Analyse', subtitle: 'Moteur, ouvertures et tables de finales', back: path('app_home'), pgn: pgn, fen: fen, orientation: orientation}) }}
 {% endblock %}

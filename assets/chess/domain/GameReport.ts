@@ -1,4 +1,4 @@
-import { moveAccuracy, type MoveClass } from './Review.ts';
+import { emptyCounts, moveAccuracy, type MoveClass } from './Review.ts';
 import type { Color, Uci } from './types.ts';
 
 /**
@@ -109,7 +109,7 @@ export interface KeyMoment {
 export function keyMoments(plies: ReportPly[], isMine: (index: number) => boolean, max = 5): KeyMoment[] {
     const all = plies.map((ply, index) => ({ index, mine: isMine(index), class: ply.class, loss: ply.loss }));
     const byLoss = (a: { loss: number }, b: { loss: number }) => b.loss - a.loss;
-    let mine = all.filter((m) => m.mine && (m.class === 'mistake' || m.class === 'blunder')).sort(byLoss);
+    let mine = all.filter((m) => m.mine && (m.class === 'mistake' || m.class === 'blunder' || m.class === 'miss')).sort(byLoss);
     if (mine.length === 0) mine = all.filter((m) => m.mine && m.class === 'inaccuracy').sort(byLoss).slice(0, 2);
     const theirs = all.filter((m) => !m.mine && m.class === 'blunder').sort(byLoss).slice(0, 2);
     const picked = [...mine.slice(0, max - theirs.length), ...theirs].sort((a, b) => a.index - b.index);
@@ -117,11 +117,14 @@ export function keyMoments(plies: ReportPly[], isMine: (index: number) => boolea
     return picked.map((m, i) => ({ ...m, turning: i === worst && m.loss >= 10 }));
 }
 
-export const SHOWN_CLASSES: MoveClass[] = ['best', 'excellent', 'good', 'inaccuracy', 'mistake', 'blunder'];
+export const SHOWN_CLASSES: MoveClass[] = ['great', 'best', 'excellent', 'good', 'book', 'inaccuracy', 'mistake', 'miss', 'blunder'];
+
+/** The classes a player is shown again in the review (the « Suivant » button stops there). */
+export const ERROR_CLASSES: MoveClass[] = ['inaccuracy', 'mistake', 'miss', 'blunder'];
 
 /** How many moves of each class a side played. */
 export function classCount(plies: ReportPly[], color: Color, first: Color = 'white'): Record<MoveClass, number> {
-    const counts: Record<MoveClass, number> = { best: 0, excellent: 0, good: 0, inaccuracy: 0, mistake: 0, blunder: 0, forced: 0 };
+    const counts = emptyCounts();
     plies.forEach((ply, i) => {
         if (colorOfPly(i, first) === color) counts[ply.class]++;
     });
@@ -135,7 +138,7 @@ export function classCount(plies: ReportPly[], color: Color, first: Color = 'whi
 export function suggestedTheme(plies: ReportPly[], player: Color, first: Color = 'white', starts: PhaseStarts | null = null): string | null {
     const sign = player === 'white' ? 1 : -1;
     const missedMate = plies.some((ply, i) => {
-        if (colorOfPly(i, first) !== player || !['mistake', 'blunder'].includes(ply.class)) return false;
+        if (colorOfPly(i, first) !== player || !['mistake', 'blunder', 'miss'].includes(ply.class)) return false;
         const before = i > 0 ? plies[i - 1]! : null;
         return before !== null && before.mate !== null && Math.sign(before.mate) === sign && (ply.mate === null || Math.sign(ply.mate) !== sign);
     });

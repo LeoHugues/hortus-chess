@@ -45,11 +45,13 @@
   .move { border: 0; background: transparent; padding: 5px 8px; border-radius: 8px; font-weight: 600; font-size: 14.5px; text-align: left; color: var(--color-soft); position: relative; display: inline-flex; align-items: center; gap: 5px; transition: background-color .15s ease, color .15s ease; }
   .move.is-current { background: var(--color-text); color: var(--color-ink); }
   .move[data-class]::after { content: ""; width: 7px; height: 7px; border-radius: 4px; display: none; }
-  .move[data-class="inaccuracy"]::after, .move[data-class="mistake"]::after, .move[data-class="blunder"]::after, .move[data-class="best"]::after { display: inline-block; }
+  .move[data-class="inaccuracy"]::after, .move[data-class="mistake"]::after, .move[data-class="blunder"]::after, .move[data-class="miss"]::after, .move[data-class="great"]::after, .move[data-class="best"]::after { display: inline-block; }
   .move[data-class="best"]::after { background: var(--color-sage); }
   .move[data-class="inaccuracy"]::after { background: var(--color-sun); }
   .move[data-class="mistake"]::after { background: var(--color-clay); }
   .move[data-class="blunder"]::after { background: var(--color-red); box-shadow: 0 0 0 2px var(--color-coral-tint); }
+  .move[data-class="great"]::after { background: var(--color-move-great); }
+  .move[data-class="miss"]::after { background: var(--color-move-miss); }
 
   /* Puzzle prompt */
   .prompt { display: flex; align-items: center; gap: 12px; }
