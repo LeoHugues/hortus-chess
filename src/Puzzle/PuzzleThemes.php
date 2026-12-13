@@ -3,8 +3,8 @@
 namespace App\Puzzle;
 
 /**
- * The puzzle themes of the Lichess database, named in French and grouped as on the training page.
- * The keys are the database's own tags.
+ * The puzzle themes of Lichess, named in French and grouped as on its training page
+ * (https://lichess.org/training/themes). The keys are Lichess's own: the "angle" of its puzzle API.
  */
 final class PuzzleThemes
 {
@@ -37,6 +37,7 @@ final class PuzzleThemes
             'advancedPawn' => ['Pion avancé', 'Un pion tout près de la promotion.'],
             'enPassant' => ['Prise en passant', 'La règle méconnue, au bon moment.'],
             'castling' => ['Roque', 'Roquer pour mettre le roi à l’abri… ou attaquer.'],
+            'attackingF2F7' => ['Attaque sur f2 ou f7', 'Le point faible du roi qui n’a pas roqué.'],
         ],
         'Mats' => [
             'mate' => ['Mat', 'Gagner la partie avec style.'],
@@ -76,6 +77,8 @@ final class PuzzleThemes
             'long' => ['Long', 'Trois coups à trouver.'],
             'veryLong' => ['Très long', 'Quatre coups ou plus.'],
             'master' => ['Parties de maîtres', 'Tirés de parties de joueurs titrés.'],
+            'masterVsMaster' => ['Maître contre maître', 'Deux joueurs titrés face à face.'],
+            'superGM' => ['Super grands maîtres', 'Tirés des parties des meilleurs joueurs du monde.'],
         ],
     ];
 

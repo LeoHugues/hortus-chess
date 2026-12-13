@@ -12,8 +12,11 @@ use Symfony\Contracts\HttpClient\HttpClientInterface;
  */
 final readonly class LichessOAuth
 {
-    /** What the app may do with the account: play, challenge and be challenged, see the puzzles and friends. */
-    public const SCOPES = ['board:play', 'challenge:read', 'challenge:write', 'puzzle:read', 'follow:read'];
+    /**
+     * What the app may do with the account: play, challenge and be challenged, take puzzles and send their
+     * results back (the puzzle rating is Lichess's), see the friends.
+     */
+    public const SCOPES = ['board:play', 'challenge:read', 'challenge:write', 'puzzle:read', 'puzzle:write', 'follow:read'];
 
     private const SESSION_KEY = 'lichess_oauth';
 

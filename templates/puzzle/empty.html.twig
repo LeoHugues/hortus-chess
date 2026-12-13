@@ -1,16 +1,19 @@
 {% extends 'base.html.twig' %}
+{% from '_ui/icons.html.twig' import icon %}
 {% block title %}Problèmes · Hortus Chess{% endblock %}
+{# No puzzle to show: Lichess could not be reached (error), or it has none left in this selection. #}
 {% block body %}
-    {{ include('_ui/header.html.twig', {title: 'Problèmes', back: path('puzzle_path')}) }}
+    {{ include('_ui/header.html.twig', {title: 'Problèmes', back: path('puzzle_index')}) }}
     <div class="sheet empty">
         {{ include('_ui/arch.html.twig', {piece: 'N', tone: 'sand', class: 'arch-lg mb-2'}) }}
-        {% if total == 0 %}
-            <h2 class="empty-title">La base de problèmes est vide</h2>
-            <p class="meta">Charge les problèmes fournis avec <code>php bin/console app:puzzles:import data/puzzles/seed.csv</code>, ou la base de Lichess (voir le README).</p>
+        {% if error %}
+            <h2 class="empty-title">Lichess ne répond pas</h2>
+            <p class="meta">{{ error }}</p>
+            <a class="btn btn-primary w-full" href="{{ app.request.requestUri }}">{{ icon('refresh', 18) }} Réessayer</a>
         {% else %}
             <h2 class="empty-title">Tu as tout résolu ici !</h2>
-            <p class="meta">Plus aucun problème nouveau dans cette sélection. Essaie un autre thème ou l’entraînement classé.</p>
-            <a class="btn btn-primary w-full" href="{{ path('puzzle_rated') }}">Entraînement classé</a>
+            <p class="meta">Lichess n’a plus de problème nouveau pour toi dans cette sélection. Essaie un autre thème, ou une autre difficulté.</p>
+            <a class="btn btn-primary w-full" href="{{ path('puzzle_index') }}">Retour aux problèmes</a>
         {% endif %}
     </div>
 {% endblock %}

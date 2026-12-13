@@ -4,7 +4,7 @@
 {% block title %}Mes erreurs · Hortus Chess{% endblock %}
 
 {% block body %}
-    {{ include('_ui/header.html.twig', {title: 'Mes erreurs', back: path('puzzle_path'), subtitle: pending ? pending ~ ' position' ~ (pending > 1 ? 's') ~ ' à revoir' : null}) }}
+    {{ include('_ui/header.html.twig', {title: 'Mes erreurs', back: path('puzzle_index'), subtitle: pending ? pending ~ ' position' ~ (pending > 1 ? 's') ~ ' à revoir' : null}) }}
 
     <div class="sheet flex items-center gap-4">
         {{ include('_ui/arch.html.twig', {piece: 'P', tone: 'coral', class: 'arch-md'}) }}

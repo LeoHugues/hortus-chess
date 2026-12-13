@@ -10,7 +10,6 @@ use App\Repository\EarnedBadgeRepository;
 use App\Repository\FriendshipRepository;
 use App\Repository\GameRepository;
 use App\Repository\LessonProgressRepository;
-use App\Repository\PuzzleAttemptRepository;
 use App\Repository\UserRepository;
 use App\Repository\XpEntryRepository;
 use Doctrine\ORM\EntityManagerInterface;
@@ -24,7 +23,6 @@ final class ProfileController extends AbstractController
 {
     public function __construct(
         private readonly GameRepository $games,
-        private readonly PuzzleAttemptRepository $attempts,
         private readonly EarnedBadgeRepository $badges,
         private readonly XpEntryRepository $xp,
         private readonly LessonProgressRepository $lessons,
@@ -89,8 +87,7 @@ final class ProfileController extends AbstractController
             'ratings' => $this->games->latestRatings($player),
             'record' => $this->games->record($player),
             'head_to_head' => $player !== $viewer ? $this->games->record($viewer, $player->getUsername()) : null,
-            'puzzles' => $this->attempts->totals($player),
-            'history' => $this->attempts->ratingHistory($player, 60),
+            'puzzles_solved' => $this->xp->countFor($player, ['puzzle_clean', 'puzzle_helped']),
             'recent' => $this->games->findRecent($player, 5),
             'badges' => Badge::cases(),
             'earned' => $earned,

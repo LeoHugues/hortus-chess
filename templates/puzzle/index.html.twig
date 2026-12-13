@@ -1,0 +1,96 @@
+{% extends 'base.html.twig' %}
+{% from '_ui/icons.html.twig' import icon %}
+
+{% block title %}Problèmes · Hortus Chess{% endblock %}
+
+{#
+ # The puzzle screen. The puzzles are Lichess's (PuzzleController): the training at the difficulty chosen
+ # (relative to the player's Lichess puzzle rating, as on lichess.org), then the other ways to train.
+ #}
+{% block body %}
+    {% set rating = overview.rating ?? null %}
+    <header class="page-header">
+        <h1 class="page-title">Problèmes</h1>
+        {% if rating %}
+            <a class="chip" href="{{ path('puzzle_dashboard') }}" title="Classement problèmes sur Lichess" aria-label="Classement problèmes sur Lichess : {{ rating.rating }}{{ rating.provisional ? ', provisoire' }}">
+                {{ icon('puzzle', 18) }}{{ rating.rating|fr_number }}{{ rating.provisional ? ' ?' }}
+            </a>
+        {% endif %}
+    </header>
+
+    {% if not app.user.canSolvePuzzles %}
+        {{ include('_ui/coach.html.twig', {mood: 'happy', text: app.user.canPlayOnline
+            ? 'Les problèmes viennent de Lichess, et tes résultats y comptent : autorise Hortus Chess à les envoyer, et c’est parti.'
+            : 'Les problèmes viennent de Lichess : des millions, choisis à ton niveau, et ton classement y est gardé. Relie ton compte Lichess pour commencer.'}) }}
+        <a class="btn btn-primary btn-lg w-full" href="{{ path('accounts_index', {besoin: 'problemes'}) }}">{{ icon('link', 20) }} {{ app.user.canPlayOnline ? 'Autoriser les problèmes' : 'Relier mon compte Lichess' }}</a>
+    {% else %}
+        {% if error %}
+            <p class="notice notice-sun">{{ icon('info', 20) }}<span>{{ error }}</span></p>
+        {% endif %}
+
+        <section class="sheet flex flex-col gap-4">
+            <div class="flex items-center gap-4">
+                {{ include('_ui/arch.html.twig', {piece: 'B', tone: 'clay', class: 'arch-sm'}) }}
+                <div class="row-main">
+                    <span class="title">Entraînement</span>
+                    <span class="meta">Sans fin, jamais deux fois le même, classé sur Lichess</span>
+                </div>
+            </div>
+            <div class="field">
+                <span class="label mb-2">Difficulté</span>
+                <div class="pills">
+                    {% for d in difficulties %}
+                        <a class="pill {{ d == difficulty ? 'is-active' }}" href="{{ path('puzzle_index', {difficulte: d.value}) }}" {{ d == difficulty ? 'aria-current="true"' }}>{{ d.label }}</a>
+                    {% endfor %}
+                </div>
+            </div>
+            <a class="btn btn-primary btn-lg w-full" href="{{ path('puzzle_training', {difficulte: difficulty.value}) }}">{{ icon('puzzle', 22) }} S’entraîner</a>
+        </section>
+    {% endif %}
+
+    <section class="flex flex-col gap-3">
+        <h2 class="section-title">S’entraîner autrement</h2>
+        <div class="sheet sheet-list">
+            {% if app.user.canSolvePuzzles %}
+                {% if daily %}
+                    <a class="row" href="{{ path('puzzle_daily') }}">
+                        {{ include('_ui/arch.html.twig', {piece: 'Q', tone: 'sun', class: 'arch-sm'}) }}
+                        <span class="row-main"><span class="row-title">Problème du jour</span>{% if daily_solved %}<span class="meta inline-flex items-center gap-1 text-[var(--color-sage-soft)]">{{ icon('check', 14) }} Résolu aujourd’hui</span>{% else %}<span class="meta">Le même pour tout Lichess · +20 XP</span>{% endif %}</span>
+                        <span class="chevron">{{ icon('chevron', 18) }}</span>
+                    </a>
+                {% endif %}
+                <a class="row" href="{{ path('puzzle_themes') }}">
+                    {{ include('_ui/arch.html.twig', {piece: 'N', tone: 'sage', class: 'arch-sm'}) }}
+                    <span class="row-main"><span class="row-title">Par thème</span><span class="meta">Fourchettes, clouages, finales de tours…</span></span>
+                    <span class="chevron">{{ icon('chevron', 18) }}</span>
+                </a>
+                <a class="row" href="{{ path('puzzle_rush') }}">
+                    {{ include('_ui/arch.html.twig', {piece: 'R', tone: 'lilac', class: 'arch-sm'}) }}
+                    <span class="row-main"><span class="row-title">Rush</span><span class="meta">{{ app.user.bestRush ? 'Record : ' ~ app.user.bestRush : 'Le plus possible en 3 minutes' }}</span></span>
+                    <span class="chevron">{{ icon('chevron', 18) }}</span>
+                </a>
+            {% endif %}
+            <a class="row" href="{{ path('mistake_index') }}">
+                {{ include('_ui/arch.html.twig', {piece: 'P', tone: 'coral', class: 'arch-sm'}) }}
+                <span class="row-main"><span class="row-title">Mes erreurs</span><span class="meta">Les positions ratées de tes parties</span></span>
+                {% if mistakes %}<span class="count count-clay">{{ mistakes }}</span>{% endif %}
+                <span class="chevron">{{ icon('chevron', 18) }}</span>
+            </a>
+            {% if overview and overview.replay %}
+                <a class="row" href="{{ path('puzzle_replay') }}">
+                    {{ include('_ui/arch.html.twig', {piece: 'K', tone: 'sand', class: 'arch-sm'}) }}
+                    <span class="row-main"><span class="row-title">À refaire</span><span class="meta">Les problèmes manqués ces 30 derniers jours</span></span>
+                    <span class="count">{{ overview.replay }}</span>
+                    <span class="chevron">{{ icon('chevron', 18) }}</span>
+                </a>
+            {% endif %}
+            {% if app.user.canSolvePuzzles %}
+                <a class="row" href="{{ path('puzzle_dashboard') }}">
+                    <span class="arch arch-sm arch-icon tone-sand">{{ icon('chart', 22) }}</span>
+                    <span class="row-main"><span class="row-title">Tableau de bord</span><span class="meta">Ta progression, tes points forts et faibles</span></span>
+                    <span class="chevron">{{ icon('chevron', 18) }}</span>
+                </a>
+            {% endif %}
+        </div>
+    </section>
+{% endblock %}

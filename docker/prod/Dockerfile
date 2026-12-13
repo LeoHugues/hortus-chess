@@ -6,9 +6,9 @@
 #   /app/var/sessions  sessions PHP
 FROM dunglas/frankenphp:1-php8.4
 
-# zstd et curl : pour importer la base de problèmes de Lichess depuis le terminal de Coolify.
+# sqlite3 et curl : pour intervenir sur la base depuis le terminal de Coolify.
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends git unzip sqlite3 zstd curl libcap2-bin \
+    && apt-get install -y --no-install-recommends git unzip sqlite3 curl libcap2-bin \
     && rm -rf /var/lib/apt/lists/* \
     && setcap -r /usr/local/bin/frankenphp || true
 

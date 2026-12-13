@@ -3,27 +3,29 @@
 
 {% block title %}Tableau de bord · Problèmes{% endblock %}
 
+{# Lichess's puzzle dashboard (PuzzleController::dashboard): its rating, its history, its results by theme. #}
 {% block body %}
-    {{ include('_ui/header.html.twig', {title: 'Tableau de bord', back: path('puzzle_path')}) }}
+    {{ include('_ui/header.html.twig', {title: 'Tableau de bord', back: path('puzzle_index')}) }}
+    {% set rating = dashboard.rating %}
 
     <section class="sheet flex flex-col gap-4">
         <div class="flex items-end justify-between gap-3">
             <div class="flex flex-col gap-2">
-                <span class="label">Classement problèmes</span>
-                <span class="figure">{{ app.user.puzzleRating|round|fr_number }}{% if app.user.puzzleRatingProvisional %}<span class="muted text-section align-top ml-1" title="Provisoire">?</span>{% endif %}</span>
+                <span class="label">Classement problèmes · Lichess</span>
+                <span class="figure">{{ rating ? rating.rating|fr_number : '—' }}{% if rating and rating.provisional %}<span class="muted text-section align-top ml-1" title="Provisoire">?</span>{% endif %}</span>
             </div>
-            <a class="btn btn-sheet btn-sm" href="{{ path('puzzle_rated') }}">S’entraîner</a>
+            <a class="btn btn-sheet btn-sm" href="{{ path('puzzle_training') }}">S’entraîner</a>
         </div>
-        {{ include('_ui/chart.html.twig', {values: history|map(h => h.rating), empty: 'Résous quelques problèmes classés pour voir ta courbe.'}) }}
-        {% if app.user.puzzleRatingProvisional %}<p class="meta">Le « ? » disparaîtra après quelques problèmes classés : ton classement sera alors fiable.</p>{% endif %}
+        {{ include('_ui/chart.html.twig', {values: dashboard.history, empty: 'Résous quelques problèmes classés pour voir ta courbe.'}) }}
+        {% if rating and rating.provisional %}<p class="meta">Le « ? » disparaîtra après quelques problèmes classés : ton classement sera alors fiable.</p>{% endif %}
     </section>
 
     <section class="grid grid-cols-2 gap-3">
-        {% for label, t in {'Cette semaine': week, 'Depuis le début': totals} %}
+        {% for label, t in {'Cette semaine': dashboard.week, 'Ces 30 jours': dashboard.month} %}
             <div class="sheet flex flex-col gap-1.5">
                 <span class="label">{{ label }}</span>
-                <strong class="stat-value">{{ t.total|fr_number }}</strong>
-                <span class="meta num">{{ t.total ? (t.solved / t.total * 100)|round ~ ' % réussis' : 'Aucun problème' }}{% if t.total %} · {{ t.clean }} du premier coup{% endif %}</span>
+                <strong class="stat-value">{{ (t.nb ?? 0)|fr_number }}</strong>
+                <span class="meta num">{{ t and t.nb ? (t.firstWins / t.nb * 100)|round ~ ' % du premier coup' : 'Aucun problème' }}{% if t and t.nb %} · performance {{ t.performance|fr_number }}{% endif %}</span>
             </div>
         {% endfor %}
     </section>
@@ -47,23 +49,23 @@
         </section>
     {% endif %}
 
-    {% if recent %}
+    {% if dashboard.recent %}
         <section class="flex flex-col gap-3">
             <h2 class="section-title">Derniers problèmes</h2>
             <div class="sheet sheet-list">
-                {% for attempt in recent %}
-                    <a class="row" href="{{ path('puzzle_show', {id: attempt.puzzle.id}) }}">
-                        <span class="result-dot" data-result="{{ attempt.clean ? 'win' : (attempt.solved ? 'draw' : 'loss') }}"></span>
+                {% for played in dashboard.recent %}
+                    <a class="row" href="{{ path('puzzle_show', {id: played.id}) }}">
+                        <span class="result-dot" data-result="{{ played.win ? 'win' : 'loss' }}"></span>
                         <span class="row-main">
-                            <span class="row-title">{{ attempt.puzzle.rating|fr_number }} · {{ puzzle_motifs(attempt.puzzle.themes)|first|default('Problème') }}</span>
-                            <span class="meta">{{ attempt.clean ? 'Réussi' : (attempt.solved ? 'Avec aide' : 'Manqué') }} · {{ attempt.createdAt|ago }}</span>
+                            <span class="row-title">{{ played.rating|fr_number }} · {{ puzzle_motifs(played.themes)|first|default('Problème') }}</span>
+                            <span class="meta">{{ played.win ? 'Réussi' : 'Manqué' }} · {{ played.date|ago }}</span>
                         </span>
-                        {% if attempt.ratingDiff is not null %}
-                            <span class="rating-diff font-bold num" data-tone="{{ attempt.ratingDiff >= 0 ? 'up' : 'down' }}">{{ attempt.ratingDiff >= 0 ? '+' : '−' }}{{ attempt.ratingDiff|abs }}</span>
-                        {% endif %}
+                        <span class="chevron">{{ icon('chevron', 18) }}</span>
                     </a>
                 {% endfor %}
             </div>
         </section>
     {% endif %}
+
+    <p class="meta">Les chiffres viennent de ton compte Lichess, qui garde aussi ton historique complet.</p>
 {% endblock %}

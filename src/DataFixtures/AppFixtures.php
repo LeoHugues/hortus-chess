@@ -5,23 +5,19 @@ namespace App\DataFixtures;
 use App\Chess\PgnReader;
 use App\Entity\Friendship;
 use App\Entity\Game;
-use App\Entity\Puzzle;
-use App\Entity\PuzzleAttempt;
 use App\Entity\RushRun;
 use App\Entity\User;
 use App\Entity\XpEntry;
 use App\Enum\GameResult;
 use App\Enum\GameSource;
-use App\Enum\PuzzleMode;
 use App\Enum\Speed;
 use Doctrine\Bundle\FixturesBundle\Fixture;
 use Doctrine\Persistence\ObjectManager;
-use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\PasswordHasher\Hasher\UserPasswordHasherInterface;
 
 /**
  * A demo world: the account demo@hortus.chess (password "hortus-demo"), three friends, a few games
- * against the bots, some puzzles solved, and the seed puzzles of data/puzzles/seed.csv.
+ * against the bots, some XP from puzzles and rush runs. The puzzles themselves are Lichess's: none here.
  * All the names are invented.
  */
 final class AppFixtures extends Fixture
@@ -40,17 +36,13 @@ final class AppFixtures extends Fixture
 
     public function __construct(
         private readonly UserPasswordHasherInterface $hasher,
-        #[Autowire('%kernel.project_dir%/data/puzzles/seed.csv')]
-        private readonly string $seedPuzzles,
     ) {
     }
 
     public function load(ObjectManager $manager): void
     {
-        $puzzles = $this->loadPuzzles($manager);
-
         $demo = $this->player('demo', 'demo@hortus.chess', '#E8692C', 'N', 'FR', 'Joueuse du dimanche, fan des fourchettes.');
-        $demo->setPath(6, 4)->setPuzzleRating(1240, 140, 0.09);
+        $demo->setLichessPuzzleRating(1240);
         $friends = [
             $this->player('margot_k', 'margot@example.org', '#93C06E', 'Q', 'FR', 'Club de Lyon, 1 600 en rapide.'),
             $this->player('theo.b', 'theo@example.org', '#CDB8F2', 'B', 'BE', null),
@@ -84,11 +76,7 @@ final class AppFixtures extends Fixture
         }
         $manager->persist($this->game($friends[0], 'Partie contre Victor', 'Victor', 'white', '1-0', 'mate', self::GAMES[5][4], 0, 'margot-1'));
 
-        // Some puzzles already done, and rush runs.
-        foreach (\array_slice($puzzles, 0, 12) as $i => $puzzle) {
-            $solved = 0 !== $i % 4;
-            $manager->persist(new PuzzleAttempt($demo, $puzzle, PuzzleMode::Rated, $solved, 1 === $i % 5, 20 + 7 * $i, 1180 + 5 * $i, 1180 + 5 * $i + ($solved ? 6 : -9)));
-        }
+        // Rush runs.
         $manager->persist(new RushRun($demo, 3, 14, 1180));
         $demo->recordRush(14);
         $manager->persist(new RushRun($friends[0], 3, 22, 1520));
@@ -113,23 +101,5 @@ final class AppFixtures extends Fixture
         $game = new Game($player, GameSource::Bot, $id, $color, $bot, GameResult::fromPgn($result, $color), $termination, Speed::Rapid, '600+0', false, $pgn, '', \count(PgnReader::read($pgn)['moves']), $date);
 
         return $game->setBot(mb_strtolower(strtr($bot, ['é' => 'e'])));
-    }
-
-    /** @return list<Puzzle> */
-    private function loadPuzzles(ObjectManager $manager): array
-    {
-        $puzzles = [];
-        $file = new \SplFileObject($this->seedPuzzles);
-        $file->setFlags(\SplFileObject::READ_CSV | \SplFileObject::SKIP_EMPTY | \SplFileObject::READ_AHEAD);
-        foreach ($file as $i => $row) {
-            if (0 === $i || \count($row) < 8) {
-                continue;
-            }
-            $puzzle = new Puzzle($row[0], $row[1], explode(' ', $row[2]), (int) $row[3], (int) $row[4], (int) $row[5], (int) $row[6], explode(' ', $row[7]), $row[8] ?: null, $row[9] ?? null ?: null);
-            $manager->persist($puzzle);
-            $puzzles[] = $puzzle;
-        }
-
-        return $puzzles;
     }
 }

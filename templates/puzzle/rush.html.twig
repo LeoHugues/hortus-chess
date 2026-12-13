@@ -12,9 +12,9 @@
 
         {# —— Before —— #}
         <div class="flex flex-col gap-5" data-rush-target="intro">
-            {{ include('_ui/header.html.twig', {title: 'Rush', back: path('puzzle_path')}) }}
+            {{ include('_ui/header.html.twig', {title: 'Rush', back: path('puzzle_index')}) }}
             {% if puzzles is empty %}
-                {{ include('_ui/coach.html.twig', {mood: 'oops', text: 'Plus un seul problème dans mon carton… Reviens quand la base sera remplie.'}) }}
+                {{ include('_ui/coach.html.twig', {mood: 'oops', text: error ?? 'Lichess n’a pas de problème nouveau pour toi en ce moment… Réessaie dans un instant.'}) }}
             {% elseif best %}
                 {{ include('_ui/coach.html.twig', {mood: 'cheer', tone: 'sun', text: 'Ton record en ' ~ minutes ~ ' minutes, c’est ' ~ best.score ~ '. Moi, je dis qu’on peut faire mieux !'}) }}
             {% else %}
@@ -112,7 +112,7 @@
                 <p class="font-bold text-[var(--color-sun)]" data-rush-target="endRecord"></p>
                 {{ include('_ui/coach.html.twig', {class: 'coach-lg w-full text-left', attrs: 'data-rush-target="endCoach"'}) }}
                 <a class="btn btn-primary btn-lg w-full mt-2" href="{{ path('puzzle_rush', {minutes: minutes}) }}">{{ icon('bolt', 20) }} Recommencer</a>
-                <a class="btn btn-ghost w-full" href="{{ path('puzzle_path') }}">Retour aux problèmes</a>
+                <a class="btn btn-ghost w-full" href="{{ path('puzzle_index') }}">Retour aux problèmes</a>
             </div>
         </dialog>
     </div>

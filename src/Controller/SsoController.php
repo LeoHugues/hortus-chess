@@ -3,7 +3,6 @@
 namespace App\Controller;
 
 use App\Entity\User;
-use App\Progress\PathPlan;
 use App\Repository\UserRepository;
 use App\Sso\AppHandoff;
 use App\Sso\SsoClient;
@@ -229,8 +228,7 @@ final class SsoController extends AbstractController
     /** @param array{subject: string, email: ?string, username: ?string, name: ?string} $account */
     private function newPlayer(array $account, UserRepository $users): User
     {
-        $start = PathPlan::STARTS['debutant'];
-        $user = (new User())
+        return (new User())
             ->linkSso($account['subject'])
             // No password of its own: the form never accepts an empty one, so only the provider signs it in.
             ->setPassword('')
@@ -238,10 +236,6 @@ final class SsoController extends AbstractController
             ->setUsername($this->freeUsername($account['username'] ?? $account['name'] ?? strstr((string) $account['email'], '@', true) ?: 'joueur', $users))
             ->setAvatarColor(User::AVATAR_COLORS[array_rand(User::AVATAR_COLORS)])
             ->setAvatarPiece(User::AVATAR_PIECES[array_rand(User::AVATAR_PIECES)]);
-        $user->setPath($start['level'], 0);
-        $user->setPuzzleRating($start['rating'], 350, 0.09);
-
-        return $user;
     }
 
     /** The name from the provider, made to fit the rules of a pseudo here, with a number if it is taken. */

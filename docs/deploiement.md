@@ -6,8 +6,8 @@ Traefik de Coolify qui gère le HTTPS.
 
 - Adresse : https://chess.thesweetspotgame.cloud
 - Base : SQLite sur un volume (`/app/var/data/data_prod.db`), copiée chaque nuit dans `/app/var/backups`.
-- Au démarrage du conteneur (`docker/prod/entrypoint.sh`) : cache, migrations, et les 250 problèmes
-  fournis si la base n'en a aucun.
+- Au démarrage du conteneur (`docker/prod/entrypoint.sh`) : cache et migrations. Les problèmes ne sont pas
+  en base : ils viennent de Lichess, avec le compte de chaque joueur.
 
 ## Le circuit
 
@@ -112,20 +112,6 @@ d'un mot de passe propre à Hortus Chess.
 Sans ces variables, la page de connexion n'affiche simplement pas le bouton. Une première connexion crée le
 joueur ; un joueur qui a déjà un mot de passe relie le compte depuis « Comptes liés » (jamais de rattachement
 automatique par l'adresse e-mail, qui se change dans Pocket ID).
-
-## La vraie base de problèmes
-
-Les 250 problèmes fournis suffisent pour essayer. Pour ceux de Lichess (~1 million après filtrage, CC0),
-depuis le *Terminal* de l'application dans Coolify :
-
-```bash
-cd /app/var/data
-curl -fLO https://database.lichess.org/lichess_db_puzzle.csv.zst
-php -d memory_limit=512M /app/bin/console app:puzzles:import lichess_db_puzzle.csv.zst --min-popularity=80 --min-plays=500
-rm lichess_db_puzzle.csv.zst
-```
-
-Compter une bonne demi-heure sur ce VPS. L'import peut être relancé : il met à jour ce qui existe.
 
 ## Restaurer une sauvegarde
 

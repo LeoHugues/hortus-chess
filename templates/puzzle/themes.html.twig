@@ -4,7 +4,7 @@
 {% block title %}Thèmes · Problèmes{% endblock %}
 
 {% block body %}
-    {{ include('_ui/header.html.twig', {title: 'Par thème', back: path('puzzle_path')}) }}
+    {{ include('_ui/header.html.twig', {title: 'Par thème', back: path('puzzle_index')}) }}
 
     {% for group, themes in groups %}
         <section class="flex flex-col gap-3">
@@ -17,8 +17,10 @@
                             <span class="row-title">{{ theme[0] }}</span>
                             <span class="meta">{{ theme[1] }}</span>
                         </span>
-                        {% if stat and stat.total %}
-                            <span class="tag num {{ stat.rate >= 0.7 ? 'tag-sage' : (stat.rate >= 0.5 ? 'tag-sun' : 'tag-coral') }}" title="{{ stat.solved }} réussis sur {{ stat.total }}">{{ (stat.rate * 100)|round }} %</span>
+                        {# The last 30 days on Lichess: the share solved at the first try. #}
+                        {% if stat and stat.nb %}
+                            {% set rate = stat.firstWins / stat.nb %}
+                            <span class="tag num {{ rate >= 0.7 ? 'tag-sage' : (rate >= 0.5 ? 'tag-sun' : 'tag-coral') }}" title="{{ stat.firstWins }} réussis du premier coup sur {{ stat.nb }}, ces 30 derniers jours">{{ (rate * 100)|round }} %</span>
                         {% endif %}
                         <span class="chevron">{{ icon('chevron', 18) }}</span>
                     </a>

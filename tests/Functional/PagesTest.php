@@ -3,8 +3,8 @@
 namespace App\Tests\Functional;
 
 use App\Entity\Game;
-use App\Entity\Puzzle;
 use App\Repository\UserRepository;
+use App\Tests\Lichess\FakeLichess;
 use Doctrine\ORM\EntityManagerInterface;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
@@ -38,13 +38,10 @@ final class PagesTest extends WebTestCase
             'registration[username]' => 'nouvelle',
             'registration[email]' => 'nouvelle@example.org',
             'registration[plainPassword]' => 'un-mot-de-passe',
-            'registration[start]' => 'confirme',
         ]);
         $this->client->submit($form);
         self::assertResponseRedirects('/');
-        $user = self::getContainer()->get(UserRepository::class)->findOneByUsername('nouvelle');
-        self::assertSame(16, $user->getPathLevel());
-        self::assertSame(1600.0, $user->getPuzzleRating());
+        self::assertNotNull(self::getContainer()->get(UserRepository::class)->findOneByUsername('nouvelle'));
         // Remembered like a sign-in with the password: the session alone would not last.
         self::assertNotNull($this->client->getCookieJar()->get('REMEMBERME'));
     }
@@ -59,9 +56,9 @@ final class PagesTest extends WebTestCase
 
     public static function pages(): iterable
     {
-        foreach (['/', '/jouer', '/jouer/bot/gaspard?cadence=5%2B3', '/problemes', '/problemes/parcours', '/problemes/entrainement',
-            '/problemes/themes', '/problemes/themes/mate', '/problemes/du-jour', '/problemes/a-refaire', '/problemes/rush',
-            '/problemes/tableau-de-bord', '/erreurs', '/apprendre', '/apprendre/lecon/la-fourchette', '/apprendre/ouverture/italienne',
+        foreach (['/', '/jouer', '/jouer/bot/gaspard?cadence=5%2B3', '/problemes', '/problemes?difficulte=harder', '/problemes/entrainement',
+            '/problemes/entrainement?difficulte=easiest', '/problemes/themes', '/problemes/themes/rookEndgame', '/problemes/du-jour',
+            '/problemes/a-refaire', '/problemes/rush', '/problemes/tableau-de-bord', '/problemes/jmoKJ', '/erreurs', '/apprendre', '/apprendre/lecon/la-fourchette', '/apprendre/ouverture/italienne',
             '/regarder', '/regarder/tv/blitz', '/profil', '/joueur/margot_k', '/profil/modifier', '/reglages', '/comptes', '/amis',
             '/amis?q=ma', '/parties', '/parties?source=bot&resultat=win', '/analyse', '/analyse?pgn=1.e4%20e5'] as $url) {
             yield $url => [$url];
@@ -87,14 +84,58 @@ final class PagesTest extends WebTestCase
         self::assertSelectorExists('[data-controller="analysis"]');
     }
 
-    public function testAPuzzleResultMovesTheRating(): void
+    public function testAPuzzleIsLichesssAndItsResultGoesBackToIt(): void
     {
         $this->signIn();
-        $puzzle = self::getContainer()->get(EntityManagerInterface::class)->getRepository(Puzzle::class)->findOneBy([], ['rating' => 'DESC']);
-        $answer = $this->postJson('/problemes/'.$puzzle->getId().'/resultat?mode=rated', ['solved' => true, 'helped' => false, 'seconds' => 10]);
-        self::assertTrue($answer['solved']);
-        self::assertGreaterThan(0, $answer['ratingDiff']);
+        $this->client->request('GET', '/problemes/themes/rookEndgame');
+        self::assertSelectorExists('[data-controller="puzzle"][data-puzzle-puzzle-value*="jmoKJ"]');
+        self::assertSelectorTextContains('.puzzle-turn', 'Les Noirs jouent');
+
+        FakeLichess::$solved = [];
+        $answer = $this->postJson('/problemes/jmoKJ/resultat', ['solved' => true, 'helped' => false]);
+        self::assertSame([['angle' => 'rookEndgame', 'body' => ['solutions' => [['id' => 'jmoKJ', 'win' => true, 'rated' => true]]]]], FakeLichess::$solved);
+        self::assertSame(1512, $answer['rating']);
+        self::assertSame(12, $answer['ratingDiff']);
         self::assertGreaterThan(0, $answer['reward']['xp']);
+        self::assertSame(1512, self::getContainer()->get(UserRepository::class)->findOneByUsername('demo')->getLichessPuzzleRating());
+    }
+
+    public function testAHintMakesItAMissAndAReplayIsUnrated(): void
+    {
+        $this->signIn();
+        $this->client->request('GET', '/problemes/a-refaire');
+        FakeLichess::$solved = [];
+        $answer = $this->postJson('/problemes/jmoKJ/resultat', ['solved' => true, 'helped' => true]);
+        self::assertSame(['id' => 'jmoKJ', 'win' => false, 'rated' => false], FakeLichess::$solved[0]['body']['solutions'][0]);
+        self::assertNull($answer['ratingDiff']);
+    }
+
+    public function testOnlyAPuzzleServedHereTakesAResult(): void
+    {
+        $this->signIn();
+        $this->client->request('GET', '/analyse');
+        $token = $this->client->getCrawler()->filter('meta[name="csrf-token"]')->attr('content');
+        $this->client->request('POST', '/problemes/zzzzz/resultat', server: ['CONTENT_TYPE' => 'application/json', 'HTTP_X_CSRF_TOKEN' => $token], content: '{"solved":true}');
+        self::assertResponseStatusCodeSame(400);
+    }
+
+    public function testWithoutLichessThePuzzlesAskToLinkIt(): void
+    {
+        $this->client->loginUser(self::getContainer()->get(UserRepository::class)->findOneByUsername('nadia'));
+        $this->client->request('GET', '/problemes');
+        self::assertResponseIsSuccessful();
+        self::assertSelectorExists('a[href="/comptes?besoin=problemes"]');
+        $this->client->request('GET', '/problemes/entrainement');
+        self::assertResponseRedirects('/comptes?besoin=problemes');
+    }
+
+    public function testARushKeepsOnlyThePuzzlesItServed(): void
+    {
+        $this->signIn();
+        $this->client->request('GET', '/problemes/rush');
+        $answer = $this->postJson('/problemes/rush/resultat', ['minutes' => 3, 'results' => [['id' => 'jmoKJ', 'solved' => true], ['id' => 'autre', 'solved' => true]]]);
+        self::assertSame(1, $answer['score']);
+        self::assertSame(1816, $answer['highest']);
     }
 
     public function testJsonEndpointsNeedTheCsrfToken(): void

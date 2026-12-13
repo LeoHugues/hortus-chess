@@ -8,7 +8,11 @@
 
     {% if need == 'lichess' %}
         <p class="notice notice-sun">{{ icon('info', 20) }}<span>Pour jouer en ligne, relie d’abord ton compte Lichess.</span></p>
+    {% elseif need == 'problemes' %}
+        <p class="notice notice-sun">{{ icon('info', 20) }}<span>Les problèmes viennent de Lichess, et tes résultats y comptent pour ton classement : {{ app.user.canPlayOnline ? 'autorise Hortus Chess à les envoyer en reliant ton compte une nouvelle fois.' : 'relie d’abord ton compte Lichess.' }}</span></p>
     {% endif %}
+    {# Where to come back once linked: the page that asked for it. #}
+    {% set back = {lichess: path('online_seek'), problemes: path('puzzle_index')}[need] ?? null %}
 
     {% if sso.enabled %}
         <section class="sheet flex flex-col gap-4">
@@ -38,13 +42,21 @@
             <div class="row-main">
                 <span class="row-title">Lichess</span>
                 <span class="meta">
-                    {%- if app.user.canPlayOnline %}Relié à <strong class="text-[var(--color-text)]">{{ app.user.lichessUsername }}</strong> · jeu en ligne et import
+                    {%- if app.user.canPlayOnline %}Relié à <strong class="text-[var(--color-text)]">{{ app.user.lichessUsername }}</strong> · jeu en ligne, problèmes et import
                     {%- elseif app.user.lichessUsername %}{{ app.user.lichessUsername }} · import seulement
                     {%- else %}Jouer en ligne, importer tes parties{% endif -%}
                 </span>
             </div>
             {% if app.user.canPlayOnline %}<span class="tag tag-sage">Relié</span>{% endif %}
         </div>
+        {% if app.user.canPlayOnline and not app.user.canSolvePuzzles %}
+            {# A token given before the puzzles were asked for: Lichess must be asked again. #}
+            <form method="post" action="{{ path('accounts_lichess_connect') }}" data-turbo="false">
+                <input type="hidden" name="_token" value="{{ csrf_token('accounts') }}">
+                {% if back %}<input type="hidden" name="back" value="{{ back }}">{% endif %}
+                <button class="btn btn-primary w-full">{{ icon('link', 18) }} Autoriser les problèmes</button>
+            </form>
+        {% endif %}
         {% if app.user.canPlayOnline %}
             <div class="grid grid-cols-2 gap-2">
                 <form method="post" action="{{ path('accounts_lichess_disconnect') }}">
@@ -60,6 +72,7 @@
         {% else %}
             <form method="post" action="{{ path('accounts_lichess_connect') }}" data-turbo="false">
                 <input type="hidden" name="_token" value="{{ csrf_token('accounts') }}">
+                {% if back %}<input type="hidden" name="back" value="{{ back }}">{% endif %}
                 <button class="btn btn-primary w-full">{{ icon('link', 18) }} Se connecter avec Lichess</button>
             </form>
             <p class="meta">Tu te connectes sur lichess.org : Hortus Chess ne voit jamais ton mot de passe, et tu peux révoquer l’accès à tout moment.</p>

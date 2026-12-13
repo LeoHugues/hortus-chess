@@ -5,12 +5,12 @@ namespace App\Controller;
 use App\Entity\User;
 use App\Learn\LessonCatalog;
 use App\Lichess\LichessApi;
+use App\Lichess\LichessPuzzles;
 use App\Play\BotRoster;
 use App\Repository\FriendshipRepository;
 use App\Repository\GameRepository;
 use App\Repository\MistakeRepository;
-use App\Repository\PuzzleAttemptRepository;
-use App\Repository\PuzzleRepository;
+use App\Repository\XpEntryRepository;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
@@ -23,22 +23,22 @@ final class HomeController extends AbstractController
         #[CurrentUser] User $user,
         GameRepository $games,
         MistakeRepository $mistakes,
-        PuzzleRepository $puzzles,
-        PuzzleAttemptRepository $attempts,
+        LichessPuzzles $puzzles,
+        XpEntryRepository $xp,
         FriendshipRepository $friendships,
         LessonCatalog $catalog,
     ): Response {
         $today = new \DateTimeImmutable('today');
         $ratings = $games->latestRatings($user);
-        $daily = $puzzles->findDaily($today);
+        $daily = $puzzles->daily();
 
         return $this->render('home/index.html.twig', [
             'today' => $today,
-            'bot' => BotRoster::closestTo($ratings['rapid'] ?? $ratings['blitz'] ?? (int) round($user->getPuzzleRating()) - 200),
+            'bot' => BotRoster::closestTo($ratings['rapid'] ?? $ratings['blitz'] ?? ($user->getLichessPuzzleRating() ?? 1400) - 200),
             'lesson' => $catalog->lessonOfTheDay($today),
             'mistakes' => $mistakes->countPending($user),
             'daily' => $daily,
-            'daily_solved' => $daily && $attempts->solvedDaily($user, $daily),
+            'daily_solved' => $daily && $xp->countFor($user, ['daily_puzzle'], $today) > 0,
             'recent' => $games->findRecent($user, 6),
             'incoming' => \count($friendships->incoming($user)),
         ]);

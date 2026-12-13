@@ -74,7 +74,7 @@ enum Badge: string
             self::Puzzles10 => '10 problèmes résolus',
             self::Puzzles100 => '100 problèmes résolus',
             self::Puzzles1000 => '1 000 problèmes résolus',
-            self::Path5, self::Path10, self::Path15, self::Path20, self::Path25, self::Path30 => \sprintf('Niveau %d du parcours atteint', $this->pathLevel()),
+            self::Path5, self::Path10, self::Path15, self::Path20, self::Path25, self::Path30 => \sprintf('%s au classement problèmes Lichess', number_format((int) $this->puzzleRating(), 0, ',', "\u{202F}")),
             self::Rush15 => '15 dans une course',
             self::Rush25 => '25 dans une course',
             self::Rush35 => '35 dans une course',
@@ -119,10 +119,14 @@ enum Badge: string
         };
     }
 
-    public function pathLevel(): ?int
+    /**
+     * The milestones, from the pawn to the king: a puzzle rating reached on Lichess. (They were the levels
+     * of a puzzle path of our own; the codes stay, so that the badges already earned are kept.)
+     */
+    public function puzzleRating(): ?int
     {
         return match ($this) {
-            self::Path5 => 5, self::Path10 => 10, self::Path15 => 15, self::Path20 => 20, self::Path25 => 25, self::Path30 => 30,
+            self::Path5 => 1200, self::Path10 => 1400, self::Path15 => 1600, self::Path20 => 1800, self::Path25 => 2000, self::Path30 => 2200,
             default => null,
         };
     }
