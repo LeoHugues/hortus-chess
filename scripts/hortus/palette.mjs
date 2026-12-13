@@ -1,4 +1,4 @@
-// Les couleurs du jeu Hortus, communes à toutes les pièces (les mêmes que scripts/build-hortus-pieces.mjs) :
+// Les couleurs du jeu Hortus, communes à toutes les pièces :
 // blancs crème, noirs brun-gris. Les reflets éclaircissent chaque couleur, l'œil du loup reprend le contour
 // (blanc) ou la marque claire (noir).
 export const PALETTE = {
