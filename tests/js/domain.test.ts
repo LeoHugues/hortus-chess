@@ -129,6 +129,55 @@ describe('Review', () => {
         expect(gameAccuracy(reviewed, evals, 'white')!).toBeGreaterThan(gameAccuracy(reviewed, evals, 'black')!);
     });
 
+    it('tells theory, the only good move and the missed chance', () => {
+        const chess = new Chess();
+        const sans = ['e4', 'e5', 'Qh5', 'Nc6', 'Qxf7+', 'Kxf7'];
+        const plies = sans.map((san, i) => {
+            const fen = chess.fen();
+            const legalMoves = chess.moves().length;
+            const move = chess.move(san);
+            return { san, uci: move.from + move.to, fen, legalMoves, book: i < 2 };
+        });
+        const evals: PositionEval[] = [
+            { cp: 20, mate: null, best: 'e2e4' },
+            { cp: 30, mate: null, best: 'e7e5' },
+            { cp: 25, mate: null, best: 'd1h5' },
+            // 2… Cc6 is the only good move: the engine's second choice loses a lot.
+            { cp: 30, mate: null, best: 'b8c6', second: { cp: 400, mate: null } },
+            { cp: 30, mate: null, best: 'f1c4' },
+            { cp: -900, mate: null, best: 'e8f7' },
+            { cp: -900, mate: null, best: null },
+        ];
+        const reviewed = review(plies, evals);
+        expect(reviewed[0]!.class).toBe('book');
+        expect(reviewed[1]!.class).toBe('book');
+        expect(reviewed[3]!.class).toBe('great');
+    });
+
+    it('calls a mistake after a gift a missed chance', () => {
+        const chess = new Chess();
+        const sans = ['e4', 'e5', 'Nf3', 'Qh4', 'Nc3'];
+        const plies = sans.map((san) => {
+            const fen = chess.fen();
+            const legalMoves = chess.moves().length;
+            const move = chess.move(san);
+            return { san, uci: move.from + move.to, fen, legalMoves };
+        });
+        const evals: PositionEval[] = [
+            { cp: 20, mate: null, best: 'e2e4' },
+            { cp: 30, mate: null, best: 'e7e5' },
+            { cp: 30, mate: null, best: 'g1f3' },
+            // 2… Dh4 hangs the queen: White could win it…
+            { cp: 30, mate: null, best: 'b8c6' },
+            { cp: 800, mate: null, best: 'f3h4' },
+            // …but 3. Cc3 lets it go, and White is back where it stood.
+            { cp: 40, mate: null, best: null },
+        ];
+        const reviewed = review(plies, evals);
+        expect(reviewed[3]!.class).toBe('blunder');
+        expect(reviewed[4]!.class).toBe('miss');
+    });
+
     it('writes evaluations as on a board', () => {
         expect(formatEvaluation({ cp: 140, mate: null })).toBe('+1.4');
         expect(formatEvaluation({ cp: -30, mate: null })).toBe('−0.3');

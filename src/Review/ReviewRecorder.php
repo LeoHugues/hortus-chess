@@ -15,7 +15,7 @@ use Doctrine\ORM\EntityManagerInterface;
  */
 final readonly class ReviewRecorder
 {
-    public const CLASSES = ['best', 'excellent', 'good', 'book', 'inaccuracy', 'mistake', 'blunder', 'forced'];
+    public const CLASSES = ['great', 'best', 'excellent', 'good', 'book', 'inaccuracy', 'mistake', 'miss', 'blunder', 'forced'];
 
     public function __construct(
         private EntityManagerInterface $em,
@@ -62,7 +62,7 @@ final readonly class ReviewRecorder
             $plyNumber = $i + 1;
             $mine = ('white' === $color) === (1 === $plyNumber % 2);
             $class = $clean[$i]['class'];
-            if (!$mine || !\in_array($class, ['mistake', 'blunder'], true) || !isset($ply['fen']) || null === $clean[$i]['best']) {
+            if (!$mine || !\in_array($class, ['mistake', 'miss', 'blunder'], true) || !isset($ply['fen']) || null === $clean[$i]['best']) {
                 continue;
             }
             $this->em->persist(new Mistake($game->getPlayer(), $game, $plyNumber, (string) $ply['fen'], $clean[$i]['san'], $clean[$i]['best'], $class, $clean[$i]['loss']));

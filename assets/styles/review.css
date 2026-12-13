@@ -16,6 +16,9 @@
 [data-class="inaccuracy"] { --c: var(--color-move-inaccuracy); --c-text: var(--color-sun); --c-deep: var(--color-move-inaccuracy-deep); }
 [data-class="mistake"] { --c: var(--color-move-mistake); --c-text: var(--color-clay-soft); --c-deep: var(--color-move-mistake-deep); }
 [data-class="blunder"] { --c: var(--color-move-blunder); --c-text: var(--color-coral); --c-deep: var(--color-move-blunder-deep); }
+[data-class="great"] { --c: var(--color-move-great); --c-text: #9CC5EE; --c-deep: var(--color-move-great-deep); }
+[data-class="book"] { --c: var(--color-move-book); --c-text: var(--color-sand); --c-deep: var(--color-move-book-deep); }
+[data-class="miss"] { --c: var(--color-move-miss); --c-text: #F6A5B9; --c-deep: var(--color-move-miss-deep); }
 [data-class="forced"] { --c: var(--color-move-forced); --c-text: var(--color-muted); --c-deep: var(--color-move-forced-deep); }
 .square-badge { position: absolute; z-index: 9; width: 12.5%; height: 12.5%; pointer-events: none; }
 .square-badge .class-badge { position: absolute; top: -8px; right: -8px; width: 26px; height: 26px; border-radius: 13px; font-size: 13px; border: 2px solid #FFF8EE; box-shadow: 0 0 0 1.5px rgba(26, 22, 19, .75), 0 3px 8px rgba(0, 0, 0, .45); animation: badge-drop var(--dur-base, 240ms) var(--ease-spring) 150ms both; }
@@ -24,9 +27,9 @@
 @keyframes badge-drop { from { opacity: 0; transform: translateY(-10px) scale(.4); } }
 
 /* —— The screen —— */
-.analysis-screen { --eval-h: 18px; --moves-h: 44px; --nav-h: 74px; }
+.analysis-screen { --eval-w: 16px; --eval-gap: 3px; --moves-h: 46px; --nav-h: 74px; }
 @media (max-height: 720px) {
-  .analysis-screen { --eval-h: 14px; --moves-h: 40px; --nav-h: 64px; }
+  .analysis-screen { --eval-w: 14px; --moves-h: 42px; --nav-h: 64px; }
 }
 .analysis-screen:focus { outline: none; }
 
@@ -44,33 +47,72 @@
 /* —— The review —— */
 .review-view { position: absolute; inset: 0; display: flex; flex-direction: column; }
 .review-view > .board-area { --rest-min: calc(var(--moves-h) + var(--nav-h) + var(--safe-bottom)); }
-.analysis-stage { --stage-extra: var(--eval-h); }
+/* The stage: the gauge against the board's left edge, the two as one block in the middle. */
+.board-area > .analysis-stage { --stage-extra: calc(-1 * (var(--eval-w) + var(--eval-gap))); flex-direction: row; gap: var(--eval-gap); }
+.analysis-stage > .board-frame { flex: 1 1 0; min-width: 0; }
 .board-host { width: 100%; height: 100%; }
 /* The floating panel of a short screen rises over the board: the rest must not clip it. */
 .review-view .board-rest { overflow: visible; }
 
-/* The evaluation, as a strip along the board's top edge: it never takes the board's width. */
-.eval-strip { position: relative; flex: none; width: 100%; height: var(--eval-h); overflow: hidden; background: var(--color-curve); border-radius: 6px 6px 0 0; }
-.eval-strip::after { content: ""; position: absolute; left: 50%; top: 3px; bottom: 3px; width: 1px; background: rgba(173, 161, 147, .45); }
-.eval-strip [data-fill] { position: absolute; inset: 0; background: var(--color-text); transform-origin: left; transform: scaleX(.5); transition: transform var(--dur-slow, 420ms) var(--ease-out), opacity var(--dur-base, 240ms) ease; }
-.eval-strip.is-idle [data-fill] { opacity: .18; }
-.eval-strip-label { position: absolute; z-index: 1; left: 8px; top: 0; bottom: 0; display: flex; align-items: center; font-size: 11px; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; color: var(--color-ink); }
-.eval-strip.is-black-ahead .eval-strip-label { left: auto; right: 8px; color: var(--color-text); }
+/* The evaluation, a gauge against the board's left edge: White fills from White's side, the score at the
+   leader's end. Turned with the board. */
+.eval-gauge { position: relative; flex: none; width: var(--eval-w); align-self: stretch; overflow: hidden; background: var(--color-curve); border-radius: 5px; box-shadow: inset 0 0 0 1px rgba(255, 236, 214, .06), 0 6px 16px rgba(0, 0, 0, .35); }
+.eval-gauge::after { content: ""; position: absolute; top: 50%; left: 2px; right: 2px; height: 1px; background: rgba(173, 161, 147, .55); }
+.eval-gauge [data-fill] { position: absolute; inset: 0; background: linear-gradient(90deg, #FFF8EE, var(--color-text)); transform-origin: bottom; transform: scaleY(.5); transition: transform var(--dur-slow, 420ms) var(--ease-out), opacity var(--dur-base, 240ms) ease; }
+.eval-gauge.is-flipped [data-fill] { transform-origin: top; }
+.eval-gauge.is-idle [data-fill] { opacity: .18; }
+.eval-gauge-label { position: absolute; z-index: 1; left: 0; right: 0; bottom: 5px; text-align: center; font-size: 9px; font-weight: 800; line-height: 1; letter-spacing: -.04em; font-variant-numeric: tabular-nums; color: var(--color-ink); white-space: nowrap; }
+.eval-gauge.is-black-ahead .eval-gauge-label { bottom: auto; top: 5px; color: var(--color-text); }
+.eval-gauge.is-flipped .eval-gauge-label { bottom: auto; top: 5px; }
+.eval-gauge.is-flipped.is-black-ahead .eval-gauge-label { top: auto; bottom: 5px; }
 
-/* The moves, in a strip that follows the game; the signs of the classes after the moves. */
-.analysis-strip { position: relative; flex: none; height: var(--moves-h); display: flex; align-items: center; padding: 0 6px; }
+/* Michel's drawings over the board (ui/BoardArrows.ts): above the pieces, under the badge. */
+.insight-host { position: absolute; inset: 0; z-index: 8; pointer-events: none; }
+.insight-layer { display: block; width: 100%; height: 100%; overflow: visible; }
+.insight-edge { fill: none; stroke: rgba(22, 13, 6, .42); stroke-linecap: round; stroke-linejoin: round; }
+.insight-head-edge { fill: none; stroke: rgba(22, 13, 6, .42); stroke-width: 6; stroke-linejoin: round; }
+.insight-shaft { fill: none; stroke: var(--c); stroke-linecap: round; stroke-linejoin: round; }
+.insight-head { fill: var(--c); }
+.insight-arrow { opacity: .92; }
+.insight-arrow:not(.is-still):not(.is-dashed) :is(.insight-shaft, .insight-edge) { stroke-dasharray: var(--len) var(--len); animation: insight-draw 300ms var(--ease-out) var(--d, 0ms) both; }
+.insight-arrow:not(.is-still) :is(.insight-head, .insight-head-edge) { transform-box: fill-box; transform-origin: center; animation: insight-head 260ms var(--ease-spring) calc(var(--d, 0ms) + 200ms) both; }
+.insight-arrow.is-dashed { opacity: .88; }
+.insight-arrow.is-dashed :is(.insight-shaft, .insight-edge) { stroke-dasharray: 20 14; stroke-linecap: butt; }
+.insight-arrow.is-dashed:not(.is-still) { animation: insight-fade 320ms var(--ease-out) var(--d, 0ms) both; }
+.insight-square { fill: color-mix(in srgb, var(--c) 26%, transparent); stroke: var(--c); stroke-width: 6; transform-box: fill-box; transform-origin: center; }
+.insight-square:not(.is-still) { animation: insight-square 340ms var(--ease-spring) var(--d, 0ms) both; }
+.insight-square.tone-threat:not(.is-still) { animation: insight-square 340ms var(--ease-spring) var(--d, 0ms) both, insight-pulse 1.4s ease-in-out calc(var(--d, 0ms) + 400ms) 2; }
+@keyframes insight-draw { from { stroke-dashoffset: var(--len); } to { stroke-dashoffset: 0; } }
+@keyframes insight-head { from { opacity: 0; transform: scale(.3); } }
+@keyframes insight-fade { from { opacity: 0; } }
+@keyframes insight-square { from { opacity: 0; transform: scale(.6); } }
+@keyframes insight-pulse { 50% { fill: color-mix(in srgb, var(--c) 42%, transparent); } }
+
+/* Michel's words take the colour of their arrows. */
+.coach-text .tone-best { color: #2E7A2A; }
+.coach-text .tone-idea { color: #1D62B0; }
+.coach-text .tone-threat { color: #BE2F25; }
+.coach-text .tone-reply { color: #B35C00; }
+
+/* The moves, in a strip that follows the game, between a small arrow back and one forward. */
+.analysis-strip { position: relative; flex: none; height: var(--moves-h); display: flex; align-items: center; gap: 2px; padding: 0 4px; }
+.strip-step { flex: none; width: 40px; height: 40px; border: 0; border-radius: 12px; display: grid; place-items: center; background: transparent; color: var(--color-soft); transition: var(--press); }
+.strip-step:active { transform: scale(.88); background: rgba(255, 255, 255, .08); transition-duration: var(--dur-press, 90ms); }
+.strip-moves { position: relative; flex: 1 1 0; min-width: 0; height: 100%; display: flex; align-items: center; }
 .analysis-strip .moves { flex: 1; min-width: 0; height: 100%; padding: 0 10px; gap: 2px 4px; mask-image: linear-gradient(90deg, transparent, #000 14px, #000 calc(100% - 14px), transparent); transition: padding var(--dur-fast, 160ms) ease; }
 .analysis-strip .move { height: 32px; font-size: 15px; font-variant-numeric: tabular-nums; }
 .analysis-strip .move-number { font-variant-numeric: tabular-nums; }
 .analysis-strip .move[data-class]::after { display: none; width: auto; height: auto; border-radius: 0; background: none; box-shadow: none; font-weight: 900; font-size: 13px; letter-spacing: -.04em; color: var(--c-text); }
 .analysis-strip .move[data-class="best"]::after { display: inline; content: "★"; font-size: 12px; }
+.analysis-strip .move[data-class="great"]::after { display: inline; content: "!"; }
+.analysis-strip .move[data-class="miss"]::after { display: inline; content: "✕"; font-size: 11px; }
 .analysis-strip .move[data-class="inaccuracy"]::after { display: inline; content: "?!"; }
 .analysis-strip .move[data-class="mistake"]::after { display: inline; content: "?"; }
 .analysis-strip .move[data-class="blunder"]::after { display: inline; content: "??"; }
 .analysis-strip .move.is-current[data-class]::after { color: var(--c-deep); }
 .analysis-strip .move.is-variation { color: var(--color-sun); font-style: italic; }
 .analysis-strip .move.is-variation.is-current { color: var(--color-ink); background: var(--color-sun); }
-.variation-back { position: absolute; z-index: 2; left: 8px; top: 50%; height: 32px; padding: 0 10px 0 8px; border: 0; border-radius: 10px; display: inline-flex; align-items: center; gap: 4px; background: var(--color-sun); color: var(--color-ink); font-weight: 800; font-size: 13px; opacity: 0; visibility: hidden; transform: translateY(-50%) scale(.9); transition: opacity var(--dur-fast, 160ms) ease, transform var(--dur-fast, 160ms) var(--ease-spring), visibility 0s var(--dur-fast, 160ms); }
+.variation-back { position: absolute; z-index: 2; left: 2px; top: 50%; height: 32px; padding: 0 10px 0 8px; border: 0; border-radius: 10px; display: inline-flex; align-items: center; gap: 4px; background: var(--color-sun); color: var(--color-ink); font-weight: 800; font-size: 13px; opacity: 0; visibility: hidden; transform: translateY(-50%) scale(.9); transition: opacity var(--dur-fast, 160ms) ease, transform var(--dur-fast, 160ms) var(--ease-spring), visibility 0s var(--dur-fast, 160ms); }
 .variation-back:active { transform: translateY(-50%) scale(.92); }
 .analysis-screen.is-variation .variation-back { opacity: 1; visibility: visible; transform: translateY(-50%); transition-delay: 0s; }
 .analysis-screen.is-variation .analysis-strip .moves { padding-left: 96px; }
@@ -93,10 +135,18 @@
 .analysis-screen.is-compact.is-panel-open .panel-card { opacity: 1; visibility: visible; transform: none; transition-delay: 0s; transition-timing-function: var(--ease-spring); }
 .analysis-screen.is-compact.is-panel-open .nav-panel { background: var(--color-text); color: var(--color-ink); }
 
-.review-nav { flex: none; height: calc(var(--nav-h) + var(--safe-bottom)); padding: 8px 12px calc(10px + var(--safe-bottom)); display: grid; grid-template-columns: 52px 52px minmax(0, 1fr) 52px; gap: 8px; }
-.analysis-screen.is-compact .review-nav { grid-template-columns: 52px 52px minmax(0, 1fr) 52px 52px; }
+.review-nav { flex: none; height: calc(var(--nav-h) + var(--safe-bottom)); padding: 8px 12px calc(10px + var(--safe-bottom)); display: grid; grid-template-columns: 52px minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.55fr); gap: 8px; }
+.analysis-screen.is-compact .review-nav { grid-template-columns: 48px minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.55fr) 48px; }
 .review-nav .game-action { height: 100%; }
-.review-nav .game-action.is-wide { flex-direction: row; gap: 8px; font-size: 15px; }
+.review-nav .game-action.is-wide { flex-direction: row; gap: 6px; font-size: 15px; }
+/* « Suivant », the screen's one action: in clay, it says where it goes when it skips moves. */
+.review-nav .is-next { background: var(--color-clay); border-color: transparent; color: var(--color-ink); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .2), inset 0 -3px 0 rgba(0, 0, 0, .18), var(--shadow-clay); }
+.review-nav .is-next:active { background: var(--color-clay-press); }
+.next-text { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-width: 0; }
+.next-text > span { font-size: 15px; font-weight: 800; }
+.next-text small { font-size: 11px; font-weight: 700; opacity: .75; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; font-variant-numeric: tabular-nums; }
+.next-text small:empty { display: none; }
+.analysis-screen.is-searching [data-analysis-target="bestButton"] svg { animation: waiting 1s ease-in-out infinite; }
 
 /* The « Partie » tab: the move shown, and the curve to move through the game */
 .move-card { display: flex; flex-direction: column; gap: 2px; }
@@ -313,7 +363,7 @@
   .analysis-header { padding-inline: 24px; }
   .analysis-screen > .coach.coach-dock { --coach-left: 24px; --coach-right: 24px; padding-inline: 24px; }
   .review-view > .board-area { --rest-min: 0px; flex-direction: row; align-items: stretch; gap: 24px; padding: 0 24px 16px; }
-  .review-view > .board-area > .analysis-stage { align-self: flex-start; width: min(760px, calc(100cqh - var(--eval-h) - 16px), calc(100cqw - 24px - 380px)); }
+  .review-view > .board-area > .analysis-stage { align-self: flex-start; width: min(780px, calc(100cqh + var(--eval-w) + var(--eval-gap) - 16px), calc(100cqw - 24px - 380px)); }
   .review-view .board-rest { flex: 1 1 0; min-width: 0; width: auto; gap: 12px; }
   .board-rest > .panel-area { border-radius: var(--radius-sheet); background: var(--color-sheet); box-shadow: var(--shadow-sheet), inset 0 1px 0 rgba(255, 255, 255, .035); }
   .panel-tabs { padding: 8px 12px 0; height: 48px; }

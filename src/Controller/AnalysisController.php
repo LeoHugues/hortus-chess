@@ -15,11 +15,15 @@ final class AnalysisController extends AbstractController
     {
         $fen = mb_substr(trim($request->query->getString('fen')), 0, 100);
         $orientation = $request->query->getString('orientation');
+        // Back to the page one came from (a game explored from its review): a path of this site only.
+        $back = $request->query->getString('retour');
+        $back = preg_match('#^/(?!/)[A-Za-z0-9/_-]*$#', $back) ? $back : null;
 
         return $this->render('analysis/board.html.twig', [
             'fen' => preg_match('#^[1-8pnbrqkPNBRQK/]+ [wb] [KQkq-]+ [a-h1-8-]+ \d+ \d+$#', $fen) ? $fen : '',
             'pgn' => mb_substr($request->query->getString('pgn'), 0, 20000),
             'orientation' => \in_array($orientation, ['white', 'black'], true) ? $orientation : 'white',
+            'back' => $back,
             'include_lichess_token' => true,
         ]);
     }

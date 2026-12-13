@@ -1,4 +1,5 @@
 import { Controller } from '@hotwired/stimulus';
+import { visit } from '@hotwired/turbo';
 import { Chess, type Move } from 'chess.js';
 import { Chessground } from 'chessground';
 import type { Api } from 'chessground/api';
@@ -9,6 +10,8 @@ import { toWhitePov } from '../chess/ui/EvalBar.ts';
 import { StockfishEngine } from '../chess/infrastructure/StockfishEngine.ts';
 import { LichessData, pieceCount, type ExplorerResult } from '../chess/infrastructure/LichessData.ts';
 import { gameAccuracy, LABELS, review, type MoveClass, type PositionEval, type ReviewedPly } from '../chess/domain/Review.ts';
+import { explainMistake, explainMove, isRecapture, type InsightShape } from '../chess/domain/Insight.ts';
+import { BoardArrows } from '../chess/ui/BoardArrows.ts';
 import {
     classCount, colorOfPly, estimateSeconds, formatDuration, keyMoments, phaseReport, phaseStarts, SHOWN_CLASSES, suggestedTheme,
     type KeyMoment, type PhaseStarts, type ReportPly,
@@ -20,7 +23,7 @@ import { postJson } from '../chess/ui/http.ts';
 import { celebrate, confetti, type Reward } from '../chess/ui/Celebration.ts';
 import { toast } from '../chess/ui/Toast.ts';
 import { Coach, REACTION_DELAY } from '../chess/ui/Coach.ts';
-import { analysing, commentMove, escapeHtml, reviewFailed, reviewOffer, reviewStart, reviewSummary, reviewUnanalysed, reviewVariation } from '../chess/domain/Michel.ts';
+import { analysing, commentLine, commentWithIdeas, escapeHtml, reviewFailed, reviewOffer, reviewStart, reviewSummary, reviewUnanalysed, reviewVariation } from '../chess/domain/Michel.ts';
 
 /**
  * The analysis screen. For a game: its report first (the result, Michel's verdict, the accuracies, the
@@ -35,9 +38,18 @@ const START = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
 /** The evaluation of the starting position (as the engine sees it), for the first move's swing. */
 const START_EVAL = { cp: 20, mate: null };
 
-/** The sign of each class, as on the badges (and in chess books). */
-export const GLYPHS: Record<MoveClass, string> = { best: '★', excellent: '!', good: '✓', inaccuracy: '?!', mistake: '?', blunder: '??', forced: '→' };
-const ERRORS: MoveClass[] = ['inaccuracy', 'mistake', 'blunder'];
+/** The sign of each class, as on the badges (and in chess books); the book and the thumb are drawn (ICONS). */
+export const GLYPHS: Record<MoveClass, string> = { great: '!', best: '★', excellent: '', good: '✓', book: '', inaccuracy: '?!', mistake: '?', miss: '✕', blunder: '??', forced: '→' };
+const ICONS: Partial<Record<MoveClass, string>> = {
+    excellent: '<svg viewBox="0 0 24 24" width="13" height="13" fill="currentColor" aria-hidden="true"><path d="M7.5 10.5v9H4.75a1.25 1.25 0 0 1-1.25-1.25v-6.5c0-.69.56-1.25 1.25-1.25zm2 9.1V10l3.62-6.04a1.6 1.6 0 0 1 2.93 1.1l-.8 3.94h4.2a2 2 0 0 1 1.97 2.36l-1.27 6.9A2.4 2.4 0 0 1 17.8 20.2H11a1.5 1.5 0 0 1-1.5-.6z"/></svg>',
+    book: '<svg viewBox="0 0 24 24" width="13" height="13" fill="currentColor" aria-hidden="true"><path d="M3 5.6c2.9-1 5.9-.9 8 .7v13.1c-2.1-1.5-5.1-1.6-8-.6zM21 5.6c-2.9-1-5.9-.9-8 .7v13.1c2.1-1.5 5.1-1.6 8-.6z"/></svg>',
+};
+const ERRORS: MoveClass[] = ['inaccuracy', 'mistake', 'miss', 'blunder'];
+/** Where « Suivant » stops: the player's slips and feats, the opponent's real mistakes. */
+const STOPS_MINE: MoveClass[] = ['great', 'inaccuracy', 'mistake', 'miss', 'blunder'];
+const STOPS_THEIRS: MoveClass[] = ['great', 'mistake', 'miss', 'blunder'];
+/** How long a line shown by Michel runs, in moves (plies). */
+const LINE_LENGTH = 8;
 
 /** The timings of the report's reveal and of the review (ms). */
 const TIMING = { coach: REACTION_DELAY, ring: 900, ringLight: 600, ringGap: 120, later: 450, celebrate: 2400, holdDelay: 380, holdRepeat: 110 };
@@ -59,16 +71,22 @@ type View = 'summary' | 'review';
 type State = 'offer' | 'progress' | 'done' | 'error';
 
 export default class extends Controller<HTMLElement> {
-    static targets = ['board', 'frame', 'badges', 'evalBar', 'moves', 'strip', 'lines', 'engineToggle', 'engineStatus', 'explorer', 'explorerTab', 'tablebase',
+    static targets = ['board', 'frame', 'badges', 'arrows', 'bestButton', 'explainButton', 'nextHint', 'evalBar', 'moves', 'strip', 'lines', 'engineToggle', 'engineStatus', 'explorer', 'explorerTab', 'tablebase',
         'panelTab', 'panelBody', 'panelArea', 'panelCard', 'moveCard', 'miniGraph', 'coach', 'viewTab', 'reviewView', 'summaryView', 'summaryScroll',
         'graph', 'readout', 'readoutText', 'readoutGo', 'phases', 'accuracyHint', 'moments', 'momentsHint', 'classBars', 'classTable',
         'nextMistakes', 'nextMistakesText', 'nextTheme', 'nextThemeTitle', 'nextThemeText', 'rerunButton', 'nextButton',
         'estimate', 'progress', 'progressFill', 'progressValue', 'progressText', 'fenInput', 'pgnInput', 'importSheet'];
-    static values = { pgn: String, fen: String, orientation: String, analysis: Array, accuracy: Object, saveUrl: String, player: String, result: String, names: Object, autoReview: Boolean };
+    static values = { pgn: String, fen: String, orientation: String, analysis: Array, accuracy: Object, saveUrl: String, player: String, result: String, names: Object, autoReview: Boolean, explorerUrl: String };
 
     declare readonly boardTarget: HTMLElement;
     declare readonly frameTarget: HTMLElement;
     declare readonly badgesTarget: HTMLElement;
+    declare readonly arrowsTarget: HTMLElement;
+    declare readonly bestButtonTarget: HTMLButtonElement;
+    declare readonly explainButtonTarget: HTMLButtonElement;
+    declare readonly nextButtonTarget: HTMLButtonElement;
+    declare readonly nextHintTarget: HTMLElement;
+    declare readonly explorerUrlValue: string;
     declare readonly evalBarTarget: HTMLElement;
     declare readonly movesTarget: HTMLElement;
     declare readonly stripTarget: HTMLElement;
@@ -126,6 +144,11 @@ export default class extends Controller<HTMLElement> {
     declare readonly namesValue: { me?: string; opponent?: string };
 
     private board!: BoardView;
+    private arrows!: BoardArrows;
+    /** A line Michel shows (the best one, or the punishment of a mistake), and where it starts. */
+    private lineKind: 'best' | 'explain' | null = null;
+    private lineFrom = 0;
+    private lineId = 0;
     private coach: Coach | null = null;
     private engine: StockfishEngine | null = null;
     private lichessData!: LichessData;
@@ -171,6 +194,7 @@ export default class extends Controller<HTMLElement> {
             settings: playerSettings(),
             onMove: (_uci, move) => this.onMove(move),
         });
+        this.arrows = new BoardArrows(this.arrowsTarget);
         if (this.analysisValue.length && this.analysisValue.length <= this.moves.length) {
             this.reviewed = this.analysisValue;
             this.accuracy = this.accuracyValue;
@@ -295,6 +319,129 @@ export default class extends Controller<HTMLElement> {
         this.show(Math.min(this.moves.length, this.current + 1));
     }
 
+    /** « Suivant »: the next moment where Michel has something to say (a slip, a feat), else the next move. */
+    nextMoment(): void {
+        const target = this.nextStop();
+        if (target === null) return;
+        this.show(target);
+    }
+
+    private nextStop(): number | null {
+        if (this.current >= this.moves.length) return null;
+        if (this.variationFrom !== null || !this.reviewed || !this.isGame) return this.current + 1;
+        for (let ply = this.current + 1; ply <= this.moves.length; ply++) {
+            const reviewed = this.reviewed[ply - 1];
+            if (!reviewed) return ply;
+            if ((this.isMine(ply - 1) ? STOPS_MINE : STOPS_THEIRS).includes(reviewed.class)) return ply;
+        }
+        return this.moves.length;
+    }
+
+    /** « Meilleur »: the move that should have been played, and the engine's line after it. */
+    async playBest(): Promise<void> {
+        const ply = this.plyAt(this.current);
+        const played = this.moves[this.current - 1]?.lan;
+        if (ply?.best && ply.best !== played) await this.playLine(this.current - 1, ply.best, 'best');
+        else await this.playLine(this.current, null, 'best');
+    }
+
+    /** « Expliquer »: after a mistake, the answer that punishes it, played out. */
+    async explain(): Promise<void> {
+        const ply = this.plyAt(this.current);
+        if (!ply || !ERRORS.includes(ply.class)) return;
+        const reply = this.variationFrom === null ? this.reviewed?.[this.current]?.best ?? null : null;
+        await this.playLine(this.current, reply, 'explain');
+    }
+
+    /** The loupe: this position on the analysis board, to try one's own lines (on that board, its explorer). */
+    openExplorer(): void {
+        if (!this.isGame || !this.explorerUrlValue) {
+            this.selectPanel('explorer');
+            if (this.element.classList.contains('is-compact')) this.element.classList.add('is-panel-open');
+            feedback().play('select');
+            return;
+        }
+        const chess = new Chess(this.startFen);
+        this.moves.slice(0, this.current).forEach((m) => chess.move(m.san));
+        const params = new URLSearchParams({ pgn: chess.pgn(), orientation: this.board.orientation, retour: window.location.pathname });
+        visit(`${this.explorerUrlValue}?${params}`);
+    }
+
+    /** Plays a line as a variation from a ply: a first move (if known), then the engine's best line. */
+    private async playLine(from: number, first: Uci | null, kind: 'best' | 'explain'): Promise<void> {
+        if (this.reviewing) return;
+        const fen = this.fenAt(from);
+        if (new Chess(fen).isGameOver()) return;
+        const id = ++this.lineId;
+        feedback().play('select');
+        window.clearTimeout(this.commentTimer);
+        this.coach?.say({ text: kind === 'best' ? 'Je cherche la meilleure suite…' : 'Regarde bien, je te montre…', mood: 'think' }, { animate: false });
+        this.setLineBusy(true);
+        let ucis: Uci[] = first ? [first] : [];
+        try {
+            this.engine ??= new StockfishEngine();
+            const start = first ? new Chess(fen) : null;
+            start?.move({ from: first!.slice(0, 2), to: first!.slice(2, 4), promotion: first![4] });
+            const result = await this.engine.search(start ? start.fen() : fen, { depth: 16, movetime: 1200 });
+            const pv = result.lines[0]?.pv ?? (result.best ? [result.best] : []);
+            ucis = [...ucis, ...pv];
+        } catch {
+            // Without the engine, the first move alone.
+        }
+        this.setLineBusy(false);
+        if (id !== this.lineId || !this.element.isConnected) return;
+        const chess = new Chess(fen);
+        const line: Move[] = [];
+        for (const uci of ucis.slice(0, LINE_LENGTH)) {
+            try {
+                line.push(chess.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] }));
+            } catch {
+                break;
+            }
+        }
+        if (!line.length) {
+            this.renderComment(0);
+            return;
+        }
+        if (!this.isGame) {
+            this.moves = [...this.moves.slice(0, from), ...line];
+            this.gameMoves = this.moves;
+            this.pristine = false;
+            if (this.reviewed && this.reviewed.length > from) this.reviewed = this.reviewed.slice(0, from);
+            this.show(from + 1);
+            return;
+        }
+        if (this.variationFrom === null) this.engineBeforeVariation = this.engineToggleTarget.checked;
+        this.variationFrom = this.variationFrom === null ? from : Math.min(this.variationFrom, from);
+        this.moves = [...this.moves.slice(0, from), ...line];
+        this.lineKind = kind;
+        this.lineFrom = from;
+        this.element.classList.add('is-variation');
+        // The line speaks for itself: the engine's own arrow would cover Michel's.
+        this.engineToggleTarget.checked = false;
+        this.show(from + 1);
+    }
+
+    private setLineBusy(busy: boolean): void {
+        this.element.classList.toggle('is-searching', busy);
+        this.bestButtonTarget.setAttribute('aria-busy', String(busy));
+    }
+
+    /** The actions that depend on the move shown: what « Meilleur », « Expliquer » and « Suivant » can do. */
+    private renderActions(): void {
+        const ply = this.plyAt(this.current);
+        const over = new Chess(this.fenAt(this.current)).isGameOver();
+        const played = this.moves[this.current - 1]?.lan;
+        const better = ply?.best && ply.best !== played;
+        this.bestButtonTarget.disabled = !better && over;
+        this.bestButtonTarget.title = better ? 'Jouer le meilleur coup et sa suite' : 'La meilleure suite depuis ici';
+        this.explainButtonTarget.disabled = !ply || !ERRORS.includes(ply.class);
+        const target = this.nextStop();
+        this.nextButtonTarget.disabled = target === null;
+        this.nextHintTarget.textContent = target !== null && target > this.current + 1 ? this.moveName(target - 1) : '';
+        this.nextButtonTarget.setAttribute('aria-label', target !== null && target > this.current + 1 ? `Suivant : ${this.moveName(target - 1)}` : 'Coup suivant');
+    }
+
     /** A long press on « previous » or « next » goes on by itself, a move every 110 ms. */
     holdStart(event: PointerEvent): void {
         const step = Number((event.currentTarget as HTMLElement).dataset.step ?? 0);
@@ -325,6 +472,8 @@ export default class extends Controller<HTMLElement> {
     flip(): void {
         this.board.flip();
         this.renderBadge(false);
+        this.renderArrows(false);
+        this.renderEvalSide();
     }
 
     toggleEngine(): void {
@@ -388,6 +537,8 @@ export default class extends Controller<HTMLElement> {
         const from = this.variationFrom;
         this.moves = this.gameMoves;
         this.variationFrom = null;
+        this.lineKind = null;
+        this.lineId++;
         this.element.classList.remove('is-variation');
         this.engineToggleTarget.checked = this.engineBeforeVariation;
         this.show(from, true, false);
@@ -415,6 +566,8 @@ export default class extends Controller<HTMLElement> {
 
         const positions = [this.startFen, ...this.gameMoves.map((m) => m.after)];
         const evals: PositionEval[] = [];
+        // The opening books are read meanwhile (the explorer), for the « théorique » moves.
+        const book = this.bookMoves(this.gameMoves);
         const started = performance.now();
         let stage = -1;
         try {
@@ -433,11 +586,13 @@ export default class extends Controller<HTMLElement> {
                 } else if (chess.isGameOver()) {
                     evals.push({ cp: 0, mate: null, best: null });
                 } else {
-                    const result = await this.engine.search(fen, { depth: 14, movetime: 1500 });
+                    // Two lines: the second tells whether the best move was the only good one (« très bien »).
+                    const result = await this.engine.search(fen, { depth: 14, movetime: 1500, multipv: 2 });
                     const line = result.lines[0];
+                    const second = result.lines[1];
                     const white = line ? toWhitePov(line, chess.turn()) : { cp: 0, mate: null };
                     const bestSan = result.best ? new Chess(fen).move({ from: result.best.slice(0, 2), to: result.best.slice(2, 4), promotion: result.best[4] }).san : null;
-                    evals.push({ ...white, best: result.best, bestSan });
+                    evals.push({ ...white, best: result.best, bestSan, second: second ? toWhitePov(second, chess.turn()) : null });
                 }
                 if (!this.element.isConnected) return;
                 this.drawCurve(this.graphTarget, evals.map((e) => winPercent(e)), positions.length, { live: true });
@@ -452,7 +607,15 @@ export default class extends Controller<HTMLElement> {
             return;
         }
         this.renderProgress(100, positions.length, positions.length, performance.now() - started);
-        const plies = this.gameMoves.map((move) => ({ san: move.san, uci: move.lan, fen: move.before, legalMoves: new Chess(move.before).moves().length }));
+        const known = await Promise.race([book, new Promise<boolean[]>((resolve) => window.setTimeout(() => resolve([]), 4000))]);
+        const plies = this.gameMoves.map((move, i) => ({
+            san: move.san,
+            uci: move.lan,
+            fen: move.before,
+            legalMoves: new Chess(move.before).moves().length,
+            book: known[i] ?? false,
+            recapture: isRecapture(this.gameMoves[i - 1] ?? null, move),
+        }));
         const reviewedPlies = review(plies, evals);
         this.accuracy = { white: gameAccuracy(reviewedPlies, evals, 'white'), black: gameAccuracy(reviewedPlies, evals, 'black') };
         this.reviewed = reviewedPlies.map((p) => ({ san: p.san, cp: p.cp, mate: p.mate, best: p.best, bestSan: p.bestSan, class: p.class, loss: p.loss }));
@@ -475,6 +638,26 @@ export default class extends Controller<HTMLElement> {
                 toast(error instanceof Error ? error.message : 'L’analyse n’a pas été enregistrée.', 'error');
             }
         }
+    }
+
+    /**
+     * The moves of the opening books, from the start until the first one out of them: known when the masters
+     * played it (5 games or more) or, failing that, the Lichess players often (500 games or more).
+     */
+    private async bookMoves(moves: Move[]): Promise<boolean[]> {
+        const known: boolean[] = [];
+        for (const move of moves.slice(0, 30)) {
+            const games = (m: { white: number; draws: number; black: number } | undefined) => (m ? m.white + m.draws + m.black : 0);
+            const masters = await this.lichessData.explorer(move.before, 'masters');
+            let inBook = games(masters?.moves.find((m) => m.san === move.san)) >= 5;
+            if (!inBook) {
+                const lichess = await this.lichessData.explorer(move.before, 'lichess');
+                inBook = games(lichess?.moves.find((m) => m.san === move.san)) >= 500;
+            }
+            if (!inBook) break;
+            known.push(true);
+        }
+        return known;
     }
 
     private renderProgress(progress: number, done: number, total: number, elapsed: number): void {
@@ -518,6 +701,7 @@ export default class extends Controller<HTMLElement> {
             this.show(this.current + 1, false);
             return;
         }
+        this.lineKind = null;
         // A game: a move of one's own opens a variation, the game stays as it was.
         if (this.variationFrom === null || this.current < this.variationFrom) {
             if (this.variationFrom === null) this.engineBeforeVariation = this.engineToggleTarget.checked;
@@ -530,11 +714,11 @@ export default class extends Controller<HTMLElement> {
     }
 
     private show(ply: number, setBoard = true, sound = true): void {
-        const forward = ply === this.current + 1;
+        const ahead = ply > this.current;
         this.current = ply;
         if (setBoard) {
             this.board.setPosition(this.fenAt(ply), ply > 0 ? this.moves[ply - 1]!.lan : null);
-            if (sound && forward && ply > 0) feedback().play(moveCue(this.moves[ply - 1]!));
+            if (sound && ahead && ply > 0) feedback().play(moveCue(this.moves[ply - 1]!));
         }
         this.board.setShapes([]);
         const limit = this.variationFrom ?? Infinity;
@@ -547,6 +731,7 @@ export default class extends Controller<HTMLElement> {
         this.renderBadge(true);
         this.renderMoveCard();
         this.renderCursor();
+        this.renderActions();
         this.analyse();
         if (this.panelShown === 'explorer') void this.explore();
         void this.tablebase();
@@ -593,10 +778,24 @@ export default class extends Controller<HTMLElement> {
         return { uci: ply.best, san: ply.bestSan, label: ERRORS.includes(ply.class) ? 'Il fallait' : 'Meilleur', from: this.current - 1 };
     }
 
-    private renderArrows(): void {
+    /**
+     * What the move shown does, drawn by Michel (domain/Insight.ts): after a mistake, the answer that
+     * punishes it and the move to play; after any other move, what it aims at, attacks or protects.
+     */
+    private insight(): { shapes: InsightShape[]; phrases: string[] } {
+        const move = this.moves[this.current - 1];
+        if (!move) return { shapes: [], phrases: [] };
+        const viewer = this.isGame ? this.player : null;
         const ply = this.plyAt(this.current);
-        const idea = this.idea();
-        if (ply && idea && ERRORS.includes(ply.class)) this.board.setShapes([this.board.arrow(idea.uci, 'green')]);
+        if (ply && ERRORS.includes(ply.class)) {
+            const reply = this.variationFrom === null ? this.reviewed?.[this.current]?.best ?? null : null;
+            return explainMistake(move.before, move.lan, ply.best, reply, { viewer });
+        }
+        return explainMove(move.before, move.lan, { viewer });
+    }
+
+    private renderArrows(animate = true): void {
+        this.arrows.draw(this.insight().shapes, this.board.orientation, { animate, delay: 200 });
     }
 
     /** Michel's word on the move shown, 120 ms after the board (and once only when the moves go by fast). */
@@ -606,11 +805,15 @@ export default class extends Controller<HTMLElement> {
         this.commentTimer = window.setTimeout(() => {
             if (!this.coach) return;
             if (this.variationFrom !== null && this.current > this.variationFrom) {
-                this.coach.say(reviewVariation(frenchSan(this.moves[this.current - 1]!.san)));
+                const san = frenchSan(this.moves[this.current - 1]!.san);
+                this.coach.say(this.lineKind && this.current > this.lineFrom
+                    ? commentLine(this.lineKind, san, this.insight().phrases, this.current === this.lineFrom + 1)
+                    : reviewVariation(san));
                 return;
             }
             if (!this.reviewed) {
-                this.coach.say(reviewUnanalysed());
+                const ideas = this.current > 0 ? this.insight().phrases : [];
+                this.coach.say(ideas.length ? { text: `<strong>${escapeHtml(this.moveName(this.current - 1))}</strong>. ${ideas.join(' ')}`, mood: 'think' } : reviewUnanalysed());
                 return;
             }
             if (this.current === 0) {
@@ -622,7 +825,7 @@ export default class extends Controller<HTMLElement> {
                 this.coach.say({ text: 'Ce coup n’est pas dans l’analyse : le moteur te dira ce qu’il en pense.', mood: 'think' });
                 return;
             }
-            const line = commentMove(ply.class, frenchSan(ply.san), ply.bestSan ? frenchSan(ply.bestSan) : null, this.isMine(this.current - 1));
+            const line = commentWithIdeas(ply.class, frenchSan(ply.san), ply.bestSan ? frenchSan(ply.bestSan) : null, this.isMine(this.current - 1), this.insight().phrases);
             this.coach.say(line);
             if (ply.class === 'blunder' && this.isMine(this.current - 1)) feedback().play('heavy');
         }, delay);
@@ -697,7 +900,8 @@ export default class extends Controller<HTMLElement> {
         } else {
             const text = document.createElement('span');
             text.className = 'muted';
-            text.textContent = this.current === 0 ? 'Touche la courbe pour aller à un coup.' : ply ? (ply.class === 'forced' ? 'Le seul coup possible.' : 'Rien de mieux à jouer.') : 'Hors de la partie : le moteur juge.';
+            text.textContent = this.current === 0 ? 'Touche la courbe pour aller à un coup.' : ply ? (ply.class === 'forced' ? 'Le seul coup possible.' : 'Rien de mieux à jouer.')
+                : this.lineKind ? 'La ligne de Michel : « Suivant » la déroule, « Partie » te ramène au jeu.' : 'Hors de la partie : le moteur juge.';
             best.append(text);
         }
         card.append(best);
@@ -737,22 +941,30 @@ export default class extends Controller<HTMLElement> {
         });
     }
 
-    /** The evaluation strip over the board: White's share fills from the left, the score on the leader's side. */
+    /**
+     * The evaluation gauge against the board's left edge: White's share fills from White's side (the
+     * bottom, or the top when the board is turned), the score written at the leader's end.
+     */
     private renderEval(whitePov: { cp: number | null; mate: number | null } | null): void {
         const bar = this.evalBarTarget;
         const fill = bar.querySelector<HTMLElement>('[data-fill]')!;
         const label = bar.querySelector<HTMLElement>('[data-label]')!;
+        this.renderEvalSide();
         if (!whitePov) {
             bar.classList.add('is-idle');
-            fill.style.transform = 'scaleX(.5)';
+            fill.style.transform = 'scaleY(.5)';
             label.textContent = '';
             return;
         }
         bar.classList.remove('is-idle');
         const share = winPercent(whitePov);
-        fill.style.transform = `scaleX(${share / 100})`;
-        label.textContent = frenchEval(whitePov);
+        fill.style.transform = `scaleY(${share / 100})`;
+        label.textContent = frenchEval(whitePov).replace(/^\+/, '');
         bar.classList.toggle('is-black-ahead', share < 50);
+    }
+
+    private renderEvalSide(): void {
+        this.evalBarTarget.classList.toggle('is-flipped', this.board?.orientation === 'black');
     }
 
     private renderLines(fen: string, lines: Evaluation[]): void {
@@ -1315,7 +1527,8 @@ function classBadge(cls: MoveClass, animate: boolean): HTMLElement {
     const badge = document.createElement('span');
     badge.className = 'class-badge';
     badge.dataset.class = cls;
-    badge.textContent = GLYPHS[cls];
+    if (ICONS[cls]) badge.innerHTML = ICONS[cls]!;
+    else badge.textContent = GLYPHS[cls];
     badge.title = LABELS[cls];
     badge.setAttribute('aria-label', LABELS[cls]);
     if (!animate) badge.style.animation = 'none';

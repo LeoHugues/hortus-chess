@@ -211,6 +211,12 @@ export function commentMove(cls: MoveClass, san: string, bestSan: string | null,
     const who = mine ? 'Tu joues' : 'Ton adversaire joue';
     const better = bestSan && bestSan !== san ? ` Il fallait <strong>${bestSan}</strong>.` : '';
     switch (cls) {
+        case 'great':
+            return { text: mine ? pick([`<strong>${san}</strong> ! Très bien, c’était le seul bon coup.`, `Bravo, <strong>${san}</strong> : il fallait le trouver, celui-là !`], random) : `${who} <strong>${san}</strong>, le seul bon coup. Bien trouvé, de son côté.`, mood: mine ? 'cheer' : 'wow', tone: mine ? 'good' : null };
+        case 'book':
+            return { text: mine ? pick([`<strong>${san}</strong> : coup théorique, on est dans les livres.`, `<strong>${san}</strong>, la théorie ! Les maîtres jouent ça.`], random) : `${who} <strong>${san}</strong> : toujours la théorie.`, mood: 'neutral', tone: null };
+        case 'miss':
+            return { text: mine ? pick([`<strong>${san}</strong>… Occasion manquée ! Il venait de se tromper.${better}`, `Dommage, <strong>${san}</strong> laisse passer sa chance… ta chance !${better}`], random) : `${who} <strong>${san}</strong> et rate l’occasion de punir ton erreur. Ouf !`, mood: mine ? 'oops' : 'happy', tone: mine ? 'sun' : 'good' };
         case 'best':
             return { text: mine ? pick([`<strong>${san}</strong> : le meilleur coup ! Rien à redire.`, `<strong>${san}</strong>, exactement ce que j’aurais joué.`, `Parfait, <strong>${san}</strong> !`], random) : `${who} <strong>${san}</strong>, le meilleur coup. Il ne se laisse pas faire !`, mood: mine ? 'happy' : 'neutral', tone: mine ? 'good' : null };
         case 'excellent':
@@ -226,6 +232,31 @@ export function commentMove(cls: MoveClass, san: string, bestSan: string | null,
         case 'blunder':
             return { text: mine ? pick([`Aïe aïe aïe, <strong>${san}</strong> est une gaffe !${better}`, `Ouh là ! <strong>${san}</strong>, c’est la gaffe.${better} Regarde la flèche.`, `<strong>${san}</strong> ?? Ça, ça fait mal.${better}`], random) : `${who} <strong>${san}</strong>, une gaffe ! C’était le moment de frapper.`, mood: mine ? 'oops' : 'wow', tone: mine ? 'bad' : 'sun' };
     }
+}
+
+/**
+ * Michel's comment on a move, followed by what the move does on the board (domain/Insight.ts), each idea
+ * in the colour of its arrow.
+ */
+export function commentWithIdeas(cls: MoveClass, san: string, bestSan: string | null, mine: boolean, ideas: string[], random: Random = Math.random): Line {
+    const line = commentMove(cls, san, bestSan, mine, random);
+    if (ideas.length === 0) return line;
+    // On a mistake, the « why » comes before « what was better ».
+    const [verdict, better] = splitBetter(line.text);
+    return { ...line, text: `${verdict} ${ideas.join(' ')}${better ? ` ${better}` : ''}` };
+}
+
+function splitBetter(text: string): [string, string] {
+    const index = text.search(/ (Il fallait|Encore mieux)/);
+    return index < 0 ? [text, ''] : [text.slice(0, index), text.slice(index + 1)];
+}
+
+/** A move of a line shown by Michel (the best line, the punishment): what it does. */
+export function commentLine(kind: 'best' | 'explain', san: string, ideas: string[], first: boolean): Line {
+    const head = first
+        ? kind === 'best' ? `Le meilleur coup : <strong>${san}</strong>.` : `Voilà pourquoi : <strong>${san}</strong> !`
+        : `Puis <strong>${san}</strong>.`;
+    return { text: `${head}${ideas.length ? ` ${ideas.join(' ')}` : ''}`, mood: kind === 'best' ? 'happy' : 'think', tone: first && kind === 'best' ? 'good' : null };
 }
 
 export function reviewStart(): Line {

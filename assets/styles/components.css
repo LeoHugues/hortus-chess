@@ -172,6 +172,17 @@
   .arch-md { width: 64px; height: 76px; border-radius: 32px 32px 12px 12px; flex-shrink: 0; }
   .arch-sm { width: 44px; height: 52px; border-radius: 22px 22px 8px 8px; flex-shrink: 0; }
   .arch-icon { align-items: center; }
+  /* The arches are the app's colours at full strength: a lit gradient, a soft glow behind the piece. */
+  .arch[class*="tone-"] { position: relative; isolation: isolate; background: linear-gradient(165deg, var(--arch-top), var(--arch-bottom)); box-shadow: inset 0 2px 0 rgba(255, 255, 255, .35), inset 0 -4px 0 rgba(0, 0, 0, .12), 0 6px 16px -6px var(--arch-glow, rgba(0, 0, 0, .4)); color: var(--color-ink); }
+  .arch[class*="tone-"]::before { content: ""; position: absolute; z-index: -1; left: 50%; top: 22%; width: 82%; aspect-ratio: 1; transform: translateX(-50%); border-radius: 50%; background: radial-gradient(circle, rgba(255, 255, 255, .42), rgba(255, 255, 255, 0) 68%); }
+  .arch[class*="tone-"] .piece-img { filter: drop-shadow(0 5px 6px rgba(60, 28, 8, .32)); }
+  .arch.tone-sun { --arch-top: #FFE08A; --arch-bottom: #F4B13A; --arch-glow: rgba(244, 177, 58, .45); }
+  .arch.tone-coral { --arch-top: #FFB4A2; --arch-bottom: #EE6C58; --arch-glow: rgba(238, 108, 88, .45); }
+  .arch.tone-lilac { --arch-top: #E2D2FF; --arch-bottom: #A285EC; --arch-glow: rgba(162, 133, 236, .45); }
+  .arch.tone-sage { --arch-top: #C6E8A0; --arch-bottom: #75B04C; --arch-glow: rgba(117, 176, 76, .45); }
+  .arch.tone-clay { --arch-top: #FFB37E; --arch-bottom: #E8692C; --arch-glow: rgba(232, 105, 44, .5); }
+  .arch.tone-sand { --arch-top: #F2D7B0; --arch-bottom: #C99A62; --arch-glow: rgba(201, 154, 98, .45); }
+  .arch.tone-teal { --arch-top: #A8E6D2; --arch-bottom: #45A98A; --arch-glow: rgba(69, 169, 138, .45); }
   .tone-lilac { background: var(--color-lilac-tint); color: var(--color-lilac); }
   .tone-sage { background: var(--color-sage-tint); color: var(--color-sage-soft); }
   .tone-clay { background: var(--color-clay-tint); color: var(--color-clay-soft); }
@@ -201,15 +212,17 @@
   .cadence { display: inline-flex; align-items: center; gap: 6px; vertical-align: middle; }
 
   /* —— Bottom navigation —— */
-  .tabbar { position: fixed; inset: auto 0 0; z-index: 30; padding: 6px 6px calc(6px + var(--safe-bottom)); display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); background: color-mix(in srgb, var(--color-nav) 90%, transparent); backdrop-filter: blur(16px) saturate(1.2); -webkit-backdrop-filter: blur(16px) saturate(1.2); border-top: 1px solid var(--color-line-soft); view-transition-name: tabbar; }
-  .tabbar a { position: relative; display: flex; flex-direction: column; align-items: center; gap: 2px; min-height: 52px; padding-top: 4px; font-size: var(--text-label); font-weight: 600; letter-spacing: .01em; color: var(--color-muted); transition: var(--press); }
+  /* The tab bar: icons alone; the current tab opens into a pill that holds its icon and its name. */
+  .tabbar { position: fixed; inset: auto 0 0; z-index: 30; padding: 8px 10px calc(8px + var(--safe-bottom)); display: flex; gap: 4px; background: color-mix(in srgb, var(--color-nav) 92%, transparent); backdrop-filter: blur(16px) saturate(1.2); -webkit-backdrop-filter: blur(16px) saturate(1.2); border-top: 1px solid var(--color-line-soft); view-transition-name: tabbar; }
+  .tabbar a { position: relative; flex: 1 1 0; min-width: 0; height: 50px; display: flex; align-items: center; justify-content: center; gap: 8px; border-radius: 18px; color: var(--color-muted); transition: flex-grow 380ms var(--ease-spring), color var(--dur-fast) ease, transform var(--dur-base) var(--ease-spring); }
   .tabbar a:active { transform: scale(.92); transition-duration: var(--dur-press); }
-  .tabbar a svg { position: relative; z-index: 1; transition: transform var(--dur-base) var(--ease-spring), color var(--dur-fast) ease; }
-  .tabbar a::before { content: ""; position: absolute; top: 0; left: 50%; width: 56px; height: 32px; margin-left: -28px; border-radius: 16px; background: var(--color-clay-tint); transform: scaleX(.5); opacity: 0; transition: transform var(--dur-base) var(--ease-spring), opacity var(--dur-fast) ease; }
-  .tabbar a[aria-current="page"] { color: var(--color-text); font-weight: 700; }
-  .tabbar a[aria-current="page"]::before { transform: none; opacity: 1; }
-  .tabbar a[aria-current="page"] svg { color: var(--color-clay); }
-  .tabbar a:focus-visible { outline-offset: -2px; border-radius: 14px; }
+  .tab-icon { position: relative; z-index: 1; display: grid; place-items: center; flex: none; }
+  .tab-label { position: relative; z-index: 1; max-width: 0; opacity: 0; overflow: hidden; white-space: nowrap; font-size: 14px; font-weight: 800; letter-spacing: -.005em; transition: max-width 380ms var(--ease-spring), opacity var(--dur-base) ease; }
+  .tabbar a[aria-current="page"] { flex-grow: 2.3; color: var(--color-text); }
+  .tabbar a[aria-current="page"]::before { content: ""; position: absolute; inset: 0; border-radius: inherit; background: linear-gradient(180deg, color-mix(in srgb, var(--color-clay) 30%, var(--color-nav)), color-mix(in srgb, var(--color-clay) 20%, var(--color-nav))); box-shadow: inset 0 1px 0 rgba(255, 220, 190, .12), inset 0 0 0 1px color-mix(in srgb, var(--color-clay) 32%, transparent); view-transition-name: tab-pill; }
+  .tabbar a[aria-current="page"] .tab-icon { color: var(--color-clay-soft); }
+  .tabbar a[aria-current="page"] .tab-label { max-width: 7.5em; opacity: 1; }
+  .tabbar a:focus-visible { outline-offset: -2px; }
   /* The screen's one action, held above the tab bar; what scrolls under it fades into the ground. */
   .bottom-cta { position: sticky; bottom: calc(76px + var(--safe-bottom)); z-index: 20; margin-top: 4px; }
   .bottom-cta::before { content: ""; position: absolute; z-index: -1; inset: -28px calc(var(--gutter) * -1) -16px; background: linear-gradient(to bottom, transparent, var(--color-ground) 55%); pointer-events: none; }
@@ -366,6 +379,30 @@
   .result-word[data-result="win"] { color: var(--color-sage-soft); }
   .result-word[data-result="loss"] { color: var(--color-coral); }
   .result-word[data-result="draw"] { color: var(--color-soft); }
+  /* The ratings of a profile: the cadence's glyph, big, then the rating, then the cadence's name. */
+  .rating-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 10px; }
+  .rating-card { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 16px 8px 14px; text-align: center; }
+  .rating-card .cadence-mark { filter: drop-shadow(0 4px 8px rgba(0, 0, 0, .35)); }
+  .rating-card .stat-value { line-height: 1; }
+  .rating-card .meta { font-size: 12px; line-height: 1.2; }
+  .rating-icon { width: 40px; height: 40px; border-radius: 13px; display: grid; place-items: center; background: transparent !important; }
+  /* A game in a list (games/_row.html.twig): the cadence leads, the review closes the row. */
+  .game-row { position: relative; gap: 10px; }
+  .game-row-cadence { flex: none; width: 40px; display: flex; flex-direction: column; align-items: center; gap: 2px; }
+  .game-row-cadence small { font-size: 10.5px; font-weight: 700; line-height: 1; color: var(--color-muted); white-space: nowrap; }
+  .game-row-link { position: static; }
+  .game-row-link::after { content: ""; position: absolute; inset: 0; z-index: 0; }
+  .game-row:has(.game-row-link:active) { background: rgba(255, 236, 214, .05); transition-duration: var(--dur-press); }
+  .game-row-link:focus-visible { outline: none; }
+  .game-row:has(.game-row-link:focus-visible) { outline: 2px solid var(--color-text); outline-offset: -2px; border-radius: 6px; }
+  .game-row-review { position: relative; z-index: 1; flex: none; width: 48px; height: 40px; border-radius: 12px; display: inline-flex; align-items: center; justify-content: center; gap: 1px; background: var(--color-raised); color: var(--color-soft); box-shadow: var(--edge-2), var(--hem); transition: var(--press); }
+  .game-row-review:active { transform: scale(.92); transition-duration: var(--dur-press); }
+  .game-row-review.is-done { background: var(--tone-bg, var(--color-raised)); color: var(--tone-fg, var(--color-text)); }
+  .game-row-review.is-done strong { font-size: 16px; font-weight: 800; line-height: 1; }
+  .game-row-review.is-done small { font-size: 11px; font-weight: 700; opacity: .8; align-self: flex-start; margin-top: 11px; }
+  .game-row-review.tone-sage { --tone-bg: var(--color-sage-tint); --tone-fg: var(--color-sage-soft); }
+  .game-row-review.tone-sun { --tone-bg: var(--color-sun-tint); --tone-fg: var(--color-sun); }
+  .game-row-review.tone-coral { --tone-bg: var(--color-coral-tint); --tone-fg: var(--color-coral); }
   .record-bar { display: flex; gap: 2px; height: 8px; border-radius: 4px; overflow: hidden; }
   .record-bar > span { min-width: 4px; }
 
@@ -407,7 +444,7 @@
     a.row:hover .chevron { transform: translateX(2px); color: var(--color-muted); }
     .pill:not(.is-active):not(:has(input:checked)):hover { border-color: var(--color-faint); color: var(--color-text); }
     .segmented > :not(.is-active):hover { color: var(--color-soft); }
-    .tabbar a:not([aria-current="page"]):hover { color: var(--color-soft); }
+    .tabbar a:not([aria-current="page"]):hover { color: var(--color-soft); background: rgba(255, 236, 214, .04); }
     .input:hover:not(:focus) { border-color: color-mix(in srgb, var(--color-line) 60%, var(--color-muted)); }
     .section-link:hover { color: var(--color-clay); }
     .link:hover { text-decoration-color: currentColor; }
@@ -418,7 +455,8 @@
     .page { max-width: 32rem; gap: 28px; padding-bottom: calc(140px + var(--safe-bottom)); }
     .page-header { padding-top: 40px; }
     .scroller { -webkit-mask-image: linear-gradient(to right, transparent, #000 var(--gutter), #000 calc(100% - var(--gutter)), transparent); mask-image: linear-gradient(to right, transparent, #000 var(--gutter), #000 calc(100% - var(--gutter)), transparent); }
-    .tabbar { left: 50%; right: auto; bottom: 16px; width: min(30rem, calc(100% - 40px)); transform: translateX(-50%); padding: 6px; border: 1px solid var(--color-line-soft); border-radius: 24px; box-shadow: var(--depth-3); }
+    .tabbar { left: 50%; right: auto; bottom: 16px; width: min(30rem, calc(100% - 40px)); transform: translateX(-50%); padding: 6px; border: 1px solid var(--color-line-soft); border-radius: 26px; box-shadow: var(--depth-3); }
+    .tabbar a { border-radius: 20px; }
     .bottom-cta { bottom: calc(96px + var(--safe-bottom)); }
     .bottom-cta::before { inset-block: -28px -110px; }
     .toast { bottom: 108px; }

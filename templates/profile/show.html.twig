@@ -56,24 +56,25 @@
 
     <section class="flex flex-col gap-3">
         <h2 class="section-title">Classements</h2>
-        <div class="grid grid-cols-2 gap-3">
-            <div class="sheet flex flex-col gap-1.5">
-                <span class="label">Problèmes</span>
-                <strong class="stat-value">{{ player.puzzleRating|round|fr_number }}{% if player.puzzleRatingProvisional %}<span class="muted text-title align-top ml-0.5" title="Provisoire">?</span>{% endif %}</strong>
-                <span class="meta num">{{ puzzles.total|fr_number }} faits · parcours niv. {{ player.pathLevel }}</span>
-            </div>
-            <div class="sheet flex flex-col gap-1.5">
-                <span class="label flex items-center gap-1.5">{{ icon('trophy', 16) }}Rush</span>
-                <strong class="stat-value">{{ player.bestRush }}</strong>
-                <span class="meta">meilleur score</span>
-            </div>
+        {# The ratings: the cadence's glyph first, the rating under it, the cadence's name last. #}
+        <div class="rating-grid">
             {% for speed, rating in ratings %}
-                <div class="sheet flex flex-col gap-1.5">
-                    <span class="label flex items-center gap-1.5">{{ include('_ui/cadence.html.twig', {speed: speed, size: 16, label: false}) }}{{ enum('App\\Enum\\Speed').from(speed).label }}</span>
-                    <strong class="stat-value">{{ rating|fr_number }}</strong>
-                    <span class="meta">dernière partie classée</span>
+                <div class="sheet rating-card" data-speed="{{ speed }}">
+                    {{ include('_ui/cadence.html.twig', {speed: speed, size: 40, label: false}) }}
+                    <strong class="stat-value num">{{ rating|fr_number }}</strong>
+                    <span class="meta">{{ enum('App\\Enum\\Speed').from(speed).label }}</span>
                 </div>
             {% endfor %}
+            <div class="sheet rating-card">
+                <span class="rating-icon tone-sun" aria-hidden="true">{{ icon('puzzle', 26) }}</span>
+                <strong class="stat-value num">{{ player.puzzleRating|round|fr_number }}{% if player.puzzleRatingProvisional %}<span class="muted text-title align-top ml-0.5" title="Provisoire">?</span>{% endif %}</strong>
+                <span class="meta num">Problèmes · {{ puzzles.total|fr_number }} faits</span>
+            </div>
+            <div class="sheet rating-card">
+                <span class="rating-icon tone-lilac" aria-hidden="true">{{ icon('trophy', 26) }}</span>
+                <strong class="stat-value num">{{ player.bestRush }}</strong>
+                <span class="meta">Rush · record</span>
+            </div>
         </div>
         {% if history|length > 1 %}
             <div class="sheet">{{ include('_ui/chart.html.twig', {values: history|map(h => h.rating)}) }}</div>
