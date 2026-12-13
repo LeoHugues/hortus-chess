@@ -45,6 +45,8 @@ final class PagesTest extends WebTestCase
         $user = self::getContainer()->get(UserRepository::class)->findOneByUsername('nouvelle');
         self::assertSame(16, $user->getPathLevel());
         self::assertSame(1600.0, $user->getPuzzleRating());
+        // Remembered like a sign-in with the password: the session alone would not last.
+        self::assertNotNull($this->client->getCookieJar()->get('REMEMBERME'));
     }
 
     #[DataProvider('pages')]

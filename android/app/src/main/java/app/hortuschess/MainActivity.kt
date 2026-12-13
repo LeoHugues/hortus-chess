@@ -3,6 +3,7 @@ package app.hortuschess
 import android.content.Intent
 import android.os.Bundle
 import android.view.View
+import android.webkit.CookieManager
 import androidx.activity.SystemBarStyle
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
@@ -47,6 +48,9 @@ class MainActivity : HotwireActivity() {
 
     override fun onStop() {
         super.onStop()
+        // The sign-in's cookies on disk now: the WebView writes them only from time to time, and Android
+        // may close the app before it has (a fresh sign-in would then be lost).
+        CookieManager.getInstance().flush()
         // Leaving the app: the right moment for a silent update.
         Updater.installIfReady(this)
     }

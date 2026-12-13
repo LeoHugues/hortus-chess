@@ -16,6 +16,7 @@ use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
 use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
+use Symfony\Component\Security\Http\Authenticator\Passport\Badge\RememberMeBadge;
 
 /**
  * Signing in with the shared account of the server (see SsoClient): a first visit creates the player,
@@ -218,7 +219,9 @@ final class SsoController extends AbstractController
             $em->flush();
             $this->addFlash('success', \sprintf('Bienvenue, %s !', $user->getUsername()));
         }
-        $security->login($user, 'form_login', 'main');
+        // Remembered like a sign-in with the password (remember_me in security.yaml): the session alone
+        // would not outlive the app being closed, nor the server's clean-up of idle sessions.
+        $security->login($user, 'form_login', 'main', [(new RememberMeBadge())->enable()]);
 
         return $this->redirectToRoute('app_home');
     }
