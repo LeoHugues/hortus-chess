@@ -68,7 +68,7 @@
 }
 .coach-face {
   --face-ground: var(--color-clay-tint);
-  --face-arch: #E8692C;
+  --face-arch: #D97A4E;
   position: relative; flex-shrink: 0; width: var(--face); height: var(--face); border-radius: calc(var(--face) * .34);
   background: var(--face-ground); overflow: hidden; isolation: isolate;
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, .1), inset 0 -2px 0 rgba(0, 0, 0, .18);
