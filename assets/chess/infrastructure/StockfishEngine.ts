@@ -15,33 +15,26 @@ interface Pending {
 }
 
 export class StockfishEngine implements Engine {
-    private worker: Worker;
-    private ready: Promise<void>;
+    /** Null while asleep: started again by the next search. */
+    private worker: Worker | null = null;
+    private ready: Promise<void> = Promise.resolve();
     private pending: Pending | null = null;
     private queue: Promise<unknown> = Promise.resolve();
     private lastOptions = '';
+    /** Put to sleep as soon as the search under way is over (the page went to the background meanwhile). */
+    private sleepWhenIdle = false;
+    private readonly onVisibility = () => this.visibilityChanged();
 
     constructor() {
-        this.worker = new Worker(WORKER_URL);
-        this.worker.onmessage = (event: MessageEvent<string>) => this.onLine(String(event.data));
-        this.ready = new Promise((resolve) => {
-            const onReady = (event: MessageEvent<string>) => {
-                if (event.data === 'readyok') {
-                    this.worker.removeEventListener('message', onReady);
-                    resolve();
-                }
-            };
-            this.worker.addEventListener('message', onReady);
-        });
-        this.send('uci');
-        this.send('setoption name Hash value 32');
-        this.send('isready');
+        this.wake();
+        document.addEventListener('visibilitychange', this.onVisibility);
     }
 
     search(fen: string, options: SearchOptions, onUpdate?: (lines: Evaluation[]) => void): Promise<SearchResult> {
         // One search at a time: a new one stops the previous (which then resolves with what it had).
         this.stop();
         const run = this.queue.then(async () => {
+            this.wake();
             await this.ready;
             this.configure(options);
             return new Promise<SearchResult>((resolve) => {
@@ -62,7 +55,52 @@ export class StockfishEngine implements Engine {
     }
 
     terminate(): void {
-        this.worker.terminate();
+        document.removeEventListener('visibilitychange', this.onVisibility);
+        this.sleep();
+    }
+
+    /**
+     * The page goes to the background: the engine's memory (WASM and its hash) is given back. Android
+     * otherwise ends up closing the whole page, and the app came back to a dead screen.
+     */
+    private visibilityChanged(): void {
+        if (document.visibilityState === 'visible') {
+            this.sleepWhenIdle = false;
+        } else if (this.pending) {
+            this.sleepWhenIdle = true;
+        } else {
+            this.sleep();
+        }
+    }
+
+    private wake(): void {
+        if (this.worker) return;
+        const worker = new Worker(WORKER_URL);
+        this.worker = worker;
+        this.lastOptions = '';
+        worker.onmessage = (event: MessageEvent<string>) => this.onLine(String(event.data));
+        this.ready = new Promise((resolve) => {
+            const onReady = (event: MessageEvent<string>) => {
+                if (event.data === 'readyok') {
+                    worker.removeEventListener('message', onReady);
+                    resolve();
+                }
+            };
+            worker.addEventListener('message', onReady);
+        });
+        this.send('uci');
+        this.send('setoption name Hash value 32');
+        this.send('isready');
+    }
+
+    private sleep(): void {
+        this.sleepWhenIdle = false;
+        this.worker?.terminate();
+        this.worker = null;
+        // A search cut short resolves with what it had found.
+        const pending = this.pending;
+        this.pending = null;
+        pending?.resolve({ best: pending.lines[0]?.pv[0] ?? null, lines: pending.lines.filter(Boolean) });
     }
 
     private configure(options: SearchOptions): void {
@@ -92,11 +130,12 @@ export class StockfishEngine implements Engine {
             const best = line.split(' ')[1];
             this.pending = null;
             pending.resolve({ best: best && best !== '(none)' ? best : null, lines: pending.lines.filter(Boolean) });
+            if (this.sleepWhenIdle && document.visibilityState === 'hidden') this.sleep();
         }
     }
 
     private send(command: string): void {
-        this.worker.postMessage(command);
+        this.worker?.postMessage(command);
     }
 }
 

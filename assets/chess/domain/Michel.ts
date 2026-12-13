@@ -260,7 +260,7 @@ export function commentLine(kind: 'best' | 'explain', san: string, ideas: string
 }
 
 export function reviewStart(): Line {
-    return { text: 'La position de départ. Avance coup par coup avec les flèches, je commente !', mood: 'neutral' };
+    return { text: 'La position de départ. « Suivant » déroule la partie jusqu’au premier moment à voir, et je commente !', mood: 'neutral' };
 }
 
 /** Before the review: Michel offers to look at the game (seconds: about how long it takes). */
