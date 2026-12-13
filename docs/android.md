@@ -60,12 +60,16 @@ débogage, à ne pas publier).
 
 ## Voir sa version, chercher une mise à jour
 
-Dans l’appli, le profil montre « Appli Android » : la version installée ; un appui cherche tout de suite une
-version plus récente et propose de l’installer (`UpdateComponent.kt`). Sinon, l’appli cherche au plus une fois
-par demi-heure en revenant au premier plan ; sur Android 12+, une fois qu’elle s’est mise à jour elle-même,
-les versions suivantes s’installent sans question quand on la quitte, et elle l’annonce au démarrage suivant
-(« Hortus Chess est passé en version 1.0.n »). Les échecs de recherche et d’installation vont dans le journal
-de diagnostic.
+Dans l’appli, le profil montre « Appli Android » : la version installée, que le serveur lit dans le user agent
+(`HortusChess/1.0.n;`, `src/Native/AppVersion.php` ; avant 1.0.71, il la déduit des composants du pont). Un
+appui cherche tout de suite une version plus récente et l’installe (`UpdateComponent.kt`).
+
+Sinon, l’appli cherche à chaque démarrage, puis au plus une fois par quart d’heure en revenant au premier
+plan, et installe d’elle-même : la première fois, Android demande d’autoriser l’installation puis de
+confirmer (impossible d’y couper hors d’un store) ; une mise à jour refusée là n’est pas reproposée avant un
+jour. Sur Android 12+, une fois qu’elle s’est mise à jour elle-même, les versions suivantes s’installent sans
+question quand on la quitte, et elle l’annonce au démarrage suivant (« Hortus Chess est passé en version
+1.0.n »). Les échecs de recherche et d’installation vont dans le journal de diagnostic.
 
 ## Comprendre un plantage
 

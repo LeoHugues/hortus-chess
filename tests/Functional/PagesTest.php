@@ -75,6 +75,7 @@ final class PagesTest extends WebTestCase
         self::assertResponseIsSuccessful();
         self::assertSelectorExists('[data-controller="app-update"] [data-app-update-target="meta"]');
         self::assertSelectorExists('[data-controller="diagnostic"]');
+        self::assertSelectorTextContains('[data-app-update-target="meta"]', 'Version 1.0.70');
     }
 
     public function testAGameAndItsReview(): void

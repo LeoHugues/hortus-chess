@@ -20,7 +20,8 @@ class HortusApplication : Application() {
         CrashReport.install(this)
 
         // "Hotwire Native" in the user agent is how Symfony UX Native recognises the app (ux_is_native()).
-        Hotwire.config.applicationUserAgentPrefix = "HortusChess;"
+        // "HortusChess/1.0.n" tells the server the app's version (src/Native/AppVersion.php: the profile shows it).
+        Hotwire.config.applicationUserAgentPrefix = "HortusChess/${BuildConfig.VERSION_NAME};"
         Hotwire.config.webViewDebuggingEnabled = BuildConfig.DEBUG
         Hotwire.config.logger.logLevel = if (BuildConfig.DEBUG) HotwireLogLevel.DEBUG else HotwireLogLevel.NONE
 
