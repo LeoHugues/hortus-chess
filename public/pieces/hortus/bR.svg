@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
   <!-- Hortus · tour noir. Jeu original de Hortus Chess, même licence que l’application. Dessiné par scripts/build-hortus-pieces.mjs. -->
-  <defs><path id="p0" d="M22 19.5Q22 16.5 25 16.5H32.5Q35 16.5 35 19V23H43V19Q43 16.5 45.5 16.5H54.5Q57 16.5 57 19V23H65V19Q65 16.5 67.5 16.5H75Q78 16.5 78 19.5V31.5Q78 35 74 36.5L71.5 37.5C70.5 51 70.5 66 72.5 80H27.5C29.5 66 29.5 51 28.5 37.5L26 36.5Q22 35 22 31.5Z"/><clipPath id="c0"><use href="#p0"/></clipPath><path id="p1" d="M23.5 79H76.5Q79.4 79 80 81.6L81 86Q81.3 89 78.2 89H21.8Q18.7 89 19 86L20 81.6Q20.6 79 23.5 79Z"/><clipPath id="c1"><use href="#p1"/></clipPath><clipPath id="u1"><use href="#p0"/></clipPath></defs>
+  <defs><path id="p0" d="M22 19.5Q22 16.5 25 16.5H32.5Q35 16.5 35 19V23H43V19Q43 16.5 45.5 16.5H54.5Q57 16.5 57 19V23H65V19Q65 16.5 67.5 16.5H75Q78 16.5 78 19.5V31.5Q78 35 74 36.5L71.5 37.5C70.5 51 70.5 66 72.5 80H27.5C29.5 66 29.5 51 28.5 37.5L26 36.5Q22 35 22 31.5Z"/><clipPath id="c0"><use href="#p0"/></clipPath><path id="p1" d="M26 79H74C78.5 79 80 81 80.7 83.5L81.4 86Q81.8 89 78.5 89H21.5Q18.2 89 18.6 86L19.3 83.5C20 81 21.5 79 26 79Z"/><clipPath id="c1"><use href="#p1"/></clipPath><clipPath id="u1"><use href="#p0"/></clipPath></defs>
   <use href="#p0" fill="#1E1713" stroke="#1E1713" stroke-width="5.2" stroke-linejoin="round"/>
   <use href="#p1" fill="#1E1713" stroke="#1E1713" stroke-width="5.2" stroke-linejoin="round"/>
   <g clip-path="url(#c0)">
@@ -9,7 +9,7 @@
   </g>
   <g clip-path="url(#c1)">
   <use href="#p1" fill="#433A34"/>
-  <use href="#p1" x="-7" y="-2" fill="#5E534C"/>
+  <use href="#p1" x="-4.5" y="-3.2" fill="#5E534C"/>
   </g>
   <use href="#p1" clip-path="url(#u1)" fill="none" stroke="#2E2621" stroke-width="1.5" stroke-linejoin="round"/>
   <path d="M28.6 37.5H71.4" fill="none" stroke="#2E2621" stroke-width="1.5" stroke-linecap="round"/>
