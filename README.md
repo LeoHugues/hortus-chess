@@ -10,7 +10,7 @@ Web (Symfony + Hotwire) et prête pour les coques natives Hotwire Native.
 | Onglet | Fonctionnalités |
 |---|---|
 | **Accueil** | Michel salue selon l’heure (et donne un conseil quand on le touche), série de jours, niveau et XP, suggestions du jour (problème du jour, bot à ta mesure, leçon du jour, mes erreurs, rush), parties en cours et défis reçus sur Lichess, dernières parties |
-| **Jouer** | 8 bots (400 → 3000, Stockfish dans le navigateur) avec ou sans pendule, nulle, reprise, indice, partie reprise après fermeture · En ligne via **ton compte Lichess** : recherche d’adversaire, défi d’un ami ou d’un joueur, Stockfish de Lichess niveaux 1–8, propositions de nulle et de reprise, victoire réclamable |
+| **Jouer** | 8 bots (400 → 3000, Stockfish dans le navigateur) avec ou sans pendule, nulle, reprise, indice, partie reprise après fermeture · En ligne via **ton compte Lichess** : recherche d’adversaire, défi d’un ami ou d’un joueur, Stockfish de Lichess niveaux 1–8, du blitz au classique et en différé (1 à 14 jours par coup), mes parties en cours (à toi de jouer d’abord, temps restant), propositions de nulle et de reprise, victoire réclamable |
 | **Problèmes** | Tous ceux de Lichess, avec le compte Lichess du joueur : entraînement sans fin aux 5 difficultés de Lichess, par thème, problème du jour, problèmes à refaire, tableau de bord (courbe, points forts et faibles) ; chaque résultat est renvoyé à Lichess, qui garde le classement. Rush 3 / 5 min à trois erreurs (plein écran, barre de temps), record entre amis |
 | **Mes erreurs** | Chaque partie analysée alimente une liste de positions ratées, à retrouver deux fois de suite |
 | **Apprendre** | 8 leçons interactives (explications, coups à trouver, finales à gagner contre le moteur), 15 ouvertures à apprendre coup par coup |
@@ -42,7 +42,9 @@ reçoit chaque résultat et tient le classement (`src/Lichess/LichessPuzzles.php
 que l’XP, les badges et les records de Rush.
 `LICHESS_CLIENT_ID` (`.env`) est l’identifiant affiché sur la page d’autorisation ; aucune inscription n’est
 nécessaire. Le jeton est stocké en base et transmis à la page uniquement sur les écrans qui jouent en direct.
-Lichess n’autorise les recherches d’adversaire qu’à partir de 10 minutes : le blitz passe par les défis.
+Cadences : Lichess n’autorise aux applications que le rapide et le classique en recherche publique, le blitz
+en plus pour les défis et contre son Stockfish, jamais le bullet ; les parties en différé (1 à 14 jours par
+coup) passent partout, et une recherche en différé attend dans le salon de Lichess (`TimeControl`).
 
 ### Chess.com
 

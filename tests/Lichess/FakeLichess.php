@@ -35,6 +35,16 @@ final class FakeLichess
     /** @var list<array{angle: string, body: array<mixed>}> the results sent to POST /api/puzzle/batch/{angle} */
     public static array $solved = [];
 
+    /** @var list<array{path: string, body: array<string, string>}> the other POSTs (seeks, challenges), their form decoded */
+    public static array $posted = [];
+
+    /** A correspondence game where it is the player's turn, as /api/account/playing lists it. */
+    public const PLAYING = [
+        'gameId' => 'corresp1', 'fullId' => 'corresp1abcd', 'color' => 'white', 'fen' => 'rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2',
+        'hasMoved' => true, 'isMyTurn' => true, 'lastMove' => 'e7e5', 'opponent' => ['id' => 'margot', 'username' => 'Margot', 'rating' => 1620],
+        'perf' => 'correspondence', 'rated' => true, 'secondsLeft' => 190000, 'source' => 'lobby', 'speed' => 'correspondence', 'variant' => ['key' => 'standard', 'name' => 'Standard'],
+    ];
+
     /** @param array<string, mixed> $options */
     public function __invoke(string $method, string $url, array $options = []): MockResponse
     {
@@ -45,6 +55,12 @@ final class FakeLichess
 
         return match (true) {
             'POST' === $method && preg_match('#^/api/puzzle/batch/(\w+)$#', $path, $m) => $this->solve($m[1], (string) ($options['body'] ?? '')),
+            'POST' === $method => $this->post($path, (string) ($options['body'] ?? '')),
+            '/api/account/playing' === $path => new JsonMockResponse(['nowPlaying' => [self::PLAYING], 'nbMyTurn' => 1]),
+            '/api/challenge' === $path => new JsonMockResponse(['in' => [], 'out' => [[
+                'id' => 'chal0001', 'status' => 'created', 'rated' => true, 'speed' => 'correspondence',
+                'timeControl' => ['type' => 'correspondence', 'daysPerTurn' => 3], 'destUser' => ['id' => 'nadia', 'name' => 'Nadia', 'rating' => 1450],
+            ]]]),
             '/api/puzzle/next' === $path, '/api/puzzle/daily' === $path, '/api/puzzle/jmoKJ' === $path => new JsonMockResponse(self::PUZZLE),
             (bool) preg_match('#^/api/puzzle/batch/\w+$#', $path) => new JsonMockResponse(['puzzles' => [self::PUZZLE]]),
             (bool) preg_match('#^/api/puzzle/replay/\d+/\w+$#', $path) => new JsonMockResponse(['replay' => ['days' => 30, 'theme' => 'mix', 'nb' => 1, 'remaining' => ['jmoKJ']], 'angle' => ['key' => 'mix', 'name' => 'Healthy mix', 'desc' => '']]),
@@ -60,6 +76,19 @@ final class FakeLichess
             '/api/account' === $path => new JsonMockResponse(['id' => 'demo_lichess', 'username' => 'demo_lichess', 'perfs' => ['puzzle' => ['games' => 40, 'rating' => 1500, 'rd' => 80, 'prog' => 12, 'prov' => false]]]),
             (bool) preg_match('#^/api/user/[\w-]+/rating-history$#', $path) => new JsonMockResponse([['name' => 'Puzzles', 'points' => [[2026, 10, 1, 1450], [2026, 11, 1, 1500]]]]),
             default => new MockResponse('{}', ['http_code' => 404]),
+        };
+    }
+
+    private function post(string $path, string $body): JsonMockResponse
+    {
+        parse_str($body, $form);
+        self::$posted[] = ['path' => $path, 'body' => $form];
+
+        return match (true) {
+            '/api/board/seek' === $path => new JsonMockResponse(['id' => 'seek0001']),
+            '/api/challenge/ai' === $path => new JsonMockResponse(['id' => 'aigame01'], ['http_code' => 201]),
+            (bool) preg_match('#^/api/challenge/[\w-]+$#', $path) => new JsonMockResponse(['challenge' => ['id' => 'chal0002']]),
+            default => new JsonMockResponse([]),
         };
     }
 

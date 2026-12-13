@@ -32,6 +32,8 @@ final class PlayController extends AbstractController
             'bots' => BotRoster::all(),
             'record' => $record,
             'presets' => TimeControl::presets(),
+            'online' => TimeControl::online(),
+            'correspondence' => TimeControl::correspondence(),
             'friends' => array_filter($friendships->friendsOf($user), fn (User $f) => null !== $f->getLichessUsername()),
         ]);
     }

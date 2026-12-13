@@ -68,11 +68,20 @@
         {# —— Online, through Lichess —— #}
         <div class="flex flex-col gap-4" data-segmented-target="panel" data-panel="en-ligne" hidden>
             {% if app.user.canPlayOnline %}
+                <a class="sheet flex items-center gap-4" href="{{ path('online_games') }}">
+                    {{ include('_ui/arch.html.twig', {piece: 'Q', tone: 'sun', class: 'arch-sm'}) }}
+                    <span class="row-main">
+                        <span class="title">Mes parties en cours</span>
+                        <span class="meta">Celles où c’est à toi de jouer d’abord, différé compris</span>
+                    </span>
+                    <span class="chevron">{{ icon('chevron', 18) }}</span>
+                </a>
+
                 <a class="sheet flex items-center gap-4" href="{{ path('online_seek') }}">
                     {{ include('_ui/arch.html.twig', {piece: 'K', tone: 'clay', class: 'arch-sm'}) }}
                     <span class="row-main">
                         <span class="title">Trouver un adversaire</span>
-                        <span class="meta">Un joueur de ton niveau, sur Lichess</span>
+                        <span class="meta">Un joueur de ton niveau, sur Lichess, en direct ou en différé</span>
                     </span>
                     <span class="chevron">{{ icon('chevron', 18) }}</span>
                 </a>
@@ -94,14 +103,7 @@
                         <label for="challenge-other">{{ friends ? 'Ou un autre joueur Lichess' : 'Un joueur Lichess' }}</label>
                         <input class="input" id="challenge-other" type="text" name="other" placeholder="Son nom sur Lichess" autocapitalize="off" autocomplete="off" {{ friends ? '' : 'required' }}>
                     </div>
-                    <fieldset class="field">
-                        <legend class="label mb-2">Cadence</legend>
-                        <div class="pills">
-                            {% for tc in presets|filter(tc => tc.minutes >= 3) %}
-                                <label class="pill"><input type="radio" name="cadence" value="{{ tc.key }}" {{ tc.key == '10+0' ? 'checked' }}>{{ include('_ui/cadence.html.twig', {speed: tc.speed.value, size: 18, label: false}) }}{{ tc.label }}</label>
-                            {% endfor %}
-                        </div>
-                    </fieldset>
+                    {{ _self.online_cadences(online, correspondence) }}
                     <fieldset class="field">
                         <legend class="label mb-2">Tes pièces</legend>
                         <div class="pills">
@@ -128,14 +130,7 @@
                             {% endfor %}
                         </div>
                     </fieldset>
-                    <fieldset class="field">
-                        <legend class="label mb-2">Cadence</legend>
-                        <div class="pills">
-                            {% for tc in presets|filter(tc => tc.minutes >= 5) %}
-                                <label class="pill"><input type="radio" name="cadence" value="{{ tc.key }}" {{ tc.key == '10+0' ? 'checked' }}>{{ include('_ui/cadence.html.twig', {speed: tc.speed.value, size: 18, label: false}) }}{{ tc.label }}</label>
-                            {% endfor %}
-                        </div>
-                    </fieldset>
+                    {{ _self.online_cadences(online|filter(tc => tc.minutes >= 5), correspondence) }}
                     <button class="btn btn-sheet w-full" type="submit">Lancer la partie</button>
                 </form>
             {% else %}
@@ -149,3 +144,23 @@
         </div>
     </div>
 {% endblock %}
+
+{# The cadences of a game on Lichess: the clocks Lichess lets an app play, then the days per move. #}
+{% macro online_cadences(clocks, correspondence) %}
+    <fieldset class="field">
+        <legend class="label mb-2">Cadence</legend>
+        <div class="pills">
+            {% for tc in clocks %}
+                <label class="pill"><input type="radio" name="cadence" value="{{ tc.key }}" {{ tc.key == '10+0' ? 'checked' }}>{{ include('_ui/cadence.html.twig', {speed: tc.speed.value, size: 18, label: false}) }}{{ tc.label }}</label>
+            {% endfor %}
+        </div>
+    </fieldset>
+    <fieldset class="field">
+        <legend class="label mb-2">Ou en différé, temps par coup</legend>
+        <div class="pills">
+            {% for tc in correspondence %}
+                <label class="pill num"><input type="radio" name="cadence" value="{{ tc.key }}">{{ include('_ui/cadence.html.twig', {speed: 'correspondence', size: 18, label: false}) }}{{ tc.label }}</label>
+            {% endfor %}
+        </div>
+    </fieldset>
+{% endmacro %}

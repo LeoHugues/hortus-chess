@@ -58,7 +58,8 @@ final class PagesTest extends WebTestCase
     {
         foreach (['/', '/jouer', '/jouer/bot/gaspard?cadence=5%2B3', '/problemes', '/problemes?difficulte=harder', '/problemes/entrainement',
             '/problemes/entrainement?difficulte=easiest', '/problemes/themes', '/problemes/themes/rookEndgame', '/problemes/du-jour',
-            '/problemes/a-refaire', '/problemes/rush', '/problemes/tableau-de-bord', '/problemes/jmoKJ', '/erreurs', '/apprendre', '/apprendre/lecon/la-fourchette', '/apprendre/ouverture/italienne',
+            '/problemes/a-refaire', '/problemes/rush', '/problemes/tableau-de-bord', '/problemes/jmoKJ', '/jouer/en-ligne',
+            '/jouer/en-ligne/parties', '/erreurs', '/apprendre', '/apprendre/lecon/la-fourchette', '/apprendre/ouverture/italienne',
             '/regarder', '/regarder/tv/blitz', '/profil', '/joueur/margot_k', '/profil/modifier', '/reglages', '/comptes', '/amis',
             '/amis?q=ma', '/parties', '/parties?source=bot&resultat=win', '/analyse', '/analyse?pgn=1.e4%20e5'] as $url) {
             yield $url => [$url];
@@ -136,6 +137,49 @@ final class PagesTest extends WebTestCase
         $answer = $this->postJson('/problemes/rush/resultat', ['minutes' => 3, 'results' => [['id' => 'jmoKJ', 'solved' => true], ['id' => 'autre', 'solved' => true]]]);
         self::assertSame(1, $answer['score']);
         self::assertSame(1816, $answer['highest']);
+    }
+
+    public function testTheGamesUnderWayShowWhoseTurnItIsAndTheDaysLeft(): void
+    {
+        $this->signIn();
+        $this->client->request('GET', '/jouer/en-ligne/parties');
+        self::assertSelectorTextContains('a[href="/jouer/en-ligne/partie/corresp1"]', 'À toi de jouer · 2 j 4 h pour jouer');
+        self::assertSelectorTextContains('main', 'Défis envoyés');
+        self::assertSelectorTextContains('main', '3 j par coup');
+    }
+
+    public function testACorrespondenceSeekWaitsOnLichess(): void
+    {
+        $this->signIn();
+        $crawler = $this->client->request('GET', '/jouer/en-ligne');
+        $form = $crawler->selectButton('Publier ma recherche')->form();
+        $form['cadence']->select('7j');
+        FakeLichess::$posted = [];
+        $this->client->submit($form);
+        self::assertResponseRedirects('/jouer/en-ligne/parties');
+        self::assertSame('/api/board/seek', FakeLichess::$posted[0]['path']);
+        self::assertSame(['days' => '7', 'rated' => 'true', 'variant' => 'standard', 'color' => 'random'], FakeLichess::$posted[0]['body']);
+    }
+
+    public function testACorrespondenceChallengeAndAgainstLichesssStockfish(): void
+    {
+        $this->signIn();
+        $crawler = $this->client->request('GET', '/jouer');
+        $form = $crawler->selectButton('Envoyer le défi')->form();
+        $form['other'] = 'Nadia';
+        $form['cadence']->select('3j');
+        FakeLichess::$posted = [];
+        $this->client->submit($form);
+        self::assertResponseRedirects('/jouer/en-ligne/parties');
+        self::assertSame('/api/challenge/Nadia', FakeLichess::$posted[0]['path']);
+        self::assertSame('3', FakeLichess::$posted[0]['body']['days']);
+        self::assertArrayNotHasKey('clock.limit', FakeLichess::$posted[0]['body']);
+
+        $form = $crawler->selectButton('Lancer la partie')->form();
+        $form['cadence']->select('1j');
+        $this->client->submit($form);
+        self::assertResponseRedirects('/jouer/en-ligne/partie/aigame01');
+        self::assertSame('1', FakeLichess::$posted[1]['body']['days']);
     }
 
     public function testJsonEndpointsNeedTheCsrfToken(): void

@@ -37,4 +37,13 @@ final class ChessExtensionTest extends TestCase
         self::assertSame('hier', ChessExtension::ago($now->modify('-30 hours'), $now));
         self::assertSame('2 mars', ChessExtension::ago(new \DateTimeImmutable('2026-03-02'), $now));
     }
+
+    public function testTimeLeftToMove(): void
+    {
+        self::assertSame('2 j 5 h', ChessExtension::timeLeft(2 * 86400 + 5 * 3600 + 120));
+        self::assertSame('3 j', ChessExtension::timeLeft(3 * 86400 + 59));
+        self::assertSame('5 h', ChessExtension::timeLeft(5 * 3600 + 1800));
+        self::assertSame('12 min', ChessExtension::timeLeft(12 * 60 + 30));
+        self::assertSame('0 s', ChessExtension::timeLeft(-4));
+    }
 }
