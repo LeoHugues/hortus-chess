@@ -172,17 +172,17 @@
   .arch-md { width: 64px; height: 76px; border-radius: 32px 32px 12px 12px; flex-shrink: 0; }
   .arch-sm { width: 44px; height: 52px; border-radius: 22px 22px 8px 8px; flex-shrink: 0; }
   .arch-icon { align-items: center; }
-  /* The arches are the app's colours at full strength: a lit gradient, a soft glow behind the piece. */
-  .arch[class*="tone-"] { position: relative; isolation: isolate; background: linear-gradient(165deg, var(--arch-top), var(--arch-bottom)); box-shadow: inset 0 2px 0 rgba(255, 255, 255, .35), inset 0 -4px 0 rgba(0, 0, 0, .12), 0 6px 16px -6px var(--arch-glow, rgba(0, 0, 0, .4)); color: var(--color-ink); }
-  .arch[class*="tone-"]::before { content: ""; position: absolute; z-index: -1; left: 50%; top: 22%; width: 82%; aspect-ratio: 1; transform: translateX(-50%); border-radius: 50%; background: radial-gradient(circle, rgba(255, 255, 255, .42), rgba(255, 255, 255, 0) 68%); }
-  .arch[class*="tone-"] .piece-img { filter: drop-shadow(0 5px 6px rgba(60, 28, 8, .32)); }
-  .arch.tone-sun { --arch-top: #FFE08A; --arch-bottom: #F4B13A; --arch-glow: rgba(244, 177, 58, .45); }
-  .arch.tone-coral { --arch-top: #FFB4A2; --arch-bottom: #EE6C58; --arch-glow: rgba(238, 108, 88, .45); }
-  .arch.tone-lilac { --arch-top: #E2D2FF; --arch-bottom: #A285EC; --arch-glow: rgba(162, 133, 236, .45); }
-  .arch.tone-sage { --arch-top: #C6E8A0; --arch-bottom: #75B04C; --arch-glow: rgba(117, 176, 76, .45); }
-  .arch.tone-clay { --arch-top: #FFB37E; --arch-bottom: #E8692C; --arch-glow: rgba(232, 105, 44, .5); }
-  .arch.tone-sand { --arch-top: #F2D7B0; --arch-bottom: #C99A62; --arch-glow: rgba(201, 154, 98, .45); }
-  .arch.tone-teal { --arch-top: #A8E6D2; --arch-bottom: #45A98A; --arch-glow: rgba(69, 169, 138, .45); }
+  /* The arches: flat colours from the garden in autumn (terracotta, mustard, sage, slate, plum, linen, old rose),
+     no gradient nor glow; a soft shadow on the floor seats the piece. */
+  .arch[class*="tone-"] { position: relative; isolation: isolate; background: var(--arch); box-shadow: inset 0 -3px 0 rgba(40, 20, 8, .1); color: var(--color-ink); }
+  .arch[class*="tone-"]::before { content: ""; position: absolute; z-index: -1; left: 14%; right: 14%; bottom: 4%; height: 12%; border-radius: 50%; background: rgba(40, 20, 8, .16); }
+  .arch.tone-clay { --arch: #D97A4E; }
+  .arch.tone-sun { --arch: #D9A644; }
+  .arch.tone-sage { --arch: #8DB07A; }
+  .arch.tone-teal { --arch: #7D9DB4; }
+  .arch.tone-lilac { --arch: #A98CB0; }
+  .arch.tone-sand { --arch: #CFB28E; }
+  .arch.tone-coral { --arch: #CC8A7C; }
   .tone-lilac { background: var(--color-lilac-tint); color: var(--color-lilac); }
   .tone-sage { background: var(--color-sage-tint); color: var(--color-sage-soft); }
   .tone-clay { background: var(--color-clay-tint); color: var(--color-clay-soft); }
@@ -338,7 +338,7 @@
   .path-node.is-done { background: var(--color-sage); color: var(--color-ink); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .25), inset 0 -4px 0 rgba(46, 30, 20, .2), var(--shadow-2); }
   .path-node.is-current { width: 76px; height: 76px; margin: -38px 0 0 -38px; border-radius: 24px; background: var(--color-clay); color: var(--color-ink); font-size: 26px; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .22), inset 0 -4px 0 rgba(46, 30, 20, .3), 0 0 0 6px rgba(232, 105, 44, .22); animation: node-pulse 2.4s ease-in-out infinite; }
   @keyframes node-pulse { 50% { box-shadow: inset 0 1px 0 rgba(255, 255, 255, .22), inset 0 -4px 0 rgba(46, 30, 20, .3), 0 0 0 12px rgba(232, 105, 44, .08); } }
-  .path-node.is-milestone { width: 84px; height: 92px; margin: -46px 0 0 -42px; border-radius: 42px 42px 18px 18px; background: var(--color-sun); color: var(--color-ink); flex-direction: column; gap: 0; }
+  .path-node.is-milestone { width: 84px; height: 92px; margin: -46px 0 0 -42px; border-radius: 42px 42px 18px 18px; background: #D9A644; color: var(--color-ink); flex-direction: column; gap: 0; }
   .path-node.is-milestone.is-locked { background: var(--color-sun-tint); color: var(--color-sun); }
   .path-node.is-milestone.is-locked .piece-img { opacity: .55; }
   .path-node.is-milestone .piece-img { width: 46px; height: 46px; }

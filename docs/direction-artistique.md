@@ -15,7 +15,10 @@ en bas, cartes de raccourcis, échiquier pleine largeur) sans leur identité, et
 - **Des écrans de jeu fixes** : là où l’on joue, rien ne défile et l’échiquier ne bouge jamais (voir « Écrans »).
 - **Michel, l’entraîneur** : un vieil amateur moustachu en casquette de tweed qui parle au joueur (voir « Michel »).
 - **Des arches** : chaque vignette (bots, leçons, badges, raccourcis) est une pièce dans une arche colorée,
-  comme les cartes de tâches de Companero. Six tons : sauge, lilas, terre, soleil, corail, sable.
+  comme les cartes de tâches de Companero. Palette « potager d’automne », en aplats sans dégradé ni halo, une
+  ombre douce au sol sous la pièce : terre cuite `#D97A4E`, moutarde `#D9A644`, sauge `#8DB07A`, ardoise
+  `#7D9DB4`, prune `#A98CB0`, lin `#CFB28E`, vieux rose `#CC8A7C` (classes `tone-clay`, `sun`, `sage`, `teal`,
+  `lilac`, `sand`, `coral`).
 - **Typographie** : Bricolage Grotesque, 500 par défaut, 700–800 pour les titres et les chiffres.
   Étiquettes en capitales espacées (`.label`). Nombres à la française (espace fine insécable).
 - **Notation française** : R, D, T, F, C dans toutes les listes de coups.
