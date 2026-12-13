@@ -95,6 +95,7 @@ body.is-screen {
   --header-h: 56px;
   --strip-h: 52px;
   --rest-min: 0px;
+  --dock-gap: 20px;
   position: fixed; inset: 0; margin-inline: auto; max-width: 34rem; display: flex; flex-direction: column; padding: var(--safe-top) 0 0; overflow: hidden;
 }
 .screen > * { flex-shrink: 0; }
@@ -124,6 +125,11 @@ body.is-screen {
   margin-top: clamp(0px, var(--to-center, 0px) - var(--stage-h) / 2, 100cqh - var(--stage-h) - var(--rest-min));
 }
 .board-area > .board-stage.has-strips { --stage-extra: calc(2 * var(--strip-h)); }
+/* Under Michel (a screen with his dock), the board does not seek the screen's middle: it stands a little
+   below him, the same on every screen, so that his words and the board read together. */
+.screen:has(> .coach-dock) .board-area > .board-stage { margin-top: clamp(0px, var(--dock-gap), 100cqh - var(--stage-h) - var(--rest-min)); }
+/* A progress drawn along the header's foot keeps a breath of room above Michel's bubble. */
+.screen-header:has(> .screen-progress, > .screen-steps) + .coach-dock { margin-top: 8px; }
 .board-area .board-frame { width: 100%; }
 .board-rest { flex: 1 1 0; min-height: 0; width: 100%; display: flex; flex-direction: column; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
 .board-rest::-webkit-scrollbar { display: none; }

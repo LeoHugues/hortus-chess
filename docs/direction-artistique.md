@@ -114,8 +114,8 @@ reste garde sa place dessous (lue une fois par mise en page : l’échiquier ne 
   voyant « en direct » dans l’en-tête.
 - **Analyse** : deux vues sous un même en-tête (« Bilan » | « Coup par coup ») et un même Michel. L’en-tête est
   une seule rangée de formes rondes de 40 px : le retour, le sélecteur des vues qui prend toute la place, puis la
-  loupe et le retournement, qui se replient sur le bilan. Michel y sort de sa vignette : son buste, plus grand,
-  sur un halo terre cuite. Le bilan est une
+  loupe et le retournement, qui se replient sur le bilan. Michel y est en buste, sur un halo terre cuite, comme
+  partout. Le bilan est une
   page : le résultat, la précision des deux camps et par phase, une courbe à toucher, les moments clés en cartes
   (la position, le coup joué en rouge, le bon en vert), les coups par classe, les suites (Mes erreurs, un thème de
   problèmes, rejouer le bot). La revue : l’échiquier fixe avec l’évaluation en bande sur son bord haut, un symbole
@@ -129,9 +129,10 @@ reste garde sa place dessous (lue une fois par mise en page : l’échiquier ne 
 
 L’entraîneur de l’application, dessiné en SVG (`templates/_ui/michel.html.twig`) en aplats à deux tons, sans
 contour sauf ses lunettes : casquette de tweed, moustache blanche en guidon, sourcils broussailleux, lunettes
-rondes, gilet sauge et nœud papillon terre cuite. Dans les pages, sa vignette est une arche terre cuite sur un
-fond brun, comme les autres vignettes ; sur les écrans de jeu (dock), il en sort : son buste, à la hauteur du
-dock, sur un halo terre cuite. Six humeurs (`data-mood`), chacune avec ses yeux, ses sourcils, sa bouche et la pose de sa
+rondes, gilet sauge et nœud papillon terre cuite. Partout (l’accueil, les pages, le dock des écrans de jeu, les
+fins de partie), il apparaît de la même façon : son buste hors de toute vignette, sur un halo terre cuite, à la
+taille qu’il a dans le bilan (120 px), sa bulle montant de ses épaules à sa casquette. Sous lui, l’échiquier se
+tient toujours au même écart (20 px), au lieu de chercher le milieu de l’écran. Six humeurs (`data-mood`), chacune avec ses yeux, ses sourcils, sa bouche et la pose de sa
 tête : `neutral`, `happy` (yeux plissés), `think` (tête penchée, un sourcil levé, trois petites bulles), `wow`
 (yeux ronds, bouche en O, éclats soleil), `oops` (yeux en « > < », goutte de sueur), `cheer` (rire, étoiles).
 Il respire, cligne des yeux, sa moustache et sa bouche bougent quand il parle ; il hoche la tête à chaque
