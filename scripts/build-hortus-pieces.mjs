@@ -12,8 +12,8 @@
  * tient le flanc droit. Les noirs sont d'un brun-gris moyen plutôt que noirs : ils se lisent sur les cases
  * sombres sans liseré.
  *
- * La tour, le cavalier et le fou ont été redessinés un à un dans scripts/hortus/ (tour.mjs, loup.mjs, fou.mjs), comme le logo
- * (logo.mjs) : ce script ne les écrit plus. Les autres pièces y passeront à leur tour.
+ * La tour, le cavalier, le fou et la dame ont été redessinés un à un dans scripts/hortus/ (tour.mjs, loup.mjs,
+ * fou.mjs, dame.mjs), comme le logo (logo.mjs) : ce script ne les écrit plus. Les autres pièces y passeront à leur tour.
  */
 import { writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -266,11 +266,11 @@ function svg(color, letter) {
 }
 
 /** Les pièces redessinées dans scripts/hortus/ : ce script ne les touche plus. */
-const REDRAWN = new Set(['R', 'N', 'B']);
+const REDRAWN = new Set(['R', 'N', 'B', 'Q']);
 
 for (const color of ['w', 'b']) {
     for (const letter of Object.keys(PIECES).filter((l) => !REDRAWN.has(l))) {
         writeFileSync(join(OUT, `${color}${letter}.svg`), svg(color, letter));
     }
 }
-console.log(`${2 * (Object.keys(PIECES).length - REDRAWN.size)} pièces écrites dans ${OUT} (tour, cavalier et fou : scripts/hortus/)`);
+console.log(`${2 * (Object.keys(PIECES).length - REDRAWN.size)} pièces écrites dans ${OUT} (tour, cavalier, fou et dame : scripts/hortus/)`);
