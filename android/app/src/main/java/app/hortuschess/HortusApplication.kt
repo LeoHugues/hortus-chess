@@ -16,6 +16,8 @@ import dev.hotwire.navigation.routing.SystemNavigationRouteDecisionHandler
 class HortusApplication : Application() {
     override fun onCreate() {
         super.onCreate()
+        // A crash's stack, kept for the report offered at the next start (CrashReport).
+        CrashReport.install(this)
 
         // "Hotwire Native" in the user agent is how Symfony UX Native recognises the app (ux_is_native()).
         Hotwire.config.applicationUserAgentPrefix = "HortusChess;"
@@ -25,7 +27,11 @@ class HortusApplication : Application() {
         Hotwire.defaultFragmentDestination = WebFragment::class
         Hotwire.registerFragmentDestinations(WebFragment::class)
         // The phone's vibrations for the boards' feedback (assets/controllers/haptics_controller.ts).
-        Hotwire.registerBridgeComponents(BridgeComponentFactory("haptics", ::HapticsComponent))
+        Hotwire.registerBridgeComponents(
+            BridgeComponentFactory("haptics", ::HapticsComponent),
+            // « Rapport de diagnostic » in the profile: shares what CrashReport noted.
+            BridgeComponentFactory("diagnostic", ::DiagnosticComponent),
+        )
         // Sign-in pages first (Lichess in the app, the shared account in the browser), then Hotwire’s own routes.
         Hotwire.registerRouteDecisionHandlers(
             SignInRouteDecisionHandler(),

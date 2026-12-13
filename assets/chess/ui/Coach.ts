@@ -19,6 +19,8 @@ export interface SayOptions {
     delay?: number;
     /** A short line above the text (a lesson's step, « Indice »…), for the bubbles that keep one. */
     title?: string;
+    /** The same, as HTML (the app's own: a badge, a move, an evaluation). */
+    titleHtml?: string;
 }
 
 /** Michel speaks just after the square and the sound (docs/refonte-ui.md, « Retours »). */
@@ -76,7 +78,8 @@ export class Coach {
         this.mood(mood);
         this.tone(tone ?? null);
         if (!this.bubble || !this.text) return;
-        if (this.title && options.title !== undefined) this.title.textContent = options.title;
+        if (this.title && options.titleHtml !== undefined) this.title.innerHTML = options.titleHtml;
+        else if (this.title && options.title !== undefined) this.title.textContent = options.title;
         this.text.innerHTML = text;
         this.fit();
         if (options.animate === false || matchMedia('(prefers-reduced-motion: reduce)').matches) return;

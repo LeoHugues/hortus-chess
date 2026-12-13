@@ -23,8 +23,8 @@ import { feedback, moveCue, playerSettings } from '../chess/ui/page.ts';
 import { postJson } from '../chess/ui/http.ts';
 import { celebrate, confetti, type Reward } from '../chess/ui/Celebration.ts';
 import { toast } from '../chess/ui/Toast.ts';
-import { Coach, REACTION_DELAY } from '../chess/ui/Coach.ts';
-import { analysing, commentLine, commentWithIdeas, escapeHtml, reviewFailed, reviewOffer, reviewStart, reviewSummary, reviewUnanalysed, reviewVariation } from '../chess/domain/Michel.ts';
+import { Coach, REACTION_DELAY, type SayOptions } from '../chess/ui/Coach.ts';
+import { analysing, commentLine, escapeHtml, moveExplanation, moveHeadline, type Line, reviewFailed, reviewOffer, reviewStart, reviewSummary, reviewUnanalysed, reviewVariation } from '../chess/domain/Michel.ts';
 
 /**
  * The analysis screen. For a game: its report first (the result, Michel's verdict, the accuracies, the
@@ -74,7 +74,7 @@ type View = 'summary' | 'review';
 type State = 'offer' | 'progress' | 'done' | 'error';
 
 export default class extends Controller<HTMLElement> {
-    static targets = ['board', 'frame', 'badges', 'arrows', 'bestButton', 'explainButton', 'nextHint', 'evalBar', 'moves', 'lines', 'topLines', 'engineToggle', 'engineStatus', 'explorer', 'explorerTab', 'tablebase',
+    static targets = ['board', 'frame', 'badges', 'arrows', 'bestButton', 'explainButton', 'retryButton', 'nextHint', 'evalBar', 'moves', 'lines', 'topLines', 'engineToggle', 'engineStatus', 'explorer', 'explorerTab', 'tablebase',
         'panelTab', 'panelBody', 'panelArea', 'panelCard', 'moveCard', 'miniGraph', 'coach', 'viewTab', 'reviewView', 'summaryView', 'summaryScroll',
         'graph', 'readout', 'readoutText', 'readoutGo', 'phases', 'accuracyHint', 'moments', 'momentsHint', 'classBars', 'classTable',
         'nextMistakes', 'nextMistakesText', 'nextTheme', 'nextThemeTitle', 'nextThemeText', 'rerunButton', 'nextButton',
@@ -91,6 +91,8 @@ export default class extends Controller<HTMLElement> {
     declare readonly hasNextHintTarget: boolean;
     declare readonly explainButtonTarget: HTMLButtonElement;
     declare readonly hasExplainButtonTarget: boolean;
+    declare readonly retryButtonTarget: HTMLButtonElement;
+    declare readonly hasRetryButtonTarget: boolean;
     declare readonly topLinesTarget: HTMLElement;
     declare readonly hasTopLinesTarget: boolean;
     declare readonly explorerUrlValue: string;
@@ -182,6 +184,10 @@ export default class extends Controller<HTMLElement> {
     /** « Suivant » playing the moves one by one up to a moment: where it stops, and its timer. */
     private playTarget: number | null = null;
     private playTimer = 0;
+    /** « Réessayer »: the player's move to find again (its ply, and the move to find). */
+    /** The next comment is the praise of a move found again. */
+    private praiseNext = false;
+    private retrying: { ply: number; best: Uci; bestSan: string; played: string } | null = null;
     private held = false;
     private selected: number | null = null;
     private miniBoards: Api[] = [];
@@ -236,7 +242,7 @@ export default class extends Controller<HTMLElement> {
             this.setState('offer');
             const estimate = formatDuration(estimateSeconds(this.moves.length + 1));
             if (this.hasEstimateTarget) this.estimateTarget.textContent = `≈ ${estimate}`;
-            this.coach?.say(reviewOffer(estimate), { animate: false });
+            this.speak(reviewOffer(estimate), this.plainTitle('Analyse de la partie'), { animate: false });
         }
     }
 
@@ -355,7 +361,7 @@ export default class extends Controller<HTMLElement> {
         this.playTarget = target;
         this.element.classList.add('is-playing');
         window.clearTimeout(this.commentTimer);
-        this.coach?.say({ text: `Regarde la partie jusqu’à <strong>${escapeHtml(this.moveName(target - 1))}</strong>…`, mood: 'think' }, { animate: false });
+        this.speak({ text: `Regarde la partie jusqu’à <strong>${escapeHtml(this.moveName(target - 1))}</strong>…`, mood: 'think' }, this.plainTitle('La partie défile'), { animate: false });
         this.renderActions();
         const step = () => {
             if (this.playTarget === null) return;
@@ -410,6 +416,49 @@ export default class extends Controller<HTMLElement> {
         await this.playLine(this.current, reply, 'explain');
     }
 
+    /**
+     * « Réessayer »: back before one's own mistake, to find a better move. The right one is praised and
+     * played as a variation; another is taken back.
+     */
+    retry(): void {
+        const ply = this.plyAt(this.current);
+        if (!this.retryable() || !ply?.best || !ply.bestSan) return;
+        this.stopPlayback();
+        const target = this.current;
+        this.show(target - 1, true, false);
+        this.retrying = { ply: target, best: ply.best, bestSan: ply.bestSan, played: ply.san };
+        this.element.classList.add('is-retrying');
+        feedback().play('select');
+        window.clearTimeout(this.commentTimer);
+        this.speak({ text: `À toi de jouer : trouve mieux que <strong>${escapeHtml(frenchSan(ply.san))}</strong>.`, mood: 'think', tone: 'sun' }, this.plainTitle('Nouvelle tentative'));
+        this.renderActions();
+    }
+
+    /** A move played during « Réessayer »: the right one, or another try. */
+    private tried(move: Move): boolean {
+        const attempt = this.retrying;
+        if (!attempt || this.current !== attempt.ply - 1) return false;
+        if (move.lan === attempt.best) {
+            this.retrying = null;
+            this.element.classList.remove('is-retrying');
+            feedback().play('success');
+            return false; // played on as a variation, then praised (renderComment)
+        }
+        if (move.lan === this.gameMoves[attempt.ply - 1]?.lan) {
+            this.speak({ text: `C’est le coup de la partie, <strong>${escapeHtml(frenchSan(attempt.played))}</strong> : cherche autre chose !`, mood: 'think', tone: 'sun' }, this.plainTitle('Nouvelle tentative'));
+        } else {
+            this.speak({ text: `<strong>${escapeHtml(frenchSan(move.san))}</strong> ? Pas tout à fait… Essaie encore.`, mood: 'oops', tone: 'sun' }, this.plainTitle('Nouvelle tentative'));
+        }
+        feedback().play('error');
+        window.setTimeout(() => this.board.setPosition(this.fenAt(this.current), this.current > 0 ? this.moves[this.current - 1]!.lan : null), 450);
+        return true;
+    }
+
+    private retryable(): boolean {
+        const ply = this.plyAt(this.current);
+        return !!ply && this.isGame && this.isMine(this.current - 1) && ERRORS.includes(ply.class) && !!ply.best;
+    }
+
     /** The loupe: this position on the analysis board, to try one's own lines (on that board, its explorer). */
     openExplorer(): void {
         if (!this.isGame || !this.explorerUrlValue) {
@@ -432,7 +481,7 @@ export default class extends Controller<HTMLElement> {
         const id = ++this.lineId;
         feedback().play('select');
         window.clearTimeout(this.commentTimer);
-        this.coach?.say({ text: kind === 'best' ? 'Je cherche la meilleure suite…' : 'Regarde bien, je te montre…', mood: 'think' }, { animate: false });
+        this.speak({ text: kind === 'best' ? 'Je cherche la meilleure suite…' : 'Regarde bien, je te montre…', mood: 'think' }, this.plainTitle(kind === 'best' ? 'La meilleure suite' : 'Pourquoi c’est une erreur'), { animate: false });
         this.setLineBusy(true);
         let ucis: Uci[] = first ? [first] : [];
         try {
@@ -493,6 +542,10 @@ export default class extends Controller<HTMLElement> {
         this.bestButtonTarget.disabled = !better && over;
         this.bestButtonTarget.title = better ? 'Jouer le meilleur coup et sa suite' : 'La meilleure suite depuis ici';
         if (this.hasExplainButtonTarget) this.explainButtonTarget.disabled = !this.explainable();
+        if (this.hasRetryButtonTarget) {
+            this.retryButtonTarget.disabled = !this.retryable() && !this.retrying;
+            this.retryButtonTarget.classList.toggle('is-active', this.retrying !== null);
+        }
         if (!this.hasNextHintTarget) {
             // The free analysis: « Suivant » is the next move.
             this.nextButtonTarget.disabled = this.current >= this.moves.length;
@@ -644,7 +697,7 @@ export default class extends Controller<HTMLElement> {
                 const newStage = progress < 30 ? 0 : progress < 70 ? 1 : 2;
                 if (newStage !== stage) {
                     stage = newStage;
-                    this.coach?.say(analysing(progress));
+                    this.speak(analysing(progress), this.plainTitle('Analyse en cours'));
                 }
                 this.renderProgress(progress, i, positions.length, performance.now() - started);
                 const chess = new Chess(fen);
@@ -670,7 +723,7 @@ export default class extends Controller<HTMLElement> {
             this.engineToggleTarget.disabled = false;
             this.rerunButtonTargets.forEach((b) => (b.disabled = false));
             this.setState('error');
-            this.coach?.say(reviewFailed());
+            this.speak(reviewFailed(), this.plainTitle('Analyse interrompue'));
             feedback().play('error');
             return;
         }
@@ -754,7 +807,10 @@ export default class extends Controller<HTMLElement> {
     }
 
     private onMove(move: Move): void {
+        const found = this.retrying !== null && this.current === this.retrying.ply - 1 && move.lan === this.retrying.best;
+        if (this.tried(move)) return;
         feedback().play(moveCue(move));
+        if (found) this.praiseNext = true;
         const next = this.moves[this.current];
         if (next && next.lan === move.lan) {
             this.show(this.current + 1, false);
@@ -784,6 +840,10 @@ export default class extends Controller<HTMLElement> {
     /** Shows a ply. `passing`: a move « Suivant » plays on its way to a moment (no word, no drawing). */
     private show(ply: number, setBoard = true, sound = true, passing = false): void {
         if (!passing) this.stopPlayback();
+        if (this.retrying && ply !== this.retrying.ply - 1) {
+            this.retrying = null;
+            this.element.classList.remove('is-retrying');
+        }
         const ahead = ply > this.current;
         this.current = ply;
         if (setBoard) {
@@ -895,35 +955,62 @@ export default class extends Controller<HTMLElement> {
         this.arrows.draw(this.insight().shapes, this.board.orientation, { animate, delay: 200 });
     }
 
+    /**
+     * Michel speaks in the review's bubble: a headline (the move's quality and the evaluation, or what
+     * the line is), then his words.
+     */
+    private speak(line: Line, title: string, options: SayOptions = {}): void {
+        this.coach?.say(line, { ...options, titleHtml: title });
+    }
+
+    /** The headline of a move of the game: its badge, « e6 est le meilleur », the evaluation after it. */
+    private moveTitle(ply: ReportPly): string {
+        const badge = classBadge(ply.class, false).outerHTML;
+        const text = escapeHtml(moveHeadline(ply.class, frenchSan(ply.san)));
+        return `${badge}<span class="coach-head-text" data-class="${ply.class}">${text}</span><span class="coach-head-eval">${frenchEval(this.evalAfter(this.current))}</span>`;
+    }
+
+    private plainTitle(text: string): string {
+        return `<span class="coach-head-text">${escapeHtml(text)}</span>`;
+    }
+
     /** Michel's word on the move shown, 120 ms after the board (and once only when the moves go by fast). */
     private renderComment(delay = TIMING.coach): void {
         window.clearTimeout(this.commentTimer);
         if (!this.coach || this.viewShown !== 'review') return;
         this.commentTimer = window.setTimeout(() => {
             if (!this.coach) return;
+            if (this.praiseNext) {
+                this.praiseNext = false;
+                const san = frenchSan(this.moves[this.current - 1]!.san);
+                const ideas = this.insight().phrases;
+                this.speak({ text: `Bravo, <strong>${escapeHtml(san)}</strong> ! C’était le coup à jouer.${ideas.length ? ` ${ideas.join(' ')}` : ''}`, mood: 'cheer', tone: 'good' }, this.plainTitle('Trouvé !'));
+                return;
+            }
             if (this.variationFrom !== null && this.current > this.variationFrom) {
                 const san = frenchSan(this.moves[this.current - 1]!.san);
-                this.coach.say(this.lineKind && this.current > this.lineFrom
+                const title = this.lineKind === 'best' ? 'La meilleure suite' : this.lineKind === 'explain' ? 'Pourquoi c’est une erreur' : 'Ta variante';
+                this.speak(this.lineKind && this.current > this.lineFrom
                     ? commentLine(this.lineKind, san, this.insight().phrases, this.current === this.lineFrom + 1)
-                    : reviewVariation(san));
+                    : reviewVariation(san), this.plainTitle(`${title} · ${this.moveName(this.current - 1)}`));
                 return;
             }
             if (!this.reviewed) {
                 const ideas = this.current > 0 ? this.insight().phrases : [];
-                this.coach.say(ideas.length ? { text: `<strong>${escapeHtml(this.moveName(this.current - 1))}</strong>. ${ideas.join(' ')}`, mood: 'think' } : reviewUnanalysed());
+                this.speak(ideas.length ? { text: ideas.join(' '), mood: 'think' } : reviewUnanalysed(), this.current > 0 ? this.plainTitle(this.moveName(this.current - 1)) : '');
                 return;
             }
             if (this.current === 0) {
-                this.coach.say(reviewStart());
+                this.speak(reviewStart(), this.plainTitle('Position de départ'));
                 return;
             }
             const ply = this.plyAt(this.current);
             if (!ply) {
-                this.coach.say({ text: 'Ce coup n’est pas dans l’analyse : le moteur te dira ce qu’il en pense.', mood: 'think' });
+                this.speak({ text: 'Ce coup n’est pas dans l’analyse : le moteur te dira ce qu’il en pense.', mood: 'think' }, this.plainTitle(this.moveName(this.current - 1)));
                 return;
             }
-            const line = commentWithIdeas(ply.class, frenchSan(ply.san), ply.bestSan ? frenchSan(ply.bestSan) : null, this.isMine(this.current - 1), this.insight().phrases);
-            this.coach.say(line);
+            const line = moveExplanation(ply.class, frenchSan(ply.san), ply.bestSan ? frenchSan(ply.bestSan) : null, this.isMine(this.current - 1), this.insight().phrases);
+            this.speak(line, this.moveTitle(ply));
             if (ply.class === 'blunder' && this.isMine(this.current - 1)) feedback().play('heavy');
         }, delay);
     }
@@ -1266,11 +1353,11 @@ export default class extends Controller<HTMLElement> {
         if (!this.coach) return;
         const state = this.element.dataset.state as State;
         if (state === 'offer') {
-            this.coach.say(reviewOffer(formatDuration(estimateSeconds(this.gameMoves.length + 1))), { animate });
+            this.speak(reviewOffer(formatDuration(estimateSeconds(this.gameMoves.length + 1))), this.plainTitle('Analyse de la partie'), { animate });
             return;
         }
         if (state === 'error') {
-            this.coach.say(reviewFailed(), { animate });
+            this.speak(reviewFailed(), this.plainTitle('Analyse interrompue'), { animate });
             return;
         }
         if (state === 'progress' || !this.reviewed) return;
@@ -1278,7 +1365,7 @@ export default class extends Controller<HTMLElement> {
         const result = (['win', 'loss', 'draw'].includes(this.resultValue) ? this.resultValue : null) as 'win' | 'loss' | 'draw' | null;
         // The verdict is drawn once; going back to the report shows it again as it was.
         if (!this.verdictSaid) this.verdict = reviewSummary(this.accuracy[this.player] ?? null, mine.filter((p) => p.class === 'blunder').length, mine.filter((p) => p.class === 'mistake').length, result);
-        this.coach.say(this.verdict!, { animate: animate && !this.verdictSaid });
+        this.speak(this.verdict!, this.plainTitle('Le bilan'), { animate: animate && !this.verdictSaid });
         this.verdictSaid = true;
     }
 

@@ -57,3 +57,27 @@ compte (`releases/latest`).
 
 Pour essayer avec un serveur sur le Wi-Fi : `scripts/build-apk.sh http://<IP du PC>:8000` (clé de
 débogage, à ne pas publier).
+
+## Comprendre un plantage
+
+L’appli tient un journal (`CrashReport.kt`, dans ses fichiers privés) :
+
+- la pile d’un plantage Kotlin ;
+- la page fermée par Android en arrière-plan puis rechargée au retour ;
+- la façon dont l’appli s’est arrêtée la fois précédente, lue dans le registre d’Android 11+
+  (`getHistoricalProcessExitReasons`) : plantage, plantage natif, appli figée (ANR), fermée faute de mémoire…
+
+Après un plantage ou une appli figée, une fenêtre propose au démarrage suivant de partager ou copier le
+rapport : version de l’appli, du téléphone et de la WebView, puis le journal. Il se partage aussi à tout
+moment depuis le profil (« Rapport de diagnostic »).
+
+Pour voir les journaux en direct, le téléphone branché en USB (débogage USB activé) :
+
+```bash
+adb logcat --pid=$(adb shell pidof app.hortuschess)
+```
+
+Pour reproduire un retour après une fermeture par Android :
+
+- l’option développeur « Ne pas conserver les activités » ;
+- ou, l’appli en arrière-plan, `adb shell am kill app.hortuschess`, puis la rouvrir depuis les applis récentes.

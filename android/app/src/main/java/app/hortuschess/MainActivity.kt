@@ -38,6 +38,8 @@ class MainActivity : HotwireActivity() {
             view.updatePadding(bars.left, bars.top, bars.right, bars.bottom)
             WindowInsetsCompat.CONSUMED
         }
+        // Did the app crash or freeze last time? Noted, and offered to share (CrashReport).
+        if (savedInstanceState == null) CrashReport.check(this)
     }
 
     override fun onResume() {
@@ -65,6 +67,7 @@ class MainActivity : HotwireActivity() {
         val navigator = delegate.currentNavigator ?: return
         val location = navigator.location ?: return
         if (navigator.session.isRenderProcessGone) {
+            CrashReport.note(this, "Page fermée par Android en arrière-plan, rechargée au retour : $location")
             navigator.route(location, VisitOptions(action = VisitAction.REPLACE))
         }
     }

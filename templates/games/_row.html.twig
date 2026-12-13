@@ -1,11 +1,12 @@
-{# One game in a list, read from left to right: the cadence first (its glyph alone, the time in its tooltip), the
+{# One game in a list, read from left to right: the cadence first (its glyph alone, the time in its tooltip; a robot for a game against a bot), the
    opponent and their rating, the result in words and colour, then on the right the review: the accuracy
    once done, otherwise a button that starts it. The whole row opens the game. #}
 {% from '_ui/icons.html.twig' import icon %}
 {% set own = app.user and game.player.id == app.user.id %}
 <div class="row game-row">
-    <span class="game-row-cadence" title="{{ game.speed.label }} · {{ game.timeControl|time_control }}">
-        {{ include('_ui/cadence.html.twig', {speed: game.speed.value, size: 30, label: false}) }}
+    {% set bot = game.source.value == 'bot' %}
+    <span class="game-row-cadence" title="{{ bot ? 'Contre un bot' : game.speed.label ~ ' · ' ~ game.timeControl|time_control }}">
+        {{ include('_ui/cadence.html.twig', {speed: bot ? 'bot' : game.speed.value, size: 30, label: false}) }}
     </span>
     {{ include('_ui/initials.html.twig', {name: game.opponent, size: 'sm'}) }}
     <a class="row-main game-row-link" href="{{ path('games_show', {id: game.id}) }}">
