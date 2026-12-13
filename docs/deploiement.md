@@ -109,9 +109,35 @@ d'un mot de passe propre à Hortus Chess.
 2. **Coolify**, variables de l'application : `SSO_ISSUER=https://id.thesweetspotgame.cloud` et
    `SSO_CLIENT_ID=<le Client ID>` (`SSO_NAME` vaut « The Sweet Spot » par défaut). Redéployer.
 
-Sans ces variables, la page de connexion n'affiche simplement pas le bouton. Une première connexion crée le
-joueur ; un joueur qui a déjà un mot de passe relie le compte depuis « Comptes liés » (jamais de rattachement
-automatique par l'adresse e-mail, qui se change dans Pocket ID).
+Sans ces variables, la page de connexion n'affiche simplement pas le bouton. Un compte Pocket ID qui n'a pas
+de joueur ici est refusé : seul un lien d'invitation fait entrer quelqu'un (étape suivante). Un joueur qui a
+déjà un mot de passe relie le compte depuis « Comptes liés » (jamais de rattachement automatique par
+l'adresse e-mail, qui se change dans Pocket ID).
+
+### 5 bis. Les invitations (Pocket ID)
+
+On n'entre qu'avec le lien d'invitation d'un joueur (« Amis » → « Inviter des amis » : 3 liens en attente au
+plus chacun, d'un seul usage, valables 7 jours, révocables). L'ami choisit son pseudo et son avatar sur la page
+du lien ; Hortus Chess crée alors **son compte Pocket ID** par l'API, dans le groupe des joueurs, puis lui
+ouvre un lien de connexion à usage unique pour qu'il y ajoute sa clé d'accès (passkey). Il installe ensuite
+l'appli et se connecte avec « The Sweet Spot ». Il est d'emblée l'ami de tous.
+
+1. **Pocket ID** → *Administration* → *User Groups* → *Add Group* : `Hortus Chess`. Y ajouter les joueurs qui
+   se connectent déjà avec The Sweet Spot. Noter l'**identifiant du groupe** (dans l'adresse de sa page).
+2. Dans le client OIDC `Hortus Chess` : *Allowed User Groups* → `Hortus Chess`. Les autres comptes du serveur
+   ne peuvent plus s'y connecter (Hortus Chess les refuse de toute façon s'ils n'ont pas de joueur).
+3. **Pocket ID** → *Paramètres du compte* → *API Keys* → une clé `hortus-chess` avec les droits
+   **users:read**, **users:write** et **users:login-codes** (les seuls dont l'appli a besoin).
+4. **Coolify**, variables de l'application (pas des variables partagées seules : une variable partagée doit
+   être reprise dans l'application sous la forme `X={{environment.X}}`) :
+   - `POCKET_ID_API_KEY=<la clé>` : un secret, ni dans le dépôt, ni dans un fichier versionné ;
+   - `POCKET_ID_GROUP_ID=<l'identifiant du groupe>` ;
+   - `ADMIN_USERNAMES=<ton pseudo>` : les joueurs sans limite de liens (pseudos séparés par des virgules).
+
+   Puis redéployer.
+
+Sans `POCKET_ID_API_KEY`, la page d'un lien le dit et attend. Les inscriptions libres de Pocket ID
+(*Allow user signups*) peuvent rester désactivées : l'appli crée les comptes elle-même.
 
 ### 6. Les notifications (Firebase)
 

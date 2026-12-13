@@ -1,0 +1,34 @@
+/*
+ * The way in: the portal (home, for a visitor), an invitation link, the inviter's links and the welcome of a
+ * new player. Built on the shared components; only the hero, the numbered steps and the install guide here.
+ */
+@layer components {
+  .welcome-hero { display: flex; flex-direction: column; align-items: center; gap: 18px; text-align: center; padding-top: calc(env(safe-area-inset-top) + 40px); }
+  .welcome-hero .page-title { font-size: clamp(2rem, 8vw, 2.6rem); line-height: 1.05; }
+  .welcome-lead { color: var(--color-soft); font-size: 1.05rem; line-height: 1.45; max-width: 22rem; text-wrap: balance; }
+  .welcome-kicker { display: inline-flex; align-items: center; gap: 8px; }
+
+  /* The numbered steps of a way in: a number on a disc, green with a tick once done. */
+  .steps { display: flex; flex-direction: column; gap: 12px; counter-reset: step; }
+  .step { display: flex; gap: 14px; align-items: flex-start; }
+  .step-num { flex-shrink: 0; width: 32px; height: 32px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-weight: 800; background: var(--color-raised); color: var(--color-soft); box-shadow: var(--edge-2); }
+  .step.is-current .step-num { background: var(--color-clay); color: var(--color-ink); }
+  .step.is-done .step-num { background: var(--color-sage); color: var(--color-ink); }
+  .step-body { display: flex; flex-direction: column; gap: 6px; min-width: 0; flex: 1; padding-top: 4px; }
+  .step-title { font-weight: 700; line-height: 1.3; }
+  .step-body .meta { text-wrap: pretty; }
+  .step-body .btn { align-self: flex-start; margin-top: 4px; }
+
+  /* The install guide of the Android app, folded under its button. */
+  .install-help { border-radius: 16px; background: var(--color-raised); box-shadow: var(--edge-2); }
+  .install-help > summary { cursor: pointer; list-style: none; display: flex; align-items: center; gap: 8px; padding: 12px 14px; font-weight: 600; color: var(--color-soft); }
+  .install-help > summary::-webkit-details-marker { display: none; }
+  .install-help > summary .chevron { margin-left: auto; transition: transform var(--dur-base) ease; }
+  .install-help[open] > summary .chevron { transform: rotate(90deg); }
+  .install-help ol { margin: 0; padding: 0 16px 14px 34px; display: flex; flex-direction: column; gap: 8px; color: var(--color-soft); line-height: 1.45; list-style: decimal; }
+  .install-help strong { color: var(--color-text); }
+
+  /* An invitation in the inviter's list: the link to share under its row. */
+  .invite-link { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .85rem; color: var(--color-muted); overflow-wrap: anywhere; }
+  .invite-actions { display: flex; flex-wrap: wrap; gap: 8px; padding: 0 16px 14px; }
+}

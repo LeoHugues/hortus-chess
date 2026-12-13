@@ -8,6 +8,9 @@ Côté Symfony, Symfony UX Native sert les règles de navigation (`/native/andro
 - **Vibrations** : le composant `haptics` (`HapticsComponent.kt`) reçoit les signaux des pages
   (`assets/chess/infrastructure/WebFeedback.ts` : coup, prise, échec, réussite, erreur, menus…) et les joue
   avec les vibrations du téléphone. Le réglage « Vibrations » du joueur s’applique dans la page.
+- **Partage** : le composant `share` (`ShareComponent.kt`) ouvre la feuille de partage d’Android pour un
+  lien d’invitation (`assets/controllers/share_controller.ts` ; dans un navigateur, `navigator.share` ou la
+  copie du lien).
 - **Lichess** : sa page d’autorisation (`lichess.org/oauth`) s’ouvre dans l’appli (`AuthActivity.kt`) et
   non dans un onglet de navigateur, qui n’aurait pas les cookies de la session : au retour vers Hortus
   Chess, l’appli reprend la main et termine la liaison.

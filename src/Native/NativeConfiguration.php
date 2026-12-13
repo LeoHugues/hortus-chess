@@ -40,7 +40,7 @@ final class NativeConfiguration
                 new Rule(patterns: ['.*'], properties: ['context' => 'default', 'pull_to_refresh_enabled' => true]),
                 new Rule(patterns: ['/nouveau$', '/modifier$', '/reglages$', '/comptes$'], properties: ['context' => 'modal', 'pull_to_refresh_enabled' => false]),
                 new Rule(patterns: ['/jouer/bot/', '/jouer/en-ligne', '/problemes/', '/erreurs/entrainement', '/apprendre/', '/analyse', '/parties/\\d+', '/regarder/tv/'], properties: ['pull_to_refresh_enabled' => false]),
-                new Rule(patterns: ['/connexion$', '/inscription$'], properties: ['context' => 'default', 'presentation' => 'replace_root']),
+                new Rule(patterns: ['/connexion$'], properties: ['context' => 'default', 'presentation' => 'replace_root']),
             ],
         );
     }

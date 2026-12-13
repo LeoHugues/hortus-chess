@@ -21,29 +21,19 @@ final class PagesTest extends WebTestCase
         DemoDatabase::ensure(self::getContainer());
     }
 
-    public function testAnonymousVisitorsAreSentToTheLoginPage(): void
+    public function testAVisitorSeesThePortalAndCannotSignUpWithoutAnInvitation(): void
     {
         $this->client->request('GET', '/');
-        self::assertResponseRedirects('/connexion');
+        self::assertResponseIsSuccessful();
+        self::assertSelectorTextContains('h1', 'Les échecs entre amis');
+        self::assertSelectorExists('a[href$="/releases/latest/download/hortus-chess.apk"]');
         $this->client->request('GET', '/connexion');
         self::assertResponseIsSuccessful();
         $this->client->request('GET', '/inscription');
-        self::assertResponseIsSuccessful();
-    }
-
-    public function testSigningUp(): void
-    {
-        $crawler = $this->client->request('GET', '/inscription');
-        $form = $crawler->selectButton('C’est parti')->form([
-            'registration[username]' => 'nouvelle',
-            'registration[email]' => 'nouvelle@example.org',
-            'registration[plainPassword]' => 'un-mot-de-passe',
-        ]);
-        $this->client->submit($form);
-        self::assertResponseRedirects('/');
-        self::assertNotNull(self::getContainer()->get(UserRepository::class)->findOneByUsername('nouvelle'));
-        // Remembered like a sign-in with the password: the session alone would not last.
-        self::assertNotNull($this->client->getCookieJar()->get('REMEMBERME'));
+        self::assertResponseStatusCodeSame(404);
+        // The rest stays for the players.
+        $this->client->request('GET', '/profil');
+        self::assertResponseRedirects('/connexion');
     }
 
     #[DataProvider('pages')]
@@ -62,7 +52,7 @@ final class PagesTest extends WebTestCase
             '/jouer/en-ligne/parties', '/erreurs', '/apprendre', '/apprendre/lecon/la-fourchette', '/apprendre/ouverture/italienne',
             '/apprendre/finale/le-carre-du-pion', '/apprendre/finale/le-fou-et-le-cavalier',
             '/regarder', '/regarder/tv/blitz', '/profil', '/joueur/margot_k', '/profil/modifier', '/reglages', '/comptes', '/amis',
-            '/amis?q=ma', '/parties', '/parties?source=bot&resultat=win', '/analyse', '/analyse?pgn=1.e4%20e5'] as $url) {
+            '/amis?q=ma', '/amis/inviter', '/bienvenue', '/parties', '/parties?source=bot&resultat=win', '/analyse', '/analyse?pgn=1.e4%20e5'] as $url) {
             yield $url => [$url];
         }
     }

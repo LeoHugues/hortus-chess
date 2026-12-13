@@ -119,6 +119,10 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
     #[ORM\Column]
     private array $settings = [];
 
+    /** When the player went through the welcome (OnboardingController): until then, home leads there. */
+    #[ORM\Column(nullable: true)]
+    private ?\DateTimeImmutable $onboardedAt = null;
+
     public function __construct()
     {
         $this->createdAt = new \DateTimeImmutable();
@@ -394,6 +398,18 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
     public function setGamesImportedAt(?\DateTimeImmutable $at): static
     {
         $this->gamesImportedAt = $at;
+
+        return $this;
+    }
+
+    public function isOnboarded(): bool
+    {
+        return null !== $this->onboardedAt;
+    }
+
+    public function finishOnboarding(): static
+    {
+        $this->onboardedAt ??= new \DateTimeImmutable();
 
         return $this;
     }

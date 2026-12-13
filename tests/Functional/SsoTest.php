@@ -54,35 +54,35 @@ final class SsoTest extends WebTestCase
         self::assertSelectorTextContains('a[href="/connexion/sso"]', 'Se connecter avec The Sweet Spot');
     }
 
-    public function testAFirstVisitCreatesThePlayerAndTheNextOneFindsThem(): void
+    public function testAnInvitedPlayerSignsInWithTheirAccount(): void
     {
-        $this->signInThroughTheProvider();
-        self::assertResponseRedirects('/');
-        $user = $this->users()->findOneBy(['ssoSubject' => $this->account['sub']]);
-        self::assertSame($this->account['preferred_username'], $user->getUsername());
-        self::assertSame($this->account['email'], $user->getEmail());
-        $this->client->followRedirect();
-        self::assertResponseIsSuccessful();
-
-        $this->client->request('GET', '/deconnexion');
+        $this->invited();
         $count = $this->users()->count();
         $this->signInThroughTheProvider();
         self::assertResponseRedirects('/');
+        $this->client->followRedirect();
+        self::assertResponseIsSuccessful();
         self::assertSame($count, $this->users()->count());
     }
 
     public function testTheSignInOutlivesTheSession(): void
     {
+        $this->invited();
         $this->signInThroughTheProvider();
         self::assertResponseRedirects('/');
         $this->assertStaysSignedInWithoutItsSession();
     }
 
-    public function testATakenPseudoGetsANumber(): void
+    /** Only an invitation makes a player (InvitationController): an account of the provider alone is turned away. */
+    public function testAnAccountWithoutAPlayerIsRefused(): void
     {
-        $this->account['preferred_username'] = 'demo';
+        $count = $this->users()->count();
         $this->signInThroughTheProvider();
-        self::assertSame('demo2', $this->users()->findOneBy(['ssoSubject' => $this->account['sub']])->getUsername());
+        self::assertResponseRedirects('/connexion');
+        $this->client->followRedirect();
+        self::assertSelectorTextContains('.flash-error', 'lien d’invitation');
+        self::assertSame($count, $this->users()->count());
+        self::assertNull($this->users()->findOneBy(['ssoSubject' => $this->account['sub']]));
     }
 
     public function testAnAccountWithAPasswordIsNotTakenOverByItsEmail(): void
@@ -129,6 +129,7 @@ final class SsoTest extends WebTestCase
 
     public function testInTheAppTheButtonsPrepareTheSignInForTheBrowser(): void
     {
+        $this->invited();
         $this->client->request('GET', '/connexion', server: self::APP);
         self::assertSelectorExists('a[href="/connexion/sso/appli/preparer"]');
         $this->client->request('GET', '/connexion/sso/appli/preparer', server: self::APP);
@@ -165,6 +166,7 @@ final class SsoTest extends WebTestCase
 
     public function testTheAppSignsInThroughThePhoneBrowser(): void
     {
+        $this->invited();
         $this->client->request('GET', '/connexion/sso');
         $ticket = $this->inThePhoneBrowser($this->stateFromTheRedirect());
 
@@ -259,6 +261,14 @@ final class SsoTest extends WebTestCase
 
         $this->client->request('GET', '/profil');
         self::assertResponseIsSuccessful();
+    }
+
+    /** The player an invitation made for the account (InvitationsTest goes through the invitation itself). */
+    private function invited(): void
+    {
+        $em = self::getContainer()->get(EntityManagerInterface::class);
+        $em->persist((new User())->linkSso($this->account['sub'])->setEmail($this->account['email'])->setUsername(substr($this->account['preferred_username'], 0, 24))->finishOnboarding());
+        $em->flush();
     }
 
     private function signInThroughTheProvider(string $code = 'bon-code'): void

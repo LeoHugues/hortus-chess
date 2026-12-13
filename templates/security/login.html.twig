@@ -42,6 +42,6 @@
             <button class="btn {{ sso.enabled ? 'btn-sheet' : 'btn-primary' }} btn-lg w-full" type="submit">Se connecter</button>
         </form>
 
-        <p class="text-center muted pb-6">Pas encore de compte ? <a class="link" href="{{ path('app_register') }}">Créer un compte</a></p>
+        <p class="text-center muted text-pretty pb-6">Pas encore de compte ? Il te faut le <a class="link" href="{{ path('app_home') }}">lien d’invitation</a> d’un ami.</p>
     </div>
 {% endblock %}

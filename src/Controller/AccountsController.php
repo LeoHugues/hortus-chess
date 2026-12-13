@@ -46,19 +46,19 @@ final class AccountsController extends AbstractController
             $em->flush();
             $this->addFlash('success', 'Compte Chess.com retiré.');
 
-            return $this->redirectToRoute('accounts_index');
+            return $this->back($request);
         }
         if (!preg_match('/^[A-Za-z0-9_-]{3,25}$/', $username) || null === ($player = $chesscom->player($username))) {
             $this->addFlash('error', \sprintf('Aucun joueur « %s » sur Chess.com.', $username));
 
-            return $this->redirectToRoute('accounts_index');
+            return $this->back($request);
         }
         $user->setChesscomUsername((string) ($player['username'] ?? $username));
         $user->setGamesImportedAt(null);
         $em->flush();
         $this->addFlash('success', 'Compte Chess.com relié. Tes parties arrivent avec la prochaine importation.');
 
-        return $this->redirectToRoute('accounts_index');
+        return $this->back($request);
     }
 
     #[Route('/lichess/connexion', name: 'accounts_lichess_connect', methods: ['POST'])]
@@ -144,6 +144,14 @@ final class AccountsController extends AbstractController
         });
 
         return $this->redirectToRoute('games_index');
+    }
+
+    /** Back to the page that sent the form (a path of the app only), or to the accounts. */
+    private function back(Request $request): RedirectResponse
+    {
+        $back = $request->request->getString('back');
+
+        return preg_match('#^/(?![/\\\\])#', $back) ? $this->redirect($back) : $this->redirectToRoute('accounts_index');
     }
 
     private function callbackUrl(): string

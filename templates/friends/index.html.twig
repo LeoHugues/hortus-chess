@@ -20,6 +20,12 @@
         <input class="input" type="search" name="q" value="{{ query }}" placeholder="Chercher un joueur" aria-label="Chercher un joueur" autocapitalize="off" autocomplete="off" enterkeyhint="search">
     </form>
 
+    <a class="sheet row" href="{{ path('invitations_index') }}">
+        <span class="row-icon">{{ icon('plus', 20) }}</span>
+        <span class="row-main"><span class="row-title">Inviter des amis</span><span class="meta">Un lien à leur envoyer : ils deviennent l’ami de tous.</span></span>
+        <span class="chevron">{{ icon('chevron', 18) }}</span>
+    </a>
+
     {% if query %}
         <section class="flex flex-col gap-3">
             <h2 class="section-title">Résultats</h2>
@@ -98,7 +104,7 @@
         {% else %}
             <div class="sheet empty">
                 <p class="empty-title">Pas encore d’amis</p>
-                <p class="meta">Cherche un joueur par son pseudo : vous comparerez vos progrès chaque semaine.</p>
+                <p class="meta">Invite un ami avec un lien : vous comparerez vos progrès chaque semaine.</p>
             </div>
         {% endif %}
     </section>

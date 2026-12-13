@@ -36,6 +36,7 @@ class HortusApplication : Application() {
             BridgeComponentFactory("update", ::UpdateComponent),
             // The notifications: asked for once, the phone's token for the server, « Notifications » in the profile.
             BridgeComponentFactory("notifications", ::NotificationsComponent),
+            BridgeComponentFactory("share", ::ShareComponent),
         )
         // « À toi de jouer », pushed by the server (Push).
         Push.setUp(this)

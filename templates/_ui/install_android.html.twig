@@ -1,0 +1,15 @@
+{# The Android app: its download (the latest release on GitHub) and, folded, how to install it outside the
+   Play Store. Parameters: primary (the button as the screen's action, default false). #}
+{% from '_ui/icons.html.twig' import icon %}
+<div class="flex flex-col gap-3">
+    <a class="btn {{ primary|default(false) ? 'btn-primary' : 'btn-sheet' }} btn-lg w-full" href="https://github.com/LeoHugues/hortus-chess/releases/latest/download/hortus-chess.apk" data-turbo="false">{{ icon('download', 20) }} Télécharger l’appli Android</a>
+    <details class="install-help">
+        <summary>{{ icon('info', 18) }} Comment l’installer ?<span class="chevron">{{ icon('chevron', 18) }}</span></summary>
+        <ol>
+            <li>Touche le bouton : ton téléphone télécharge <strong>hortus-chess.apk</strong>. Ouvre-le une fois téléchargé.</li>
+            <li>La première fois, Android demande d’<strong>autoriser l’installation</strong> depuis ton navigateur : accepte.</li>
+            <li>Si <strong>Play Protect</strong> parle d’une appli inconnue, touche « Plus de détails » puis « Installer quand même » : l’appli n’est simplement pas dans le Play Store.</li>
+            <li>Ouvre Hortus Chess et touche <strong>« Se connecter avec {{ sso.name }} »</strong>.</li>
+        </ol>
+    </details>
+</div>

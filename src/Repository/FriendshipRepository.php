@@ -50,6 +50,30 @@ class FriendshipRepository extends ServiceEntityRepository
             ->getQuery()->getOneOrNullResult();
     }
 
+    /**
+     * Everyone here is friends: a newcomer becomes the friend of every player (requests still waiting are
+     * accepted). Not flushed.
+     */
+    public function befriendEveryone(User $newcomer): void
+    {
+        $em = $this->getEntityManager();
+        $known = [];
+        foreach ($this->createQueryBuilder('f')->where('f.requester = :user OR f.addressee = :user')->setParameter('user', $newcomer)->getQuery()->getResult() as $friendship) {
+            if (!$friendship->isAccepted()) {
+                $friendship->accept();
+            }
+            $known[$friendship->other($newcomer)->getId()] = true;
+        }
+        foreach ($em->getRepository(User::class)->findAll() as $player) {
+            if ($player === $newcomer || isset($known[$player->getId()])) {
+                continue;
+            }
+            $friendship = new Friendship($newcomer, $player);
+            $friendship->accept();
+            $em->persist($friendship);
+        }
+    }
+
     public function areFriends(User $one, User $other): bool
     {
         return $this->between($one, $other)?->isAccepted() ?? false;
