@@ -1,14 +1,15 @@
 {# Michel speaking: his face and a speech bubble. assets/chess/ui/Coach.ts makes him talk from the page.
    Parameters:
    - text, mood (default "neutral"), tone ("good", "bad", "sun" or none), class, attrs (raw HTML attributes);
-   - size: "page" (default: in a page, as tall as its text), "dock" (on a screen, under the header) or "lg"
+   - size: "page" (default: in a page, as tall as its text), "dock" (on a screen, under the header: his bust,
+     out of his vignette) or "lg"
      (a dialog, the end of a game, the review). A dock and "lg" have a fixed height: the text fits in it,
      never the other way round. The class "coach-lg" also gives the "lg" size;
    - lines: the lines of text a dock keeps room for (default 3; 4 for a lesson);
    - heading: a short line above the text (a lesson's step), its room kept even when empty (''). #}
 {% set size = size|default('coach-lg' in class|default('') ? 'lg' : 'page') %}
 {% set titled = heading is defined and heading is not null %}
-<div class="coach coach-{{ size }} {{ class|default('') }}"
+<div class="coach coach-{{ size }}{{ size == 'dock' ? ' coach-bust' }} {{ class|default('') }}"
      {%- if size == 'dock' %} style="--coach-lines: {{ lines|default(3) }}"{% endif %} {{ attrs|default('')|raw }}>
     <div class="coach-face">{{ include('_ui/michel.html.twig', {mood: mood|default('neutral')}) }}</div>
     <p class="coach-bubble{{ titled ? ' is-titled' }}" {% if tone|default(false) %}data-tone="{{ tone }}"{% endif %} aria-live="polite">

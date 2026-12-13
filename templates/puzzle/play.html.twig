@@ -49,10 +49,14 @@
                 </div>
             </div>
             <div class="board-rest">
-                <div class="board-details" data-puzzle-target="details" hidden>
+                {# Who plays and how hard it is, from the start; the motifs once it is over (they would give it away). #}
+                <div class="board-details">
+                    <span class="puzzle-turn"><span class="side-dot" data-color="{{ puzzle.playerColor }}"></span>{{ puzzle.playerColor == 'white' ? 'Les Blancs jouent' : 'Les Noirs jouent' }}</span>
                     <span class="meta">Problème <strong class="text-[var(--color-soft)]">{{ puzzle.rating|fr_number }}</strong> · {{ (puzzle.length / 2)|round(0, 'floor') }} coup{{ puzzle.length > 3 ? 's' }}</span>
-                    <span class="flex flex-wrap justify-end gap-1">
-                        {% for motif in motifs|slice(0, 2) %}<span class="tag tag-clay">{{ motif }}</span>{% endfor %}
+                </div>
+                <div class="board-details justify-start" data-puzzle-target="details" hidden>
+                    <span class="flex flex-wrap gap-1">
+                        {% for motif in motifs|slice(0, 3) %}<span class="tag tag-clay">{{ motif }}</span>{% endfor %}
                     </span>
                 </div>
             </div>

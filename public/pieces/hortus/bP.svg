@@ -1,7 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
   <!-- Hortus · pion noir. Jeu original de Hortus Chess, même licence que l’application. Dessiné par scripts/build-hortus-pieces.mjs. -->
-  <defs><linearGradient id="rim" x1="0" y1="0" x2="1" y2="0.35"><stop offset="0" stop-color="#A09083" stop-opacity="0.9"/><stop offset="0.55" stop-color="#A09083" stop-opacity="0"/></linearGradient><path id="p0" d="M40.5 52H59.5C60 65 64 75 70 78H30C36 75 40 65 40.5 52Z"/><clipPath id="c0"><use href="#p0"/></clipPath><path id="p1" d="M38 40A12 12 0 1 1 62 40A12 12 0 1 1 38 40Z"/><clipPath id="c1"><use href="#p1"/></clipPath><path id="p2" d="M38 50H62Q65 50 65 53V53Q65 56 62 56H38Q35 56 35 53V53Q35 50 38 50Z"/><clipPath id="c2"><use href="#p2"/></clipPath><path id="p3" d="M32.4 76.5H67.6Q70 76.5 70 78.9V80.1Q70 82.5 67.6 82.5H32.4Q30 82.5 30 80.1V78.9Q30 76.5 32.4 76.5Z"/><clipPath id="c3"><use href="#p3"/></clipPath><path id="p4" d="M27.2 82H72.8Q76 82 76 85.2V85.8Q76 89 72.8 89H27.2Q24 89 24 85.8V85.2Q24 82 27.2 82Z"/><clipPath id="c4"><use href="#p4"/></clipPath></defs>
-  <g transform="translate(50 89) scale(1.06) translate(-50 -89)">
+  <defs><linearGradient id="rim" x1="0" y1="0" x2="1" y2="0.35"><stop offset="0" stop-color="#A09083" stop-opacity="0.9"/><stop offset="0.55" stop-color="#A09083" stop-opacity="0"/></linearGradient><path id="p0" d="M39 58H61C61.5 69 66 77 72 80H28C34 77 38.5 69 39 58Z"/><clipPath id="c0"><use href="#p0"/></clipPath><path id="p1" d="M38.5 42A11.5 11.5 0 1 1 61.5 42A11.5 11.5 0 1 1 38.5 42Z"/><clipPath id="c1"><use href="#p1"/></clipPath><path id="p2" d="M32 62Q29 62 30 59.5C31 52.5 40 51.5 50 51.5C60 51.5 69 52.5 70 59.5Q71 62 68 62Z"/><clipPath id="c2"><use href="#p2"/></clipPath><path id="p3" d="M27 79.5H73Q75.4 79.5 76.2 81.7L77.8 86Q78.4 89 75.4 89H24.6Q21.6 89 22.2 86L23.8 81.7Q24.6 79.5 27 79.5Z"/><clipPath id="c3"><use href="#p3"/></clipPath></defs>
   <!-- corps -->
   <g clip-path="url(#c0)">
   <use href="#p0" fill="#3F3631"/>
@@ -16,26 +15,18 @@
   <use href="#p1" x="2.6" y="2.6" fill="none" stroke="url(#rim)" stroke-width="2.6"/>
   </g>
   <use href="#p1" fill="none" stroke="#1E1713" stroke-width="3" stroke-linejoin="round"/>
-  <!-- collerette -->
+  <!-- épaules -->
   <g clip-path="url(#c2)">
   <use href="#p2" fill="#3F3631"/>
   <use href="#p2" x="-8.5" y="-2.4" fill="#5E534C"/>
   <use href="#p2" x="2.6" y="2.6" fill="none" stroke="url(#rim)" stroke-width="2.6"/>
   </g>
   <use href="#p2" fill="none" stroke="#1E1713" stroke-width="3" stroke-linejoin="round"/>
-  <!-- gradin -->
+  <!-- pied -->
   <g clip-path="url(#c3)">
   <use href="#p3" fill="#3F3631"/>
   <use href="#p3" x="-8.5" y="-2.4" fill="#5E534C"/>
   <use href="#p3" x="2.6" y="2.6" fill="none" stroke="url(#rim)" stroke-width="2.6"/>
   </g>
   <use href="#p3" fill="none" stroke="#1E1713" stroke-width="3" stroke-linejoin="round"/>
-  <!-- socle -->
-  <g clip-path="url(#c4)">
-  <use href="#p4" fill="#3F3631"/>
-  <use href="#p4" x="-8.5" y="-2.4" fill="#5E534C"/>
-  <use href="#p4" x="2.6" y="2.6" fill="none" stroke="url(#rim)" stroke-width="2.6"/>
-  </g>
-  <use href="#p4" fill="none" stroke="#1E1713" stroke-width="3" stroke-linejoin="round"/>
-  </g>
 </svg>

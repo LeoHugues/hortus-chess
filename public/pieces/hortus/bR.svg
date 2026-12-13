@@ -1,7 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
   <!-- Hortus · tour noir. Jeu original de Hortus Chess, même licence que l’application. Dessiné par scripts/build-hortus-pieces.mjs. -->
-  <defs><linearGradient id="rim" x1="0" y1="0" x2="1" y2="0.35"><stop offset="0" stop-color="#A09083" stop-opacity="0.9"/><stop offset="0.55" stop-color="#A09083" stop-opacity="0"/></linearGradient><path id="p0" d="M34 38H66C66.5 58 66 75 72 78H28C34 75 33.5 58 34 38Z"/><clipPath id="c0"><use href="#p0"/></clipPath><path id="p1" d="M28 21.5Q28 19 30.5 19H36.5Q38.5 19 38.5 21V25.5H45V21Q45 19 47 19H53Q55 19 55 21V25.5H61.5V21Q61.5 19 63.5 19H69.5Q72 19 72 21.5V35.5Q72 38 69.5 38H30.5Q28 38 28 35.5Z"/><clipPath id="c1"><use href="#p1"/></clipPath><path id="p2" d="M32 36.5H68Q71 36.5 71 39.5V39.5Q71 42.5 68 42.5H32Q29 42.5 29 39.5V39.5Q29 36.5 32 36.5Z"/><clipPath id="c2"><use href="#p2"/></clipPath><path id="p3" d="M29.4 77H70.6Q73 77 73 79.4V80.1Q73 82.5 70.6 82.5H29.4Q27 82.5 27 80.1V79.4Q27 77 29.4 77Z"/><clipPath id="c3"><use href="#p3"/></clipPath><path id="p4" d="M24.2 82H75.8Q79 82 79 85.2V85.8Q79 89 75.8 89H24.2Q21 89 21 85.8V85.2Q21 82 24.2 82Z"/><clipPath id="c4"><use href="#p4"/></clipPath></defs>
-  <g transform="translate(50 89) scale(1.04) translate(-50 -89)">
+  <defs><linearGradient id="rim" x1="0" y1="0" x2="1" y2="0.35"><stop offset="0" stop-color="#A09083" stop-opacity="0.9"/><stop offset="0.55" stop-color="#A09083" stop-opacity="0"/></linearGradient><path id="p0" d="M32 46H68C68.5 63 69 77 75 80H25C31 77 31.5 63 32 46Z"/><clipPath id="c0"><use href="#p0"/></clipPath><path id="p1" d="M26 30.5Q26 28 28.5 28H35Q37 28 37 30V34H45V30Q45 28 47 28H53Q55 28 55 30V34H63V30Q63 28 65 28H71.5Q74 28 74 30.5V45Q74 48 71 48H29Q26 48 26 45Z"/><clipPath id="c1"><use href="#p1"/></clipPath><path id="p2" d="M30.2 46H69.8Q73 46 73 49.2V49.8Q73 53 69.8 53H30.2Q27 53 27 49.8V49.2Q27 46 30.2 46Z"/><clipPath id="c2"><use href="#p2"/></clipPath><path id="p3" d="M22 79.5H78Q80.4 79.5 81.2 81.7L82.8 86Q83.4 89 80.4 89H19.6Q16.6 89 17.2 86L18.8 81.7Q19.6 79.5 22 79.5Z"/><clipPath id="c3"><use href="#p3"/></clipPath></defs>
   <!-- corps -->
   <g clip-path="url(#c0)">
   <use href="#p0" fill="#3F3631"/>
@@ -23,20 +22,11 @@
   <use href="#p2" x="2.6" y="2.6" fill="none" stroke="url(#rim)" stroke-width="2.6"/>
   </g>
   <use href="#p2" fill="none" stroke="#1E1713" stroke-width="3" stroke-linejoin="round"/>
-  <!-- gradin -->
+  <!-- pied -->
   <g clip-path="url(#c3)">
   <use href="#p3" fill="#3F3631"/>
   <use href="#p3" x="-8.5" y="-2.4" fill="#5E534C"/>
   <use href="#p3" x="2.6" y="2.6" fill="none" stroke="url(#rim)" stroke-width="2.6"/>
   </g>
   <use href="#p3" fill="none" stroke="#1E1713" stroke-width="3" stroke-linejoin="round"/>
-  <!-- socle -->
-  <g clip-path="url(#c4)">
-  <use href="#p4" fill="#3F3631"/>
-  <use href="#p4" x="-8.5" y="-2.4" fill="#5E534C"/>
-  <use href="#p4" x="2.6" y="2.6" fill="none" stroke="url(#rim)" stroke-width="2.6"/>
-  </g>
-  <use href="#p4" fill="none" stroke="#1E1713" stroke-width="3" stroke-linejoin="round"/>
-  <path d="M34 29.5H66" fill="none" stroke="#1E1713" stroke-width="2" stroke-linecap="round"/>
-  </g>
 </svg>

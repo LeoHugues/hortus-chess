@@ -66,12 +66,15 @@ en « sur mesure ». Tout est déclaré dans `App\Settings\Settings` (`TABLES`, 
   libre repris de Lichess (licences dans `public/pieces/LICENCES.md`). `scripts/build-piece-css.mjs` génère
   `assets/styles/piece-sets.css`. Les arches, avatars et jalons du parcours montrent toujours le jeu Hortus.
 - **Le jeu Hortus**, dessiné par `scripts/build-hortus-pieces.mjs` (viewBox 100 × 100, ligne de base à 89) :
-  des Staunton simples et bien centrés, faits de quelques volumes (socle à deux gradins, corps évasé, collerette,
-  tête). Chaque volume a son modelé : lumière en haut à gauche, ombre propre sur le flanc droit, un reflet clair
-  le long de son bord haut et gauche, et un contour fin et chaud (3). Blancs `#FFFBF3`, ombre `#D8C9B4`, contour
-  `#3B2E25` ; noirs brun-gris `#5E534C`, ombre `#3F3631`, reflet `#A09083`, contour `#1E1713` : assez clairs
-  pour se lire sur les cases sombres sans liseré. Hauteurs : pion < tour < fou ≈ cavalier < dame < roi. Pour
-  retoucher une forme ou une teinte, modifier le script et le relancer.
+  des **Staunton nains**, simples et bien centrés : têtes et couronnes larges et basses, corps courts, **un seul
+  pied**, large et franc. Le pion a des épaules rondes et larges ; le fou est **percé** d’une fente ronde ; le
+  cavalier est **un loup**, celui du Pic Saint-Loup, de profil, oreilles dressées, fourrure au cou. Chaque volume
+  a son modelé : lumière en haut à gauche, ombre propre sur le flanc droit, un reflet clair le long de son bord
+  haut et gauche, et un contour fin et chaud (3). Blancs `#FFFBF3`, ombre `#D8C9B4`, contour `#3B2E25` ; noirs
+  brun-gris `#5E534C`, ombre `#3F3631`, reflet `#A09083`, contour `#1E1713`, l’œil du loup clair. Pour retoucher
+  une forme ou une teinte, modifier le script et le relancer : il écrit aussi le logo.
+- **Le logo** (`public/icon.svg`, et l’icône Android `ic_launcher_foreground.xml`) : le loup blanc dans une arche
+  terre cuite `#D97A4E`, sur le fond de l’appli. L’icône monochrome d’Android est le loup seul.
 - **Marques** : dernier coup soleil, sélection terre cuite cerclée, destinations et prises à l’encre, échec
   corail, prémouvements sauge ; toutes translucides pour s’accorder à chaque damier.
 - **Les dessins de Michel** (`ui/BoardArrows.ts`) : des flèches épaisses, translucides, d’une seule pièce,
@@ -118,8 +121,9 @@ reste garde sa place dessous (lue une fois par mise en page : l’échiquier ne 
 
 L’entraîneur de l’application, dessiné en SVG (`templates/_ui/michel.html.twig`) en aplats à deux tons, sans
 contour sauf ses lunettes : casquette de tweed, moustache blanche en guidon, sourcils broussailleux, lunettes
-rondes, gilet sauge et nœud papillon terre cuite. Sa vignette est une arche terre cuite sur un fond brun, comme
-les autres vignettes. Six humeurs (`data-mood`), chacune avec ses yeux, ses sourcils, sa bouche et la pose de sa
+rondes, gilet sauge et nœud papillon terre cuite. Dans les pages, sa vignette est une arche terre cuite sur un
+fond brun, comme les autres vignettes ; sur les écrans de jeu (dock), il en sort : son buste, à la hauteur du
+dock, sur un halo terre cuite. Six humeurs (`data-mood`), chacune avec ses yeux, ses sourcils, sa bouche et la pose de sa
 tête : `neutral`, `happy` (yeux plissés), `think` (tête penchée, un sourcil levé, trois petites bulles), `wow`
 (yeux ronds, bouche en O, éclats soleil), `oops` (yeux en « > < », goutte de sueur), `cheer` (rire, étoiles).
 Il respire, cligne des yeux, sa moustache et sa bouche bougent quand il parle ; il hoche la tête à chaque
