@@ -1,6 +1,6 @@
 /*
  * Michel, the coach: his drawing's moods and animations (templates/_ui/michel.html.twig), and the coach
- * (templates/_ui/coach.html.twig, assets/chess/ui/Coach.ts): his face in its vignette and his bubble.
+ * (templates/_ui/coach.html.twig, assets/chess/ui/Coach.ts): his bust and his bubble.
  *
  * The bubble of a dock, of the large coach and of the home page has a fixed height: its text fits in it
  * (two smaller steps, then « … » and a tap that opens it over the board). Nothing around him ever moves.
@@ -56,29 +56,30 @@
 @keyframes michel-burst { from { opacity: 0; transform: scale(.3); } }
 @keyframes michel-drop { from { opacity: 0; transform: translateY(-3px); } 30% { opacity: 1; } to { transform: translateY(2px); } }
 
-/* —— The coach: his face in its vignette, and his bubble —— */
+/* —— The coach: Michel's bust, and his bubble ——
+   Out of any vignette, Michel stands on the floor of his slot: a soft terracotta halo behind his head stands
+   for the arch, his shoulders fade into the ground. He has one size everywhere (the review's, the reference):
+   his slot is never shorter than him, and his bubble rises from his shoulders to his cap. */
 .coach {
-  --face: 58px;
+  --face: 100px;
+  --bust: 120px;
+  --bust-bubble: 106px;
   --coach-lines: 3;
   --coach-lh: 20px;
   --coach-box: calc(var(--coach-lines) * var(--coach-lh));
   --coach-head: 0px;
   --coach-pad: 8px;
-  position: relative; display: flex; align-items: flex-end; gap: 8px;
+  --coach-gap-y: 8px;
+  position: relative; display: flex; align-items: flex-end; gap: 4px;
+  min-height: calc(var(--bust-bubble) + var(--coach-gap-y));
 }
-.coach-face {
-  --face-ground: var(--color-clay-tint);
-  --face-arch: #D97A4E;
-  position: relative; flex-shrink: 0; width: var(--face); height: var(--face); border-radius: calc(var(--face) * .34);
-  background: var(--face-ground); overflow: hidden; isolation: isolate;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .1), inset 0 -2px 0 rgba(0, 0, 0, .18);
-}
-/* Michel in his arch, like every vignette of the app. */
-.coach-face::before { content: ""; position: absolute; z-index: -1; left: 11%; right: 11%; top: 8%; bottom: -10%; border-radius: 999px 999px 0 0; background: var(--face-arch); }
-.coach-face .michel { position: absolute; left: -3%; top: -2%; width: 106%; height: 106%; }
+.coach-face { position: relative; flex-shrink: 0; align-self: stretch; width: var(--face); isolation: isolate; }
+.coach-face::before { content: ""; position: absolute; z-index: -1; left: 4%; right: 4%; bottom: 18%; height: 78%; border-radius: 50%; background: radial-gradient(closest-side, color-mix(in srgb, var(--color-clay) 34%, transparent), transparent); }
+.coach-face .michel { position: absolute; left: 50%; bottom: 0; width: auto; height: var(--bust); aspect-ratio: 1; transform: translateX(-50%); mask-image: linear-gradient(#000 82%, transparent 99%); }
 
 .coach-bubble {
-  position: relative; flex: 1; min-width: 0; padding: var(--coach-pad) 14px; border-radius: 18px 18px 18px 6px;
+  position: relative; flex: 1; min-width: 0; align-self: stretch; display: flex; flex-direction: column; margin-bottom: 8px;
+  padding: var(--coach-pad) 14px; border-radius: 18px 18px 18px 6px;
   background: var(--color-text); color: var(--color-ink); font-weight: 600; font-size: 15px; line-height: var(--coach-lh);
   box-shadow: 0 8px 20px rgba(0, 0, 0, .24), inset 0 1px 0 rgba(255, 255, 255, .7);
   transform-origin: 0 100%; transition: background-color var(--coach-dur, 240ms) ease;
@@ -94,49 +95,36 @@
 .coach-bubble[data-tone="good"] .coach-title { color: #3D6B27; }
 .coach-bubble[data-tone="bad"] .coach-title { color: #A3361F; }
 .coach-bubble[data-tone="sun"] .coach-title { color: #7A5200; }
-.coach-text { display: block; }
+.coach-text { display: block; flex: 1 0 auto; }
 .coach-text strong { font-weight: 800; }
 /* The words not said yet keep their place, unpainted (Coach.ts). */
 ::highlight(coach-unsaid) { color: transparent; }
 
-/* —— Fixed sizes: a dock on the screens, the large coach (dialogs, review), the home page —— */
-.coach.coach-dock, .coach.coach-lg, .coach.coach-home { height: calc(var(--coach-box) + var(--coach-head) + 2 * var(--coach-pad) + var(--coach-gap-y, 0px)); }
-:is(.coach-dock, .coach-lg, .coach-home).coach .coach-bubble { height: calc(var(--coach-box) + var(--coach-head) + 2 * var(--coach-pad)); }
-:is(.coach-dock, .coach-lg, .coach-home).coach .coach-text { height: var(--coach-box); overflow: hidden; }
+/* —— Fixed heights: a dock on the screens, the large coach (dialogs), the home page ——
+   The bubble keeps room for its lines and its headline, never less than Michel's height; the text takes
+   what the headline leaves, and fits in it. */
+.coach:is(.coach-dock, .coach-lg, .coach-home) { height: calc(max(var(--coach-box) + var(--coach-head) + 2 * var(--coach-pad), var(--bust-bubble)) + var(--coach-gap-y)); }
+.coach:is(.coach-dock, .coach-lg, .coach-home) .coach-text { flex: 1 1 0; min-height: 0; overflow: hidden; }
 .coach-bubble[data-fit="1"] .coach-text { font-size: 14px; }
 .coach-bubble[data-fit="2"] .coach-text { font-size: 13px; line-height: calc(var(--coach-box) / (var(--coach-lines) + 1)); }
 
 /* The dock: under the header of a screen, always the same place and size. */
-.coach.coach-dock { --face: 56px; --coach-gap-y: 12px; padding: 4px 16px 8px; }
+.coach.coach-dock { --coach-gap-y: 12px; --coach-top: 4px; --coach-left: 8px; --coach-right: 16px; padding: 4px 16px 0 8px; }
 .coach-dock .coach-name { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .coach.coach-dock:has(> .coach-bubble.is-titled) { --coach-head: 16px; }
-/* The large coach: a bigger face, his name over the text. */
-.coach.coach-lg { --face: 76px; --coach-head: 15px; }
-.coach.coach-lg .coach-face { border-radius: 26px; }
+/* The large coach (the end of a game, of a lesson, of a rush): his name over the text. */
+.coach.coach-lg { --coach-head: 15px; }
 /* The home page: Michel greets, and gives a tip at each tap. */
-.coach.coach-home { --face: 68px; --coach-head: 15px; --coach-pad: 9px; width: 100%; text-align: left; padding: 0; background: none; border: 0; color: inherit; cursor: pointer; transition: var(--press); }
+.coach.coach-home { --coach-head: 15px; --coach-pad: 9px; width: 100%; text-align: left; padding: 0; background: none; border: 0; color: inherit; cursor: pointer; transition: var(--press); }
 .coach-home:active { transform: scale(.98); }
-
-/* Out of his vignette: Michel's bust, larger, standing on the dock's floor (every screen's dock). A soft
-   terracotta halo behind his head stands for the arch; his shoulders fade into the ground. */
-/* His size follows the dock's height: a short dock (a puzzle) gets a smaller bust, never one that spills over the header. */
-.coach.coach-bust { --face: min(100px, calc(var(--coach-box) + var(--coach-head) + 2 * var(--coach-pad) + 6px)); gap: 4px; padding-bottom: 0; padding-left: 8px; }
-.coach-bust .coach-face { align-self: stretch; height: auto; border-radius: 0; background: none; box-shadow: none; overflow: visible; }
-.coach-bust .coach-face::before { left: 4%; right: 4%; top: auto; bottom: 18%; height: 78%; border-radius: 50%; background: radial-gradient(closest-side, color-mix(in srgb, var(--color-clay) 34%, transparent), transparent); }
-.coach-bust .coach-face .michel { left: 50%; right: auto; top: auto; bottom: 0; width: auto; height: calc(100% + 6px); aspect-ratio: 1; transform: translateX(-50%); mask-image: linear-gradient(#000 82%, transparent 99%); }
-.coach-bust .coach-bubble { margin-bottom: 8px; }
-.coach-bust .coach-bubble.is-open { left: calc(var(--coach-left, 0px) + var(--face) + 4px); }
-.coach-dock.coach-bust { --coach-left: 8px; }
 
 /* A line too long: « … », and a tap opens the bubble over what lies below. */
 .coach-bubble.is-overflowing { cursor: pointer; }
 .coach-bubble.is-overflowing:not(.is-open) .coach-text { mask-image: linear-gradient(#000 calc(100% - var(--coach-lh)), rgba(0, 0, 0, .25)); }
 .coach-bubble.is-overflowing::after { content: ""; position: absolute; right: 8px; bottom: 6px; width: 22px; height: 14px; border-radius: 7px; background: radial-gradient(circle, currentColor 1.4px, transparent 1.8px) 3px 50% / 6px 6px repeat-x, rgba(46, 30, 20, .08); opacity: .7; transition: transform .24s var(--ease-spring); }
-.coach-bubble.is-open { position: absolute; z-index: 30; top: var(--coach-top, 0px); left: calc(var(--coach-left, 0px) + var(--face) + 8px); right: var(--coach-right, 0px); height: auto; box-shadow: 0 18px 40px rgba(0, 0, 0, .45), inset 0 1px 0 rgba(255, 255, 255, .7); animation: coach-open .28s var(--ease-out); }
-.coach-bubble.is-open .coach-text { height: auto; }
+.coach-bubble.is-open { position: absolute; z-index: 30; top: var(--coach-top, 0px); left: calc(var(--coach-left, 0px) + var(--face) + 4px); right: var(--coach-right, 0px); height: auto; box-shadow: 0 18px 40px rgba(0, 0, 0, .45), inset 0 1px 0 rgba(255, 255, 255, .7); animation: coach-open .28s var(--ease-out); }
+.coach-bubble.is-open .coach-text { flex: none; height: auto; }
 .coach-bubble.is-open::before { opacity: 0; }
 .coach-bubble.is-open::after { transform: rotate(180deg); }
-.coach-dock { --coach-top: 4px; --coach-left: 16px; --coach-right: 16px; }
 @keyframes coach-open { from { clip-path: inset(0 0 calc(100% - var(--closed-height, 76px)) 0 round 18px); } to { clip-path: inset(0 0 0 0 round 18px); } }
 
-/* The old wrapper (.coach-dock around a coach of the page size), kept for the screens not yet moved. */
