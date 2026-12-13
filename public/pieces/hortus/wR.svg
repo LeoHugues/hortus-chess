@@ -8,26 +8,26 @@
     <path id="p2" d="M20.6 85C20.6 79.3 24.4 76.6 31.5 76.3Q50 75.4 68.5 76.3C75.6 76.6 79.4 79.3 79.4 85L79.6 87.4Q79.8 90 77.2 90L22.8 90Q20.2 90 20.4 87.4Z"/><!-- socle -->
     <clipPath id="c2"><use href="#p2"/></clipPath>
   </defs>
-  <g stroke="#2E1E14" stroke-width="2.8" stroke-linejoin="round" stroke-linecap="round">
+  <g stroke="#3B2E25" stroke-width="2.8" stroke-linejoin="round" stroke-linecap="round">
     <!-- corps : ombre arrondie à droite, contour -->
     <g clip-path="url(#c0)">
-      <use href="#p0" fill="#F6EAD4" stroke="none"/>
-      <path d="M58.2 34C57.6 48 57.4 60 59 68.5C60.2 74 63 77.5 67 81L95 81L95 34Z" fill="#E0C9A3" stroke="none"/>
-      <path d="M20 44.6Q50 39.4 80 44.6L80 30L20 30Z" fill="#E0C9A3" stroke="none"/>
+      <use href="#p0" fill="#FFFBF3" stroke="none"/>
+      <path d="M58.2 34C57.6 48 57.4 60 59 68.5C60.2 74 63 77.5 67 81L95 81L95 34Z" fill="#DCCDB8" stroke="none"/>
+      <path d="M20 44.6Q50 39.4 80 44.6L80 30L20 30Z" fill="#DCCDB8" stroke="none"/>
     </g>
     <use href="#p0" fill="none"/>
     <!-- couronne : ombre arrondie à droite, contour -->
     <g clip-path="url(#c1)">
-      <use href="#p1" fill="#F6EAD4" stroke="none"/>
-      <path d="M65.6 12C67 22 66.8 32 62 44L95 44L95 12Z" fill="#E0C9A3" stroke="none"/>
-      <path d="M20 39.4Q50 33 80 39.4L80 50L20 50Z" fill="#E0C9A3" stroke="none"/>
+      <use href="#p1" fill="#FFFBF3" stroke="none"/>
+      <path d="M65.6 12C67 22 66.8 32 62 44L95 44L95 12Z" fill="#DCCDB8" stroke="none"/>
+      <path d="M20 39.4Q50 33 80 39.4L80 50L20 50Z" fill="#DCCDB8" stroke="none"/>
     </g>
     <use href="#p1" fill="none"/>
     <!-- socle : ombre arrondie à droite, contour -->
     <g clip-path="url(#c2)">
-      <use href="#p2" fill="#F6EAD4" stroke="none"/>
-      <path d="M71.6 70C75 77 75.4 84 72.6 95L95 95L95 70Z" fill="#E0C9A3" stroke="none"/>
-      <path d="M10 86.2Q50 88.6 90 86.2L90 96L10 96Z" fill="#E0C9A3" stroke="none"/>
+      <use href="#p2" fill="#FFFBF3" stroke="none"/>
+      <path d="M71.6 70C75 77 75.4 84 72.6 95L95 95L95 70Z" fill="#DCCDB8" stroke="none"/>
+      <path d="M10 86.2Q50 88.6 90 86.2L90 96L10 96Z" fill="#DCCDB8" stroke="none"/>
     </g>
     <use href="#p2" fill="none"/>
   </g>

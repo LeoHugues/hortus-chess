@@ -81,8 +81,9 @@ en « sur mesure ». Tout est déclaré dans `App\Settings\Settings` (`TABLES`, 
 - **Le jeu Hortus, refait pièce par pièce** (`scripts/hortus/`) : la tour (`tour.mjs`) et le cavalier
   (`loup.mjs`) ont été redessinés, et `build-hortus-pieces.mjs` ne les écrit plus. Règles de cette refonte,
   à reprendre pour les pièces suivantes : ligne de base à 90 et **le pied de la tour** pour toutes (épaulement
-  bombé, reflet courbe) ; contour de **2,8** ; blancs `#F6EAD4`, ombre `#E0C9A3`, contour `#2E1E14`, reflets
-  blancs ; noirs `#2F251E`, ombre `#221A15`, contour `#140E0A`, reflets `#9C8670`, **sans liseré clair**. Les
+  bombé, reflet courbe) ; contour de **2,8** ; **les couleurs du jeu** (`scripts/hortus/palette.mjs`, les mêmes que les autres
+  pièces) : blancs `#FFFBF3`, ombre `#DCCDB8`, contour `#3B2E25` ; noirs brun-gris `#5E534C`, ombre `#433A34`,
+  contour `#1E1713`, reflets `#8E8279`, **sans liseré clair**. Les
   ombres et les reflets sont **arrondis** et suivent le contour (rubans parallèles, `geo.mjs`), jamais des
   aplats carrés. La tour : silhouette fine, couronne plus étroite que le pied, créneaux arrondis, dessous de la
   muraille cintré vers le haut. Le cavalier est **un loup** : la tête du tracé d’origine (oreille, deux mèches

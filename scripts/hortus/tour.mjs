@@ -4,6 +4,7 @@
 import { writeFileSync, mkdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { PALETTE } from './palette.mjs';
 
 const out = process.argv[2] ?? join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'public', 'pieces', 'hortus');
 mkdirSync(out, { recursive: true });
@@ -42,10 +43,6 @@ const SHINE = [
     shift('M24.6 82.6C26 79.9 29 78.9 33.5 78.6Q50 77.9 66.5 78.6C68 78.7 68 79.7 66.5 79.7Q50 79.2 33.6 80C29.8 80.2 27.4 81.1 26 83C25.4 83.8 24.2 83.4 24.6 82.6Z', 0.4, 2), // pied
 ];
 
-const PALETTE = {
-    w: { name: 'blanc', fill: '#F6EAD4', shade: '#E0C9A3', shine: '#FFFFFF', stroke: '#2E1E14', rim: null },
-    b: { name: 'noir', fill: '#2F251E', shade: '#221A15', shine: '#9C8670', stroke: '#140E0A', rim: null },
-};
 
 const PARTS = [
     ['body', 'corps', BODY],
@@ -57,11 +54,10 @@ for (const [color, p] of Object.entries(PALETTE)) {
     const defs = PARTS.map(([id, label, d], i) => `    <path id="p${i}" d="${d}"/><!-- ${label} -->\n    <clipPath id="c${i}"><use href="#p${i}"/></clipPath>`).join('\n');
     const parts = PARTS.map(([id, label], i) => {
         const shades = SHADE[id].map((d) => `      <path d="${d}" fill="${p.shade}" stroke="none"/>`).join('\n');
-        const rim = p.rim ? `\n      <use href="#p${i}" fill="none" stroke="${p.rim}" stroke-width="5.6"/>` : '';
-        return `    <!-- ${label} : ombre arrondie à droite${p.rim ? ', liseré clair' : ''}, contour -->
+        return `    <!-- ${label} : ombre arrondie à droite, contour -->
     <g clip-path="url(#c${i})">
       <use href="#p${i}" fill="${p.fill}" stroke="none"/>
-${shades}${rim}
+${shades}
     </g>
     <use href="#p${i}" fill="none"/>`;
     }).join('\n');
