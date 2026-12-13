@@ -66,19 +66,21 @@ en « sur mesure ». Tout est déclaré dans `App\Settings\Settings` (`TABLES`, 
   libre repris de Lichess (licences dans `public/pieces/LICENCES.md`). `scripts/build-piece-css.mjs` génère
   `assets/styles/piece-sets.css`. Les arches, avatars et jalons du parcours montrent toujours le jeu Hortus.
 - **Le jeu Hortus**, dessiné par `scripts/build-hortus-pieces.mjs` (viewBox 100 × 100, ligne de base à 89) :
-  des **pièces-têtes**. Les grandes pièces n’ont pas de corps, seulement leur tête posée sur **un même pied**,
-  une dalle large aux arrondis généreux que l’ombre souligne par-dessous. Le roi : la couronne ronde classique,
-  deux lobes et un fût, sur un bandeau, et une croix aux bras évasés. La dame : une couronne généreuse à quatre
-  pointes perlées, posée directement sur le pied. Le fou : une mitre ouverte d’une entaille en biais, du flanc
-  droit vers le sommet. La tour : son créneau. Le pion : une boule, un collier, des épaules rondes. Le cavalier
-  est **un loup** farouche, celui du Pic Saint-Loup : oreille en pointe, crinière en flammes rabattue le long du
-  cou, touffes sous la mâchoire, truffe, œil en biais (avec un reflet sur la pièce blanche) et gueule d’un trait.
-  Toutes tiennent la même place dans la case (masses mesurées, de 37 à 42 % de la case pour les grandes
-  pièces). Le dessin reste sobre : **un seul contour** autour de la silhouette (2,6), des coutures douces entre
-  les volumes, et pour chaque volume une ombre propre à sa forme (croissant pour les boules, dessous pour le
-  pied, flanc droit pour les têtes). Blancs `#FFFBF3`, ombre `#DCCDB8`, contour `#3B2E25` ; noirs brun-gris
-  `#5E534C`, ombre `#433A34`, contour `#1E1713`. Pour retoucher une forme ou une teinte, modifier le script et le
-  relancer : il écrit aussi le logo et les icônes Android.
+  des **pièces-têtes**, sur le principe des jeux de référence mais avec nos formes. Les grandes pièces n’ont
+  pas de corps ni de col : leur tête part directement d’**un même pied**, une dalle large aux arrondis généreux
+  que l’ombre souligne par-dessous. Le roi : la couronne ronde classique, deux lobes percés chacun d’un jour en
+  goutte et un fût, sous une croix aux bras évasés, ombrée en facettes. La dame : quatre branches en coin,
+  larges au creux et parties bas, chacune coiffée d’une perle. Le fou : une mitre ouverte d’une entaille en
+  biais, du flanc droit vers le sommet. La tour : son créneau sur un fût en cône. Le pion : une boule, un
+  collier, des épaules rondes, l’ombre du flanc effilée vers le bas. Le cavalier est **un loup**, celui du Pic
+  Saint-Loup, bâti sur le patron du cavalier : un cou rond qui monte du pied, et une tête de loup inclinée,
+  museau en avant (oreille en pointe, deux mèches de crinière, deux touffes sous la mâchoire, truffe, œil en
+  biais avec un reflet sur la pièce blanche). Toutes tiennent la même place dans la case (masses mesurées,
+  de 39 à 43 % de la case pour les grandes pièces). Le dessin reste sobre : **un seul contour** autour de la
+  silhouette (2,6), des coutures douces entre les volumes, et pour chaque volume une ombre propre à sa forme.
+  Blancs `#FFFBF3`, ombre `#DCCDB8`, contour `#3B2E25` ; noirs brun-gris `#5E534C`, ombre `#433A34`, contour
+  `#1E1713`. Pour retoucher une forme ou une teinte, modifier le script et le relancer : il écrit aussi le logo
+  et les icônes Android.
 - **Le logo** (`public/icon.svg`, et l’icône Android `ic_launcher_foreground.xml`) : le loup blanc dans une arche
   terre cuite `#D97A4E`, sur le fond de l’appli. L’icône monochrome d’Android est le loup seul.
 - **Marques** : dernier coup soleil, sélection terre cuite cerclée, destinations et prises à l’encre, échec
