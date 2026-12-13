@@ -134,7 +134,7 @@
             {% if not ux_is_native() %}
                 <a class="row" href="https://github.com/LeoHugues/hortus-chess/releases/latest/download/hortus-chess.apk" data-turbo="false">{{ icon('download', 20) }}<span class="row-main"><span class="row-title">Appli Android</span><span class="meta">Télécharger Hortus Chess pour Android</span></span><span class="chevron">{{ icon('chevron', 18) }}</span></a>
             {% else %}
-                <a class="row" href="https://github.com/LeoHugues/hortus-chess/releases/latest/download/hortus-chess.apk" data-turbo="false" data-controller="app-update" data-action="app-update#check">{{ icon('download', 20) }}<span class="row-main"><span class="row-title">Appli Android</span><span class="meta" data-app-update-target="meta">Télécharger la dernière version</span></span><span class="chevron">{{ icon('chevron', 18) }}</span></a>
+                <a class="row" href="https://github.com/LeoHugues/hortus-chess/releases/latest/download/hortus-chess.apk" data-turbo="false" data-controller="app-update" data-action="app-update#check">{{ icon('download', 20) }}<span class="row-main"><span class="row-title">Appli Android</span>{% set app_version = native_app_version() %}<span class="meta" data-app-update-target="meta" data-version="{{ app_version }}">{{ app_version ? 'Version ' ~ app_version : 'Ancienne version' }} · télécharger la dernière</span></span><span class="chevron">{{ icon('chevron', 18) }}</span></a>
             {% endif %}
             <a class="row" href="{{ path('analysis_board') }}">{{ icon('engine', 20) }}<span class="row-main"><span class="row-title">Échiquier d’analyse</span></span><span class="chevron">{{ icon('chevron', 18) }}</span></a>
             {% if ux_is_native() %}

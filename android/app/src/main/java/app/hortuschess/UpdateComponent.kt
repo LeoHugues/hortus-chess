@@ -8,7 +8,7 @@ import org.json.JSONObject
 
 /**
  * « Appli Android » in the profile (assets/controllers/app_update_controller.ts): the version running,
- * and « Rechercher une mise à jour », which looks at once and offers the newer build (Updater).
+ * and « Rechercher une mise à jour », which looks at once and installs the newer build (Updater).
  */
 class UpdateComponent(
     name: String,

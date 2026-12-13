@@ -11,9 +11,9 @@ import android.util.Log
 import android.widget.Toast
 import androidx.core.content.IntentCompat
 import androidx.core.content.edit
-import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import org.json.JSONObject
 import java.io.File
+import java.lang.ref.WeakReference
 import java.net.HttpURLConnection
 import java.net.URL
 import java.security.MessageDigest
@@ -25,41 +25,58 @@ import kotlin.concurrent.thread
  * app downloads it, checks it, and installs it over itself — no need to uninstall: every build is signed
  * with the same key.
  *
- * The first time, Android asks once to allow Hortus Chess to install apps, and to confirm. Then, on
- * Android 12 and later, the next updates install silently when the app goes to the background; the app
- * says so when it starts again ([announce]). « Rechercher une mise à jour » in the profile looks at once
- * (UpdateComponent).
+ * The first time, Android asks to allow Hortus Chess to install apps, then to confirm the update: that
+ * cannot be skipped for an app installed outside a store. From then on (Android 12+), the updates install
+ * without a word when the app goes to the background, and it says so when it starts again ([announce]).
+ * The app looks at every start, and every quarter of an hour on its return; « Appli Android » in the
+ * profile looks at once (UpdateComponent).
  */
 object Updater {
     private const val TAG = "HortusUpdate"
     private const val DESCRIPTION = "hortus-chess-apk.json"
-    private const val CHECK_EVERY_MS = 30 * 60 * 1000L
+    private const val CHECK_EVERY_MS = 15 * 60 * 1000L
+    /** An update refused at Android's confirmation is not asked again before a day (unless asked for). */
+    private const val DECLINED_FOR_MS = 24 * 60 * 60 * 1000L
 
-    /** What a check found: [status] is latest, offered, busy or failed; [version] the newest build's name. */
+    /** What a check found: [status] is latest, installing, busy or failed; [version] the newest build's name. */
     class Result(val status: String, val version: String? = null)
 
     @Volatile private var busy = false
+    /** In this process: a fresh start always looks. */
+    @Volatile private var checkedAt = 0L
     /** Downloaded and checked, waiting for the app to go to the background to be installed silently. */
     @Volatile private var ready: File? = null
     @Volatile private var readyVersion: String? = null
+    /** The activity on screen, to show Android's confirmation over it. */
+    private var shown = WeakReference<Activity>(null)
+    /** Android's confirmation, waiting for the app to be on screen again. */
+    @Volatile private var confirmation: Intent? = null
 
     /**
-     * Is there a newer build on the server? On every return to the app, at most every half hour (a failed
-     * check does not count); [now] when the player asks, and then the update is offered at once, even one
-     * that could have waited to install silently. [onResult] is called on the main thread.
+     * Is there a newer build on the server? At every start and return to the app (at most every quarter
+     * of an hour; a failed check does not count), or [now] when the player asks. An update installs
+     * silently when the app leaves the screen if Android allows it; otherwise (the first time, or asked
+     * [now]) it starts at once, with Android's confirmation. [onResult] is called on the main thread.
      */
     fun check(activity: Activity, now: Boolean = false, onResult: ((Result) -> Unit)? = null) {
+        shown = WeakReference(activity)
+        confirmation?.let {
+            confirmation = null
+            runCatching { activity.startActivity(it) }
+        }
         val prefs = activity.getSharedPreferences("updater", Context.MODE_PRIVATE)
         fun answer(result: Result) = activity.runOnUiThread { onResult?.invoke(result) }
         if (busy) return answer(Result("busy"))
         ready?.let { apk ->
             if (now) {
-                activity.runOnUiThread { offer(activity, apk, readyVersion.orEmpty()) }
-                answer(Result("offered", readyVersion))
+                ready = null
+                start(activity, apk)
+                answer(Result("installing", readyVersion))
             }
             return
         }
-        if (!now && System.currentTimeMillis() - prefs.getLong("checkedAt", 0) < CHECK_EVERY_MS) return
+        val time = System.currentTimeMillis()
+        if (!now && time - checkedAt < CHECK_EVERY_MS) return
         busy = true
 
         val context = activity.applicationContext
@@ -68,11 +85,9 @@ object Updater {
             try {
                 val latest = JSONObject(read("$releases/$DESCRIPTION"))
                 val version = latest.optString("versionName")
-                if (latest.getLong("versionCode") <= BuildConfig.VERSION_CODE) {
-                    prefs.edit { putLong("checkedAt", System.currentTimeMillis()) }
-                    answer(Result("latest", version))
-                    return@thread
-                }
+                checkedAt = System.currentTimeMillis()
+                if (latest.getLong("versionCode") <= BuildConfig.VERSION_CODE) return@thread answer(Result("latest", version))
+                if (!now && prefs.getString("declined", null) == version && time - prefs.getLong("declinedAt", 0) < DECLINED_FOR_MS) return@thread
 
                 val apk = File(context.cacheDir, "hortus-chess-update.apk")
                 download("$releases/" + latest.optString("file", "hortus-chess.apk"), apk)
@@ -80,15 +95,16 @@ object Updater {
                     apk.delete()
                     throw IllegalStateException("la version $version téléchargée ne correspond pas à son empreinte")
                 }
-                prefs.edit { putLong("checkedAt", System.currentTimeMillis()) }
+                prefs.edit { putString("pending", version) }
 
                 if (!now && canInstallSilently(context)) {
                     ready = apk
                     readyVersion = version
                     CrashReport.note(context, "Mise à jour $version téléchargée, installée à la sortie de l'appli")
                 } else {
-                    activity.runOnUiThread { offer(activity, apk, version) }
-                    answer(Result("offered", version))
+                    CrashReport.note(context, "Mise à jour $version téléchargée, installation lancée")
+                    activity.runOnUiThread { start(activity, apk) }
+                    answer(Result("installing", version))
                 }
             } catch (e: Exception) {
                 Log.i(TAG, "No update: ${e.message}")
@@ -113,24 +129,34 @@ object Updater {
 
     /** The app goes to the background: a build waiting to be installed silently is installed now. */
     fun installIfReady(context: Context) {
+        shown = WeakReference(null)
         val apk = ready ?: return
         ready = null
         readyVersion = null
         install(context.applicationContext, apk)
     }
 
-    /** Asks before installing: Android will ask too, the first time. */
-    private fun offer(activity: Activity, apk: File, versionName: String) {
+    /** Installs now, the app on screen: Android shows its confirmation (or installs at once). */
+    private fun start(activity: Activity, apk: File) {
         if (activity.isFinishing || activity.isDestroyed) return
-        MaterialAlertDialogBuilder(activity)
-            .setTitle(R.string.update_title)
-            .setMessage(activity.getString(R.string.update_message, versionName))
-            .setNegativeButton(R.string.update_later, null)
-            .setPositiveButton(R.string.update_install) { _, _ ->
-                Toast.makeText(activity, R.string.update_installing, Toast.LENGTH_SHORT).show()
-                install(activity.applicationContext, apk)
-            }
-            .show()
+        Toast.makeText(activity, R.string.update_installing, Toast.LENGTH_SHORT).show()
+        install(activity.applicationContext, apk)
+    }
+
+    /** Android's confirmation, over the app if it is on screen, otherwise when it comes back. */
+    internal fun confirm(context: Context, intent: Intent) {
+        val activity = shown.get()
+        if (activity != null && !activity.isFinishing && !activity.isDestroyed) {
+            activity.runOnUiThread { runCatching { activity.startActivity(intent) }.onFailure { confirmation = intent } }
+        } else {
+            confirmation = intent
+        }
+    }
+
+    /** The player refused the update at Android's confirmation: not asked again before a day. */
+    internal fun declined(context: Context) {
+        val prefs = context.getSharedPreferences("updater", Context.MODE_PRIVATE)
+        prefs.edit { putString("declined", prefs.getString("pending", null)).putLong("declinedAt", System.currentTimeMillis()) }
     }
 
     /**
@@ -217,11 +243,16 @@ class UpdateReceiver : BroadcastReceiver() {
             // The first time: Android shows its own confirmation (and asks to allow installing apps).
             PackageInstaller.STATUS_PENDING_USER_ACTION -> {
                 val confirm = IntentCompat.getParcelableExtra(intent, Intent.EXTRA_INTENT, Intent::class.java) ?: return
-                context.startActivity(confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                Updater.confirm(context, confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            }
+            PackageInstaller.STATUS_FAILURE_ABORTED -> {
+                CrashReport.note(context, "Mise à jour refusée")
+                Updater.declined(context)
             }
             PackageInstaller.STATUS_SUCCESS -> Log.i("HortusUpdate", "Updated")
             else -> {
-                val why = intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE)
+                val status = intent.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE)
+                val why = "statut $status, " + intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE)
                 Log.w("HortusUpdate", "Update failed: $why")
                 CrashReport.note(context, "Échec de l'installation de la mise à jour : $why")
             }

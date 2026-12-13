@@ -18,9 +18,10 @@ export default class extends BridgeComponent {
 
     connect(): void {
         super.connect();
+        this.version = this.metaTarget.dataset.version ?? '';
         if (!this.enabled) return;
         this.send('version', {}, (message) => {
-            this.version = (message as Reply).data?.version ?? '';
+            this.version = (message as Reply).data?.version ?? this.version;
             this.say('Rechercher une mise à jour');
         });
     }
@@ -33,7 +34,8 @@ export default class extends BridgeComponent {
             const { status, latest } = (message as Reply).data ?? {};
             this.say({
                 latest: 'C’est la dernière version',
-                offered: `Version ${latest ?? ''} prête à installer`,
+                installing: `Installation de la version ${latest ?? ''}…`,
+                offered: `Version ${latest ?? ''} prête à installer`, // builds before 1.0.71
                 busy: 'Recherche déjà en cours…',
                 failed: 'Recherche impossible : réessaie plus tard',
             }[status ?? ''] ?? 'Rechercher une mise à jour');
