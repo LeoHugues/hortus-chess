@@ -68,8 +68,7 @@ en « sur mesure ». Tout est déclaré dans `App\Settings\Settings` (`TABLES`, 
 - **Le jeu Hortus**, dessiné par `scripts/build-hortus-pieces.mjs` (viewBox 100 × 100, ligne de base à 89) :
   des **pièces-têtes**, sur le principe des jeux de référence mais avec nos formes. Les grandes pièces n’ont
   pas de corps ni de col : leur tête part directement d’**un même pied**, une dalle large aux arrondis généreux
-  que l’ombre souligne par-dessous. Le roi : la couronne ronde classique, deux lobes percés chacun d’un jour en
-  goutte et un fût, sous une croix aux bras évasés, ombrée en facettes. Le pion : une boule, un
+  que l’ombre souligne par-dessous. Le pion : une boule, un
   collier, des épaules rondes, l’ombre du flanc effilée vers le bas. Toutes tiennent la même place dans la case (masses mesurées,
   de 39 à 43 % de la case pour les grandes pièces). Le dessin reste sobre : **un seul contour** autour de la
   silhouette (2,6), des coutures douces entre les volumes, et pour chaque volume une ombre propre à sa forme.
@@ -77,7 +76,7 @@ en « sur mesure ». Tout est déclaré dans `App\Settings\Settings` (`TABLES`, 
   `#1E1713`. Pour retoucher une forme ou une teinte, modifier le script et le relancer : il écrit aussi le logo
   et les icônes Android.
 - **Le jeu Hortus, refait pièce par pièce** (`scripts/hortus/`) : la tour (`tour.mjs`), le cavalier
-  (`loup.mjs`), le fou (`fou.mjs`) et la dame (`dame.mjs`) ont été redessinés, et `build-hortus-pieces.mjs` ne les écrit plus. Règles de cette refonte,
+  (`loup.mjs`), le fou (`fou.mjs`), la dame (`dame.mjs`) et le roi (`roi.mjs`) ont été redessinés, et `build-hortus-pieces.mjs` ne les écrit plus. Règles de cette refonte,
   à reprendre pour les pièces suivantes : ligne de base à 90 et **le pied de la tour** pour toutes (épaulement
   bombé, reflet courbe) ; contour de **2,8** ; **les couleurs du jeu** (`scripts/hortus/palette.mjs`, les mêmes que les autres
   pièces) : blancs `#FFFBF3`, ombre `#DCCDB8`, contour `#3B2E25` ; noirs brun-gris `#5E534C`, ombre `#433A34`,
@@ -93,7 +92,9 @@ en « sur mesure ». Tout est déclaré dans `App\Settings\Settings` (`TABLES`, 
   droit s’élargit vers le bas du tronc. La dame : la couronne de la première version, inchangée
   (quatre branches en coin, larges au creux, chacune coiffée d’une perle), sur le pied de la tour ; chaque
   branche a son ombre à droite et son reflet à gauche, l’ombre du flanc droit de la coupe s’élargit en
-  s’arrondissant vers le pied, les perles ont leur ombre en croissant.
+  s’arrondissant vers le pied, les perles ont leur ombre en croissant. Le roi : la couronne de la première version, deux lobes
+  ronds percés chacun d’un jour en goutte sous une croix aux bras évasés, mais **d’une seule pièce** — couronne,
+  fût et croix ne font qu’une silhouette, sans trait au milieu ; la croix s’assoit dans le creux des lobes.
 - **Le logo** (`public/icon.svg`, icônes Android `ic_launcher_foreground.xml` et `ic_launcher_monochrome.xml`,
   écrits par `scripts/hortus/logo.mjs`) : le loup du cavalier **d’un seul trait** crème `#F6EAD4` sur le fond de
   l’appli. Le trait suit le profil (mâchoire, museau, front, oreille, mèche de crinière), puis la mèche se
