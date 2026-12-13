@@ -13,7 +13,7 @@ Web (Symfony + Hotwire) et prête pour les coques natives Hotwire Native.
 | **Jouer** | 8 bots (400 → 3000, Stockfish dans le navigateur) avec ou sans pendule, nulle, reprise, indice, partie reprise après fermeture · En ligne via **ton compte Lichess** : recherche d’adversaire, défi d’un ami ou d’un joueur, Stockfish de Lichess niveaux 1–8, du blitz au classique et en différé (1 à 14 jours par coup), mes parties en cours (à toi de jouer d’abord, temps restant), propositions de nulle et de reprise, victoire réclamable |
 | **Problèmes** | Tous ceux de Lichess, avec le compte Lichess du joueur : entraînement sans fin aux 5 difficultés de Lichess, par thème, problème du jour, problèmes à refaire, tableau de bord (courbe, points forts et faibles) ; chaque résultat est renvoyé à Lichess, qui garde le classement. Rush 3 / 5 min à trois erreurs (plein écran, barre de temps), record entre amis |
 | **Mes erreurs** | Chaque partie analysée alimente une liste de positions ratées, à retrouver deux fois de suite |
-| **Apprendre** | 8 leçons interactives (explications, coups à trouver, finales à gagner contre le moteur), 15 ouvertures à apprendre coup par coup |
+| **Apprendre** | 8 leçons interactives (explications, coups à trouver, finales à gagner contre le moteur), 15 ouvertures à apprendre coup par coup, 11 finales théoriques (pions, tours, dame contre pion, mats aux pièces légères) jouées contre la **table de finales de Lichess** (défense parfaite, chaque coup jugé), puis les problèmes Lichess du thème |
 | **Regarder** | Lichess TV en direct (8 chaînes), parties de tes amis |
 | **Profil** | Avatar (pièce + couleur), niveau, série, carte d’activité, classements, bilan, 25 badges, amis et ligue de la semaine, réglages (8 tables toutes prêtes, 13 damiers, 12 jeux de pièces libres, sons, vibrations, aides au jeu), comptes liés |
 | **Parties** | Toutes les parties (bots, Lichess, Chess.com) avec filtres, import, **analyse** : page de bilan (précision par camp et par phase, courbe, moments clés, suites), un mot de Michel à chaque coup, coups classés (meilleur → gaffe), lignes du moteur, explorateur d’ouvertures (Lichess / maîtres), tables de finales, import PGN / FEN |
@@ -57,6 +57,7 @@ php bin/phpunit                 # PHP : unités et parcours de toutes les pages
 npm install && npm test         # TypeScript : domaine (pendule, problèmes, analyse, bots…) et contenus
 npm run typecheck
 node scripts/check-lessons.mjs  # vérifie avec Stockfish que chaque solution de leçon est la seule bonne
+node scripts/check-endgames.mjs # vérifie auprès de la table de finales de Lichess le verdict de chaque finale
 ```
 
 Architecture :

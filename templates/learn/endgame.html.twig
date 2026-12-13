@@ -1,0 +1,68 @@
+{% extends 'base.html.twig' %}
+{% from '_ui/icons.html.twig' import icon %}
+
+{% block title %}{{ endgame.title }} · Finales{% endblock %}
+{% block body_class %}is-screen{% endblock %}
+
+{% set goals = {mate: 'Mate', promote: 'Va à dame', capture: 'Gagne le pion', draw: 'Tiens la nulle'} %}
+
+{% block main %}
+    {# Played against Lichess's tablebase: perfect defence, and each move judged (endgame_controller.ts). #}
+    <main class="screen"
+          data-controller="endgame"
+          data-endgame-fen-value="{{ endgame.fen }}"
+          data-endgame-goal-value="{{ endgame.goal }}"
+          data-endgame-moves-value="{{ endgame.moves ?? 0 }}"
+          data-endgame-title-value="{{ endgame.title }}"
+          data-endgame-body-value="{{ endgame.body }}"
+          data-endgame-hint-value="{{ endgame.hint }}"
+          data-endgame-success-value="{{ endgame.success }}"
+          data-endgame-done-url-value="{{ path('learn_endgame_done', {slug: endgame.slug}) }}">
+
+        <header class="screen-header">
+            <a class="back" href="{{ path('learn_index') }}#finales" aria-label="Retour">{{ icon('back', 20) }}</a>
+            <div class="min-w-0">
+                <p class="screen-title">{{ endgame.title }}</p>
+                <p class="screen-sub">{{ goals[endgame.goal] }}{% if endgame.goal == 'draw' %} · {{ endgame.moves }} coups{% endif %}{% if completed %} · réussie <span class="inline-flex align-[-2px] text-[var(--color-sage)]">{{ icon('check', 14) }}</span>{% endif %}</p>
+            </div>
+            <span class="screen-count" data-endgame-target="verdict" title="Le verdict de la table de finales de Lichess"></span>
+        </header>
+
+        {{ include('_ui/coach.html.twig', {size: 'dock', lines: 4, heading: '', attrs: 'data-endgame-target="coach"'}) }}
+
+        <div class="board-area">
+            <div class="board-stage">
+                <div class="board-frame" data-endgame-target="frame">
+                    <div class="board-wrap" data-endgame-target="board"></div>
+                </div>
+            </div>
+            <div class="board-rest">
+                <p class="meta text-center px-4 pt-3">L’adversaire joue la défense parfaite de la table de finales de Lichess.</p>
+            </div>
+        </div>
+
+        <div class="board-dock">
+            <div class="flex gap-2">
+                <button class="btn-icon btn-icon-lg" type="button" data-action="endgame#restart" aria-label="Recommencer la finale">{{ icon('undo', 22) }}</button>
+                <button class="btn btn-sheet btn-lg flex-1" type="button" data-action="endgame#hint" data-endgame-target="hint">{{ icon('bulb', 20) }} Indice</button>
+                <button class="btn btn-primary btn-lg flex-1" type="button" data-action="endgame#takeBack" data-endgame-target="takeBack" hidden>{{ icon('undo', 20) }} Reprendre</button>
+                <button class="btn btn-primary btn-lg flex-1" type="button" data-action="endgame#finish" data-endgame-target="finishButton" hidden>Terminer {{ icon('check', 20) }}</button>
+            </div>
+        </div>
+
+        <dialog class="sheet-dialog" data-endgame-target="finish">
+            <div class="dialog-handle"></div>
+            <div class="flex flex-col items-center text-center gap-3">
+                {{ include('_ui/arch.html.twig', {piece: endgame.piece, tone: endgame.tone, class: 'arch-lg'}) }}
+                <p class="label">{{ endgame.chapter }}</p>
+                <h2 class="page-title !text-[28px]">{{ endgame.goal == 'draw' ? 'Nulle tenue !' : 'Finale gagnée !' }}</h2>
+                {{ include('_ui/coach.html.twig', {class: 'coach-lg w-full text-left', attrs: 'data-endgame-target="finishCoach"'}) }}
+                {% if next %}
+                    <a class="btn btn-primary btn-lg w-full mt-1" href="{{ path('learn_endgame', {slug: next.slug}) }}">Finale suivante : {{ next.title }}</a>
+                {% endif %}
+                <a class="btn btn-sheet w-full" href="{{ path('puzzle_theme', {theme: endgame.theme}) }}">{{ icon('puzzle', 18) }} S’entraîner : {{ theme_name(endgame.theme)|lower }}</a>
+                <a class="btn btn-ghost w-full" href="{{ path('learn_index') }}#finales">Toutes les finales</a>
+            </div>
+        </dialog>
+    </main>
+{% endblock %}

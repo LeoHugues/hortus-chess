@@ -5,7 +5,7 @@ namespace App\Learn;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\Yaml\Yaml;
 
-/** The lessons and openings of the "Apprendre" tab, read from content/*.yaml. */
+/** The lessons, openings and endgames of the "Apprendre" tab, read from content/*.yaml. */
 final class LessonCatalog
 {
     /** @var list<array<string, mixed>>|null */
@@ -13,6 +13,9 @@ final class LessonCatalog
 
     /** @var list<array<string, mixed>>|null */
     private ?array $openings = null;
+
+    /** @var list<array<string, mixed>>|null */
+    private ?array $endgameChapters = null;
 
     public function __construct(
         #[Autowire('%kernel.project_dir%/content')]
@@ -60,6 +63,58 @@ final class LessonCatalog
         foreach ($this->openings() as $opening) {
             if ($opening['slug'] === $slug) {
                 return $opening;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * The endgames by chapter: each chapter has its title, its Lichess puzzle theme and its endgames.
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function endgameChapters(): array
+    {
+        return $this->endgameChapters ??= Yaml::parseFile($this->contentDir.'/endgames.yaml');
+    }
+
+    /**
+     * Every endgame in order, each with its chapter's title and theme.
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function endgames(): array
+    {
+        $endgames = [];
+        foreach ($this->endgameChapters() as $chapter) {
+            foreach ($chapter['endgames'] as $endgame) {
+                $endgames[] = $endgame + ['chapter' => $chapter['chapter'], 'theme' => $chapter['theme']];
+            }
+        }
+
+        return $endgames;
+    }
+
+    /** @return array<string, mixed>|null */
+    public function endgame(string $slug): ?array
+    {
+        foreach ($this->endgames() as $endgame) {
+            if ($endgame['slug'] === $slug) {
+                return $endgame;
+            }
+        }
+
+        return null;
+    }
+
+    /** @return array<string, mixed>|null the endgame after this one, in the chapters' order */
+    public function nextEndgame(string $slug): ?array
+    {
+        $endgames = $this->endgames();
+        foreach ($endgames as $i => $endgame) {
+            if ($endgame['slug'] === $slug) {
+                return $endgames[$i + 1] ?? null;
             }
         }
 

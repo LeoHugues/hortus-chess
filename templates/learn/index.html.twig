@@ -51,6 +51,44 @@
         </div>
     </section>
 
+    {# The endgames, played against Lichess's tablebase; each chapter ends on Lichess's puzzles of its theme. #}
+    {% set endgames_done = 0 %}{% set endgames_total = 0 %}
+    {% for chapter in endgame_chapters %}{% for e in chapter.endgames %}
+        {% set endgames_total = endgames_total + 1 %}
+        {% if (progress['endgame:' ~ e.slug] ?? null) and progress['endgame:' ~ e.slug].completed %}{% set endgames_done = endgames_done + 1 %}{% endif %}
+    {% endfor %}{% endfor %}
+    <section class="flex flex-col gap-3" id="finales">
+        <div class="section-head">
+            <h2 class="section-title">Finales</h2>
+            <span class="meta num">{{ endgames_done }} / {{ endgames_total }}</span>
+        </div>
+        <p class="meta -mt-1">Contre la table de finales de Lichess : une défense parfaite, et chaque coup jugé.</p>
+        {% for chapter in endgame_chapters %}
+            <span class="label mt-1">{{ chapter.chapter }}</span>
+            <div class="sheet sheet-list">
+                {% for e in chapter.endgames %}
+                    {% set won = (progress['endgame:' ~ e.slug] ?? null) and progress['endgame:' ~ e.slug].completed %}
+                    <a class="row" href="{{ path('learn_endgame', {slug: e.slug}) }}">
+                        <div class="board-thumb">{{ include('_ui/mini_board.html.twig', {fen: e.fen, orientation: e.fen matches '/ b /' ? 'black' : 'white'}) }}</div>
+                        <span class="row-main">
+                            <span class="row-title">{{ e.title }}</span>
+                            <span class="meta truncate">{{ e.summary }}</span>
+                        </span>
+                        {% if won %}<span class="tag tag-sage">Réussie</span>{% else %}<span class="chevron">{{ icon('chevron', 18) }}</span>{% endif %}
+                    </a>
+                {% endfor %}
+                <a class="row" href="{{ path('puzzle_theme', {theme: chapter.theme}) }}">
+                    <span class="row-icon">{{ icon('puzzle', 20) }}</span>
+                    <span class="row-main">
+                        <span class="row-title">Problèmes Lichess : {{ theme_name(chapter.theme)|lower }}</span>
+                        <span class="meta truncate">Pour t’entraîner sur des positions de vraies parties</span>
+                    </span>
+                    <span class="chevron">{{ icon('chevron', 18) }}</span>
+                </a>
+            </div>
+        {% endfor %}
+    </section>
+
     <section class="flex flex-col gap-3" data-controller="segmented">
         <div class="section-head">
             <h2 class="section-title">Ouvertures</h2>
