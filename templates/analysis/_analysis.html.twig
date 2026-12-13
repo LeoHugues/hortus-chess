@@ -2,7 +2,10 @@
    Parameters: back (URL), pgn, fen, orientation; for the free analysis: title, subtitle;
    for a game: game (App\Entity\Game), mine (the player's own), bot (App\Play\Bot or null), auto_review,
    save_url, link (raw HTML: the game on its site, optional).
-   The board never moves: header, Michel and every strip around it have fixed heights (review.css). #}
+   Two layouts (review.css): a game's review, Michel at the top, the evaluation against the board's left
+   edge, the moves in a strip and his actions under it; the free analysis, on the model of Lichess's app,
+   the evaluation and the engine's lines over the board, the score sheet and a toolbar under it.
+   The board never moves: header, Michel and every strip around it have fixed heights. #}
 {% from '_ui/icons.html.twig' import icon %}
 {% set game = game|default(null) %}
 {% set is_game = game is not null %}
@@ -10,6 +13,7 @@
 <main class="screen analysis-screen"
       data-controller="analysis"
       data-view="{{ is_game ? 'summary' : 'review' }}"
+      data-layout="{{ is_game ? 'coach' : 'board' }}"
       data-state="{{ analysis is empty ? 'offer' : 'done' }}"
       tabindex="-1"
       data-analysis-pgn-value="{{ pgn }}"
@@ -42,6 +46,14 @@
         <button class="btn-icon-sm analysis-flip" type="button" data-action="analysis#flip" aria-label="Retourner l’échiquier">{{ icon('flip', 20) }}</button>
     </header>
 
+    {% if not is_game %}
+        {# The engine at a glance: the evaluation, then its two best lines (a tap plays the first move). #}
+        <div class="engine-peek">
+            <div class="eval-gauge is-idle" data-analysis-target="evalBar" aria-hidden="true"><span data-fill></span><span class="eval-gauge-label" data-label></span></div>
+            <div class="engine-peek-lines" data-analysis-target="topLines"></div>
+        </div>
+    {% endif %}
+
     {% if is_game %}
         {# Michel, at the top as everywhere, in his dock of fixed height: the same for the report and the review. #}
         {{ include('_ui/coach.html.twig', {
@@ -56,24 +68,7 @@
     <div class="analysis-body">
         {# —— The review, move by move: the board never changes size nor place —— #}
         <section class="review-view" data-analysis-target="reviewView" aria-label="Revue coup par coup">
-            <div class="board-area">
-                {# The evaluation in a bar over the board, then the board, as wide as the screen. #}
-                <div class="board-stage analysis-stage">
-                    <div class="eval-gauge is-idle" data-analysis-target="evalBar" aria-hidden="true"><span data-fill></span><span class="eval-gauge-label" data-label></span></div>
-                    <div class="board-frame">
-                        <div class="board-wrap" data-analysis-target="frame">
-                            <div class="board-host" data-analysis-target="board"></div>
-                            <div class="insight-host" data-analysis-target="arrows"></div>
-                            <div class="absolute inset-0 pointer-events-none z-10" data-analysis-target="badges"></div>
-                        </div>
-                    </div>
-                </div>
-                <div class="board-rest">
-                    {# The score sheet: a move number, White's move, Black's; a variation indented under its move. #}
-                    <div class="move-table screen-scroll" data-analysis-target="moves" aria-label="Les coups"></div>
-
-                    {# Options: the game's move, the engine, the openings and the tools. Beside the board on a wide
-                       screen; on a phone, a sheet opened from « Options » over the board. #}
+            {% set panel %}
                     <div class="panel-area" data-analysis-target="panelArea">
                         <div class="panel-card" data-analysis-target="panelCard">
                             <div class="panel-tabs" role="tablist">
@@ -117,21 +112,75 @@
                             </div>
                         </div>
                     </div>
+            {% endset %}
+            <div class="board-area">
+                {% if is_game %}
+                    {# The evaluation stands against the board's left edge, White's share from White's side. #}
+                    <div class="board-stage analysis-stage">
+                        <div class="eval-gauge is-idle" data-analysis-target="evalBar" aria-hidden="true"><span data-fill></span><span class="eval-gauge-label" data-label></span></div>
+                        <div class="board-frame">
+                            <div class="board-wrap" data-analysis-target="frame">
+                                <div class="board-host" data-analysis-target="board"></div>
+                                <div class="insight-host" data-analysis-target="arrows"></div>
+                                <div class="absolute inset-0 pointer-events-none z-10" data-analysis-target="badges"></div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="board-rest">
+                        {# The moves, a small arrow on each side to go one move back or forward (a long press runs). #}
+                        <div class="analysis-strip">
+                            <button class="strip-step" type="button" data-step="-1" data-action="pointerdown->analysis#holdStart pointerup->analysis#holdEnd pointerleave->analysis#holdEnd pointercancel->analysis#holdEnd click->analysis#previous" aria-label="Coup précédent (appui long : défiler)">{{ icon('prev', 20) }}</button>
+                            <div class="strip-moves">
+                                <button class="variation-back" type="button" data-action="analysis#leaveVariation" tabindex="-1">{{ icon('undo', 16) }}<span>Partie</span></button>
+                                <div class="moves" data-analysis-target="moves"></div>
+                            </div>
+                            <button class="strip-step" type="button" data-step="1" data-action="pointerdown->analysis#holdStart pointerup->analysis#holdEnd pointerleave->analysis#holdEnd pointercancel->analysis#holdEnd click->analysis#next" aria-label="Coup suivant (appui long : défiler)">{{ icon('next', 20) }}</button>
+                        </div>
 
-                    {# The toolbar: Options, the explorer, Michel's move in the middle (« Meilleur », or « Expliquer »
-                       after a mistake), one move back, and « Suivant », which plays the moves up to the next moment
-                       where Michel has something to say. #}
-                    <nav class="review-toolbar" aria-label="Actions de la revue">
-                        <button class="tool-button nav-options" type="button" data-action="analysis#openPanel" aria-label="Options : moteur, ouvertures et outils">{{ icon('list', 24) }}<span>Options</span></button>
-                        <button class="tool-button" type="button" data-action="analysis#openExplorer">{{ icon('search', 24) }}<span>Explorateur</span></button>
-                        <button class="tool-main" type="button" data-action="analysis#mainAction" data-analysis-target="bestButton" data-mode="best">
-                            <span class="tool-main-face">{{ icon('star', 26, 'class="when-best"') }}{{ icon('bulb', 26, 'class="when-explain"') }}</span>
-                            <span class="tool-main-label"><span class="when-best">Meilleur</span><span class="when-explain">Expliquer</span></span>
-                        </button>
-                        <button class="tool-button" type="button" data-step="-1" data-action="pointerdown->analysis#holdStart pointerup->analysis#holdEnd pointerleave->analysis#holdEnd pointercancel->analysis#holdEnd click->analysis#previous" aria-label="Coup précédent (appui long : défiler)">{{ icon('prev', 24) }}<span>Précédent</span></button>
-                        <button class="tool-button is-next" type="button" data-action="analysis#nextMoment" data-analysis-target="nextButton">{{ icon('next', 24) }}<span data-analysis-target="nextHint">Suivant</span></button>
-                    </nav>
-                </div>
+                        {{ panel }}
+
+                        {# The review's actions: explore the position, the best line, why it was wrong, and « Suivant »
+                           which plays the moves up to the next moment where Michel has something to say. #}
+                        <nav class="review-nav" aria-label="Actions de la revue">
+                            <button class="game-action" type="button" data-action="analysis#openExplorer" aria-label="Explorer cette position" title="Explorer cette position">{{ icon('search', 20) }}</button>
+                            <button class="game-action" type="button" data-action="analysis#playBest" data-analysis-target="bestButton" data-tone="sage">{{ icon('star', 18) }}<span>Meilleur</span></button>
+                            <button class="game-action" type="button" data-action="analysis#explain" data-analysis-target="explainButton" data-tone="sun">{{ icon('bulb', 18) }}<span>Expliquer</span></button>
+                            <button class="game-action is-wide is-next" type="button" data-action="analysis#nextMoment" data-analysis-target="nextButton">
+                                <span class="next-text"><span data-next-label>Suivant</span><small data-analysis-target="nextHint"></small></span>{{ icon('next', 20) }}
+                            </button>
+                            <button class="game-action nav-panel" type="button" data-action="analysis#openPanel" aria-label="Moteur, ouvertures et outils">{{ icon('engine', 20) }}</button>
+                        </nav>
+                    </div>
+                {% else %}
+                    <div class="board-stage analysis-stage">
+                        <div class="board-frame">
+                            <div class="board-wrap" data-analysis-target="frame">
+                                <div class="board-host" data-analysis-target="board"></div>
+                                <div class="insight-host" data-analysis-target="arrows"></div>
+                                <div class="absolute inset-0 pointer-events-none z-10" data-analysis-target="badges"></div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="board-rest">
+                        {# The score sheet: a move number, White's move, Black's. #}
+                        <div class="move-table screen-scroll" data-analysis-target="moves" aria-label="Les coups"></div>
+
+                        {{ panel }}
+
+                        {# The toolbar: Options (engine, openings, tools), the explorer, the engine's best line in the
+                           middle, then a move back and a move forward (a long press runs). #}
+                        <nav class="review-toolbar" aria-label="Actions de l’analyse">
+                            <button class="tool-button nav-options" type="button" data-action="analysis#openPanel" aria-label="Options : moteur, ouvertures et outils">{{ icon('list', 24) }}<span>Options</span></button>
+                            <button class="tool-button" type="button" data-action="analysis#openExplorer">{{ icon('search', 24) }}<span>Explorateur</span></button>
+                            <button class="tool-main" type="button" data-action="analysis#playBest" data-analysis-target="bestButton">
+                                <span class="tool-main-face">{{ icon('star', 26) }}</span>
+                                <span class="tool-main-label">Meilleur</span>
+                            </button>
+                            <button class="tool-button" type="button" data-step="-1" data-action="pointerdown->analysis#holdStart pointerup->analysis#holdEnd pointerleave->analysis#holdEnd pointercancel->analysis#holdEnd click->analysis#previous" aria-label="Coup précédent (appui long : défiler)">{{ icon('prev', 24) }}<span>Précédent</span></button>
+                            <button class="tool-button is-next" type="button" data-step="1" data-action="pointerdown->analysis#holdStart pointerup->analysis#holdEnd pointerleave->analysis#holdEnd pointercancel->analysis#holdEnd click->analysis#next" data-analysis-target="nextButton" aria-label="Coup suivant (appui long : défiler)">{{ icon('next', 24) }}<span>Suivant</span></button>
+                        </nav>
+                    </div>
+                {% endif %}
             </div>
         </section>
 
