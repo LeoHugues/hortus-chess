@@ -38,11 +38,13 @@
 }
 .analysis-screen:focus { outline: none; }
 
-.analysis-header { height: var(--header-h, 56px); display: grid; grid-template-columns: 40px minmax(0, 1fr) 40px; align-items: center; gap: 12px; padding: 0 16px; }
-.analysis-screen[data-view="summary"] .analysis-flip { visibility: hidden; }
+.analysis-header { height: var(--header-h, 56px); display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 0 12px 0 16px; }
+.analysis-header-tools { justify-self: end; display: flex; gap: 2px; }
+.analysis-screen[data-view="summary"] .analysis-header-tools { visibility: hidden; }
 .view-switch { justify-self: center; position: relative; display: grid; grid-template-columns: 1fr 1fr; width: min(100%, 252px); padding: 4px; border-radius: 14px; background: var(--color-sheet-2); box-shadow: inset 0 1px 2px rgba(0, 0, 0, .25); }
 .view-switch::before { content: ""; position: absolute; top: 4px; left: 4px; width: calc(50% - 4px); height: calc(100% - 8px); border-radius: 10px; background: var(--color-line); box-shadow: 0 2px 6px rgba(0, 0, 0, .3), inset 0 1px 0 rgba(255, 255, 255, .06); transition: transform var(--dur-base, 240ms) var(--ease-spring); }
 .analysis-screen[data-view="review"] .view-switch::before { transform: translateX(100%); }
+@media (max-width: 400px) { .view-switch button { font-size: 13px !important; } }
 .view-switch button { position: relative; z-index: 1; height: 36px; border: 0; border-radius: 10px; background: transparent; color: var(--color-muted); font-weight: 700; font-size: 14px; white-space: nowrap; transition: color var(--dur-fast, 160ms) ease, transform var(--dur-press, 90ms) ease; }
 .view-switch button:active { transform: scale(.95); }
 .view-switch button[aria-selected="true"] { color: var(--color-text); }
@@ -112,6 +114,16 @@
 @keyframes insight-fade { from { opacity: 0; } }
 @keyframes insight-square { from { opacity: 0; transform: scale(.6); } }
 @keyframes insight-pulse { 50% { fill: color-mix(in srgb, var(--c) 42%, transparent); } }
+
+/* Michel's bubble in the review: a headline (the move's badge, « e6 est le meilleur », the evaluation),
+   then his words. */
+.analysis-screen .coach.coach-dock.coach-review { --coach-head: 30px; }
+.coach-review .coach-title { height: 30px; margin-bottom: 2px; display: flex; align-items: center; gap: 8px; font-size: 16px; line-height: 1.1; color: #2E241C; }
+.coach-review .coach-title .class-badge { width: 24px; height: 24px; border-radius: 12px; font-size: 12px; box-shadow: 0 1px 2px rgba(0, 0, 0, .25), inset 0 -2px 0 rgba(0, 0, 0, .14); }
+.coach-head-text { min-width: 0; flex: 0 1 auto; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 800; }
+.coach-head-text[data-class] { color: var(--c-deep); }
+.coach-head-eval { flex: none; margin-left: auto; padding: 3px 8px; border-radius: 8px; background: rgba(46, 30, 20, .09); color: #2E241C; font-size: 13px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.coach-head-eval:empty { display: none; }
 
 /* Michel's words take the colour of their arrows. */
 .coach-text .tone-best { color: #2E7A2A; }
@@ -184,18 +196,25 @@
 .analysis-screen:not(.is-compact) .nav-options { display: none; }
 .analysis-screen .nav-panel { display: none; }
 .analysis-screen.is-compact .nav-panel { display: flex; }
-.analysis-screen.is-compact.is-panel-open .nav-panel { background: var(--color-text); color: var(--color-ink); }
 
-/* A game's review: Michel's actions under the board, « Suivant » the widest. */
-.review-nav { flex: none; height: calc(var(--nav-h) + var(--safe-bottom)); padding: 8px 12px calc(10px + var(--safe-bottom)); display: grid; grid-template-columns: 52px minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.55fr); gap: 8px; }
-.analysis-screen.is-compact .review-nav { grid-template-columns: 48px minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.55fr) 48px; }
-.review-nav .game-action { height: 100%; }
-.review-nav .game-action.is-wide { flex-direction: row; gap: 6px; font-size: 15px; }
-.review-nav .is-next { background: var(--color-clay); border-color: transparent; color: var(--color-ink); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .2), inset 0 -3px 0 rgba(0, 0, 0, .18), var(--shadow-clay); }
-.review-nav .is-next:active { background: var(--color-clay-press); }
-.analysis-screen.is-playing .review-nav .is-next > svg { animation: waiting 1s ease-in-out infinite; }
-.next-text { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-width: 0; }
-.next-text > span { font-size: 15px; font-weight: 800; }
+/* A game's review: Michel's actions under the board, each an icon over its name, and « Suivant », big and green. */
+.review-nav { flex: none; height: calc(var(--nav-h) + var(--safe-bottom)); padding: 6px 10px calc(8px + var(--safe-bottom)); display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)) minmax(0, 1.75fr); gap: 4px; }
+.analysis-screen.is-compact .review-nav { grid-template-columns: repeat(3, minmax(0, 1fr)) minmax(0, 1.6fr) minmax(0, .9fr); }
+.nav-tool { height: 100%; min-width: 0; border: 0; border-radius: 14px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; background: transparent; color: var(--color-soft); font-size: 11.5px; font-weight: 700; transition: color var(--dur-fast, 160ms) ease, background-color var(--dur-fast, 160ms) ease, opacity var(--dur-fast, 160ms) ease, transform var(--dur-press, 90ms) ease; }
+.nav-tool > span { max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.nav-tool:active { transform: scale(.9); background: rgba(255, 255, 255, .06); }
+.nav-tool:disabled { opacity: .32; pointer-events: none; }
+.nav-tool[data-tone="sun"] svg { color: var(--color-sun); }
+.nav-tool[data-tone="sage"] svg { color: var(--color-sage-soft); }
+.nav-tool[data-tone="clay"] svg { color: var(--color-clay-soft); }
+.nav-tool.is-active { background: rgba(255, 255, 255, .08); color: var(--color-text); }
+.nav-next { height: 100%; min-width: 0; border: 0; border-radius: 18px; display: flex; align-items: center; justify-content: center; padding: 0 10px; background: linear-gradient(180deg, color-mix(in srgb, var(--color-sage) 86%, #fff), var(--color-sage)); color: var(--color-ink); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .35), inset 0 -4px 0 color-mix(in srgb, var(--color-sage) 68%, #000), 0 8px 18px rgba(0, 0, 0, .35); transition: transform var(--dur-press, 90ms) ease, filter var(--dur-fast, 160ms) ease; }
+.nav-next:active { transform: translateY(2px) scale(.97); }
+.nav-next:disabled { filter: grayscale(.8) brightness(.6); pointer-events: none; }
+.analysis-screen.is-playing .nav-next { animation: waiting 1.2s ease-in-out infinite; }
+.analysis-screen.is-compact.is-panel-open .nav-panel { background: var(--color-text); color: var(--color-ink); }
+.next-text { display: flex; flex-direction: column; align-items: center; gap: 1px; min-width: 0; max-width: 100%; }
+.next-text > span { font-size: 20px; font-weight: 800; letter-spacing: -.01em; }
 .next-text small { font-size: 11px; font-weight: 700; opacity: .75; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; font-variant-numeric: tabular-nums; }
 .next-text small:empty { display: none; }
 .analysis-screen.is-searching [data-analysis-target="bestButton"] svg { animation: waiting 1s ease-in-out infinite; }
@@ -448,8 +467,7 @@
   .board-rest > .panel-area { border-radius: var(--radius-sheet); background: var(--color-sheet); box-shadow: var(--shadow-sheet), inset 0 1px 0 rgba(255, 255, 255, .035); }
   .panel-tabs { padding: 8px 12px 0; height: 48px; }
   [data-layout="board"] .board-rest > .panel-area { flex: 1.1 1 0; }
-  .review-nav { height: auto; padding: 0; }
-  .review-nav .game-action { height: 56px; }
+  .review-nav { height: 68px; padding: 0; }
   .review-toolbar { height: 76px; padding: 0 6px; border-radius: var(--radius-sheet); grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr) repeat(2, minmax(0, 1fr)); }
   .tool-main { margin-top: 0; align-self: center; height: 62px; }
   .summary-scroll > *, .summary-dock > * { width: 100%; max-width: 40rem; margin-inline: auto; }

@@ -234,21 +234,30 @@ export function commentMove(cls: MoveClass, san: string, bestSan: string | null,
     }
 }
 
-/**
- * Michel's comment on a move, followed by what the move does on the board (domain/Insight.ts), each idea
- * in the colour of its arrow.
- */
-export function commentWithIdeas(cls: MoveClass, san: string, bestSan: string | null, mine: boolean, ideas: string[], random: Random = Math.random): Line {
-    const line = commentMove(cls, san, bestSan, mine, random);
-    if (ideas.length === 0) return line;
-    // On a mistake, the « why » comes before « what was better ».
-    const [verdict, better] = splitBetter(line.text);
-    return { ...line, text: `${verdict} ${ideas.join(' ')}${better ? ` ${better}` : ''}` };
-}
-
 function splitBetter(text: string): [string, string] {
     const index = text.search(/ (Il fallait|Encore mieux)/);
     return index < 0 ? [text, ''] : [text.slice(0, index), text.slice(index + 1)];
+}
+
+/** The headline of a move in the review's bubble: « e6 est le meilleur », « Df6 est une erreur ». */
+const VERDICTS: Record<MoveClass, string> = {
+    great: 'est très bien', best: 'est le meilleur', excellent: 'est excellent', good: 'est un bon coup', book: 'est théorique',
+    inaccuracy: 'est une imprécision', mistake: 'est une erreur', miss: 'est une occasion manquée', blunder: 'est une gaffe', forced: 'est forcé',
+};
+
+export function moveHeadline(cls: MoveClass, san: string): string {
+    return `${san} ${VERDICTS[cls]}`;
+}
+
+/**
+ * Under the headline, what the move does (domain/Insight.ts), then what was better; without ideas,
+ * Michel's own comment on the move.
+ */
+export function moveExplanation(cls: MoveClass, san: string, bestSan: string | null, mine: boolean, ideas: string[], random: Random = Math.random): Line {
+    const line = commentMove(cls, san, bestSan, mine, random);
+    if (ideas.length === 0) return line;
+    const [, better] = splitBetter(line.text);
+    return { ...line, text: `${ideas.join(' ')}${better ? ` ${better}` : ''}` };
 }
 
 /** A move of a line shown by Michel (the best line, the punishment): what it does. */

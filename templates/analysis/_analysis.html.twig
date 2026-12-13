@@ -43,7 +43,10 @@
                 {% if subtitle|default('') %}<p class="screen-sub">{{ subtitle }}</p>{% endif %}
             </div>
         {% endif %}
-        <button class="btn-icon-sm analysis-flip" type="button" data-action="analysis#flip" aria-label="Retourner l’échiquier">{{ icon('flip', 20) }}</button>
+        <div class="analysis-header-tools">
+            {% if is_game %}<button class="btn-icon-sm analysis-explore" type="button" data-action="analysis#openExplorer" aria-label="Explorer cette position" title="Explorer cette position">{{ icon('search', 20) }}</button>{% endif %}
+            <button class="btn-icon-sm analysis-flip" type="button" data-action="analysis#flip" aria-label="Retourner l’échiquier">{{ icon('flip', 20) }}</button>
+        </div>
     </header>
 
     {% if not is_game %}
@@ -60,7 +63,9 @@
             size: 'dock',
             text: analysis is empty ? 'On regarde ta partie ensemble ? J’ai mes lunettes !' : 'Voici le bilan de ta partie.',
             mood: 'happy',
-            lines: 4,
+            lines: 3,
+            heading: analysis is empty ? 'Analyse de la partie' : 'Le bilan',
+            class: 'coach-review',
             attrs: 'data-analysis-target="coach"',
         }) }}
     {% endif %}
@@ -139,16 +144,16 @@
 
                         {{ panel }}
 
-                        {# The review's actions: explore the position, the best line, why it was wrong, and « Suivant »
-                           which plays the moves up to the next moment where Michel has something to say. #}
+                        {# The review's actions: why the move was wrong, the best line, another try at the move, and
+                           « Suivant », which plays the moves up to the next moment where Michel has something to say. #}
                         <nav class="review-nav" aria-label="Actions de la revue">
-                            <button class="game-action" type="button" data-action="analysis#openExplorer" aria-label="Explorer cette position" title="Explorer cette position">{{ icon('search', 20) }}</button>
-                            <button class="game-action" type="button" data-action="analysis#playBest" data-analysis-target="bestButton" data-tone="sage">{{ icon('star', 18) }}<span>Meilleur</span></button>
-                            <button class="game-action" type="button" data-action="analysis#explain" data-analysis-target="explainButton" data-tone="sun">{{ icon('bulb', 18) }}<span>Expliquer</span></button>
-                            <button class="game-action is-wide is-next" type="button" data-action="analysis#nextMoment" data-analysis-target="nextButton">
-                                <span class="next-text"><span data-next-label>Suivant</span><small data-analysis-target="nextHint"></small></span>{{ icon('next', 20) }}
+                            <button class="nav-tool" type="button" data-action="analysis#explain" data-analysis-target="explainButton" data-tone="sun">{{ icon('bulb', 24) }}<span>Expliquer</span></button>
+                            <button class="nav-tool" type="button" data-action="analysis#playBest" data-analysis-target="bestButton" data-tone="sage">{{ icon('star', 24) }}<span>Meilleur</span></button>
+                            <button class="nav-tool" type="button" data-action="analysis#retry" data-analysis-target="retryButton" data-tone="clay">{{ icon('refresh', 24) }}<span>Réessayer</span></button>
+                            <button class="nav-next" type="button" data-action="analysis#nextMoment" data-analysis-target="nextButton">
+                                <span class="next-text"><span>Suivant</span><small data-analysis-target="nextHint"></small></span>
                             </button>
-                            <button class="game-action nav-panel" type="button" data-action="analysis#openPanel" aria-label="Moteur, ouvertures et outils">{{ icon('engine', 20) }}</button>
+                            <button class="nav-tool nav-panel" type="button" data-action="analysis#openPanel" aria-label="Moteur, ouvertures et outils">{{ icon('engine', 24) }}<span>Options</span></button>
                         </nav>
                     </div>
                 {% else %}
