@@ -210,3 +210,5 @@ body.is-screen .page > * { animation: none; transform: none; }
 .rush-timebar i { display: block; height: 100%; background: linear-gradient(90deg, var(--color-clay), var(--color-sun)); transform-origin: left; transition: transform .1s linear; border-radius: 4px; }
 .rush-timebar i.is-low { background: var(--color-red); animation: blink-low 1s steps(2) infinite; }
 @keyframes blink-low { 50% { opacity: .55; } }
+/* The puzzle's side to move, under the board while one looks for the move. */
+.puzzle-turn { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 700; color: var(--color-soft); }

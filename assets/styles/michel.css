@@ -117,15 +117,16 @@
 .coach.coach-home { --face: 68px; --coach-head: 15px; --coach-pad: 9px; width: 100%; text-align: left; padding: 0; background: none; border: 0; color: inherit; cursor: pointer; transition: var(--press); }
 .coach-home:active { transform: scale(.98); }
 
-/* Out of his vignette: Michel's bust, larger, standing on the dock's floor (a game's analysis). A soft
+/* Out of his vignette: Michel's bust, larger, standing on the dock's floor (every screen's dock). A soft
    terracotta halo behind his head stands for the arch; his shoulders fade into the ground. */
-.coach.coach-bust { --face: 92px; gap: 4px; padding-bottom: 0; padding-left: 8px; }
+/* His size follows the dock's height: a short dock (a puzzle) gets a smaller bust, never one that spills over the header. */
+.coach.coach-bust { --face: min(100px, calc(var(--coach-box) + var(--coach-head) + 2 * var(--coach-pad) + 6px)); gap: 4px; padding-bottom: 0; padding-left: 8px; }
 .coach-bust .coach-face { align-self: stretch; height: auto; border-radius: 0; background: none; box-shadow: none; overflow: visible; }
 .coach-bust .coach-face::before { left: 4%; right: 4%; top: auto; bottom: 18%; height: 78%; border-radius: 50%; background: radial-gradient(closest-side, color-mix(in srgb, var(--color-clay) 34%, transparent), transparent); }
-.coach-bust .coach-face .michel { left: -6%; right: auto; top: auto; bottom: 0; width: 112%; height: auto; aspect-ratio: 1; mask-image: linear-gradient(#000 82%, transparent 99%); }
+.coach-bust .coach-face .michel { left: 50%; right: auto; top: auto; bottom: 0; width: auto; height: calc(100% + 6px); aspect-ratio: 1; transform: translateX(-50%); mask-image: linear-gradient(#000 82%, transparent 99%); }
 .coach-bust .coach-bubble { margin-bottom: 8px; }
 .coach-bust .coach-bubble.is-open { left: calc(var(--coach-left, 0px) + var(--face) + 4px); }
-.analysis-screen > .coach.coach-bust { --coach-left: 8px; }
+.coach-dock.coach-bust { --coach-left: 8px; }
 
 /* A line too long: « … », and a tap opens the bubble over what lies below. */
 .coach-bubble.is-overflowing { cursor: pointer; }
