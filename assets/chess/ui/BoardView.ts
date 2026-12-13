@@ -36,15 +36,16 @@ export interface BoardOptions {
  * The arrows and circles drawn on the board, in the app's colours and easy to see on every board theme:
  * green for the best move, paleBlue for a hint or the engine's idea (warm and golden), red for a warning.
  */
-const BRUSHES = {
-    green: { key: 'g', color: '#5FB04A', opacity: 0.9, lineWidth: 11 },
-    red: { key: 'r', color: '#E5533F', opacity: 0.9, lineWidth: 11 },
-    blue: { key: 'b', color: '#3F86D6', opacity: 0.9, lineWidth: 11 },
-    yellow: { key: 'y', color: '#F6C453', opacity: 0.95, lineWidth: 11 },
-    paleBlue: { key: 'pb', color: '#F2B43C', opacity: 0.88, lineWidth: 12 },
-    paleGreen: { key: 'pg', color: '#5FB04A', opacity: 0.55, lineWidth: 14 },
-    paleRed: { key: 'pr', color: '#E5533F', opacity: 0.5, lineWidth: 14 },
-    paleGrey: { key: 'pgr', color: '#4A4A4A', opacity: 0.35, lineWidth: 14 },
+/** The arrows' colours: the same as Michel's (ui/BoardArrows.ts), thick and translucent, lifted by a soft shadow (board.css). */
+export const BRUSHES = {
+    green: { key: 'g', color: '#36A257', opacity: 0.84, lineWidth: 14 },
+    red: { key: 'r', color: '#E0433A', opacity: 0.84, lineWidth: 14 },
+    blue: { key: 'b', color: '#3F8FE0', opacity: 0.84, lineWidth: 14 },
+    yellow: { key: 'y', color: '#F2B13F', opacity: 0.88, lineWidth: 14 },
+    paleBlue: { key: 'pb', color: '#F08A2A', opacity: 0.84, lineWidth: 14 },
+    paleGreen: { key: 'pg', color: '#36A257', opacity: 0.5, lineWidth: 15 },
+    paleRed: { key: 'pr', color: '#E0433A', opacity: 0.5, lineWidth: 15 },
+    paleGrey: { key: 'pgr', color: '#4A4A4A', opacity: 0.35, lineWidth: 15 },
 };
 
 export class BoardView {
@@ -115,7 +116,13 @@ export class BoardView {
     /** Arrows and circles drawn by the page (the engine's best move, a hint, a lesson). */
     setShapes(shapes: DrawShape[]): void {
         this.ground.setAutoShapes(shapes);
-        if (this.ground.state.highlight.custom?.size) this.mark([]);
+        const custom = this.ground.state.highlight.custom;
+        if (custom && [...custom.values()].includes('is-marked')) this.mark([]);
+    }
+
+    /** Paints squares under the pieces, each with its classes (the coach's squares, ui/BoardArrows.ts). */
+    paint(marks: Map<string, string>): void {
+        this.ground.set({ highlight: { custom: marks as Map<Key, string> } });
     }
 
     /** Lights squares up in gold, pulsing gently: "this piece" (a hint, a lesson's focus). */

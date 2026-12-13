@@ -19,6 +19,9 @@ en bas, cartes de raccourcis, échiquier pleine largeur) sans leur identité, et
 - **Typographie** : Bricolage Grotesque, 500 par défaut, 700–800 pour les titres et les chiffres.
   Étiquettes en capitales espacées (`.label`). Nombres à la française (espace fine insécable).
 - **Notation française** : R, D, T, F, C dans toutes les listes de coups.
+- **Barre d’onglets** : des icônes seules (leur nom pour les lecteurs d’écran), « Problèmes » en pièce de puzzle ;
+  l’onglet courant a son icône pleine, terre cuite, sur une pastille douce.
+- **Cadences** : ultrabullet, bullet, blitz, rapide, classique et « différé » (la partie par correspondance).
 
 ## Palette
 
@@ -59,15 +62,19 @@ en « sur mesure ». Tout est déclaré dans `App\Settings\Settings` (`TABLES`, 
 - **Le jeu Hortus**, dessiné pour l’appli (`public/pieces/hortus/`), puis **12 jeux de pièces** sous licence
   libre repris de Lichess (licences dans `public/pieces/LICENCES.md`). `scripts/build-piece-css.mjs` génère
   `assets/styles/piece-sets.css`. Les arches, avatars et jalons du parcours montrent toujours le jeu Hortus.
-- **Le jeu Hortus** : Staunton trapu et doux, viewBox 100 × 100, ligne de base à 90 (marge basse ~8 %),
-  contour de 3,6 aux jointures rondes. Les pièces remplissent leur case comme un jeu classique : dame et roi
-  ~80 % de large, pion ~64 %, roi ~91 % de haut. Socle en une seule forme à gradin, collerette, corps galbé.
-  Blancs crème `#F6EAD4`, ombre `#E0C9A3`, contour encre `#2E1E14` ; noirs `#2F251E`, ombre `#221A15`,
-  contour `#140E0A` avec un liseré clair `#C9AE90` à l’intérieur (lisible sur le fond sombre) et des détails
-  `#E8D6BA`. Crinière du cavalier en aplat (`#E0C9A3` / `#4C3B2F`). L’ombre est un aplat à droite et en bas de
-  chaque volume. Hauteurs : pion < tour < fou ≈ cavalier < dame < roi.
+- **Le jeu Hortus**, dessiné par `scripts/build-hortus-pieces.mjs` (viewBox 100 × 100, ligne de base à 89) :
+  des Staunton simples et bien centrés, faits de quelques volumes (socle à deux gradins, corps évasé, collerette,
+  tête). Chaque volume a son modelé : lumière en haut à gauche, ombre propre sur le flanc droit, un reflet clair
+  le long de son bord haut et gauche, et un contour fin et chaud (3). Blancs `#FFFBF3`, ombre `#D8C9B4`, contour
+  `#3B2E25` ; noirs brun-gris `#5E534C`, ombre `#3F3631`, reflet `#A09083`, contour `#1E1713` : assez clairs
+  pour se lire sur les cases sombres sans liseré. Hauteurs : pion < tour < fou ≈ cavalier < dame < roi. Pour
+  retoucher une forme ou une teinte, modifier le script et le relancer.
 - **Marques** : dernier coup soleil, sélection terre cuite cerclée, destinations et prises à l’encre, échec
   corail, prémouvements sauge ; toutes translucides pour s’accorder à chaque damier.
+- **Les dessins de Michel** (`ui/BoardArrows.ts`) : des flèches épaisses, translucides, d’une seule pièce,
+  soulevées par une ombre douce (vert le bon coup, bleu l’idée, rouge la menace, orange la réponse) ; les flèches
+  du moteur et des leçons prennent les mêmes couleurs. Une case désignée **prend elle-même la couleur**, sous
+  la pièce (surbrillances de Chessground), jamais un cadre posé dessus ; une menace pulse deux fois.
 - Dans les réglages, l’aperçu change en direct, sans recharger ni remonter la page.
 
 ## Écrans
@@ -80,6 +87,9 @@ actions (`.board-dock`, 76 px). Dans `.board-area`, l’échiquier et les bandea
 (`.board-rest` : coups, statut, détails) prend ce qui reste et peut défiler. La taille de l’échiquier ne dépend
 donc que de l’écran : rien de ce qui s’affiche ne le fait bouger. Sur grand écran, la colonne fait 34 rem et
 l’échiquier y reste centré. La page porte la classe `is-screen` (bloc `body_class`), qui masque la barre d’onglets.
+**L’échiquier est au milieu de l’écran** sur tous ces écrans : `ui/BoardCentring.ts` donne à chaque zone la
+distance de son haut au milieu de l’écran, et la feuille de style y place le milieu de l’échiquier, tant que le
+reste garde sa place dessous (lue une fois par mise en page : l’échiquier ne bouge pas pendant qu’on joue).
 
 - **Pièces capturées** et différence de matériel sous le nom de chaque joueur.
 - **Indice** : une case dorée qui clignote doucement sur la pièce à jouer.
@@ -88,12 +98,18 @@ l’échiquier y reste centré. La page porte la classe `is-screen` (bloc `body_
   grossit à chaque réussite, échiquier qui tremble à chaque erreur.
 - **Partie en ligne** : les offres de l’adversaire (nulle, reprise) apparaissent par-dessus l’échiquier ; un
   voyant « en direct » dans l’en-tête.
-- **Analyse** : deux vues sous un même en-tête (« Bilan » | « Coup par coup ») et un même Michel. Le bilan est une
+- **Analyse** : deux vues sous un même en-tête (« Bilan » | « Coup par coup ») et un même Michel. L’en-tête est
+  une seule rangée de formes rondes de 40 px : le retour, le sélecteur des vues qui prend toute la place, puis la
+  loupe et le retournement, qui se replient sur le bilan. Michel y sort de sa vignette : son buste, plus grand,
+  sur un halo terre cuite. Le bilan est une
   page : le résultat, la précision des deux camps et par phase, une courbe à toucher, les moments clés en cartes
   (la position, le coup joué en rouge, le bon en vert), les coups par classe, les suites (Mes erreurs, un thème de
   problèmes, rejouer le bot). La revue : l’échiquier fixe avec l’évaluation en bande sur son bord haut, un symbole
   par classe de coup (★ meilleur, ! excellent, ✓ bon, ?! imprécision, ? erreur, ?? gaffe) partout de la même
-  couleur, et un mot de Michel à chaque coup.
+  couleur, et un mot de Michel à chaque coup. Les couleurs des classes se lisent d’un coup d’œil : les verts pour les bons
+  coups, du plus foncé au plus clair (meilleur `#2F9A4C`, excellent `#62B85A`, bon `#A9D88E`), bleu pour le très
+  bien `#5FA2E6`, marron clair pour la théorie `#C9A27A`, puis l’orange et le rouge quand ça se gâte
+  (imprécision `#F2B13F`, erreur `#EC7A2F`, occasion manquée `#F47A6C`, gaffe `#DC3B2E`).
 
 ## Michel
 

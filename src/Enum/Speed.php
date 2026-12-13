@@ -48,7 +48,7 @@ enum Speed: string
             self::Blitz => 'Blitz',
             self::Rapid => 'Rapide',
             self::Classical => 'Classique',
-            self::Correspondence => 'Par correspondance',
+            self::Correspondence => 'Différé',
         };
     }
 }

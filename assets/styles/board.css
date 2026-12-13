@@ -119,3 +119,5 @@ coords { font-family: var(--font-sans); font-weight: 700; font-size: 10px; opaci
 .cg-wrap coords.files:not(.black) coord:nth-child(even), .cg-wrap coords.files.black coord:nth-child(odd) { color: var(--board-dark); }
 .cg-wrap coords.ranks:not(.black) coord:nth-child(even), .cg-wrap coords.ranks.black coord:nth-child(odd),
 .cg-wrap coords.files:not(.black) coord:nth-child(odd), .cg-wrap coords.files.black coord:nth-child(even) { color: var(--board-light); }
+/* The arrows drawn by the pages (the engine, a lesson, a hint): lifted from the board by a soft shadow, like Michel's. */
+.cg-wrap svg.cg-shapes { filter: drop-shadow(0 2px 3px rgba(22, 12, 4, .32)); }

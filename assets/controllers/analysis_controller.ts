@@ -4,7 +4,7 @@ import { Chess, type Move } from 'chess.js';
 import { Chessground } from 'chessground';
 import type { Api } from 'chessground/api';
 import type { Key } from 'chessground/types';
-import { BoardView } from '../chess/ui/BoardView.ts';
+import { BRUSHES, BoardView } from '../chess/ui/BoardView.ts';
 import { frenchSan, renderMoveList } from '../chess/ui/MoveList.ts';
 import { renderMoveTable } from '../chess/ui/MoveTable.ts';
 import { toWhitePov } from '../chess/ui/EvalBar.ts';
@@ -58,16 +58,7 @@ const LINE_LENGTH = 8;
 const TIMING = { coach: REACTION_DELAY, ring: 900, ringLight: 600, ringGap: 120, later: 450, celebrate: 2400, holdDelay: 380, holdRepeat: 110, playStep: 700 };
 
 /** The arrows of the key moments' small boards, in the colours of the big one (BoardView). */
-const MINI_BRUSHES = {
-    green: { key: 'g', color: '#5FB04A', opacity: 0.95, lineWidth: 13 },
-    red: { key: 'r', color: '#E5533F', opacity: 0.9, lineWidth: 13 },
-    yellow: { key: 'y', color: '#F6C453', opacity: 0.95, lineWidth: 13 },
-    blue: { key: 'b', color: '#3F86D6', opacity: 0.9, lineWidth: 13 },
-    paleBlue: { key: 'pb', color: '#F2B43C', opacity: 0.88, lineWidth: 13 },
-    paleGreen: { key: 'pg', color: '#5FB04A', opacity: 0.55, lineWidth: 13 },
-    paleRed: { key: 'pr', color: '#E5533F', opacity: 0.5, lineWidth: 13 },
-    paleGrey: { key: 'pgr', color: '#4A4A4A', opacity: 0.35, lineWidth: 13 },
-};
+const MINI_BRUSHES = Object.fromEntries(Object.entries(BRUSHES).map(([name, brush]) => [name, { ...brush, lineWidth: 13, opacity: Math.min(0.95, brush.opacity + 0.08) }])) as typeof BRUSHES;
 
 type Accuracy = { white?: number | null; black?: number | null };
 type View = 'summary' | 'review';
@@ -209,7 +200,7 @@ export default class extends Controller<HTMLElement> {
             settings: playerSettings(),
             onMove: (_uci, move) => this.onMove(move),
         });
-        this.arrows = new BoardArrows(this.arrowsTarget);
+        this.arrows = new BoardArrows(this.arrowsTarget, (marks) => this.board.paint(marks));
         if (this.analysisValue.length && this.analysisValue.length <= this.moves.length) {
             this.reviewed = this.analysisValue;
             this.accuracy = this.accuracyValue;
