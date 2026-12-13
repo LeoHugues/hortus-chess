@@ -2,9 +2,9 @@
  * The analysis screen and the report of a game (templates/analysis/, analysis_controller.ts).
  *
  * The layout is the screens' own (game.css): a header, Michel in his dock of fixed height, then a
- * .board-area whose board is sized from the screen only. Over the board, the evaluation strip; under
- * it, in .board-rest, the moves, the panel and the navigation: the panel takes what is left, and when
- * that is too little (a short phone) it opens over the board from the navigation instead.
+ * .board-area whose board is sized from the screen only. Over the board, the evaluation bar; under it,
+ * in .board-rest, the score sheet and the toolbar. On a phone the options (engine, openings, tools)
+ * open as a sheet over the board; on a wide screen they stand beside it.
  * The report is a view laid over the review: switching between them moves nothing underneath.
  */
 
@@ -27,9 +27,9 @@
 @keyframes badge-drop { from { opacity: 0; transform: translateY(-10px) scale(.4); } }
 
 /* —— The screen —— */
-.analysis-screen { --eval-w: 16px; --eval-gap: 3px; --moves-h: 46px; --nav-h: 74px; }
+.analysis-screen { --eval-h: 22px; --eval-gap: 0px; --table-min: 104px; --nav-h: 70px; }
 @media (max-height: 720px) {
-  .analysis-screen { --eval-w: 14px; --moves-h: 42px; --nav-h: 64px; }
+  .analysis-screen { --eval-h: 18px; --table-min: 72px; --nav-h: 62px; }
 }
 .analysis-screen:focus { outline: none; }
 
@@ -46,25 +46,21 @@
 
 /* —— The review —— */
 .review-view { position: absolute; inset: 0; display: flex; flex-direction: column; }
-.review-view > .board-area { --rest-min: calc(var(--moves-h) + var(--nav-h) + var(--safe-bottom)); }
-/* The stage: the gauge against the board's left edge, the two as one block in the middle. */
-.board-area > .analysis-stage { --stage-extra: calc(-1 * (var(--eval-w) + var(--eval-gap))); flex-direction: row; gap: var(--eval-gap); }
-.analysis-stage > .board-frame { flex: 1 1 0; min-width: 0; }
+.review-view > .board-area { --rest-min: calc(var(--table-min) + var(--nav-h) + var(--safe-bottom)); }
+/* The stage: the evaluation bar, then the board under it, as one block. */
+.board-area > .analysis-stage { --stage-extra: calc(var(--eval-h) + var(--eval-gap)); gap: var(--eval-gap); }
 .board-host { width: 100%; height: 100%; }
-/* The floating panel of a short screen rises over the board: the rest must not clip it. */
+/* The options sheet of a phone rises over the board: the rest must not clip it. */
 .review-view .board-rest { overflow: visible; }
 
-/* The evaluation, a gauge against the board's left edge: White fills from White's side, the score at the
-   leader's end. Turned with the board. */
-.eval-gauge { position: relative; flex: none; width: var(--eval-w); align-self: stretch; overflow: hidden; background: var(--color-curve); border-radius: 5px; box-shadow: inset 0 0 0 1px rgba(255, 236, 214, .06), 0 6px 16px rgba(0, 0, 0, .35); }
-.eval-gauge::after { content: ""; position: absolute; top: 50%; left: 2px; right: 2px; height: 1px; background: rgba(173, 161, 147, .55); }
-.eval-gauge [data-fill] { position: absolute; inset: 0; background: linear-gradient(90deg, #FFF8EE, var(--color-text)); transform-origin: bottom; transform: scaleY(.5); transition: transform var(--dur-slow, 420ms) var(--ease-out), opacity var(--dur-base, 240ms) ease; }
-.eval-gauge.is-flipped [data-fill] { transform-origin: top; }
+/* The evaluation, a bar over the board: White's share from the left, the score at the leader's end. */
+.eval-gauge { position: relative; flex: none; height: var(--eval-h); overflow: hidden; background: var(--color-curve); box-shadow: inset 0 -1px 0 rgba(0, 0, 0, .3); }
+.eval-gauge::after { content: ""; position: absolute; left: 50%; top: 3px; bottom: 3px; width: 1px; background: rgba(173, 161, 147, .45); }
+.eval-gauge [data-fill] { position: absolute; inset: 0; background: linear-gradient(180deg, #FFF8EE, var(--color-text)); transform-origin: left; transform: scaleX(.5); transition: transform var(--dur-slow, 420ms) var(--ease-out), opacity var(--dur-base, 240ms) ease; }
 .eval-gauge.is-idle [data-fill] { opacity: .18; }
-.eval-gauge-label { position: absolute; z-index: 1; left: 0; right: 0; bottom: 5px; text-align: center; font-size: 9px; font-weight: 800; line-height: 1; letter-spacing: -.04em; font-variant-numeric: tabular-nums; color: var(--color-ink); white-space: nowrap; }
-.eval-gauge.is-black-ahead .eval-gauge-label { bottom: auto; top: 5px; color: var(--color-text); }
-.eval-gauge.is-flipped .eval-gauge-label { bottom: auto; top: 5px; }
-.eval-gauge.is-flipped.is-black-ahead .eval-gauge-label { top: auto; bottom: 5px; }
+.eval-gauge-label { position: absolute; z-index: 1; top: 0; bottom: 0; left: 8px; display: flex; align-items: center; font-size: 13px; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; color: var(--color-ink); white-space: nowrap; }
+.eval-gauge.is-black-ahead .eval-gauge-label { left: auto; right: 8px; color: var(--color-text); }
+@media (max-height: 720px) { .eval-gauge-label { font-size: 12px; } }
 
 /* Michel's drawings over the board (ui/BoardArrows.ts): above the pieces, under the badge. */
 .insight-host { position: absolute; inset: 0; z-index: 8; pointer-events: none; }
@@ -94,28 +90,29 @@
 .coach-text .tone-threat { color: #BE2F25; }
 .coach-text .tone-reply { color: #B35C00; }
 
-/* The moves, in a strip that follows the game, between a small arrow back and one forward. */
-.analysis-strip { position: relative; flex: none; height: var(--moves-h); display: flex; align-items: center; gap: 2px; padding: 0 4px; }
-.strip-step { flex: none; width: 40px; height: 40px; border: 0; border-radius: 12px; display: grid; place-items: center; background: transparent; color: var(--color-soft); transition: var(--press); }
-.strip-step:active { transform: scale(.88); background: rgba(255, 255, 255, .08); transition-duration: var(--dur-press, 90ms); }
-.strip-moves { position: relative; flex: 1 1 0; min-width: 0; height: 100%; display: flex; align-items: center; }
-.analysis-strip .moves { flex: 1; min-width: 0; height: 100%; padding: 0 10px; gap: 2px 4px; mask-image: linear-gradient(90deg, transparent, #000 14px, #000 calc(100% - 14px), transparent); transition: padding var(--dur-fast, 160ms) ease; }
-.analysis-strip .move { height: 32px; font-size: 15px; font-variant-numeric: tabular-nums; }
-.analysis-strip .move-number { font-variant-numeric: tabular-nums; }
-.analysis-strip .move[data-class]::after { display: none; width: auto; height: auto; border-radius: 0; background: none; box-shadow: none; font-weight: 900; font-size: 13px; letter-spacing: -.04em; color: var(--c-text); }
-.analysis-strip .move[data-class="best"]::after { display: inline; content: "★"; font-size: 12px; }
-.analysis-strip .move[data-class="great"]::after { display: inline; content: "!"; }
-.analysis-strip .move[data-class="miss"]::after { display: inline; content: "✕"; font-size: 11px; }
-.analysis-strip .move[data-class="inaccuracy"]::after { display: inline; content: "?!"; }
-.analysis-strip .move[data-class="mistake"]::after { display: inline; content: "?"; }
-.analysis-strip .move[data-class="blunder"]::after { display: inline; content: "??"; }
-.analysis-strip .move.is-current[data-class]::after { color: var(--c-deep); }
-.analysis-strip .move.is-variation { color: var(--color-sun); font-style: italic; }
-.analysis-strip .move.is-variation.is-current { color: var(--color-ink); background: var(--color-sun); }
-.variation-back { position: absolute; z-index: 2; left: 2px; top: 50%; height: 32px; padding: 0 10px 0 8px; border: 0; border-radius: 10px; display: inline-flex; align-items: center; gap: 4px; background: var(--color-sun); color: var(--color-ink); font-weight: 800; font-size: 13px; opacity: 0; visibility: hidden; transform: translateY(-50%) scale(.9); transition: opacity var(--dur-fast, 160ms) ease, transform var(--dur-fast, 160ms) var(--ease-spring), visibility 0s var(--dur-fast, 160ms); }
-.variation-back:active { transform: translateY(-50%) scale(.92); }
-.analysis-screen.is-variation .variation-back { opacity: 1; visibility: visible; transform: translateY(-50%); transition-delay: 0s; }
-.analysis-screen.is-variation .analysis-strip .moves { padding-left: 96px; }
+/* The score sheet: a row per move number, the moves in two columns, a variation indented under its move. */
+.move-table { position: relative; flex: 1 1 0; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 4px 0 8px; scrollbar-width: none; }
+.move-table::-webkit-scrollbar { display: none; }
+.mt-row { display: grid; grid-template-columns: 3.2em minmax(0, 1fr) minmax(0, 1fr); align-items: center; min-height: 38px; padding: 0 12px 0 16px; }
+.mt-row:nth-child(even of .mt-row) { background: rgba(255, 255, 255, .025); }
+.mt-num { font-size: 15px; font-weight: 600; color: var(--color-muted); font-variant-numeric: tabular-nums; }
+.mt-empty { padding: 0 10px; color: var(--color-faint); }
+.mt-move { justify-self: start; display: inline-flex; align-items: center; gap: 3px; height: 32px; max-width: 100%; padding: 0 10px; border: 0; border-radius: 9px; background: transparent; color: var(--color-text); font-size: 17px; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; transition: background-color var(--dur-fast, 160ms) ease, transform var(--dur-press, 90ms) ease; }
+.mt-move:active { transform: scale(.94); }
+.mt-move.is-current { background: var(--color-line); box-shadow: inset 0 -2px 0 var(--color-clay); }
+.mt-move[data-class]::after { font-weight: 900; font-size: 14px; letter-spacing: -.04em; color: var(--c-text); }
+.mt-move[data-class="best"]::after { content: "★"; font-size: 12px; }
+.mt-move[data-class="great"]::after { content: "!"; }
+.mt-move[data-class="miss"]::after { content: "✕"; font-size: 12px; }
+.mt-move[data-class="inaccuracy"]::after { content: "?!"; }
+.mt-move[data-class="mistake"]::after { content: "?"; }
+.mt-move[data-class="blunder"]::after { content: "??"; }
+.mt-variation { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 0; margin: 2px 12px 6px 22px; padding: 4px 6px 4px 4px; border-left: 2px solid var(--color-sun); border-radius: 0 10px 10px 0; background: color-mix(in srgb, var(--color-sun) 7%, transparent); animation: rise var(--dur-base, 240ms) var(--ease-out) both; }
+.mt-variation .mt-move { height: 30px; padding: 0 7px; font-size: 15px; color: var(--color-sun); }
+.mt-variation .mt-move.is-current { background: var(--color-sun); color: var(--color-ink); box-shadow: none; }
+.mt-vnum { padding-left: 6px; font-size: 14px; font-weight: 600; color: var(--color-muted); font-variant-numeric: tabular-nums; }
+.mt-leave { flex: none; width: 28px; height: 28px; margin-right: 2px; border: 0; border-radius: 8px; display: grid; place-items: center; background: var(--color-sun); color: var(--color-ink); transition: var(--press); }
+.mt-leave:active { transform: scale(.9); }
 
 /* The panel: what is left of the height, scrolling inside. */
 .board-rest > .panel-area { flex: 1 1 0; min-height: 0; position: relative; }
@@ -128,25 +125,32 @@
 .panel-tabs button[hidden] { display: none; }
 .panel-body { flex: 1 1 auto; min-height: 0; padding: 2px 16px 6px; }
 
-/* A short screen: the panel opens over the board, as a floating sheet above the navigation. */
-.analysis-screen .nav-panel { display: none; }
-.analysis-screen.is-compact .nav-panel { display: flex; }
-.analysis-screen.is-compact .panel-card { inset: auto 8px 6px; height: min(300px, 70cqh); border-radius: 22px; background: var(--color-raised); box-shadow: 0 -10px 40px rgba(0, 0, 0, .5), inset 0 1px 0 rgba(255, 255, 255, .06); padding-top: 6px; z-index: 30; opacity: 0; visibility: hidden; transform: translateY(16px) scale(.98); transform-origin: bottom center; transition: opacity var(--dur-base, 240ms) var(--ease-out), transform var(--dur-base, 240ms) var(--ease-out), visibility 0s var(--dur-base, 240ms); }
+/* A phone: the options open as a sheet over the board, above the toolbar. */
+.analysis-screen.is-compact .board-rest > .panel-area { flex: none; height: 0; }
+.analysis-screen.is-compact .panel-card { inset: auto 8px 6px; height: min(320px, 72cqh); border-radius: 22px; background: var(--color-raised); box-shadow: 0 -10px 40px rgba(0, 0, 0, .5), inset 0 1px 0 rgba(255, 255, 255, .06); padding-top: 6px; z-index: 30; opacity: 0; visibility: hidden; transform: translateY(16px) scale(.98); transform-origin: bottom center; transition: opacity var(--dur-base, 240ms) var(--ease-out), transform var(--dur-base, 240ms) var(--ease-out), visibility 0s var(--dur-base, 240ms); }
 .analysis-screen.is-compact.is-panel-open .panel-card { opacity: 1; visibility: visible; transform: none; transition-delay: 0s; transition-timing-function: var(--ease-spring); }
-.analysis-screen.is-compact.is-panel-open .nav-panel { background: var(--color-text); color: var(--color-ink); }
+.analysis-screen:not(.is-compact) .nav-options { display: none; }
 
-.review-nav { flex: none; height: calc(var(--nav-h) + var(--safe-bottom)); padding: 8px 12px calc(10px + var(--safe-bottom)); display: grid; grid-template-columns: 52px minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.55fr); gap: 8px; }
-.analysis-screen.is-compact .review-nav { grid-template-columns: 48px minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.55fr) 48px; }
-.review-nav .game-action { height: 100%; }
-.review-nav .game-action.is-wide { flex-direction: row; gap: 6px; font-size: 15px; }
-/* « Suivant », the screen's one action: in clay, it says where it goes when it skips moves. */
-.review-nav .is-next { background: var(--color-clay); border-color: transparent; color: var(--color-ink); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .2), inset 0 -3px 0 rgba(0, 0, 0, .18), var(--shadow-clay); }
-.review-nav .is-next:active { background: var(--color-clay-press); }
-.next-text { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-width: 0; }
-.next-text > span { font-size: 15px; font-weight: 800; }
-.next-text small { font-size: 11px; font-weight: 700; opacity: .75; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; font-variant-numeric: tabular-nums; }
-.next-text small:empty { display: none; }
-.analysis-screen.is-searching [data-analysis-target="bestButton"] svg { animation: waiting 1s ease-in-out infinite; }
+/* The toolbar: icons over their names, Michel's move raised in the middle. */
+.review-toolbar { position: relative; flex: none; height: calc(var(--nav-h) + var(--safe-bottom)); padding: 4px 6px var(--safe-bottom); display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)) minmax(0, 1.15fr) repeat(2, minmax(0, 1fr)); align-items: center; gap: 2px; background: var(--color-sheet); box-shadow: 0 -1px 0 rgba(255, 255, 255, .04), 0 -10px 24px rgba(0, 0, 0, .25); }
+.tool-button { height: 100%; min-width: 0; border: 0; border-radius: 14px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; background: transparent; color: var(--color-soft); font-size: 11px; font-weight: 700; letter-spacing: -.01em; transition: color var(--dur-fast, 160ms) ease, background-color var(--dur-fast, 160ms) ease, transform var(--dur-press, 90ms) ease; }
+.tool-button > span { max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tool-button:active { transform: scale(.9); background: rgba(255, 255, 255, .06); }
+.tool-button:disabled { opacity: .35; pointer-events: none; }
+.tool-button.is-next { color: var(--color-text); }
+.analysis-screen.is-playing .tool-button.is-next { color: var(--color-clay-soft); }
+.analysis-screen.is-playing .tool-button.is-next svg { animation: waiting 1s ease-in-out infinite; }
+.analysis-screen.is-panel-open .nav-options { color: var(--color-text); background: rgba(255, 255, 255, .08); }
+.tool-main { --tone: var(--color-sage); --tone-deep: color-mix(in srgb, var(--color-sage) 70%, #000); justify-self: center; align-self: start; width: min(100%, 76px); height: calc(var(--nav-h) - 2px); margin-top: -14px; border: 0; border-radius: 20px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; background: linear-gradient(180deg, color-mix(in srgb, var(--tone) 88%, #fff), var(--tone)); color: var(--color-ink); font-size: 12px; font-weight: 800; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .35), inset 0 -4px 0 var(--tone-deep), 0 8px 18px rgba(0, 0, 0, .4); transition: transform var(--dur-press, 90ms) ease, filter var(--dur-fast, 160ms) ease, background var(--dur-base, 240ms) ease; }
+.tool-main:active { transform: translateY(2px) scale(.95); }
+.tool-main:disabled { filter: grayscale(.8) brightness(.6); pointer-events: none; }
+.tool-main[data-mode="explain"] { --tone: var(--color-sun); --tone-deep: color-mix(in srgb, var(--color-sun) 65%, #000); }
+.tool-main-face { display: grid; place-items: center; }
+.tool-main-face > *, .tool-main-label > * { grid-area: 1 / 1; }
+.tool-main-label { display: grid; justify-items: center; }
+.tool-main[data-mode="best"] .when-explain, .tool-main[data-mode="explain"] .when-best { visibility: hidden; }
+.tool-main[data-mode="explain"] .tool-main-face { animation: badge-drop var(--dur-base, 240ms) var(--ease-spring) both; }
+.analysis-screen.is-searching .tool-main svg { animation: waiting 1s ease-in-out infinite; }
 
 /* The « Partie » tab: the move shown, and the curve to move through the game */
 .move-card { display: flex; flex-direction: column; gap: 2px; }
@@ -256,15 +260,24 @@
 .side-dot { flex: none; display: inline-block; width: 10px; height: 10px; border-radius: 50%; }
 .side-dot[data-color="white"] { background: var(--color-text); }
 .side-dot[data-color="black"] { background: var(--color-curve); box-shadow: inset 0 0 0 1.5px var(--color-faint); }
-.phase-row { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; margin-top: 16px; min-height: 76px; border-radius: 14px; }
+/* The phases, face to face: the player's bar grows to the left of the phase's name, the opponent's to the right. */
+.phase-row { display: flex; flex-direction: column; gap: 6px; margin-top: 18px; min-height: 76px; padding: 10px 12px; border-radius: 14px; background: var(--color-sheet-2); }
 .phase-row.is-waiting { background: linear-gradient(90deg, var(--color-sheet-2) 30%, var(--color-raised) 50%, var(--color-sheet-2) 70%) 0 0 / 300% 100%; animation: shimmer 1.6s linear infinite; }
-.phase-cell { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; padding: 8px 4px; border-radius: 14px; background: var(--color-sheet-2); }
-.phase-label { font-size: 11px; font-weight: 600; letter-spacing: .1em; text-transform: uppercase; color: var(--color-muted); }
-.phase-cell strong { font-size: 20px; font-weight: 800; line-height: 1.1; font-variant-numeric: tabular-nums; }
-.phase-theirs { display: inline-flex; align-items: center; gap: 5px; font-size: 13px; font-weight: 600; color: var(--color-muted); font-variant-numeric: tabular-nums; }
-.phase-theirs .side-dot { width: 8px; height: 8px; }
-.phase-note { align-self: center; padding: 0 12px; text-align: center; font-size: 13px; color: var(--color-muted); }
-.is-revealing .phase-cell { animation: rise var(--dur-slow, 420ms) var(--ease-out) both; animation-delay: calc(300ms + var(--i, 0) * 60ms); }
+.phase-vs { display: grid; grid-template-columns: minmax(0, 1fr) 6.2em minmax(0, 1fr); align-items: center; gap: 10px; min-height: 34px; }
+.phase-side { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.phase-side.is-theirs { flex-direction: row-reverse; }
+.phase-side strong { flex: none; min-width: 2ch; font-size: 18px; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; text-align: right; }
+.phase-side.is-theirs strong { text-align: left; }
+.phase-side:not(.is-ahead) strong { opacity: .62; font-weight: 700; }
+.phase-bar { position: relative; flex: 1 1 0; height: 8px; border-radius: 4px; background: rgba(255, 255, 255, .06); overflow: hidden; }
+.phase-bar::before { content: ""; position: absolute; inset: 0; border-radius: inherit; background: var(--c, var(--color-faint)); transform: scaleX(var(--v, 0)); transform-origin: right; transition: transform 700ms var(--ease-out); }
+.phase-side.is-theirs .phase-bar::before { transform-origin: left; }
+.phase-side:not(.is-ahead) .phase-bar::before { opacity: .5; }
+.phase-label { text-align: center; font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--color-muted); }
+.phase-note { align-self: center; padding: 2px 12px 0; text-align: center; font-size: 13px; color: var(--color-muted); }
+.is-revealing .phase-vs { animation: rise var(--dur-slow, 420ms) var(--ease-out) both; animation-delay: calc(300ms + var(--i, 0) * 80ms); }
+.is-revealing .phase-bar::before { animation: bar-grow-side 700ms var(--ease-out) both; animation-delay: calc(450ms + var(--i, 0) * 80ms); }
+@keyframes bar-grow-side { from { transform: scaleX(0); } }
 @keyframes shimmer { to { background-position: -300% 0; } }
 @keyframes waiting { 50% { opacity: .35; } }
 
@@ -363,12 +376,14 @@
   .analysis-header { padding-inline: 24px; }
   .analysis-screen > .coach.coach-dock { --coach-left: 24px; --coach-right: 24px; padding-inline: 24px; }
   .review-view > .board-area { --rest-min: 0px; flex-direction: row; align-items: stretch; gap: 24px; padding: 0 24px 16px; }
-  .review-view > .board-area > .analysis-stage { align-self: flex-start; width: min(780px, calc(100cqh + var(--eval-w) + var(--eval-gap) - 16px), calc(100cqw - 24px - 380px)); }
+  .review-view > .board-area > .analysis-stage { align-self: flex-start; width: min(780px, calc(100cqh - var(--eval-h) - 16px), calc(100cqw - 24px - 380px)); }
   .review-view .board-rest { flex: 1 1 0; min-width: 0; width: auto; gap: 12px; }
+  .move-table { flex: 1 1 0; border-radius: var(--radius-sheet); background: var(--color-sheet); box-shadow: var(--shadow-sheet), inset 0 1px 0 rgba(255, 255, 255, .035); }
   .board-rest > .panel-area { border-radius: var(--radius-sheet); background: var(--color-sheet); box-shadow: var(--shadow-sheet), inset 0 1px 0 rgba(255, 255, 255, .035); }
   .panel-tabs { padding: 8px 12px 0; height: 48px; }
-  .review-nav { height: auto; padding: 0; }
-  .review-nav .game-action { height: 56px; }
+  .board-rest > .panel-area { flex: 1.1 1 0; }
+  .review-toolbar { height: 76px; padding: 0 6px; border-radius: var(--radius-sheet); grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr) repeat(2, minmax(0, 1fr)); }
+  .tool-main { margin-top: 0; align-self: center; height: 62px; }
   .summary-scroll > *, .summary-dock > * { width: 100%; max-width: 40rem; margin-inline: auto; }
   .curve-full { height: 180px; }
   .curve-mini { height: 120px; margin-top: 12px; }

@@ -57,7 +57,7 @@
         {# —— The review, move by move: the board never changes size nor place —— #}
         <section class="review-view" data-analysis-target="reviewView" aria-label="Revue coup par coup">
             <div class="board-area">
-                {# The evaluation stands against the board's left edge, White's share from White's side. #}
+                {# The evaluation in a bar over the board, then the board, as wide as the screen. #}
                 <div class="board-stage analysis-stage">
                     <div class="eval-gauge is-idle" data-analysis-target="evalBar" aria-hidden="true"><span data-fill></span><span class="eval-gauge-label" data-label></span></div>
                     <div class="board-frame">
@@ -69,16 +69,11 @@
                     </div>
                 </div>
                 <div class="board-rest">
-                    {# The moves, a small arrow on each side to go one move back or forward (a long press runs). #}
-                    <div class="analysis-strip" data-analysis-target="strip">
-                        <button class="strip-step" type="button" data-step="-1" data-action="pointerdown->analysis#holdStart pointerup->analysis#holdEnd pointerleave->analysis#holdEnd pointercancel->analysis#holdEnd click->analysis#previous" aria-label="Coup précédent (appui long : défiler)">{{ icon('prev', 20) }}</button>
-                        <div class="strip-moves">
-                            <button class="variation-back" type="button" data-action="analysis#leaveVariation" tabindex="-1">{{ icon('undo', 16) }}<span>Partie</span></button>
-                            <div class="moves" data-analysis-target="moves"></div>
-                        </div>
-                        <button class="strip-step" type="button" data-step="1" data-action="pointerdown->analysis#holdStart pointerup->analysis#holdEnd pointerleave->analysis#holdEnd pointercancel->analysis#holdEnd click->analysis#next" aria-label="Coup suivant (appui long : défiler)">{{ icon('next', 20) }}</button>
-                    </div>
+                    {# The score sheet: a move number, White's move, Black's; a variation indented under its move. #}
+                    <div class="move-table screen-scroll" data-analysis-target="moves" aria-label="Les coups"></div>
 
+                    {# Options: the game's move, the engine, the openings and the tools. Beside the board on a wide
+                       screen; on a phone, a sheet opened from « Options » over the board. #}
                     <div class="panel-area" data-analysis-target="panelArea">
                         <div class="panel-card" data-analysis-target="panelCard">
                             <div class="panel-tabs" role="tablist">
@@ -123,16 +118,18 @@
                         </div>
                     </div>
 
-                    {# The review's actions: explore the position, the best line, why it was wrong, and « Suivant »
-                       which goes to the next moment where Michel has something to say. #}
-                    <nav class="review-nav" aria-label="Actions de la revue">
-                        <button class="game-action" type="button" data-action="analysis#openExplorer" aria-label="Explorer cette position" title="Explorer cette position">{{ icon('search', 20) }}</button>
-                        <button class="game-action" type="button" data-action="analysis#playBest" data-analysis-target="bestButton" data-tone="sage">{{ icon('star', 18) }}<span>Meilleur</span></button>
-                        <button class="game-action" type="button" data-action="analysis#explain" data-analysis-target="explainButton" data-tone="sun">{{ icon('bulb', 18) }}<span>Expliquer</span></button>
-                        <button class="game-action is-wide is-next" type="button" data-action="analysis#nextMoment" data-analysis-target="nextButton">
-                            <span class="next-text"><span>Suivant</span><small data-analysis-target="nextHint"></small></span>{{ icon('next', 20) }}
+                    {# The toolbar: Options, the explorer, Michel's move in the middle (« Meilleur », or « Expliquer »
+                       after a mistake), one move back, and « Suivant », which plays the moves up to the next moment
+                       where Michel has something to say. #}
+                    <nav class="review-toolbar" aria-label="Actions de la revue">
+                        <button class="tool-button nav-options" type="button" data-action="analysis#openPanel" aria-label="Options : moteur, ouvertures et outils">{{ icon('list', 24) }}<span>Options</span></button>
+                        <button class="tool-button" type="button" data-action="analysis#openExplorer">{{ icon('search', 24) }}<span>Explorateur</span></button>
+                        <button class="tool-main" type="button" data-action="analysis#mainAction" data-analysis-target="bestButton" data-mode="best">
+                            <span class="tool-main-face">{{ icon('star', 26, 'class="when-best"') }}{{ icon('bulb', 26, 'class="when-explain"') }}</span>
+                            <span class="tool-main-label"><span class="when-best">Meilleur</span><span class="when-explain">Expliquer</span></span>
                         </button>
-                        <button class="game-action nav-panel" type="button" data-action="analysis#openPanel" aria-label="Moteur, ouvertures et outils">{{ icon('engine', 20) }}</button>
+                        <button class="tool-button" type="button" data-step="-1" data-action="pointerdown->analysis#holdStart pointerup->analysis#holdEnd pointerleave->analysis#holdEnd pointercancel->analysis#holdEnd click->analysis#previous" aria-label="Coup précédent (appui long : défiler)">{{ icon('prev', 24) }}<span>Précédent</span></button>
+                        <button class="tool-button is-next" type="button" data-action="analysis#nextMoment" data-analysis-target="nextButton">{{ icon('next', 24) }}<span data-analysis-target="nextHint">Suivant</span></button>
                     </nav>
                 </div>
             </div>

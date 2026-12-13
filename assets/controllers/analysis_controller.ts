@@ -5,7 +5,8 @@ import { Chessground } from 'chessground';
 import type { Api } from 'chessground/api';
 import type { Key } from 'chessground/types';
 import { BoardView } from '../chess/ui/BoardView.ts';
-import { renderMoveList, frenchSan } from '../chess/ui/MoveList.ts';
+import { frenchSan } from '../chess/ui/MoveList.ts';
+import { renderMoveTable } from '../chess/ui/MoveTable.ts';
 import { toWhitePov } from '../chess/ui/EvalBar.ts';
 import { StockfishEngine } from '../chess/infrastructure/StockfishEngine.ts';
 import { LichessData, pieceCount, type ExplorerResult } from '../chess/infrastructure/LichessData.ts';
@@ -48,11 +49,13 @@ const ERRORS: MoveClass[] = ['inaccuracy', 'mistake', 'miss', 'blunder'];
 /** Where « Suivant » stops: the player's slips and feats, the opponent's real mistakes. */
 const STOPS_MINE: MoveClass[] = ['great', 'inaccuracy', 'mistake', 'miss', 'blunder'];
 const STOPS_THEIRS: MoveClass[] = ['great', 'mistake', 'miss', 'blunder'];
+/** The wide screen of review.css: the options beside the board. */
+const WIDE = '(min-width: 960px) and (min-height: 600px)';
 /** How long a line shown by Michel runs, in moves (plies). */
 const LINE_LENGTH = 8;
 
 /** The timings of the report's reveal and of the review (ms). */
-const TIMING = { coach: REACTION_DELAY, ring: 900, ringLight: 600, ringGap: 120, later: 450, celebrate: 2400, holdDelay: 380, holdRepeat: 110 };
+const TIMING = { coach: REACTION_DELAY, ring: 900, ringLight: 600, ringGap: 120, later: 450, celebrate: 2400, holdDelay: 380, holdRepeat: 110, playStep: 700 };
 
 /** The arrows of the key moments' small boards, in the colours of the big one (BoardView). */
 const MINI_BRUSHES = {
@@ -71,7 +74,7 @@ type View = 'summary' | 'review';
 type State = 'offer' | 'progress' | 'done' | 'error';
 
 export default class extends Controller<HTMLElement> {
-    static targets = ['board', 'frame', 'badges', 'arrows', 'bestButton', 'explainButton', 'nextHint', 'evalBar', 'moves', 'strip', 'lines', 'engineToggle', 'engineStatus', 'explorer', 'explorerTab', 'tablebase',
+    static targets = ['board', 'frame', 'badges', 'arrows', 'bestButton', 'nextHint', 'evalBar', 'moves', 'lines', 'engineToggle', 'engineStatus', 'explorer', 'explorerTab', 'tablebase',
         'panelTab', 'panelBody', 'panelArea', 'panelCard', 'moveCard', 'miniGraph', 'coach', 'viewTab', 'reviewView', 'summaryView', 'summaryScroll',
         'graph', 'readout', 'readoutText', 'readoutGo', 'phases', 'accuracyHint', 'moments', 'momentsHint', 'classBars', 'classTable',
         'nextMistakes', 'nextMistakesText', 'nextTheme', 'nextThemeTitle', 'nextThemeText', 'rerunButton', 'nextButton',
@@ -83,13 +86,11 @@ export default class extends Controller<HTMLElement> {
     declare readonly badgesTarget: HTMLElement;
     declare readonly arrowsTarget: HTMLElement;
     declare readonly bestButtonTarget: HTMLButtonElement;
-    declare readonly explainButtonTarget: HTMLButtonElement;
     declare readonly nextButtonTarget: HTMLButtonElement;
     declare readonly nextHintTarget: HTMLElement;
     declare readonly explorerUrlValue: string;
     declare readonly evalBarTarget: HTMLElement;
     declare readonly movesTarget: HTMLElement;
-    declare readonly stripTarget: HTMLElement;
     declare readonly linesTarget: HTMLElement;
     declare readonly engineToggleTarget: HTMLInputElement;
     declare readonly engineStatusTarget: HTMLElement;
@@ -173,6 +174,9 @@ export default class extends Controller<HTMLElement> {
     private pristine = true;
     private commentTimer = 0;
     private holdTimer = 0;
+    /** « Suivant » playing the moves one by one up to a moment: where it stops, and its timer. */
+    private playTarget: number | null = null;
+    private playTimer = 0;
     private held = false;
     private selected: number | null = null;
     private miniBoards: Api[] = [];
@@ -204,9 +208,9 @@ export default class extends Controller<HTMLElement> {
         this.engineToggleTarget.checked = !this.isGame;
         this.selectPanel(this.isGame && this.reviewed ? 'move' : 'engine');
         this.element.addEventListener('keydown', this.onKey);
-        // The panel under the board takes the height left; on a short screen it opens over the board instead.
+        // A phone: the options open over the board; a wide screen shows them beside it (layout()).
         this.resizeObserver = new ResizeObserver(() => this.layout());
-        this.resizeObserver.observe(this.panelAreaTarget);
+        this.resizeObserver.observe(this.element);
         // A touch on the board closes the panel opened over it.
         this.frameTarget.addEventListener('pointerdown', () => this.closePanel());
         if (this.hasSummaryViewTarget) this.resizeObserver.observe(this.graphTarget);
@@ -239,6 +243,7 @@ export default class extends Controller<HTMLElement> {
         this.timers.forEach((t) => window.clearTimeout(t));
         window.clearTimeout(this.commentTimer);
         window.clearTimeout(this.holdTimer);
+        window.clearTimeout(this.playTimer);
         this.element.removeEventListener('keydown', this.onKey);
     }
 
@@ -319,11 +324,60 @@ export default class extends Controller<HTMLElement> {
         this.show(Math.min(this.moves.length, this.current + 1));
     }
 
-    /** « Suivant »: the next moment where Michel has something to say (a slip, a feat), else the next move. */
+    /**
+     * « Suivant »: the moves are played one by one, slowly enough to follow the game, up to the next moment
+     * where Michel has something to say (a slip, a feat); else the next move. Tapped again while the moves
+     * go by, it goes straight to that moment.
+     */
     nextMoment(): void {
+        if (this.playTarget !== null) {
+            const target = this.playTarget;
+            this.stopPlayback();
+            this.show(target);
+            return;
+        }
         const target = this.nextStop();
         if (target === null) return;
-        this.show(target);
+        if (target === this.current + 1) {
+            this.show(target);
+            return;
+        }
+        this.playTarget = target;
+        this.element.classList.add('is-playing');
+        window.clearTimeout(this.commentTimer);
+        this.coach?.say({ text: `Regarde la partie jusqu’à <strong>${escapeHtml(this.moveName(target - 1))}</strong>…`, mood: 'think' }, { animate: false });
+        this.renderActions();
+        const step = () => {
+            if (this.playTarget === null) return;
+            const ply = this.current + 1;
+            if (ply >= target) {
+                this.stopPlayback();
+                this.show(target);
+                return;
+            }
+            this.show(ply, true, true, true);
+            this.playTimer = window.setTimeout(step, TIMING.playStep);
+        };
+        step();
+    }
+
+    private stopPlayback(): void {
+        if (this.playTarget === null) return;
+        window.clearTimeout(this.playTimer);
+        this.playTarget = null;
+        this.element.classList.remove('is-playing');
+    }
+
+    /** The toolbar's middle button: « Expliquer » after a mistake of the game, « Meilleur » otherwise. */
+    mainAction(): void {
+        this.stopPlayback();
+        if (this.explainable()) void this.explain();
+        else void this.playBest();
+    }
+
+    private explainable(): boolean {
+        const ply = this.plyAt(this.current);
+        return !!ply && ERRORS.includes(ply.class);
     }
 
     private nextStop(): number | null {
@@ -435,11 +489,22 @@ export default class extends Controller<HTMLElement> {
         const better = ply?.best && ply.best !== played;
         this.bestButtonTarget.disabled = !better && over;
         this.bestButtonTarget.title = better ? 'Jouer le meilleur coup et sa suite' : 'La meilleure suite depuis ici';
-        this.explainButtonTarget.disabled = !ply || !ERRORS.includes(ply.class);
+        const explain = this.explainable();
+        this.bestButtonTarget.dataset.mode = explain ? 'explain' : 'best';
+        if (explain) {
+            this.bestButtonTarget.disabled = false;
+            this.bestButtonTarget.title = 'Pourquoi ce coup est mauvais : la réponse qui le punit';
+        }
+        if (this.playTarget !== null) {
+            this.nextButtonTarget.disabled = false;
+            this.nextHintTarget.textContent = 'Passer';
+            this.nextButtonTarget.setAttribute('aria-label', `Aller directement à ${this.moveName(this.playTarget - 1)}`);
+            return;
+        }
         const target = this.nextStop();
         this.nextButtonTarget.disabled = target === null;
-        this.nextHintTarget.textContent = target !== null && target > this.current + 1 ? this.moveName(target - 1) : '';
-        this.nextButtonTarget.setAttribute('aria-label', target !== null && target > this.current + 1 ? `Suivant : ${this.moveName(target - 1)}` : 'Coup suivant');
+        this.nextHintTarget.textContent = 'Suivant';
+        this.nextButtonTarget.setAttribute('aria-label', target !== null && target > this.current + 1 ? `Suivant : les coups jusqu’à ${this.moveName(target - 1)}` : 'Coup suivant');
     }
 
     /** A long press on « previous » or « next » goes on by itself, a move every 110 ms. */
@@ -713,7 +778,9 @@ export default class extends Controller<HTMLElement> {
         this.show(this.current + 1, false);
     }
 
-    private show(ply: number, setBoard = true, sound = true): void {
+    /** Shows a ply. `passing`: a move « Suivant » plays on its way to a moment (no word, no drawing). */
+    private show(ply: number, setBoard = true, sound = true, passing = false): void {
+        if (!passing) this.stopPlayback();
         const ahead = ply > this.current;
         this.current = ply;
         if (setBoard) {
@@ -721,20 +788,38 @@ export default class extends Controller<HTMLElement> {
             if (sound && ahead && ply > 0) feedback().play(moveCue(this.moves[ply - 1]!));
         }
         this.board.setShapes([]);
-        const limit = this.variationFrom ?? Infinity;
-        renderMoveList(this.movesTarget, this.moves.map((m, i) => ({ san: m.san, badge: i < limit ? this.reviewed?.[i]?.class ?? null : null })), ply, (p) => this.show(p));
-        if (this.variationFrom !== null) {
-            this.movesTarget.querySelectorAll<HTMLElement>('.move').forEach((button, i) => i >= limit && button.classList.add('is-variation'));
+        this.renderMoves();
+        if (passing) {
+            this.arrows.clear();
+            this.badgesTarget.replaceChildren();
+        } else {
+            this.renderArrows();
+            this.renderComment();
+            this.renderBadge(true);
         }
-        this.renderArrows();
-        this.renderComment();
-        this.renderBadge(true);
         this.renderMoveCard();
         this.renderCursor();
         this.renderActions();
         this.analyse();
         if (this.panelShown === 'explorer') void this.explore();
         void this.tablebase();
+    }
+
+    /** The score sheet: the game, and the variation under the move it leaves from. */
+    private renderMoves(): void {
+        const from = this.variationFrom;
+        renderMoveTable(this.movesTarget, {
+            game: this.gameMoves.map((m, i) => ({ san: m.san, badge: this.reviewed?.[i]?.class ?? null })),
+            variation: from === null ? null : { from, moves: this.moves.slice(from).map((m) => ({ san: m.san })) },
+            current: this.current,
+            blackFirst: this.firstColor === 'black',
+            onGame: (ply) => {
+                if (this.variationFrom !== null && ply > this.variationFrom) this.leaveVariation();
+                this.show(ply);
+            },
+            onVariation: (ply) => this.show(ply),
+            onLeave: () => this.leaveVariation(),
+        });
     }
 
     private fenAt(ply: number): string {
@@ -901,7 +986,7 @@ export default class extends Controller<HTMLElement> {
             const text = document.createElement('span');
             text.className = 'muted';
             text.textContent = this.current === 0 ? 'Touche la courbe pour aller à un coup.' : ply ? (ply.class === 'forced' ? 'Le seul coup possible.' : 'Rien de mieux à jouer.')
-                : this.lineKind ? 'La ligne de Michel : « Suivant » la déroule, « Partie » te ramène au jeu.' : 'Hors de la partie : le moteur juge.';
+                : this.lineKind ? 'La ligne de Michel : « Suivant » la déroule, la croix te ramène à la partie.' : 'Hors de la partie : le moteur juge.';
             best.append(text);
         }
         card.append(best);
@@ -942,8 +1027,8 @@ export default class extends Controller<HTMLElement> {
     }
 
     /**
-     * The evaluation gauge against the board's left edge: White's share fills from White's side (the
-     * bottom, or the top when the board is turned), the score written at the leader's end.
+     * The evaluation, a bar over the board: White's share fills from the left, the score written at the
+     * leader's end.
      */
     private renderEval(whitePov: { cp: number | null; mate: number | null } | null): void {
         const bar = this.evalBarTarget;
@@ -952,14 +1037,14 @@ export default class extends Controller<HTMLElement> {
         this.renderEvalSide();
         if (!whitePov) {
             bar.classList.add('is-idle');
-            fill.style.transform = 'scaleY(.5)';
+            fill.style.transform = 'scaleX(.5)';
             label.textContent = '';
             return;
         }
         bar.classList.remove('is-idle');
         const share = winPercent(whitePov);
-        fill.style.transform = `scaleY(${share / 100})`;
-        label.textContent = frenchEval(whitePov).replace(/^\+/, '');
+        fill.style.transform = `scaleX(${share / 100})`;
+        label.textContent = frenchEval(whitePov);
         bar.classList.toggle('is-black-ahead', share < 50);
     }
 
@@ -1015,9 +1100,9 @@ export default class extends Controller<HTMLElement> {
         if (available === 'move') this.renderMiniCurve();
     }
 
-    /** Whether the panel fits under the board; if not, it opens over the board from the last button. */
+    /** A phone: the options open as a sheet over the board from « Options »; a wide screen shows them beside it. */
     private layout(): void {
-        const compact = this.panelAreaTarget.clientHeight < 96;
+        const compact = !window.matchMedia(WIDE).matches;
         this.element.classList.toggle('is-compact', compact);
         if (!compact) this.closePanel();
         if (this.reviewed && this.hasSummaryViewTarget) this.renderCurves();
@@ -1156,36 +1241,49 @@ export default class extends Controller<HTMLElement> {
     }
 
     /** The accuracy of each side in each phase the game went through. */
+    /**
+     * The accuracy of each phase, face to face: the player's on the left, the opponent's on the right, a
+     * bar for each that meets the other at the phase's name; the better of the two stands out.
+     */
     private renderPhases(): void {
         if (!this.reviewed) return;
         this.phasesTarget.classList.remove('is-waiting');
         const reports = phaseReport(this.reviewed, this.phases, this.firstColor);
+        const opponent: Color = this.player === 'white' ? 'black' : 'white';
+        const rows: HTMLElement[] = reports.map((report, index) => {
+            const row = document.createElement('div');
+            row.className = 'phase-vs';
+            row.style.setProperty('--i', String(index));
+            const mine = report.accuracy[this.player];
+            const theirs = report.accuracy[opponent];
+            const side = (value: number | null, who: 'mine' | 'theirs') => {
+                const cell = document.createElement('span');
+                cell.className = `phase-side is-${who}`;
+                const ahead = value !== null && (who === 'mine' ? theirs === null || value >= theirs : mine === null || value > mine);
+                cell.classList.toggle('is-ahead', ahead);
+                const number = document.createElement('strong');
+                number.textContent = value === null ? '—' : String(Math.round(value));
+                if (value !== null) number.style.color = accuracyColor(value);
+                const bar = document.createElement('i');
+                bar.className = 'phase-bar';
+                bar.style.setProperty('--v', String((value ?? 0) / 100));
+                if (value !== null) bar.style.setProperty('--c', accuracyColor(value));
+                cell.append(number, bar);
+                return cell;
+            };
+            const label = document.createElement('span');
+            label.className = 'phase-label';
+            label.textContent = report.phase === 'middlegame' ? 'Milieu' : report.phase === 'opening' ? 'Ouverture' : 'Finale';
+            row.append(side(mine, 'mine'), label, side(theirs, 'theirs'));
+            return row;
+        });
         if (reports.length < 2) {
             const note = document.createElement('p');
             note.className = 'phase-note';
             note.textContent = 'Partie trop courte pour la découper en phases : tout s’est joué dans l’ouverture.';
-            this.phasesTarget.replaceChildren(note);
-            return;
+            rows.push(note);
         }
-        const opponent: Color = this.player === 'white' ? 'black' : 'white';
-        this.phasesTarget.replaceChildren(...reports.map((report, index) => {
-            const cell = document.createElement('div');
-            cell.className = 'phase-cell';
-            cell.style.setProperty('--i', String(index));
-            const label = document.createElement('span');
-            label.className = 'phase-label';
-            label.textContent = report.phase === 'middlegame' ? 'Milieu' : report.phase === 'opening' ? 'Ouverture' : 'Finale';
-            const mine = document.createElement('strong');
-            const value = report.accuracy[this.player];
-            mine.textContent = value === null ? '—' : String(Math.round(value));
-            mine.style.color = value === null ? '' : accuracyColor(value);
-            const theirs = document.createElement('span');
-            theirs.className = 'phase-theirs';
-            const other = report.accuracy[opponent];
-            theirs.innerHTML = `<i class="side-dot" data-color="${opponent}"></i>${other === null ? '—' : Math.round(other)}`;
-            cell.append(label, mine, theirs);
-            return cell;
-        }));
+        this.phasesTarget.replaceChildren(...rows);
     }
 
     /** Both curves: the report's and the panel's, at their sizes. */
