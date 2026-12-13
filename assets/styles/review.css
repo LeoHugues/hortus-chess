@@ -12,16 +12,17 @@
  */
 
 /* —— Classes of moves: one sign and one colour each, the same everywhere (board, moves, curve, tables) —— */
-.class-badge { --c: var(--color-faint); display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; border-radius: 11px; background: var(--c); color: #1A1613; font-weight: 900; font-size: 12px; line-height: 1; letter-spacing: -.04em; flex-shrink: 0; box-shadow: 0 1px 3px rgba(0, 0, 0, .35), inset 0 -2px 0 rgba(0, 0, 0, .14); }
-[data-class="best"] { --c: var(--color-move-best); --c-text: var(--color-sage-soft); --c-deep: var(--color-move-best-deep); }
-[data-class="excellent"] { --c: var(--color-move-excellent); --c-text: var(--color-teal); --c-deep: var(--color-move-excellent-deep); }
-[data-class="good"] { --c: var(--color-move-good); --c-text: var(--color-soft); --c-deep: var(--color-move-good-deep); }
-[data-class="inaccuracy"] { --c: var(--color-move-inaccuracy); --c-text: var(--color-sun); --c-deep: var(--color-move-inaccuracy-deep); }
-[data-class="mistake"] { --c: var(--color-move-mistake); --c-text: var(--color-clay-soft); --c-deep: var(--color-move-mistake-deep); }
-[data-class="blunder"] { --c: var(--color-move-blunder); --c-text: var(--color-coral); --c-deep: var(--color-move-blunder-deep); }
+.class-badge { --c: var(--color-faint); display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; border-radius: 11px; background: var(--c); color: var(--c-on, #1A1613); font-weight: 900; font-size: 12px; line-height: 1; letter-spacing: -.04em; flex-shrink: 0; box-shadow: 0 1px 3px rgba(0, 0, 0, .35), inset 0 -2px 0 rgba(0, 0, 0, .14); }
+/* --c: the mark; --c-on: the sign on it; --c-text: the colour as text on the dark ground; --c-deep: on a light ground. */
+[data-class="best"] { --c: var(--color-move-best); --c-on: #FFFFFF; --c-text: #5CC57A; --c-deep: var(--color-move-best-deep); }
+[data-class="excellent"] { --c: var(--color-move-excellent); --c-text: #7FCB78; --c-deep: var(--color-move-excellent-deep); }
+[data-class="good"] { --c: var(--color-move-good); --c-text: #B7E0A0; --c-deep: var(--color-move-good-deep); }
+[data-class="inaccuracy"] { --c: var(--color-move-inaccuracy); --c-text: #F6C163; --c-deep: var(--color-move-inaccuracy-deep); }
+[data-class="mistake"] { --c: var(--color-move-mistake); --c-text: #F39A5C; --c-deep: var(--color-move-mistake-deep); }
+[data-class="blunder"] { --c: var(--color-move-blunder); --c-on: #FFFFFF; --c-text: #F26A5E; --c-deep: var(--color-move-blunder-deep); }
 [data-class="great"] { --c: var(--color-move-great); --c-text: #9CC5EE; --c-deep: var(--color-move-great-deep); }
-[data-class="book"] { --c: var(--color-move-book); --c-text: var(--color-sand); --c-deep: var(--color-move-book-deep); }
-[data-class="miss"] { --c: var(--color-move-miss); --c-text: #F6A5B9; --c-deep: var(--color-move-miss-deep); }
+[data-class="book"] { --c: var(--color-move-book); --c-text: #D9B890; --c-deep: var(--color-move-book-deep); }
+[data-class="miss"] { --c: var(--color-move-miss); --c-text: #F79A8E; --c-deep: var(--color-move-miss-deep); }
 [data-class="forced"] { --c: var(--color-move-forced); --c-text: var(--color-muted); --c-deep: var(--color-move-forced-deep); }
 .square-badge { position: absolute; z-index: 9; width: 12.5%; height: 12.5%; pointer-events: none; }
 .square-badge .class-badge { position: absolute; top: -8px; right: -8px; width: 26px; height: 26px; border-radius: 13px; font-size: 13px; border: 2px solid #FFF8EE; box-shadow: 0 0 0 1.5px rgba(26, 22, 19, .75), 0 3px 8px rgba(0, 0, 0, .45); animation: badge-drop var(--dur-base, 240ms) var(--ease-spring) 150ms both; }
@@ -38,16 +39,33 @@
 }
 .analysis-screen:focus { outline: none; }
 
-.analysis-header { height: var(--header-h, 56px); display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 0 12px 0 16px; }
-.analysis-header-tools { justify-self: end; display: flex; gap: 2px; }
-.analysis-screen[data-view="summary"] .analysis-header-tools { visibility: hidden; }
-.view-switch { justify-self: center; position: relative; display: grid; grid-template-columns: 1fr 1fr; width: min(100%, 252px); padding: 4px; border-radius: 14px; background: var(--color-sheet-2); box-shadow: inset 0 1px 2px rgba(0, 0, 0, .25); }
-.view-switch::before { content: ""; position: absolute; top: 4px; left: 4px; width: calc(50% - 4px); height: calc(100% - 8px); border-radius: 10px; background: var(--color-line); box-shadow: 0 2px 6px rgba(0, 0, 0, .3), inset 0 1px 0 rgba(255, 255, 255, .06); transition: transform var(--dur-base, 240ms) var(--ease-spring); }
+/* The header: one row of the same height and the same shapes — the way back, the two views, the board's
+   tools. The views take all the room they can; on the report the tools fold away and the views widen. */
+.analysis-header { height: var(--header-h, 56px); display: flex; align-items: center; gap: 6px; padding: 0 12px; }
+.analysis-header > .back { width: 40px; height: 40px; border-radius: 20px; }
+.analysis-header > .min-w-0 { flex: 1 1 auto; }
+.analysis-header-tools { flex: none; display: flex; gap: 4px; width: 84px; overflow: hidden; transition: width var(--dur-base, 240ms) var(--ease-out), opacity var(--dur-fast, 160ms) ease; }
+[data-layout="board"] .analysis-header-tools { width: auto; }
+.analysis-screen[data-view="summary"] .analysis-header-tools { width: 0; opacity: 0; pointer-events: none; }
+.header-tool { flex: none; width: 40px; height: 40px; border: 0; border-radius: 20px; display: grid; place-items: center; background: var(--color-raised); color: var(--color-soft); box-shadow: var(--depth-2); transition: var(--press); }
+.header-tool:active { transform: scale(.9); transition-duration: var(--dur-press, 90ms); }
+@media (hover: hover) { .header-tool:hover { background: color-mix(in srgb, var(--color-raised) 88%, var(--color-text)); } }
+.view-switch { flex: 1 1 0; min-width: 0; position: relative; display: grid; grid-template-columns: 1fr 1fr; height: 40px; padding: 3px; border-radius: 20px; background: var(--color-well); box-shadow: inset 0 1px 2px rgba(0, 0, 0, .35), inset 0 0 0 1px rgba(255, 236, 214, .04); }
+.view-switch::before { content: ""; position: absolute; top: 3px; left: 3px; width: calc(50% - 3px); height: calc(100% - 6px); border-radius: 17px; background: var(--color-raised); box-shadow: var(--depth-2); transition: transform var(--dur-base, 240ms) var(--ease-spring); }
 .analysis-screen[data-view="review"] .view-switch::before { transform: translateX(100%); }
-@media (max-width: 400px) { .view-switch button { font-size: 13px !important; } }
-.view-switch button { position: relative; z-index: 1; height: 36px; border: 0; border-radius: 10px; background: transparent; color: var(--color-muted); font-weight: 700; font-size: 14px; white-space: nowrap; transition: color var(--dur-fast, 160ms) ease, transform var(--dur-press, 90ms) ease; }
+.view-switch button { position: relative; z-index: 1; min-width: 0; display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 0 6px; border: 0; border-radius: 17px; background: transparent; color: var(--color-muted); font-weight: 750; font-size: 14px; letter-spacing: -.01em; white-space: nowrap; transition: color var(--dur-fast, 160ms) ease, transform var(--dur-press, 90ms) ease; }
+.view-switch button > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.view-switch button > svg { flex: none; opacity: .8; }
 .view-switch button:active { transform: scale(.95); }
 .view-switch button[aria-selected="true"] { color: var(--color-text); }
+.view-switch button[aria-selected="true"] > svg { color: var(--color-clay-soft); opacity: 1; }
+/* A narrow phone with the tools out: the words alone. */
+@media (max-width: 400px) { .analysis-screen[data-view="review"] .view-switch button > svg { display: none; } }
+@media (max-width: 374px) {
+  .view-switch button { font-size: 13px; padding: 0 3px; }
+  .analysis-header-tools { width: 76px; }
+  .header-tool { width: 36px; height: 36px; }
+}
 
 .analysis-screen > .analysis-body { position: relative; flex: 1 1 0; min-height: 0; }
 
@@ -93,27 +111,32 @@
 .engine-peek-off:active { transform: scale(.95); }
 @media (max-height: 720px) { .engine-peek-lines .engine-line { font-size: 14px; } }
 
-/* Michel's drawings over the board (ui/BoardArrows.ts): above the pieces, under the badge. */
+/* Michel's drawings over the board (ui/BoardArrows.ts): the arrows above the pieces, under the badge; each
+   arrow one translucent piece of colour (the shaft and its head never darken where they meet), lifted by a
+   soft shadow. */
 .insight-host { position: absolute; inset: 0; z-index: 8; pointer-events: none; }
 .insight-layer { display: block; width: 100%; height: 100%; overflow: visible; }
-.insight-edge { fill: none; stroke: rgba(22, 13, 6, .42); stroke-linecap: round; stroke-linejoin: round; }
-.insight-head-edge { fill: none; stroke: rgba(22, 13, 6, .42); stroke-width: 6; stroke-linejoin: round; }
 .insight-shaft { fill: none; stroke: var(--c); stroke-linecap: round; stroke-linejoin: round; }
-.insight-head { fill: var(--c); }
-.insight-arrow { opacity: .92; }
-.insight-arrow:not(.is-still):not(.is-dashed) :is(.insight-shaft, .insight-edge) { stroke-dasharray: var(--len) var(--len); animation: insight-draw 300ms var(--ease-out) var(--d, 0ms) both; }
-.insight-arrow:not(.is-still) :is(.insight-head, .insight-head-edge) { transform-box: fill-box; transform-origin: center; animation: insight-head 260ms var(--ease-spring) calc(var(--d, 0ms) + 200ms) both; }
-.insight-arrow.is-dashed { opacity: .88; }
-.insight-arrow.is-dashed :is(.insight-shaft, .insight-edge) { stroke-dasharray: 20 14; stroke-linecap: butt; }
+.insight-head { fill: var(--c); stroke: var(--c); stroke-width: 5; stroke-linejoin: round; }
+.insight-arrow { opacity: .84; filter: drop-shadow(0 3px 4px rgba(22, 12, 4, .35)); }
+.insight-arrow:not(.is-still):not(.is-dashed) .insight-shaft { stroke-dasharray: var(--len) var(--len); animation: insight-draw 300ms var(--ease-out) var(--d, 0ms) both; }
+.insight-arrow:not(.is-still) .insight-head { transform-box: fill-box; transform-origin: center; animation: insight-head 260ms var(--ease-spring) calc(var(--d, 0ms) + 200ms) both; }
+.insight-arrow.is-dashed { opacity: .78; }
+.insight-arrow.is-dashed .insight-shaft { stroke-dasharray: 22 14; stroke-linecap: butt; }
 .insight-arrow.is-dashed:not(.is-still) { animation: insight-fade 320ms var(--ease-out) var(--d, 0ms) both; }
-.insight-square { fill: color-mix(in srgb, var(--c) 26%, transparent); stroke: var(--c); stroke-width: 6; transform-box: fill-box; transform-origin: center; }
-.insight-square:not(.is-still) { animation: insight-square 340ms var(--ease-spring) var(--d, 0ms) both; }
-.insight-square.tone-threat:not(.is-still) { animation: insight-square 340ms var(--ease-spring) var(--d, 0ms) both, insight-pulse 1.4s ease-in-out calc(var(--d, 0ms) + 400ms) 2; }
 @keyframes insight-draw { from { stroke-dashoffset: var(--len); } to { stroke-dashoffset: 0; } }
 @keyframes insight-head { from { opacity: 0; transform: scale(.3); } }
 @keyframes insight-fade { from { opacity: 0; } }
-@keyframes insight-square { from { opacity: 0; transform: scale(.6); } }
-@keyframes insight-pulse { 50% { fill: color-mix(in srgb, var(--c) 42%, transparent); } }
+
+/* The squares Michel points at: the square itself takes the colour, under the piece, laid on the board's own
+   colours (multiply) so that a light square and a dark one keep their difference. A threat pulses twice. */
+cg-board square.insight-square { --c: #3F8FE0; background-color: color-mix(in srgb, var(--c) 78%, transparent); mix-blend-mode: multiply; animation: insight-square 320ms var(--ease-out) 200ms both; }
+cg-board square.insight-square.tone-best { --c: #36A257; }
+cg-board square.insight-square.tone-threat { --c: #E0433A; animation: insight-square 320ms var(--ease-out) 200ms both, insight-pulse 1.3s ease-in-out 560ms 2; }
+cg-board square.insight-square.tone-reply { --c: #F08A2A; }
+cg-board square.insight-square.is-still { animation: none; }
+@keyframes insight-square { from { background-color: transparent; } }
+@keyframes insight-pulse { 50% { background-color: color-mix(in srgb, var(--c) 52%, transparent); } }
 
 /* Michel's bubble in the review: a headline (the move's badge, « e6 est le meilleur », the evaluation),
    then his words. */
@@ -459,8 +482,8 @@
   .analysis-header { padding-inline: 24px; }
   .analysis-screen > .coach.coach-dock { --coach-left: 24px; --coach-right: 24px; padding-inline: 24px; }
   .review-view > .board-area { --rest-min: 0px; flex-direction: row; align-items: stretch; gap: 24px; padding: 0 24px 16px; }
-  [data-layout="coach"] .review-view > .board-area > .analysis-stage { align-self: flex-start; width: min(780px, calc(100cqh + var(--eval-w) + var(--eval-gap) - 16px), calc(100cqw - 24px - 380px)); }
-  [data-layout="board"] .review-view > .board-area > .analysis-stage { align-self: flex-start; width: min(780px, calc(100cqh - 16px), calc(100cqw - 24px - 380px)); }
+  [data-layout="coach"] .review-view > .board-area > .analysis-stage { margin-top: 0; align-self: flex-start; width: min(780px, calc(100cqh + var(--eval-w) + var(--eval-gap) - 16px), calc(100cqw - 24px - 380px)); }
+  [data-layout="board"] .review-view > .board-area > .analysis-stage { margin-top: 0; align-self: flex-start; width: min(780px, calc(100cqh - 16px), calc(100cqw - 24px - 380px)); }
   .engine-peek { padding: 0 24px 8px; }
   .review-view .board-rest { flex: 1 1 0; min-width: 0; width: auto; gap: 12px; }
   .move-table { flex: 1 1 0; border-radius: var(--radius-sheet); background: var(--color-sheet); box-shadow: var(--shadow-sheet), inset 0 1px 0 rgba(255, 255, 255, .035); }

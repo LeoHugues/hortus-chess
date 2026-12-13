@@ -1,48 +1,49 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
-  <!-- Hortus · fou blanc. Jeu original de Hortus Chess, même licence que l’application. -->
-  <defs>
-    <path id="p0" d="M50 57L62.5 57C62.7 70 67 71 76 78.5L50 78.5L24 78.5C33 71 37.3 70 37.5 57L50 57Z"/><!-- corps -->
-    <clipPath id="c0"><use href="#p0"/></clipPath>
-    <path id="p1" d="M50 6.2C53.09 6.2 55.6 8.71 55.6 11.8C55.6 14.89 53.09 17.4 50 17.4C46.91 17.4 44.4 14.89 44.4 11.8C44.4 8.71 46.91 6.2 50 6.2Z"/><!-- bouton -->
-    <clipPath id="c1"><use href="#p1"/></clipPath>
-    <path id="p2" d="M50 16.6C61.5 19.6 70.5 29.4 70.5 39.6C70.5 48.6 63.6 54.6 50 54.6C36.4 54.6 29.5 48.6 29.5 39.6C29.5 29.4 38.5 19.6 50 16.6Z"/><!-- mitre -->
-    <clipPath id="c2"><use href="#p2"/></clipPath>
-    <path id="p3" d="M50 51.5L67.25 51.5Q71 51.5 71 55.25L71 55.25Q71 59 67.25 59L50 59L32.75 59Q29 59 29 55.25L29 55.25Q29 51.5 32.75 51.5L50 51.5Z"/><!-- collerette -->
-    <clipPath id="c3"><use href="#p3"/></clipPath>
-    <path id="p4" d="M50 77L75.9 77Q78.5 77 79.04 79.54L79.11 79.83Q79.4 81.2 80.79 81.36L80.81 81.37Q82.8 81.6 83.08 83.58L83.6 87.23Q84 90 81.2 90L50 90L18.8 90Q16 90 16.4 87.23L16.92 83.58Q17.2 81.6 19.19 81.37L19.21 81.36Q20.6 81.2 20.89 79.83L20.96 79.54Q21.5 77 24.1 77L50 77Z"/><!-- socle -->
-    <clipPath id="c4"><use href="#p4"/></clipPath>
-  </defs>
-  <g stroke="#2E1E14" stroke-width="3.6" stroke-linejoin="round" stroke-linecap="round">
-    <!-- corps : ombre propre à droite, contour -->
-    <g clip-path="url(#c0)">
-      <use href="#p0" fill="#E0C9A3" stroke="none"/>
-      <use href="#p0" x="-6.5" y="-2.6" fill="#F6EAD4" stroke="none"/>
-    </g>
-    <use href="#p0" fill="none"/>
-    <!-- bouton : ombre propre à droite, contour -->
-    <g clip-path="url(#c1)">
-      <use href="#p1" fill="#E0C9A3" stroke="none"/>
-      <use href="#p1" x="-6.5" y="-2.6" fill="#F6EAD4" stroke="none"/>
-    </g>
-    <use href="#p1" fill="none"/>
-    <!-- mitre : ombre propre à droite, contour -->
-    <g clip-path="url(#c2)">
-      <use href="#p2" fill="#E0C9A3" stroke="none"/>
-      <use href="#p2" x="-6.5" y="-2.6" fill="#F6EAD4" stroke="none"/>
-    </g>
-    <use href="#p2" fill="none"/>
-    <!-- collerette : ombre propre à droite, contour -->
-    <g clip-path="url(#c3)">
-      <use href="#p3" fill="#E0C9A3" stroke="none"/>
-      <use href="#p3" x="-6.5" y="-2.6" fill="#F6EAD4" stroke="none"/>
-    </g>
-    <use href="#p3" fill="none"/>
-    <!-- socle : ombre propre à droite, contour -->
-    <g clip-path="url(#c4)">
-      <use href="#p4" fill="#E0C9A3" stroke="none"/>
-      <use href="#p4" x="-6.5" y="-2.6" fill="#F6EAD4" stroke="none"/>
-    </g>
-    <use href="#p4" fill="none"/>
-    <path d="M57.8 26.4L47.2 37.6" fill="none" stroke="#2E1E14" stroke-width="3.2"/>
+  <!-- Hortus · fou blanc. Jeu original de Hortus Chess, même licence que l’application. Dessiné par scripts/build-hortus-pieces.mjs. -->
+  <defs><linearGradient id="rim" x1="0" y1="0" x2="1" y2="0.35"><stop offset="0" stop-color="#FFFFFF" stop-opacity="1"/><stop offset="0.55" stop-color="#FFFFFF" stop-opacity="0"/></linearGradient><path id="p0" d="M40.5 50H59.5C60 64 65 75 71 78H29C35 75 40 64 40.5 50Z"/><clipPath id="c0"><use href="#p0"/></clipPath><path id="p1" d="M50 17.5C59 23 64.5 31.5 63 40Q62 46.5 50 46.5Q38 46.5 37 40C35.5 31.5 41 23 50 17.5Z"/><clipPath id="c1"><use href="#p1"/></clipPath><path id="p2" d="M45.8 14A4.2 4.2 0 1 1 54.2 14A4.2 4.2 0 1 1 45.8 14Z"/><clipPath id="c2"><use href="#p2"/></clipPath><path id="p3" d="M38 45H62Q65 45 65 48V48Q65 51 62 51H38Q35 51 35 48V48Q35 45 38 45Z"/><clipPath id="c3"><use href="#p3"/></clipPath><path id="p4" d="M31.4 77H68.6Q71 77 71 79.4V80.1Q71 82.5 68.6 82.5H31.4Q29 82.5 29 80.1V79.4Q29 77 31.4 77Z"/><clipPath id="c4"><use href="#p4"/></clipPath><path id="p5" d="M26.2 82H73.8Q77 82 77 85.2V85.8Q77 89 73.8 89H26.2Q23 89 23 85.8V85.2Q23 82 26.2 82Z"/><clipPath id="c5"><use href="#p5"/></clipPath></defs>
+  <g transform="translate(50 89) scale(1.04) translate(-50 -89)">
+  <!-- corps -->
+  <g clip-path="url(#c0)">
+  <use href="#p0" fill="#D8C9B4"/>
+  <use href="#p0" x="-8.5" y="-2.4" fill="#FFFBF3"/>
+  <use href="#p0" x="2.6" y="2.6" fill="none" stroke="url(#rim)" stroke-width="2.6"/>
+  </g>
+  <use href="#p0" fill="none" stroke="#3B2E25" stroke-width="3" stroke-linejoin="round"/>
+  <!-- mitre -->
+  <g clip-path="url(#c1)">
+  <use href="#p1" fill="#D8C9B4"/>
+  <use href="#p1" x="-8.5" y="-2.4" fill="#FFFBF3"/>
+  <use href="#p1" x="2.6" y="2.6" fill="none" stroke="url(#rim)" stroke-width="2.6"/>
+  </g>
+  <use href="#p1" fill="none" stroke="#3B2E25" stroke-width="3" stroke-linejoin="round"/>
+  <!-- bouton -->
+  <g clip-path="url(#c2)">
+  <use href="#p2" fill="#D8C9B4"/>
+  <use href="#p2" x="-8.5" y="-2.4" fill="#FFFBF3"/>
+  <use href="#p2" x="2.6" y="2.6" fill="none" stroke="url(#rim)" stroke-width="2.6"/>
+  </g>
+  <use href="#p2" fill="none" stroke="#3B2E25" stroke-width="3" stroke-linejoin="round"/>
+  <!-- collerette -->
+  <g clip-path="url(#c3)">
+  <use href="#p3" fill="#D8C9B4"/>
+  <use href="#p3" x="-8.5" y="-2.4" fill="#FFFBF3"/>
+  <use href="#p3" x="2.6" y="2.6" fill="none" stroke="url(#rim)" stroke-width="2.6"/>
+  </g>
+  <use href="#p3" fill="none" stroke="#3B2E25" stroke-width="3" stroke-linejoin="round"/>
+  <!-- gradin -->
+  <g clip-path="url(#c4)">
+  <use href="#p4" fill="#D8C9B4"/>
+  <use href="#p4" x="-8.5" y="-2.4" fill="#FFFBF3"/>
+  <use href="#p4" x="2.6" y="2.6" fill="none" stroke="url(#rim)" stroke-width="2.6"/>
+  </g>
+  <use href="#p4" fill="none" stroke="#3B2E25" stroke-width="3" stroke-linejoin="round"/>
+  <!-- socle -->
+  <g clip-path="url(#c5)">
+  <use href="#p5" fill="#D8C9B4"/>
+  <use href="#p5" x="-8.5" y="-2.4" fill="#FFFBF3"/>
+  <use href="#p5" x="2.6" y="2.6" fill="none" stroke="url(#rim)" stroke-width="2.6"/>
+  </g>
+  <use href="#p5" fill="none" stroke="#3B2E25" stroke-width="3" stroke-linejoin="round"/>
+  <path d="M55.5 26.5L47.5 36" fill="none" stroke="#3B2E25" stroke-width="2.8" stroke-linecap="round"/>
   </g>
 </svg>

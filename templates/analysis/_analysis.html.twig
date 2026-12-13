@@ -34,8 +34,8 @@
         <a class="back" href="{{ back }}" aria-label="Retour">{{ icon('back', 20) }}</a>
         {% if is_game %}
             <div class="view-switch" role="tablist" aria-label="Bilan ou revue">
-                <button type="button" role="tab" data-view="summary" data-analysis-target="viewTab" data-action="analysis#view" aria-selected="true">Bilan</button>
-                <button type="button" role="tab" data-view="review" data-analysis-target="viewTab" data-action="analysis#view" aria-selected="false">Coup par coup</button>
+                <button type="button" role="tab" data-view="summary" data-analysis-target="viewTab" data-action="analysis#view" aria-selected="true">{{ icon('chart', 16) }}<span>Bilan</span></button>
+                <button type="button" role="tab" data-view="review" data-analysis-target="viewTab" data-action="analysis#view" aria-selected="false">{{ icon('list', 16) }}<span>Coup par coup</span></button>
             </div>
         {% else %}
             <div class="min-w-0">
@@ -44,8 +44,8 @@
             </div>
         {% endif %}
         <div class="analysis-header-tools">
-            {% if is_game %}<button class="btn-icon-sm analysis-explore" type="button" data-action="analysis#openExplorer" aria-label="Explorer cette position" title="Explorer cette position">{{ icon('search', 20) }}</button>{% endif %}
-            <button class="btn-icon-sm analysis-flip" type="button" data-action="analysis#flip" aria-label="Retourner l’échiquier">{{ icon('flip', 20) }}</button>
+            {% if is_game %}<button class="header-tool analysis-explore" type="button" data-action="analysis#openExplorer" aria-label="Explorer cette position" title="Explorer cette position">{{ icon('search', 20) }}</button>{% endif %}
+            <button class="header-tool analysis-flip" type="button" data-action="analysis#flip" aria-label="Retourner l’échiquier" title="Retourner l’échiquier">{{ icon('flip', 20) }}</button>
         </div>
     </header>
 
@@ -65,7 +65,7 @@
             mood: 'happy',
             lines: 3,
             heading: analysis is empty ? 'Analyse de la partie' : 'Le bilan',
-            class: 'coach-review',
+            class: 'coach-review coach-bust',
             attrs: 'data-analysis-target="coach"',
         }) }}
     {% endif %}

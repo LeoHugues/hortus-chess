@@ -1,6 +1,7 @@
 import './stimulus_bootstrap.js';
 import './styles/app.css';
 import { feedback } from './chess/ui/page.ts';
+import { centreBoards } from './chess/ui/BoardCentring.ts';
 
 /*
  * Hortus Chess. The pages are rendered by Symfony and navigated with Turbo; the boards come alive with
@@ -18,3 +19,6 @@ document.addEventListener('click', (event) => {
         : target.dataset.haptic || 'tick';
     feedback().play(cue);
 }, true);
+
+// The board in the middle of the screen, wherever one plays.
+centreBoards();

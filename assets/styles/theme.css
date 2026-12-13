@@ -49,25 +49,27 @@
   --color-lilac-tint: #3B2D4B;
   --color-sand-tint: #403428;
 
-  /* Move classes (analysis, review): the mark's colour and its deep shade (ring, gradient). */
-  --color-move-best: var(--color-sage);
-  --color-move-best-deep: #3D6B26;
-  --color-move-excellent: var(--color-teal);
-  --color-move-excellent-deep: #2F6B58;
-  --color-move-good: #C9B79C;
-  --color-move-good-deep: #6B5A43;
-  --color-move-inaccuracy: var(--color-sun);
-  --color-move-inaccuracy-deep: #7A5B0E;
-  --color-move-mistake: #F08A4B;
+  /* Move classes (analysis, review): the mark's colour and its deep shade (ring, headline in the bubble).
+     A scale one reads at a glance: greens for the good moves (the darker, the better), blue for the very
+     good find, light brown for the book, then orange and red as it goes wrong (the darker, the worse). */
+  --color-move-best: #2F9A4C;
+  --color-move-best-deep: #1E6B34;
+  --color-move-excellent: #62B85A;
+  --color-move-excellent-deep: #2F7A2E;
+  --color-move-good: #A9D88E;
+  --color-move-good-deep: #4E7F35;
+  --color-move-inaccuracy: #F2B13F;
+  --color-move-inaccuracy-deep: #8A5D08;
+  --color-move-mistake: #EC7A2F;
   --color-move-mistake-deep: #A4461A;
-  --color-move-blunder: var(--color-red);
-  --color-move-blunder-deep: #A8352A;
-  --color-move-great: #6FA9E3;
+  --color-move-blunder: #DC3B2E;
+  --color-move-blunder-deep: #A3231B;
+  --color-move-great: #5FA2E6;
   --color-move-great-deep: #2C5F93;
-  --color-move-book: var(--color-sand);
+  --color-move-book: #C9A27A;
   --color-move-book-deep: #6B5137;
-  --color-move-miss: #F07F9C;
-  --color-move-miss-deep: #9E3550;
+  --color-move-miss: #F47A6C;
+  --color-move-miss-deep: #B23A32;
   --color-move-forced: var(--color-muted);
   --color-move-forced-deep: #5E554B;
   /* The dark well under curves, eval strips and explorer bars (below the ground). */

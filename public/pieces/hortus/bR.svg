@@ -1,43 +1,42 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
-  <!-- Hortus · tour noir. Jeu original de Hortus Chess, même licence que l’application. -->
-  <defs>
-    <path id="p0" d="M50 46L69 46C69.2 59 67.5 71 76.5 78.5L50 78.5L23.5 78.5C32.5 71 30.8 59 31 46L50 46Z"/><!-- corps -->
-    <clipPath id="c0"><use href="#p0"/></clipPath>
-    <path id="p1" d="M50 16L54 16Q56 16 56 18L56 21.9Q56 23.5 57.6 23.5L62 23.5Q63.6 23.5 63.6 21.9L63.6 18Q63.6 16 65.6 16L74 16Q77 16 77 19L77 32Q77 36 74.78 39.33L74.39 39.92Q73 42 70.5 42L50 42L29.5 42Q27 42 25.61 39.92L25.22 39.33Q23 36 23 32L23 19Q23 16 26 16L34.4 16Q36.4 16 36.4 18L36.4 21.9Q36.4 23.5 38 23.5L42.4 23.5Q44 23.5 44 21.9L44 18Q44 16 46 16L50 16Z"/><!-- créneaux -->
-    <clipPath id="c1"><use href="#p1"/></clipPath>
-    <path id="p2" d="M50 39.5L70.75 39.5Q74.5 39.5 74.5 43.25L74.5 43.25Q74.5 47 70.75 47L50 47L29.25 47Q25.5 47 25.5 43.25L25.5 43.25Q25.5 39.5 29.25 39.5L50 39.5Z"/><!-- collerette -->
-    <clipPath id="c2"><use href="#p2"/></clipPath>
-    <path id="p3" d="M50 77L75.9 77Q78.5 77 79.04 79.54L79.11 79.83Q79.4 81.2 80.79 81.36L80.81 81.37Q82.8 81.6 83.08 83.58L83.6 87.23Q84 90 81.2 90L50 90L18.8 90Q16 90 16.4 87.23L16.92 83.58Q17.2 81.6 19.19 81.37L19.21 81.36Q20.6 81.2 20.89 79.83L20.96 79.54Q21.5 77 24.1 77L50 77Z"/><!-- socle -->
-    <clipPath id="c3"><use href="#p3"/></clipPath>
-  </defs>
-  <g stroke="#140E0A" stroke-width="3.6" stroke-linejoin="round" stroke-linecap="round">
-    <!-- corps : ombre propre à droite, liseré clair, contour -->
-    <g clip-path="url(#c0)">
-      <use href="#p0" fill="#221A15" stroke="none"/>
-      <use href="#p0" x="-6.5" y="-2.6" fill="#2F251E" stroke="none"/>
-      <use href="#p0" fill="none" stroke="#C9AE90" stroke-width="7.8"/>
-    </g>
-    <use href="#p0" fill="none"/>
-    <!-- créneaux : ombre propre à droite, liseré clair, contour -->
-    <g clip-path="url(#c1)">
-      <use href="#p1" fill="#221A15" stroke="none"/>
-      <use href="#p1" x="-6.5" y="-2.6" fill="#2F251E" stroke="none"/>
-      <use href="#p1" fill="none" stroke="#C9AE90" stroke-width="7.8"/>
-    </g>
-    <use href="#p1" fill="none"/>
-    <!-- collerette : ombre propre à droite, liseré clair, contour -->
-    <g clip-path="url(#c2)">
-      <use href="#p2" fill="#221A15" stroke="none"/>
-      <use href="#p2" x="-6.5" y="-2.6" fill="#2F251E" stroke="none"/>
-      <use href="#p2" fill="none" stroke="#C9AE90" stroke-width="7.8"/>
-    </g>
-    <use href="#p2" fill="none"/>
-    <!-- socle : ombre propre à droite, liseré clair, contour -->
-    <g clip-path="url(#c3)">
-      <use href="#p3" fill="#221A15" stroke="none"/>
-      <use href="#p3" x="-6.5" y="-2.6" fill="#2F251E" stroke="none"/>
-      <use href="#p3" fill="none" stroke="#C9AE90" stroke-width="7.8"/>
-    </g>
-    <use href="#p3" fill="none"/>
+  <!-- Hortus · tour noir. Jeu original de Hortus Chess, même licence que l’application. Dessiné par scripts/build-hortus-pieces.mjs. -->
+  <defs><linearGradient id="rim" x1="0" y1="0" x2="1" y2="0.35"><stop offset="0" stop-color="#A09083" stop-opacity="0.9"/><stop offset="0.55" stop-color="#A09083" stop-opacity="0"/></linearGradient><path id="p0" d="M34 38H66C66.5 58 66 75 72 78H28C34 75 33.5 58 34 38Z"/><clipPath id="c0"><use href="#p0"/></clipPath><path id="p1" d="M28 21.5Q28 19 30.5 19H36.5Q38.5 19 38.5 21V25.5H45V21Q45 19 47 19H53Q55 19 55 21V25.5H61.5V21Q61.5 19 63.5 19H69.5Q72 19 72 21.5V35.5Q72 38 69.5 38H30.5Q28 38 28 35.5Z"/><clipPath id="c1"><use href="#p1"/></clipPath><path id="p2" d="M32 36.5H68Q71 36.5 71 39.5V39.5Q71 42.5 68 42.5H32Q29 42.5 29 39.5V39.5Q29 36.5 32 36.5Z"/><clipPath id="c2"><use href="#p2"/></clipPath><path id="p3" d="M29.4 77H70.6Q73 77 73 79.4V80.1Q73 82.5 70.6 82.5H29.4Q27 82.5 27 80.1V79.4Q27 77 29.4 77Z"/><clipPath id="c3"><use href="#p3"/></clipPath><path id="p4" d="M24.2 82H75.8Q79 82 79 85.2V85.8Q79 89 75.8 89H24.2Q21 89 21 85.8V85.2Q21 82 24.2 82Z"/><clipPath id="c4"><use href="#p4"/></clipPath></defs>
+  <g transform="translate(50 89) scale(1.04) translate(-50 -89)">
+  <!-- corps -->
+  <g clip-path="url(#c0)">
+  <use href="#p0" fill="#3F3631"/>
+  <use href="#p0" x="-8.5" y="-2.4" fill="#5E534C"/>
+  <use href="#p0" x="2.6" y="2.6" fill="none" stroke="url(#rim)" stroke-width="2.6"/>
+  </g>
+  <use href="#p0" fill="none" stroke="#1E1713" stroke-width="3" stroke-linejoin="round"/>
+  <!-- créneau -->
+  <g clip-path="url(#c1)">
+  <use href="#p1" fill="#3F3631"/>
+  <use href="#p1" x="-8.5" y="-2.4" fill="#5E534C"/>
+  <use href="#p1" x="2.6" y="2.6" fill="none" stroke="url(#rim)" stroke-width="2.6"/>
+  </g>
+  <use href="#p1" fill="none" stroke="#1E1713" stroke-width="3" stroke-linejoin="round"/>
+  <!-- collerette -->
+  <g clip-path="url(#c2)">
+  <use href="#p2" fill="#3F3631"/>
+  <use href="#p2" x="-8.5" y="-2.4" fill="#5E534C"/>
+  <use href="#p2" x="2.6" y="2.6" fill="none" stroke="url(#rim)" stroke-width="2.6"/>
+  </g>
+  <use href="#p2" fill="none" stroke="#1E1713" stroke-width="3" stroke-linejoin="round"/>
+  <!-- gradin -->
+  <g clip-path="url(#c3)">
+  <use href="#p3" fill="#3F3631"/>
+  <use href="#p3" x="-8.5" y="-2.4" fill="#5E534C"/>
+  <use href="#p3" x="2.6" y="2.6" fill="none" stroke="url(#rim)" stroke-width="2.6"/>
+  </g>
+  <use href="#p3" fill="none" stroke="#1E1713" stroke-width="3" stroke-linejoin="round"/>
+  <!-- socle -->
+  <g clip-path="url(#c4)">
+  <use href="#p4" fill="#3F3631"/>
+  <use href="#p4" x="-8.5" y="-2.4" fill="#5E534C"/>
+  <use href="#p4" x="2.6" y="2.6" fill="none" stroke="url(#rim)" stroke-width="2.6"/>
+  </g>
+  <use href="#p4" fill="none" stroke="#1E1713" stroke-width="3" stroke-linejoin="round"/>
+  <path d="M34 29.5H66" fill="none" stroke="#1E1713" stroke-width="2" stroke-linecap="round"/>
   </g>
 </svg>

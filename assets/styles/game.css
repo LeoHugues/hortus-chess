@@ -46,10 +46,10 @@
   .move.is-current { background: var(--color-text); color: var(--color-ink); }
   .move[data-class]::after { content: ""; width: 7px; height: 7px; border-radius: 4px; display: none; }
   .move[data-class="inaccuracy"]::after, .move[data-class="mistake"]::after, .move[data-class="blunder"]::after, .move[data-class="miss"]::after, .move[data-class="great"]::after, .move[data-class="best"]::after { display: inline-block; }
-  .move[data-class="best"]::after { background: var(--color-sage); }
-  .move[data-class="inaccuracy"]::after { background: var(--color-sun); }
-  .move[data-class="mistake"]::after { background: var(--color-clay); }
-  .move[data-class="blunder"]::after { background: var(--color-red); box-shadow: 0 0 0 2px var(--color-coral-tint); }
+  .move[data-class="best"]::after { background: var(--color-move-best); }
+  .move[data-class="inaccuracy"]::after { background: var(--color-move-inaccuracy); }
+  .move[data-class="mistake"]::after { background: var(--color-move-mistake); }
+  .move[data-class="blunder"]::after { background: var(--color-move-blunder); box-shadow: 0 0 0 2px var(--color-coral-tint); }
   .move[data-class="great"]::after { background: var(--color-move-great); }
   .move[data-class="miss"]::after { background: var(--color-move-miss); }
 
@@ -115,7 +115,14 @@ body.is-screen {
 @keyframes step-glow { 50% { opacity: .6; } }
 
 .board-area { flex: 1 1 0; min-height: 0; container-type: size; display: flex; flex-direction: column; align-items: center; }
-.board-area > .board-stage { flex: none; position: relative; display: flex; flex-direction: column; width: min(100cqw, 100cqh - var(--stage-extra, 0px) - var(--rest-min)); }
+/* The board's middle at the screen's middle (ui/BoardCentring.ts gives --to-center, the distance from the
+   area's top to the screen's middle), as long as the rest keeps its room below; never above the area. */
+.board-area > .board-stage {
+  --stage-w: min(100cqw, 100cqh - var(--stage-extra, 0px) - var(--rest-min));
+  --stage-h: calc(var(--stage-w) + var(--stage-extra, 0px));
+  flex: none; position: relative; display: flex; flex-direction: column; width: var(--stage-w);
+  margin-top: clamp(0px, var(--to-center, 0px) - var(--stage-h) / 2, 100cqh - var(--stage-h) - var(--rest-min));
+}
 .board-area > .board-stage.has-strips { --stage-extra: calc(2 * var(--strip-h)); }
 .board-area .board-frame { width: 100%; }
 .board-rest { flex: 1 1 0; min-height: 0; width: 100%; display: flex; flex-direction: column; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }

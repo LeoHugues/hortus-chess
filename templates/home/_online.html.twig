@@ -15,7 +15,7 @@
                             <span class="row-title">{{ from }}{% if challenge.challenger.rating is defined %} <span class="player-rating num">{{ challenge.challenger.rating }}</span>{% endif %}</span>
                             <span class="meta row-meta">
                                 {%- if challenge.speed is defined and challenge.speed in speeds %}{{ include('_ui/cadence.html.twig', {speed: challenge.speed, size: 14, label: false}) }}&nbsp;{% endif -%}
-                                {{ challenge.timeControl.show ?? 'Correspondance' }} · {{ challenge.rated ? 'classée' : 'amicale' }}
+                                {{ challenge.timeControl.show ?? 'Différé' }} · {{ challenge.rated ? 'classée' : 'amicale' }}
                             </span>
                         </div>
                         <form method="post" action="{{ path('online_challenge_answer', {id: challenge.id, answer: 'refuser'}) }}">
