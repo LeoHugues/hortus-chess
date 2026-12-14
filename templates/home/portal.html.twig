@@ -57,9 +57,9 @@
     </section>
 
     {% if not ux_is_native() %}
-        <section class="flex flex-col gap-3">
-            <h2 class="section-title">L’appli Android</h2>
-            {{ include('_ui/install_android.html.twig') }}
+        <section class="flex flex-col gap-3 hide-installed">
+            <h2 class="section-title">{{ is_iphone() ? 'L’appli sur iPhone' : 'L’appli Android' }}</h2>
+            {{ include('_ui/install_app.html.twig') }}
         </section>
 
         <section class="flex flex-col items-center gap-3 pb-6">

@@ -15,7 +15,7 @@ Web (Symfony + Hotwire) et prête pour les coques natives Hotwire Native.
 | **Mes erreurs** | Chaque partie analysée alimente une liste de positions ratées, à retrouver deux fois de suite |
 | **Apprendre** | 8 leçons interactives (explications, coups à trouver, finales à gagner contre le moteur), 15 ouvertures à apprendre coup par coup, 11 finales théoriques (pions, tours, dame contre pion, mats aux pièces légères) jouées contre la **table de finales de Lichess** (défense parfaite, chaque coup jugé), puis les problèmes Lichess du thème |
 | **Regarder** | Lichess TV en direct (8 chaînes), parties de tes amis |
-| **Entrer** | Pour les visiteurs, un portail (le principe, l’appli Android à télécharger). On n’entre qu’avec le **lien d’invitation** d’un joueur (3 en attente chacun, 7 jours, un seul usage) : l’appli crée le compte Pocket ID de l’ami, il ajoute sa clé d’accès, il est l’ami de tous, puis un accueil en quelques étapes (Michel, notifications, Lichess, Chess.com) |
+| **Entrer** | Pour les visiteurs, un portail (le principe, l’appli Android à télécharger ou, sur iPhone, le site à ajouter à l’écran d’accueil). On n’entre qu’avec le **lien d’invitation** d’un joueur (3 en attente chacun, 7 jours, un seul usage) : l’appli crée le compte Pocket ID de l’ami, il ajoute sa clé d’accès, il est l’ami de tous, puis un accueil en quelques étapes (Michel, notifications, Lichess, Chess.com) |
 | **Profil** | Avatar (pièce + couleur), niveau, série, carte d’activité, classements, bilan, 25 badges, amis et ligue de la semaine, réglages (8 tables toutes prêtes, 13 damiers, 12 jeux de pièces libres, sons, vibrations, aides au jeu), comptes liés |
 | **Parties** | Toutes les parties (bots, Lichess, Chess.com) avec filtres, import, **analyse** : page de bilan (précision par camp et par phase, courbe, moments clés, suites), un mot de Michel à chaque coup, coups classés (meilleur → gaffe), lignes du moteur, explorateur d’ouvertures (Lichess / maîtres), tables de finales, import PGN / FEN |
 
@@ -83,8 +83,10 @@ La configuration des chemins est servie sur `/native/android_v1.json` et `/nativ
 
 L’appli Android (`android/`, sur le modèle de Companero) se télécharge depuis la dernière *release* GitHub
 et se met à jour seule : voir `docs/android.md` (compilation, clé de signature, publication). Elle
-reçoit les notifications « À toi de jouer » (Firebase Cloud Messaging, envoyées par `app:notifications:watch`). La coque iOS
-reste à créer.
+reçoit les notifications « À toi de jouer » (Firebase Cloud Messaging, envoyées par `app:notifications:watch`).
+
+Sur iPhone, l’appli est le site ajouté à l’écran d’accueil depuis Safari (appli web), avec les mêmes
+notifications par Web Push : voir `docs/iphone.md`.
 
 ## Licences
 

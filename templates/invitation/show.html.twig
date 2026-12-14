@@ -83,8 +83,8 @@
         </div>
 
         <section class="flex flex-col gap-3">
-            {{ include('_ui/install_android.html.twig', {primary: passkey}) }}
-            <p class="meta text-center text-pretty">Sur iPhone ou sur ordinateur, tu joues dans le navigateur : <a class="link" href="{{ path('sso_login') }}" data-turbo="false">connecte-toi ici</a>.</p>
+            {{ include('_ui/install_app.html.twig', {primary: passkey}) }}
+            <p class="meta text-center text-pretty">{{ is_iphone() ? 'Ou joue dans Safari' : 'Sur ordinateur, tu joues dans le navigateur' }} : <a class="link" href="{{ path('sso_login') }}" data-turbo="false">connecte-toi ici</a>.</p>
         </section>
 
     {% else %}

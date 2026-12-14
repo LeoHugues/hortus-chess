@@ -159,6 +159,22 @@ un fichier versionné. Sans cette variable, la veille « À toi de jouer » (`ap
 lancée par `docker/prod/entrypoint.sh` à côté du serveur web) attend sans rien faire, et le test du profil
 le dit. Ses messages sont dans les journaux de l’application Coolify.
 
+### 7. Les notifications de l’appli web (iPhone)
+
+Sur iPhone, l’appli est le site ajouté à l’écran d’accueil (`docs/iphone.md`) ; ses notifications passent
+par Web Push, avec une clé VAPID propre au serveur, sans compte chez personne. La créer une fois, sur
+n’importe quelle machine du projet :
+
+```bash
+php bin/console app:notifications:vapid
+```
+
+`VAPID_PRIVATE_KEY=<la clé affichée>` dans les variables de l’application Coolify, puis redéployer. C’est un
+secret : ni dans le dépôt, ni dans un fichier versionné. Ne plus la changer : une nouvelle clé coupe les
+notifications de chaque iPhone jusqu’à ce que son propriétaire rouvre l’appli. Sans elle, la ligne
+« Notifications » n’apparaît pas hors de l’appli Android. Le sujet des signatures est `DEFAULT_URI` : Apple
+refuse une adresse qui n’est pas en `https://`.
+
 ## Restaurer une sauvegarde
 
 Depuis le *Terminal* de Coolify : `ls /app/var/backups`, puis copier le fichier voulu sur

@@ -6,6 +6,7 @@ use App\Entity\PushDevice;
 use App\Entity\User;
 use App\Notification\Notice;
 use App\Notification\PushSender;
+use App\Notification\WebPushSender;
 use App\Repository\PushDeviceRepository;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\NullLogger;
@@ -19,7 +20,7 @@ final class PushSenderTest extends TestCase
 {
     public function testWithoutAKeyNothingIsSent(): void
     {
-        $sender = new PushSender(new MockHttpClient([]), new ArrayAdapter(), self::createStub(PushDeviceRepository::class), new NullLogger(), '');
+        $sender = new PushSender(new MockHttpClient([]), new ArrayAdapter(), self::createStub(PushDeviceRepository::class), new NullLogger(), '', $this->web());
         self::assertFalse($sender->isEnabled());
         self::assertStringContainsString('vide', (string) $sender->problem());
         self::assertSame(0, $sender->send(new User(), $this->notice()));
@@ -27,7 +28,7 @@ final class PushSenderTest extends TestCase
 
     public function testAWrongKeyTurnsTheNotificationsOffWithoutBreakingAnything(): void
     {
-        $sender = new PushSender(new MockHttpClient([]), new ArrayAdapter(), self::createStub(PushDeviceRepository::class), new NullLogger(), 'pas du json');
+        $sender = new PushSender(new MockHttpClient([]), new ArrayAdapter(), self::createStub(PushDeviceRepository::class), new NullLogger(), 'pas du json', $this->web());
         self::assertFalse($sender->isEnabled());
         self::assertStringContainsString('illisible (11 caractères reçus)', (string) $sender->problem());
     }
@@ -45,7 +46,7 @@ final class PushSenderTest extends TestCase
         $player = new User();
         $devices = self::createStub(PushDeviceRepository::class);
         $devices->method('ofPlayer')->willReturn([new PushDevice($player, 'telephone-1'), new PushDevice($player, 'telephone-2')]);
-        $sender = new PushSender($http, new ArrayAdapter(), $devices, new NullLogger(), base64_encode($this->serviceAccount()));
+        $sender = new PushSender($http, new ArrayAdapter(), $devices, new NullLogger(), base64_encode($this->serviceAccount()), $this->web());
 
         self::assertTrue($sender->isEnabled());
         self::assertNull($sender->problem());
@@ -71,9 +72,44 @@ final class PushSenderTest extends TestCase
         $devices = $this->createMock(PushDeviceRepository::class);
         $devices->method('ofPlayer')->willReturn([new PushDevice($player, 'telephone-parti')]);
         $devices->expects(self::once())->method('forget')->with('telephone-parti');
-        $sender = new PushSender($http, new ArrayAdapter(), $devices, new NullLogger(), $this->serviceAccount());
+        $sender = new PushSender($http, new ArrayAdapter(), $devices, new NullLogger(), $this->serviceAccount(), $this->web());
 
         self::assertSame(0, $sender->send($player, $this->notice()));
+    }
+
+    public function testTheWebAppsPhonesGoThroughWebPushEvenWithoutFirebase(): void
+    {
+        $player = new User();
+        $iphone = (new PushDevice($player, 'https://web.push.apple.com/QGabc'))->withKeys('BCVxsr7N_eNgVRqvHtD0zTZsEc6-VV-JvLexhqUzORcxaOzi6-AYWXvTBHm4bjyPjs7Vd8pZGH6SRpkNtoIAiw4', 'BTBZMqHH6r4Tts7J_aSIgg');
+        $android = new PushDevice($player, 'telephone-android');
+        $devices = self::createStub(PushDeviceRepository::class);
+        $devices->method('ofPlayer')->willReturn([$iphone, $android]);
+        $urls = [];
+        $http = new MockHttpClient(static function (string $method, string $url) use (&$urls) {
+            $urls[] = $url;
+
+            return new MockResponse('', ['http_code' => 201]);
+        });
+        $sender = new PushSender(new MockHttpClient([]), new ArrayAdapter(), $devices, new NullLogger(), '', $this->web(WebPushTest::SERVER_KEY, $http));
+
+        self::assertTrue($sender->isEnabled());
+        self::assertNull($sender->problem());
+        self::assertSame(1, $sender->send($player, $this->notice()), 'The iPhone, not Android without Firebase.');
+        self::assertSame(['https://web.push.apple.com/QGabc'], $urls);
+        self::assertNull($sender->problemFor([$iphone]));
+        self::assertStringContainsString('FIREBASE_SERVICE_ACCOUNT est vide', (string) $sender->problemFor([$android]));
+    }
+
+    public function testWithNeitherBothProblemsAreSaid(): void
+    {
+        $sender = new PushSender(new MockHttpClient([]), new ArrayAdapter(), self::createStub(PushDeviceRepository::class), new NullLogger(), '', $this->web());
+        self::assertStringContainsString('FIREBASE_SERVICE_ACCOUNT', (string) $sender->problem());
+        self::assertStringContainsString('VAPID_PRIVATE_KEY', (string) $sender->problem());
+    }
+
+    private function web(string $key = '', ?MockHttpClient $http = null): WebPushSender
+    {
+        return new WebPushSender($http ?? new MockHttpClient([]), self::createStub(PushDeviceRepository::class), new NullLogger(), $key, 'https://chess.example.test');
     }
 
     private function notice(): Notice

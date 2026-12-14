@@ -1,0 +1,14 @@
+{# The web app on an iPhone: the site added to the Home Screen from Safari (docs/iphone.md). Apple lets no
+   app be installed outside the App Store; the site added this way opens full screen, like an app, and
+   receives the notifications (iOS 16.4 and later). Parameters: open (the steps unfolded, default false). #}
+{% from '_ui/icons.html.twig' import icon %}
+<details class="install-help" {{ open|default(false) ? 'open' }}>
+    <summary>{{ icon('info', 18) }} Installer l’appli sur iPhone<span class="chevron">{{ icon('chevron', 18) }}</span></summary>
+    <ol>
+        <li>Ouvre cette page dans <strong>Safari</strong>.</li>
+        <li>Touche <strong>Partager</strong> (le carré avec une flèche vers le haut ; sur iOS 26, il est dans le menu « … »).</li>
+        <li>Choisis <strong>« Sur l’écran d’accueil »</strong>, puis <strong>« Ajouter »</strong>.</li>
+        <li>Ouvre Hortus Chess depuis l’écran d’accueil et touche <strong>« Se connecter avec {{ sso.name }} »</strong> : l’appli a sa propre connexion, distincte de Safari.</li>
+        <li>Dans ton profil, touche <strong>Notifications</strong> pour savoir quand c’est à toi de jouer.</li>
+    </ol>
+</details>
