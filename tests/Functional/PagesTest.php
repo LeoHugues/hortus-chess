@@ -298,6 +298,7 @@ final class PagesTest extends WebTestCase
             $ply('rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1', 'f3', 'f2f3', ['evidence' => [
                 'reply' => ['moves' => ['e7e5', 'g2g4', 'd8h4'], 'cp' => -50, 'mate' => null],
                 'threat' => ['moves' => ['not a move'], 'cp' => 0, 'mate' => null],
+                'second' => ['moves' => ['g1f3', 'g8f6'], 'cp' => 10, 'mate' => null],
                 'recaptures' => [['of' => 'played', 'line' => ['moves' => ['f2f3'], 'cp' => 0, 'mate' => null]], ['of' => 'nonsense', 'line' => ['moves' => ['f2f3']]]],
             ]]),
             $ply('rnbqkbnr/pppppppp/8/8/8/5P2/PPPPP1PP/RNBQKBNR b KQkq - 0 1', 'e5', 'e7e5'),
@@ -308,6 +309,7 @@ final class PagesTest extends WebTestCase
         $evidence = $game->getAnalysis()[0]['evidence'];
         self::assertSame(['e7e5', 'g2g4', 'd8h4'], $evidence['reply']['moves']);
         self::assertArrayNotHasKey('threat', $evidence);
+        self::assertSame(['g1f3', 'g8f6'], $evidence['second']['moves']);
         self::assertSame([['of' => 'played', 'line' => ['moves' => ['f2f3'], 'cp' => 0, 'mate' => null]]], $evidence['recaptures']);
         self::assertArrayNotHasKey('evidence', $game->getAnalysis()[1]);
         // Reviewed again: no more XP.

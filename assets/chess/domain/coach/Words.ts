@@ -1,7 +1,8 @@
 import { distance } from '../board/Position.ts';
 import type { Color, Square, Uci } from '../types.ts';
 import type { Level } from './Pedagogy.ts';
-import type { Actor, Idea } from './Reasoning.ts';
+import type { Fact, LineOutcome } from './LineReading.ts';
+import type { Actor, Idea, IdeaKind } from './Reasoning.ts';
 import type { InsightShape, InsightTone } from './Shapes.ts';
 import type { Theme } from './Tagger.ts';
 
@@ -92,6 +93,64 @@ export function gainText(gain: number): string {
     return 'un pion';
 }
 
+/** « tes pièces », « ses pièces », « les pièces noires »: what a side owns. */
+function owned(owner: Actor['side'], voice: Voice, noun: 'pièces' | 'pions' | 'roi'): string {
+    if (voice.viewer === null) {
+        const colour = noun === 'pièces' ? (owner === 'w' ? 'blanches' : 'noires') : noun === 'roi' ? (owner === 'w' ? 'blanc' : 'noir') : owner === 'w' ? 'blancs' : 'noirs';
+        return `${noun === 'roi' ? 'le' : 'les'} ${noun} ${colour}`;
+    }
+    const mine = isMine(owner, voice);
+    return `${noun === 'roi' ? (mine ? 'ton' : 'son') : mine ? 'tes' : 'ses'} ${noun}`;
+}
+
+/** A fact of an edge of position, for the side that has it. */
+function factText(fact: Fact, side: Actor['side'], voice: Voice): string {
+    const opponent = side === 'w' ? 'b' : 'w';
+    switch (fact.kind) {
+        case 'bishopPair':
+            return 'la paire de fous';
+        case 'pawns':
+            return `${owned(opponent, voice, 'pions')} ${fact.detail === 'doubled' ? 'doublés' : 'isolés'} (colonne${fact.files.length > 1 ? 's' : ''} ${list(fact.files)})`;
+        case 'passed':
+            return `un pion passé en ${fact.square}`;
+        case 'shelter':
+            return `${owned(opponent, voice, 'roi')} privé de ses pions protecteurs`;
+        case 'concept':
+            switch (fact.concept) {
+                case 'mobility': return `${owned(side, voice, 'pièces')} plus actives`;
+                case 'space': return 'plus d’espace';
+                case 'king': return `${owned(opponent, voice, 'roi')} plus exposé`;
+                case 'threats': return `des menaces sur ${owned(opponent, voice, 'pièces')}`;
+                case 'passed': return 'des pions passés plus dangereux';
+                case 'pieces': return `${owned(side, voice, 'pièces')} mieux placées`;
+                default: return `${owned(side, voice, 'pions')} plus solides`;
+            }
+    }
+}
+
+/**
+ * What a line leads to, at its end: « Au bout de la suite, tu gagnes une pièce. », « Pas de matériel
+ * gagné, mais un avantage de position : la paire de fous et plus d'espace. »
+ */
+export function outcomeText(outcome: LineOutcome, voice: Voice): string {
+    if (outcome.mate) return `La suite mène au ${toneTag('threat', 'mat')}.`;
+    if (outcome.nature === 'tactic') return `Au bout de la suite, ${says(outcome.side, voice, { tu: 'gagnes', il: 'gagne', ils: 'gagnent' })} ${outcome.exchange ? `${toneTag('idea', 'la qualité')}, une tour contre une pièce` : gainText(outcome.gain)}.`;
+    if (outcome.nature === 'strategy') return `Pas de matériel gagné, mais un ${toneTag('idea', 'avantage de position')} : ${list(outcome.facts.map((f) => factText(f, outcome.side, voice)))}.`;
+    return 'Pas de matériel gagné : un avantage que le moteur voit loin, difficile à résumer en une phrase. Retiens surtout l’idée du premier coup.';
+}
+
+/** What a simple move does, in a clause: « qui sort une pièce ». */
+const SIMPLE: Partial<Record<IdeaKind, string>> = {
+    develops: 'qui sort une pièce', castles: 'qui met le roi à l’abri', center: 'qui prend le centre', recapture: 'qui reprend',
+    trade: 'qui échange', unpins: 'qui lève le clouage', parries: 'qui pare la menace', passedPawn: 'qui crée un pion passé', kingActivity: 'qui active le roi',
+};
+
+function simpleClause(idea: Idea): string {
+    if (idea.kind === 'wins') return `qui gagne ${gainText(idea.gain ?? 1)}`;
+    if (idea.kind === 'tactic' && idea.theme) return `avec ${THEME_NAMES[idea.theme].toLowerCase()} à la clé`;
+    return SIMPLE[idea.kind] ?? 'plus naturel';
+}
+
 /**
  * A tactic told with its pieces: « Élimination du défenseur : son cavalier f6 protège son fou g4. »
  * `done`: the tactic has been played (the defender is gone: « protégeait »).
@@ -169,14 +228,28 @@ export function sentence(idea: Idea, voice: Voice): string {
         case 'missed': {
             const head = mine ? `Tu pouvais jouer ${first ? move(first) : 'mieux'} !` : neutral ? `Il y avait ${first ? move(first) : 'mieux'} !` : `Il pouvait jouer ${first ? move(first) : 'mieux'}.`;
             if (idea.theme) return `${head} ${themeSentence(idea, voice, false)}`;
+            if (idea.outcome) return `${head}${a ? ` Il attaquait ${list(idea.actors.map((p) => nameOf(p, voice)))}.` : ''} ${outcomeText(idea.outcome, voice)}`;
             return a ? `${head} Il attaquait ${list(idea.actors.map((p) => nameOf(p, voice)))}, juste après l’erreur adverse.` : `${head} L’adversaire venait de se tromper.`;
         }
         case 'punish': {
             if (!first) return '';
             const head = mine ? `Tu pouvais en profiter : ${move(first)}` : neutral ? `La réponse : ${move(first)}` : `Il peut en profiter : ${move(first)}`;
             if (idea.gain && idea.gain >= 1) return `${head}, qui gagne ${gainText(idea.gain)}.`;
+            if (idea.outcome) return `${head}${a ? `, qui attaque ${list(idea.actors.map((p) => nameOf(p, voice)))}` : ''}. ${outcomeText(idea.outcome, voice)}`;
             return a ? `${head}, qui attaque ${list(idea.actors.map((p) => nameOf(p, voice)))}.` : `${head}.`;
         }
+        case 'finesse': {
+            if (!first) return '';
+            if (idea.detail === 'better' && idea.outcome) return `Il fallait ${move(first)}. ${outcomeText(idea.outcome, voice)}`;
+            if (idea.outcome?.nature === 'tactic') return `Le moteur préférait ${move(first)}. ${outcomeText(idea.outcome, voice)}`;
+            const facts = idea.outcome?.facts.length ? ` Au bout de la suite : ${list(idea.outcome.facts.map((f) => factText(f, idea.outcome!.side, voice)))}.` : '';
+            if (!mine) return `Une petite imprécision : le moteur préférait ${move(first)}.${facts}`;
+            return voice.level === 'debutant'
+                ? `Une finesse de moteur : il préférait ${move(first)}.${facts} Rien de grave à ton niveau.`
+                : `Le moteur préférait ${move(first)} : une ${toneTag('idea', 'nuance de position')}.${facts}`;
+        }
+        case 'simpler':
+            return first && idea.simple ? `Plus simple, et presque aussi bon : ${move(first)}, ${simpleClause(idea.simple)}.` : '';
         case 'hangs':
             return a ? `${capital(nameOf(a, voice))} reste en prise${first ? ` : ${move(first)} ${FEMININE.has(a.role) ? 'la' : 'le'} prend` : ''}.` : '';
         case 'wins':

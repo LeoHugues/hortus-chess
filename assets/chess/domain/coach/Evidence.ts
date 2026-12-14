@@ -26,6 +26,8 @@ export interface PlyEvidence {
     reply?: ProbeLine;
     /** What the side that moved threatens: the engine's line if it could play again. */
     threat?: ProbeLine;
+    /** The engine's second choice from the position before the move: a simpler move nearly as good. */
+    second?: ProbeLine;
     /** The same line with the obvious recapture instead of the engine's choice: why it cannot take back. */
     recaptures?: Array<{ of: RecaptureOf; line: ProbeLine }>;
 }
@@ -172,7 +174,7 @@ export function readEvidence(raw: unknown): PlyEvidence | undefined {
         return { moves: (v.moves as string[]).slice(0, LINE_PLIES), cp: typeof v.cp === 'number' ? v.cp : null, mate: typeof v.mate === 'number' ? v.mate : null };
     };
     const out: PlyEvidence = {};
-    for (const key of ['best', 'reply', 'threat'] as const) {
+    for (const key of ['best', 'reply', 'threat', 'second'] as const) {
         const value = line(source[key]);
         if (value) out[key] = value;
     }

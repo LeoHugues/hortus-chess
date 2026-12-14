@@ -91,6 +91,9 @@ reste à créer.
 Stockfish (`public/engine/`, GPL-3.0) et chessground (GPL-3.0) sont sous licence GPL : une version distribuée
 de l’application doit l’être aussi (ou remplacer ces briques). Les motifs tactiques des bilans
 (`assets/chess/domain/coach/Tagger.ts`) sont portés du tagueur de Lichess (lichess-puzzler, AGPL-3.0) : le code source
-de l’application doit rester accessible à ses joueurs, ce que fait ce dépôt public. Les jeux de pièces (`public/pieces/`) sont sous GPL, MIT, Apache 2.0,
+de l’application doit rester accessible à ses joueurs, ce que fait ce dépôt public. L’évaluation classique de
+Stockfish, par concept (`assets/chess/domain/board/ClassicalEval.ts`, avec laquelle Michel dit ce qu’une suite rapporte
+en position : espace, activité des pièces, roi exposé…), est générée depuis le Stockfish Evaluation Guide (hxim,
+GPL-3.0) par `python scripts/build-classical-eval.py <index.html du guide>`. Les jeux de pièces (`public/pieces/`) sont sous GPL, MIT, Apache 2.0,
 CC BY 4.0 ou CC0 : auteurs et licences dans `public/pieces/LICENCES.md`.
 En production, FrankenPHP sert les fichiers `.wasm` avec le type `application/wasm`.

@@ -273,13 +273,17 @@ export function moveHeadline(cls: MoveClass, san: string): string {
  * Under the headline, what the move does (domain/Insight.ts), then what was better; without ideas,
  * Michel's own comment on the move.
  */
+const EXPECTED: readonly MoveClass[] = ['inaccuracy', 'mistake', 'blunder', 'miss'];
+
 export function moveExplanation(cls: MoveClass, san: string, bestSan: string | null, mine: boolean, ideas: string[], random: Random = Math.random): Line {
     const line = commentMove(cls, san, bestSan, mine, random);
     if (ideas.length === 0) return line;
     const [, better] = splitBetter(line.text);
     // The ideas may already name the better move (« Tu pouvais jouer d5 ! »).
     const said = bestSan !== null && ideas.some((idea) => idea.includes(`<strong>${bestSan}</strong>`));
-    return { ...line, text: `${ideas.join(' ')}${better && !said ? ` ${better}` : ''}` };
+    // After a mistake of either side, the expected move is always named (its arrow is on the board).
+    const expected = better || (bestSan && EXPECTED.includes(cls) ? `Le coup attendu : <strong>${bestSan}</strong>.` : '');
+    return { ...line, text: `${ideas.join(' ')}${expected && !said ? ` ${expected}` : ''}` };
 }
 
 /** A move of a line shown by Michel (the best line, the punishment): what it does. */

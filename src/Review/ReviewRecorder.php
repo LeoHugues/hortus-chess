@@ -110,7 +110,7 @@ final readonly class ReviewRecorder
             return null;
         }
         $out = [];
-        foreach (['best', 'reply', 'threat'] as $key) {
+        foreach (['best', 'reply', 'threat', 'second'] as $key) {
             $line = self::line($raw[$key] ?? null);
             if (null !== $line) {
                 $out[$key] = $line;

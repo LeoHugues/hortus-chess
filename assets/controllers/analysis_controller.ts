@@ -15,6 +15,9 @@ import { explainMistake, explainMove, isRecapture, type InsightShape } from '../
 import { investigate, type LineSearch, type PlyEvidence, type ProbeLine } from '../chess/domain/coach/Evidence.ts';
 import { type CoachedPly, type CoachOptions, commentLineMove, GameCoach } from '../chess/domain/coach/GameCoach.ts';
 import { levelOf } from '../chess/domain/coach/Pedagogy.ts';
+import { type LineOutcome, readLine } from '../chess/domain/coach/LineReading.ts';
+import { outcomeText } from '../chess/domain/coach/Words.ts';
+import type { Nature } from '../chess/domain/coach/Commentary.ts';
 import { BoardArrows } from '../chess/ui/BoardArrows.ts';
 import {
     classCount, colorOfPly, estimateSeconds, formatDuration, keyMoments, phaseReport, phaseStarts, SHOWN_CLASSES, suggestedTheme,
@@ -156,6 +159,8 @@ export default class extends Controller<HTMLElement> {
     /** A line Michel shows (the best one, or the punishment of a mistake), and where it starts. */
     private lineKind: 'best' | 'explain' | null = null;
     private lineFrom = 0;
+    /** What the line shown leads to (domain/coach/LineReading.ts): told on its first move and its last. */
+    private lineOutcome: LineOutcome | null = null;
     private lineId = 0;
     private coach: Coach | null = null;
     private engine: StockfishEngine | null = null;
@@ -497,12 +502,15 @@ export default class extends Controller<HTMLElement> {
         this.speak({ text: kind === 'best' ? 'Je cherche la meilleure suite…' : 'Regarde bien, je te montre…', mood: 'think' }, this.plainTitle(kind === 'best' ? 'La meilleure suite' : 'Pourquoi c’est une erreur'), { animate: false });
         this.setLineBusy(true);
         let ucis: Uci[] = first ? [first] : [];
+        let end: { cp: number | null; mate: number | null } | null = null;
         try {
             this.engine ??= new StockfishEngine();
             const start = first ? new Chess(fen) : null;
             start?.move({ from: first!.slice(0, 2), to: first!.slice(2, 4), promotion: first![4] });
-            const result = await this.engine.search(start ? start.fen() : fen, { depth: 16, movetime: 1200 });
+            const searched = start ? start.fen() : fen;
+            const result = await this.engine.search(searched, { depth: 16, movetime: 1200 });
             const pv = result.lines[0]?.pv ?? (result.best ? [result.best] : []);
+            if (result.lines[0]) end = toWhitePov(result.lines[0], new Chess(searched).turn());
             ucis = [...ucis, ...pv];
         } catch {
             // Without the engine, the first move alone.
@@ -534,6 +542,8 @@ export default class extends Controller<HTMLElement> {
         this.variationFrom = this.variationFrom === null ? from : Math.min(this.variationFrom, from);
         this.moves = [...this.moves.slice(0, from), ...line];
         this.lineKind = kind;
+        // Read on the moves shown, so that « au bout de la suite » is where the player arrives.
+        this.lineOutcome = this.readShownLine(fen, line.map((m) => m.lan), end, from);
         this.lineFrom = from;
         this.element.classList.add('is-variation');
         // The line speaks for itself: the engine's own arrow would cover Michel's.
@@ -702,6 +712,8 @@ export default class extends Controller<HTMLElement> {
         const evals: PositionEval[] = [];
         // The engine's best line in each position: what Michel reads the moves with (domain/coach/Evidence.ts).
         const probes: Array<ProbeLine | null> = [];
+        // The engine's second choice: a simpler move nearly as good, offered after a mistake.
+        const seconds: Array<ProbeLine | null> = [];
         // The opening books are read meanwhile (the explorer), for the « théorique » moves.
         const book = this.bookMoves(this.gameMoves);
         const started = performance.now();
@@ -720,9 +732,11 @@ export default class extends Controller<HTMLElement> {
                     // Mated: from White's point of view, lost if White is to move, won otherwise.
                     evals.push({ cp: null, mate: chess.turn() === 'w' ? -1 : 1, best: null });
                     probes.push(null);
+                    seconds.push(null);
                 } else if (chess.isGameOver()) {
                     evals.push({ cp: 0, mate: null, best: null });
                     probes.push(null);
+                    seconds.push(null);
                 } else {
                     // Two lines: the second tells whether the best move was the only good one (« très bien »).
                     const result = await this.engine.search(fen, { depth: 14, movetime: 1500, multipv: 2 });
@@ -732,6 +746,7 @@ export default class extends Controller<HTMLElement> {
                     const bestSan = result.best ? new Chess(fen).move({ from: result.best.slice(0, 2), to: result.best.slice(2, 4), promotion: result.best[4] }).san : null;
                     evals.push({ ...white, best: result.best, bestSan, second: second ? toWhitePov(second, chess.turn()) : null });
                     probes.push(line?.pv.length ? { moves: line.pv, ...white } : null);
+                    seconds.push(second?.pv.length ? { moves: second.pv.slice(0, 10), ...toWhitePov(second, chess.turn()) } : null);
                 }
                 if (!this.element.isConnected) return;
                 this.drawCurve(this.graphTarget, evals.map((e) => winPercent(e)), positions.length, { live: true });
@@ -756,6 +771,9 @@ export default class extends Controller<HTMLElement> {
         }));
         const reviewedPlies = review(plies, evals);
         const evidence = await this.investigate(reviewedPlies, probes);
+        reviewedPlies.forEach((p, i) => {
+            if (ERRORS.includes(p.class) && seconds[i]) evidence[i] = { ...(evidence[i] ?? {}), second: seconds[i]! };
+        });
         if (!this.element.isConnected) return;
         this.renderProgress(100, positions.length, positions.length, performance.now() - started);
         this.accuracy = { white: gameAccuracy(reviewedPlies, evals, 'white'), black: gameAccuracy(reviewedPlies, evals, 'black') };
@@ -987,7 +1005,7 @@ export default class extends Controller<HTMLElement> {
      * What the move shown does, drawn by Michel (domain/Insight.ts): after a mistake, the answer that
      * punishes it and the move to play; after any other move, what it aims at, attacks or protects.
      */
-    private insight(): { shapes: InsightShape[]; phrases: string[] } {
+    private insight(): { shapes: InsightShape[]; phrases: string[]; nature?: Nature } {
         const move = this.moves[this.current - 1];
         if (!move) return { shapes: [], phrases: [] };
         const viewer = this.isGame ? this.player : null;
@@ -995,7 +1013,7 @@ export default class extends Controller<HTMLElement> {
         const coach = this.gameCoach();
         if (coach && this.variationFrom === null) {
             const commentary = coach.commentAt(this.current - 1);
-            if (commentary) return commentary;
+            if (commentary) return { ...commentary, shapes: this.withExpected(commentary.shapes) };
         }
         if (coach && this.lineKind && this.current > this.lineFrom) return commentLineMove(this.moves, this.current - 1, this.phases, this.coachOptions());
         const ply = this.plyAt(this.current);
@@ -1004,6 +1022,38 @@ export default class extends Controller<HTMLElement> {
             return explainMistake(move.before, move.lan, ply.best, reply, { viewer });
         }
         return explainMove(move.before, move.lan, { viewer });
+    }
+
+    /**
+     * After a mistake (of either side), the move that was expected, in green: at a glance, what was wrong
+     * and what to play instead.
+     */
+    private withExpected(shapes: InsightShape[]): InsightShape[] {
+        const ply = this.plyAt(this.current);
+        const played = this.moves[this.current - 1]?.lan;
+        if (!ply || !ERRORS.includes(ply.class) || !ply.best || ply.best === played) return shapes;
+        const from = ply.best.slice(0, 2);
+        const to = ply.best.slice(2, 4);
+        return [{ kind: 'arrow', from, to, tone: 'best' }, ...shapes.filter((s) => !(s.kind === 'arrow' && s.from === from && s.to === to))];
+    }
+
+    /** What the line Michel plays leads to, kept when it works for the side that starts it. */
+    private readShownLine(fen: string, moves: Uci[], end: { cp: number | null; mate: number | null } | null, from: number): LineOutcome | null {
+        const outcome = readLine(fen, moves, end, from > 0 ? this.fenAt(from - 1) : fen);
+        const mover = new Chess(fen).turn();
+        if (!outcome || outcome.side !== mover) return null;
+        return outcome.nature !== 'unclear' || (outcome.chances ?? 0) >= 60 ? outcome : null;
+    }
+
+    /** The line's outcome, announced on its first move and recalled on its last. */
+    private withLineOutcome(line: Line): Line {
+        const outcome = this.lineOutcome;
+        if (!outcome) return line;
+        const first = this.current === this.lineFrom + 1;
+        const last = this.current === this.moves.length && this.current - this.lineFrom > 2;
+        if (!first && !last) return line;
+        const text = outcomeText(outcome, this.coachOptions());
+        return { ...line, text: `${line.text} ${last ? `<em>Le bilan de la suite :</em> ${text}` : text}` };
     }
 
     private gameCoach(): GameCoach | null {
@@ -1058,7 +1108,7 @@ export default class extends Controller<HTMLElement> {
                 const san = frenchSan(this.moves[this.current - 1]!.san);
                 const title = this.lineKind === 'best' ? 'La meilleure suite' : this.lineKind === 'explain' ? 'Pourquoi c’est une erreur' : 'Ta variante';
                 this.speak(this.lineKind && this.current > this.lineFrom
-                    ? commentLine(this.lineKind, san, this.insight().phrases, this.current === this.lineFrom + 1)
+                    ? this.withLineOutcome(commentLine(this.lineKind, san, this.insight().phrases, this.current === this.lineFrom + 1))
                     : reviewVariation(san), this.plainTitle(`${title} · ${this.moveName(this.current - 1)}`));
                 return;
             }
@@ -1076,8 +1126,9 @@ export default class extends Controller<HTMLElement> {
                 this.speak({ text: 'Ce coup n’est pas dans l’analyse : le moteur te dira ce qu’il en pense.', mood: 'think' }, this.plainTitle(this.moveName(this.current - 1)));
                 return;
             }
-            const line = moveExplanation(ply.class, frenchSan(ply.san), ply.bestSan ? frenchSan(ply.bestSan) : null, this.isMine(this.current - 1), this.insight().phrases);
-            this.speak(line, this.moveTitle(ply));
+            const insight = this.insight();
+            const line = moveExplanation(ply.class, frenchSan(ply.san), ply.bestSan ? frenchSan(ply.bestSan) : null, this.isMine(this.current - 1), insight.phrases);
+            this.speak(insight.nature ? { ...line, text: `${natureTag(insight.nature)} ${line.text}` } : line, this.moveTitle(ply));
             if (ply.class === 'blunder' && this.isMine(this.current - 1)) feedback().play('heavy');
         }, delay);
     }
@@ -1872,4 +1923,9 @@ function countUp(element: Element, value: number | null, duration: number): void
 
 function toPayload(ply: ReviewedPly, evidence: PlyEvidence | undefined): Record<string, unknown> {
     return { fen: ply.fen, san: ply.san, uci: ply.uci, cp: ply.cp, mate: ply.mate, best: ply.best, bestSan: ply.bestSan, class: ply.class, loss: ply.loss, ...(evidence ? { evidence } : {}) };
+}
+
+/** « Tactique » or « Stratégie », before Michel's words on a move. */
+function natureTag(nature: Exclude<Nature, null>): string {
+    return nature === 'tactic' ? '<span class="tag tag-clay">Tactique</span>' : '<span class="tag tag-sage">Stratégie</span>';
 }

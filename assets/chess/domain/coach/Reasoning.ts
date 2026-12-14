@@ -8,6 +8,7 @@ import type { Square, Uci } from '../types.ts';
 import { winPercent } from '../WinningChances.ts';
 import { nullMoveFen, type PlyEvidence, type ProbeLine, scoreFor, THREAT_GAIN } from './Evidence.ts';
 import { type LineNode, TacticalLine } from './Line.ts';
+import { type LineOutcome, readLine } from './LineReading.ts';
 import { cook, type Theme } from './Tagger.ts';
 
 /**
@@ -20,7 +21,7 @@ import { cook, type Theme } from './Tagger.ts';
  * Words come later (Words.ts), and the choice of what to say for the player's level (Pedagogy.ts).
  */
 export type IdeaKind =
-    | 'mate' | 'tactic' | 'missed' | 'punish' | 'ignoresThreat' | 'hangs' | 'wins' | 'trade' | 'recapture' | 'threat' | 'parries'
+    | 'mate' | 'tactic' | 'missed' | 'punish' | 'finesse' | 'simpler' | 'ignoresThreat' | 'hangs' | 'wins' | 'trade' | 'recapture' | 'threat' | 'parries'
     | 'unpins' | 'pins' | 'structure' | 'passedPawn' | 'promotes' | 'castles' | 'develops' | 'center' | 'kingActivity' | 'check';
 
 /** A piece in an idea: where it stands, what it is, whose it is. */
@@ -62,6 +63,10 @@ export interface Idea {
     ahead?: number;
     /** The line starts with the opponent's answer to the move (the punishment of a mistake), not the move. */
     answer?: boolean;
+    /** What the line leads to at its end, when it works for `by` and can be told (LineReading.ts). */
+    outcome?: LineOutcome;
+    /** For a simpler move: what it does (the first idea of its own reasoning). */
+    simple?: Idea;
 }
 
 /** The themes worth naming to a player, the most telling first. */
@@ -225,18 +230,33 @@ export function reason(context: Context): Idea[] {
             const found = previous ? tactic(TacticalLine.play(previous.fen, [previous.uci, ...evidence.best.moves])) : null;
             const best = evidence.best.moves;
             const named = decisive(found, 1);
-            ideas.push({ kind: 'missed', by: mover, salience: 84, actors: named ? tacticActors(found!.line, found!.theme) : attackedBy(ply.fen, best[0]!), ...(named ? { theme: found!.theme, gain: found!.gain } : {}), line: ideaLine(ply.fen, best) });
+            const outcome = named ? null : told(readLine(ply.fen, best, evidence.best, previous?.fen ?? ply.fen), mover);
+            ideas.push({ kind: 'missed', by: mover, salience: 84, actors: named ? tacticActors(found!.line, found!.theme) : attackedBy(ply.fen, best[0]!), ...(named ? { theme: found!.theme, gain: found!.gain } : {}), ...(outcome ? { outcome } : {}), line: ideaLine(ply.fen, best) });
         }
         // The pawns it ruins.
         const damage = structureDamage(ply.fen, [ply.uci, ...reply.slice(0, 2)], mover);
         if (damage) ideas.push({ ...damage, by: opponent, salience: 38 });
         // No named reason: the answer that punishes it.
         const retaken = !!move.captured && reply[0]?.slice(2, 4) === move.to;
-        if (!ideas.some((i) => i.kind !== 'trade' && i.kind !== 'structure') && reply.length && !retaken) {
+        if (!ideas.some((i) => i.kind !== 'trade' && i.kind !== 'structure') && reply.length) {
             const line = TacticalLine.play(ply.fen, [ply.uci, ...reply]);
-            const gain = line ? line.gain() : 0;
-            ideas.push({ kind: 'punish', by: opponent, salience: 50, actors: attackedBy(move.after, reply[0]!), line: ideaLine(move.after, reply, 3), ...(gain >= 1 ? { gain } : {}) });
+            const gain = retaken || !line ? 0 : line.gain();
+            const outcome = gain >= 1 ? null : told(readLine(move.after, reply, evidence.reply ?? null, ply.fen), opponent);
+            const best = evidence.best?.moves ?? [];
+            if (gain >= 1 || (outcome && !retaken)) {
+                ideas.push({ kind: 'punish', by: opponent, salience: 50, actors: attackedBy(move.after, reply[0]!), line: ideaLine(move.after, reply, 3), ...(gain >= 1 ? { gain } : {}), ...(outcome ? { outcome } : {}) });
+            } else if (best.length) {
+                // Nothing to show in the answer: what the engine's move leads to; for an inaccuracy, a nuance said as such.
+                const preferred = told(readLine(ply.fen, best, evidence.best ?? null, previous?.fen ?? ply.fen), mover);
+                if (ply.class === 'inaccuracy' || preferred) {
+                    ideas.push({ kind: 'finesse', by: mover, salience: 46, actors: [], line: ideaLine(ply.fen, best, 1), ...(preferred ? { outcome: preferred } : {}), ...(ply.class === 'inaccuracy' ? {} : { detail: 'better' }) });
+                } else if (!retaken) {
+                    ideas.push({ kind: 'punish', by: opponent, salience: 50, actors: attackedBy(move.after, reply[0]!), line: ideaLine(move.after, reply, 3) });
+                }
+            }
         }
+        const simpler = simplerMove(ply, previous ?? null, earlier ?? null);
+        if (simpler) ideas.push(simpler);
         return finish(ideas);
     }
 
@@ -341,6 +361,38 @@ function attackedBy(fen: string, uci: Uci): Actor[] {
         .filter(([s, p]) => p.role !== 'p' && p.role !== 'k' && (VALUE[p.role] > VALUE[piece.role] || after.isHanging(s)))
         .map(([s, p]) => ({ square: s, role: p.role, side: p.side }))
         .slice(0, 2);
+}
+
+/** A line's outcome, kept when it works for `side` and has something to tell. */
+function told(outcome: LineOutcome | null, side: Side): LineOutcome | null {
+    return outcome && outcome.side === side && outcome.nature !== 'unclear' ? outcome : null;
+}
+
+/** How much worse the engine's second choice may be, in winning chances, to be « nearly as good ». */
+const SIMPLER_GAP = 4;
+/** What makes a move simple to find: a principle, or a plain gain. */
+const PLAIN: readonly IdeaKind[] = ['tactic', 'wins', 'castles', 'develops', 'center', 'recapture', 'trade', 'unpins', 'parries', 'passedPawn', 'kingActivity'];
+
+/**
+ * A move nearly as good as the engine's and easier to understand, when the engine's own is a matter of
+ * position: its second choice, if it does something a player recognises (it develops, castles, takes
+ * back, wins material…). A human move, in the sense that it follows the principles taught.
+ */
+function simplerMove(ply: PlyInput, previous: PlyInput | null, earlier: PlyInput | null): Idea | null {
+    const { best, second } = ply.evidence ?? {};
+    if (!best?.moves.length || !second?.moves.length || second.moves[0] === ply.uci || second.moves[0] === best.moves[0]) return null;
+    const mover = sideOfFen(ply.fen);
+    if (winFor(best, mover) - winFor(second, mover) > SIMPLER_GAP) return null;
+    // The engine's move wins something concrete: that one is to learn.
+    if (readLine(ply.fen, best.moves, best, previous?.fen ?? ply.fen)?.nature === 'tactic') return null;
+    const own = reason({
+        ply: { fen: ply.fen, uci: second.moves[0]!, class: 'good', phase: ply.phase, evidence: { reply: { ...second, moves: second.moves.slice(1) } } },
+        previous,
+        earlier,
+    });
+    const simple = own.find((idea) => PLAIN.includes(idea.kind) && idea.by === mover);
+    if (!simple) return null;
+    return { kind: 'simpler', by: mover, salience: 44, actors: simple.actors.slice(0, 1), line: ideaLine(ply.fen, second.moves, 1), simple };
 }
 
 /** The strongest first; one idea per kind. */
