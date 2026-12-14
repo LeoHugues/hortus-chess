@@ -76,7 +76,7 @@ export default class extends Controller<HTMLElement> {
         'graph', 'readout', 'readoutText', 'readoutGo', 'phases', 'accuracyHint', 'moments', 'momentsHint', 'classBars', 'classTable',
         'nextMistakes', 'nextMistakesText', 'nextTheme', 'nextThemeTitle', 'nextThemeText', 'rerunButton', 'nextButton',
         'estimate', 'progress', 'progressFill', 'progressValue', 'progressText', 'fenInput', 'pgnInput', 'importSheet'];
-    static values = { pgn: String, fen: String, orientation: String, analysis: Array, accuracy: Object, saveUrl: String, player: String, result: String, names: Object, autoReview: Boolean, explorerUrl: String, rating: Number };
+    static values = { pgn: String, fen: String, orientation: String, analysis: Array, accuracy: Object, saveUrl: String, player: String, result: String, names: Object, autoReview: Boolean, explorerUrl: String, ply: { type: Number, default: -1 }, rating: Number };
 
     declare readonly boardTarget: HTMLElement;
     declare readonly frameTarget: HTMLElement;
@@ -93,6 +93,8 @@ export default class extends Controller<HTMLElement> {
     declare readonly topLinesTarget: HTMLElement;
     declare readonly hasTopLinesTarget: boolean;
     declare readonly explorerUrlValue: string;
+    /** The ply to show first (the position the loupe was opened on), or -1. */
+    declare readonly plyValue: number;
     declare readonly evalBarTarget: HTMLElement;
     declare readonly movesTarget: HTMLElement;
     declare readonly linesTarget: HTMLElement;
@@ -477,9 +479,10 @@ export default class extends Controller<HTMLElement> {
             feedback().play('select');
             return;
         }
+        // The whole game, shown at this move: « Suivant » goes on through the game.
         const chess = new Chess(this.startFen);
-        this.moves.slice(0, this.current).forEach((m) => chess.move(m.san));
-        const params = new URLSearchParams({ pgn: chess.pgn(), orientation: this.board.orientation, retour: window.location.pathname });
+        this.moves.forEach((m) => chess.move(m.san));
+        const params = new URLSearchParams({ pgn: chess.pgn(), coup: String(this.current), orientation: this.board.orientation, retour: window.location.pathname });
         visit(`${this.explorerUrlValue}?${params}`);
     }
 
@@ -842,6 +845,8 @@ export default class extends Controller<HTMLElement> {
             this.startFen = setUp ?? START;
             this.moves = chess.history({ verbose: true });
             this.current = this.moves.length && (this.analysisValue.length || this.playerValue) ? 0 : this.moves.length;
+            // The first load only (not a PGN imported later): the position the loupe was opened on.
+            if (this.plyValue >= 0 && !this.playerValue && !this.board) this.current = Math.min(this.plyValue, this.moves.length);
         } else {
             this.startFen = fen ? new Chess(fen).fen() : START;
             this.moves = [];

@@ -103,6 +103,24 @@ final class PagesTest extends WebTestCase
         self::assertNull($answer['ratingDiff']);
     }
 
+    public function testTheExplorerOpensOnThePositionOneWasOnWithTheMovesAfterIt(): void
+    {
+        $this->signIn();
+        // A puzzle's line, the loupe opened after the first move: the moves after it are kept for « Suivant ».
+        $this->client->request('GET', '/analyse?'.http_build_query(['pgn' => "[SetUp \"1\"]\n[FEN \"8/p5P1/1pk2Pr1/2b5/4K2P/2P5/P7/8 b - - 0 45\"]\n\n45. ... Kd7 46. h5", 'coup' => 1, 'retour' => '/problemes/du-jour']));
+        self::assertResponseIsSuccessful();
+        self::assertSelectorExists('main[data-analysis-ply-value="1"]');
+        self::assertSelectorExists('a.back[href="/problemes/du-jour"]');
+        // Without it, the usual (-1: the end of the moves).
+        $this->client->request('GET', '/analyse?pgn=1.e4%20e5');
+        self::assertSelectorExists('main[data-analysis-ply-value="-1"]');
+
+        // The puzzle's own board walks its moves too.
+        $this->client->request('GET', '/problemes/du-jour');
+        self::assertSelectorExists('.puzzle-strip [data-action="puzzle#back"]');
+        self::assertSelectorExists('.puzzle-strip [data-action="puzzle#forward"]');
+    }
+
     public function testOnlyAPuzzleServedHereTakesAResult(): void
     {
         $this->signIn();
@@ -144,8 +162,11 @@ final class PagesTest extends WebTestCase
     public function testTheHomeShowsTheGamesUnderWayLitWhenItIsThePlayersTurn(): void
     {
         $this->signIn();
+        // Loaded at once: a lazy frame, without a box (display: contents), would never load.
+        $this->client->request('GET', '/');
+        self::assertSelectorExists('turbo-frame#home-online[src="/accueil/en-ligne"]:not([loading="lazy"])');
         $this->client->request('GET', '/accueil/en-ligne');
-        self::assertSelectorTextContains('#playing-title', 'Tes parties en cours');
+        self::assertSelectorTextContains('#playing-title', 'Parties en cours');
         self::assertSelectorExists('a.mini-board.is-your-turn[href="/jouer/en-ligne/partie/corresp1"]');
         self::assertSelectorNotExists('a.mini-board.is-waiting');
     }

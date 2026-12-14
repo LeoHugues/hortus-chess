@@ -39,7 +39,8 @@
 
     {# What waits for the player comes first: the challenges, the games where it is their turn (lit). #}
     {% if app.user.canPlayOnline %}
-        <turbo-frame id="home-online" src="{{ path('app_home_online') }}" loading="lazy"></turbo-frame>
+        {# Loaded at once, not lazily: the frames are display: contents (components.css), without a box to see. #}
+        <turbo-frame id="home-online" src="{{ path('app_home_online') }}"></turbo-frame>
     {% endif %}
 
     <section class="flex flex-col gap-3" aria-labelledby="today-title">

@@ -12,7 +12,8 @@
           data-puzzle-puzzle-value="{{ puzzle.toArray|json_encode }}"
           data-puzzle-result-url-value="{{ result_url }}"
           data-puzzle-next-url-value="{{ next_url }}"
-          data-puzzle-analysis-url-value="{{ path('analysis_board') }}">
+          data-puzzle-analysis-url-value="{{ path('analysis_board') }}"
+          data-action="keydown@window->puzzle#key">
 
         <header class="screen-header">
             <a class="back" href="{{ path(mode.value == 'theme' ? 'puzzle_themes' : 'puzzle_index') }}" aria-label="Retour">{{ icon('back', 20) }}</a>
@@ -45,6 +46,12 @@
                 </div>
             </div>
             <div class="board-rest">
+                {# The moves played, in memory: back to the opponent's move, and forward again. #}
+                <div class="move-strip puzzle-strip">
+                    <button class="btn-icon-sm" type="button" data-action="puzzle#back" data-puzzle-target="backButton" aria-label="Coup précédent" disabled>{{ icon('prev', 20) }}</button>
+                    <div class="moves" data-puzzle-target="moves"></div>
+                    <button class="btn-icon-sm" type="button" data-action="puzzle#forward" data-puzzle-target="forwardButton" aria-label="Coup suivant" disabled>{{ icon('next', 20) }}</button>
+                </div>
                 {# Who plays and how hard it is, from the start; the motifs once it is over (they would give it away). #}
                 <div class="board-details">
                     <span class="puzzle-turn"><span class="side-dot" data-color="{{ puzzle.playerColor() }}"></span>{{ puzzle.playerColor() == 'white' ? 'Les Blancs jouent' : 'Les Noirs jouent' }}</span>

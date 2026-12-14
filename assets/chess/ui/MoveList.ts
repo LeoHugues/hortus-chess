@@ -11,6 +11,8 @@ export function frenchSan(san: string): string {
 export interface MoveListItem {
     san: string;
     badge?: string | null; // a class of the review ("blunder"…)
+    /** A move of a line tried away from the game (the free board), or a move the puzzle refused. */
+    tone?: 'line' | 'wrong';
 }
 
 export function renderMoveList(container: HTMLElement, moves: MoveListItem[], current: number, onSelect: (ply: number) => void, startPly = 0): void {
@@ -28,6 +30,7 @@ export function renderMoveList(container: HTMLElement, moves: MoveListItem[], cu
         button.className = 'move';
         button.textContent = frenchSan(moves[i]!.san);
         if (moves[i]!.badge) button.dataset.class = moves[i]!.badge!;
+        if (moves[i]!.tone) button.dataset.tone = moves[i]!.tone!;
         if (ply === current) {
             button.classList.add('is-current');
             button.setAttribute('aria-current', 'true');

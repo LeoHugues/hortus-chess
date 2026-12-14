@@ -34,7 +34,7 @@
     {% if playing %}
         <section class="online-section flex flex-col gap-3" aria-labelledby="playing-title">
             <div class="section-head">
-                <h2 class="section-title" id="playing-title">Tes parties en cours {% if my_turn %}<span class="count count-clay">{{ my_turn }}</span>{% else %}<span class="count">{{ playing|length }}</span>{% endif %}</h2>
+                <h2 class="section-title" id="playing-title">Parties en cours {% if my_turn %}<span class="count count-clay">{{ my_turn }}</span>{% else %}<span class="count">{{ playing|length }}</span>{% endif %}</h2>
                 <a class="link" href="{{ path('online_games') }}">Tout voir</a>
             </div>
             <div class="scroller">

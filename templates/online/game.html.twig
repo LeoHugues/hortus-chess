@@ -10,7 +10,8 @@
           data-online-game-game-id-value="{{ game_id }}"
           data-online-game-username-value="{{ app.user.lichessUsername }}"
           data-online-game-finished-url-value="{{ path('online_finished', {id: game_id}) }}"
-          data-online-game-plan-url-value="{{ path('online_planned', {id: game_id}) }}">
+          data-online-game-plan-url-value="{{ path('online_planned', {id: game_id}) }}"
+          data-action="keydown@window->online-game#key">
 
         <header class="screen-header">
             <a class="back" href="{{ path('online_games') }}" aria-label="Retour">{{ icon('back', 20) }}</a>
@@ -37,8 +38,6 @@
                 </div>
                 <div class="board-frame" data-online-game-target="frame">
                     <div class="board-wrap" data-online-game-target="board"></div>
-                    {# The free board is never taken for the game's: greyed, and said. #}
-                    <p class="study-badge" data-online-game-target="studyBadge" hidden>{{ icon('board', 14) }} Échiquier libre</p>
                 </div>
                 <div class="player-strip" data-online-game-target="stripBottom">
                     <div class="who">
@@ -73,9 +72,12 @@
                 </div>
             </div>
             <div class="board-rest">
+                {# The whole game in memory, on the game's board as on the study board: ◀ ▶, or a tap on a move. #}
                 <div class="move-strip">
                     <span class="live-dot" data-online-game-target="live" aria-hidden="true"></span>
+                    <button class="btn-icon-sm strip-arrow" type="button" data-action="online-game#back" data-online-game-target="backButton" aria-label="Coup précédent" disabled>{{ icon('prev', 20) }}</button>
                     <div class="moves" data-online-game-target="moves"></div>
+                    <button class="btn-icon-sm strip-arrow" type="button" data-action="online-game#forward" data-online-game-target="forwardButton" aria-label="Coup suivant" disabled>{{ icon('next', 20) }}</button>
                     <button class="btn-icon-sm" type="button" data-online-game-target="backToGame" data-action="online-game#backToGame" aria-label="Revenir à la position actuelle" title="Revenir à la position actuelle" hidden>{{ icon('last', 20) }}</button>
                 </div>
                 <p class="status-note" data-online-game-target="status" aria-live="polite">Connexion à la partie…</p>
@@ -97,9 +99,8 @@
                 <button class="game-action" type="button" data-action="online-game#openStudy">{{ icon('board', 22) }}<span>Étudier</span></button>
                 <button class="game-action has-dot" type="button" data-action="online-game#openChat" data-online-game-target="chatButton" hidden>{{ icon('chat', 22) }}<span>Discuter</span><i class="action-dot" data-online-game-target="chatDot" hidden></i></button>
             </div>
-            {# The free board: try lines, both sides, no engine; then back to the game. #}
+            {# The study board: the game from A to Z and the lines tried, both sides, no engine; then back to the game. #}
             <div class="game-actions game-actions-fit" data-online-game-target="studyDock" hidden>
-                <button class="game-action" type="button" data-action="online-game#studyUndo" data-online-game-target="studyUndo">{{ icon('undo', 22) }}<span>Annuler</span></button>
                 <button class="game-action" type="button" data-action="online-game#studyReset">{{ icon('refresh', 22) }}<span>Recommencer</span></button>
                 <button class="game-action" type="button" data-tone="sun" data-action="online-game#planStudy" data-online-game-target="studyPlan" hidden>{{ icon('clock', 22) }}<span>Prévoir</span></button>
                 <button class="game-action is-primary !col-span-2" type="button" data-action="online-game#backToGame">{{ icon('play', 22) }}<span>Retour à la partie</span></button>

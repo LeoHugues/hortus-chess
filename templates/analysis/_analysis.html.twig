@@ -1,5 +1,5 @@
 {# The analysis screen, shared by a game (its report, then the review move by move) and the free analysis.
-   Parameters: back (URL), pgn, fen, orientation; for the free analysis: title, subtitle;
+   Parameters: back (URL), pgn, fen, orientation, ply (the one to show first, -1: the usual); for the free analysis: title, subtitle;
    for a game: game (App\Entity\Game), mine (the player's own), bot (App\Play\Bot or null), auto_review,
    save_url, link (raw HTML: the game on its site, optional).
    Two layouts (review.css): a game's review, Michel at the top, the evaluation against the board's left
@@ -19,6 +19,7 @@
       data-analysis-pgn-value="{{ pgn }}"
       data-analysis-fen-value="{{ fen|default('') }}"
       data-analysis-orientation-value="{{ orientation|default('white') }}"
+      data-analysis-ply-value="{{ ply|default(-1) }}"
       data-analysis-explorer-url-value="{{ path('analysis_board') }}"
       data-analysis-analysis-value="{{ analysis|json_encode }}"
       {% if is_game %}
