@@ -7,7 +7,7 @@ import { celebrate, type Reward } from '../chess/ui/Celebration.ts';
 import { toast } from '../chess/ui/Toast.ts';
 import { Coach, REACTION_DELAY } from '../chess/ui/Coach.ts';
 import { confetti } from '../chess/ui/Celebration.ts';
-import { puzzleCorrect, puzzleHint, puzzleRetry, puzzleSolution, puzzleSolved, puzzleStart, puzzleWrong } from '../chess/domain/Michel.ts';
+import { puzzleCorrect, puzzleHint, puzzleRetry, puzzleSolution, puzzleSolved, puzzleStart, type PuzzleStreak, puzzleStreakLine, puzzleWrong } from '../chess/domain/Michel.ts';
 import { puzzleStart as lichessPuzzleStart, type LichessPuzzleData } from '../chess/domain/LichessPuzzle.ts';
 import { renderMoveList } from '../chess/ui/MoveList.ts';
 import { parseUci } from '../chess/domain/types.ts';
@@ -20,6 +20,8 @@ import { Chess } from 'chess.js';
  */
 /** The reward (XP, confetti) comes after the square, the sound and Michel (docs/refonte-ui.md, « Retours »). */
 const REWARD_DELAY = 450;
+/** Michel's word on the streak comes once he has said the verdict. */
+const STREAK_DELAY = 1600;
 
 /** The puzzle as it was left, to find it so when coming back (from the explorer, say). */
 interface SavedPuzzle extends PuzzleReplay {
@@ -29,15 +31,25 @@ interface SavedPuzzle extends PuzzleReplay {
     hints: number;
 }
 
+/** The level in puzzles (App\Puzzle\PuzzleLevel). */
+interface PuzzleLevel {
+    title: string;
+    next: string | null;
+    toGo: number | null;
+    progress: number;
+}
+
 interface ResultAnswer {
     rating: number | null;
     ratingDiff: number | null;
     provisional: boolean;
     reward: Reward;
+    streak: PuzzleStreak;
+    level: PuzzleLevel;
 }
 
 export default class extends Controller<HTMLElement> {
-    static targets = ['board', 'coach', 'playing', 'failed', 'done', 'rating', 'ratingDiff', 'details', 'analysis', 'explore', 'moves', 'backButton', 'forwardButton'];
+    static targets = ['board', 'coach', 'playing', 'failed', 'done', 'rating', 'ratingDiff', 'details', 'analysis', 'explore', 'moves', 'backButton', 'forwardButton', 'streak', 'streakCount', 'levelText', 'levelBar'];
     static values = { puzzle: Object, resultUrl: String, nextUrl: String, analysisUrl: String };
 
     declare readonly boardTarget: HTMLElement;
@@ -54,6 +66,10 @@ export default class extends Controller<HTMLElement> {
     declare readonly movesTarget: HTMLElement;
     declare readonly backButtonTarget: HTMLButtonElement;
     declare readonly forwardButtonTarget: HTMLButtonElement;
+    declare readonly streakTarget: HTMLElement;
+    declare readonly streakCountTarget: HTMLElement;
+    declare readonly levelTextTarget: HTMLElement;
+    declare readonly levelBarTarget: HTMLElement;
     declare readonly puzzleValue: LichessPuzzleData;
     declare readonly resultUrlValue: string;
     declare readonly nextUrlValue: string;
@@ -194,11 +210,37 @@ export default class extends Controller<HTMLElement> {
                 this.ratingDiffTarget.hidden = false;
             }
             this.detailsTarget.hidden = false;
+            this.renderStreak(answer.streak);
+            this.renderLevel(answer.level, answer.rating !== null);
+            const word = puzzleStreakLine(answer.streak);
+            if (word) this.coach.say(word, { delay: STREAK_DELAY });
             // The reward comes last, once Michel has spoken.
             window.setTimeout(() => celebrate(answer.reward), Math.max(0, REWARD_DELAY - (performance.now() - verdictAt)));
         } catch (error) {
             toast(error instanceof Error ? error.message : 'Le résultat n’a pas été enregistré.', 'error');
         }
+    }
+
+    /** The streak in the header: one more (a bump), or back to nothing (a shake, then it goes). */
+    private renderStreak(streak: PuzzleStreak): void {
+        const pill = this.streakTarget;
+        pill.classList.remove('is-up', 'is-broken');
+        void pill.offsetWidth; // to play the animation again
+        pill.title = `Problèmes réussis d’affilée · record ${streak.best}`;
+        if (streak.current > 0) {
+            this.streakCountTarget.textContent = String(streak.current);
+            pill.setAttribute('aria-label', `${streak.current} réussis d’affilée`);
+            pill.hidden = false;
+            pill.classList.add('is-up');
+        } else if (!pill.hidden) {
+            pill.classList.add('is-broken');
+            window.setTimeout(() => (pill.hidden = true), 1200);
+        }
+    }
+
+    private renderLevel(level: PuzzleLevel, rated: boolean): void {
+        this.levelTextTarget.textContent = level.next && level.toGo !== null && rated ? `${level.next} dans ${level.toGo.toLocaleString('fr-FR')} pts` : level.title;
+        this.levelBarTarget.style.width = `${Math.round(level.progress * 100)}%`;
     }
 
     private show(which: 'playing' | 'failed' | 'done'): void {

@@ -23,6 +23,9 @@ enum Badge: string
     case Rush15 = 'rush_15';
     case Rush25 = 'rush_25';
     case Rush35 = 'rush_35';
+    case PuzzleStreak10 = 'puzzle_streak_10';
+    case PuzzleStreak25 = 'puzzle_streak_25';
+    case PuzzleStreak50 = 'puzzle_streak_50';
     case FirstWin = 'first_win';
     case BotSlayer = 'bot_slayer';
     case FirstReview = 'first_review';
@@ -52,6 +55,9 @@ enum Badge: string
             self::Rush15 => 'Sprinteur',
             self::Rush25 => 'Fusée',
             self::Rush35 => 'Éclair',
+            self::PuzzleStreak10 => 'Sur sa lancée',
+            self::PuzzleStreak25 => 'Inarrêtable',
+            self::PuzzleStreak50 => 'Implacable',
             self::FirstWin => 'Première victoire',
             self::BotSlayer => 'Tombeur de machines',
             self::FirstReview => 'Œil critique',
@@ -78,6 +84,9 @@ enum Badge: string
             self::Rush15 => '15 dans une course',
             self::Rush25 => '25 dans une course',
             self::Rush35 => '35 dans une course',
+            self::PuzzleStreak10 => '10 problèmes réussis d’affilée',
+            self::PuzzleStreak25 => '25 problèmes réussis d’affilée',
+            self::PuzzleStreak50 => '50 problèmes réussis d’affilée',
             self::FirstWin => 'Battre un bot',
             self::BotSlayer => 'Battre le bot le plus fort',
             self::FirstReview => 'Analyser une partie',
@@ -99,6 +108,7 @@ enum Badge: string
             self::Puzzles10, self::Puzzles100, self::Puzzles1000, self::Mistakes10 => 'N',
             self::Path5 => 'P', self::Path10 => 'N', self::Path15 => 'B', self::Path20 => 'R', self::Path25 => 'Q', self::Path30 => 'K',
             self::Rush15, self::Rush25, self::Rush35 => 'B',
+            self::PuzzleStreak10, self::PuzzleStreak25, self::PuzzleStreak50 => 'R',
             self::FirstWin, self::BotSlayer => 'K',
             self::FirstReview, self::Accuracy90 => 'Q',
             self::FirstLesson, self::AllLessons, self::Repertoire, self::Daily7 => 'B',
@@ -114,6 +124,7 @@ enum Badge: string
             self::Path5, self::Path10, self::Path15, self::Path20, self::Path25, self::Path30 => 'sun',
             self::Puzzles10, self::Puzzles100, self::Puzzles1000, self::Mistakes10, self::Daily7 => 'sage',
             self::Rush15, self::Rush25, self::Rush35 => 'coral',
+            self::PuzzleStreak10, self::PuzzleStreak25, self::PuzzleStreak50 => 'clay',
             self::FirstWin, self::BotSlayer, self::FirstFriend => 'sand',
             default => 'lilac',
         };

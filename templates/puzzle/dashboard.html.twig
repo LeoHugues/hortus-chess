@@ -18,6 +18,7 @@
         </div>
         {{ include('_ui/chart.html.twig', {values: dashboard.history, empty: 'Résous quelques problèmes classés pour voir ta courbe.'}) }}
         {% if rating and rating.provisional %}<p class="meta">Le « ? » disparaîtra après quelques problèmes classés : ton classement sera alors fiable.</p>{% endif %}
+        {{ include('puzzle/_level.html.twig', {level: level, streak: app.user.puzzleStreak, best: app.user.bestPuzzleStreak}) }}
     </section>
 
     <section class="grid grid-cols-2 gap-3">
@@ -63,6 +64,25 @@
                         <span class="chevron">{{ icon('chevron', 18) }}</span>
                     </a>
                 {% endfor %}
+            </div>
+        </section>
+    {% endif %}
+
+    {% if chesscom %}
+        <section class="flex flex-col gap-3">
+            <h2 class="section-title">Sur Chess.com</h2>
+            <div class="sheet flex flex-col gap-3">
+                <div class="grid grid-cols-2 gap-3">
+                    <div class="flex flex-col gap-1">
+                        <span class="label">Meilleur classement</span>
+                        <strong class="stat-value">{{ chesscom.rating ? chesscom.rating|fr_number : '—' }}</strong>
+                    </div>
+                    <div class="flex flex-col gap-1">
+                        <span class="label">Record Puzzle Rush</span>
+                        <strong class="stat-value">{{ chesscom.rush ?? '—' }}</strong>
+                    </div>
+                </div>
+                <p class="meta">Ces classements ne se comparent pas à celui de Lichess : les problèmes et le calcul diffèrent, et ceux de Chess.com sont souvent plus élevés. Ici, tes paliers suivent Lichess.</p>
             </div>
         </section>
     {% endif %}

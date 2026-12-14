@@ -2,12 +2,14 @@
 
 namespace App\Controller;
 
+use App\ChessCom\ChessComPuzzles;
 use App\Entity\User;
 use App\Enum\PuzzleMode;
 use App\Lichess\LichessException;
 use App\Lichess\LichessPuzzles;
 use App\Puzzle\Difficulty;
 use App\Puzzle\LichessPuzzle;
+use App\Puzzle\PuzzleLevel;
 use App\Puzzle\PuzzleResultRecorder;
 use App\Puzzle\PuzzleThemes;
 use App\Repository\FriendshipRepository;
@@ -72,6 +74,7 @@ final class PuzzleController extends AbstractController
             'daily' => $daily,
             'daily_solved' => $this->xp->countFor($user, ['daily_puzzle'], new \DateTimeImmutable('today')) > 0,
             'mistakes' => $mistakes->countPending($user),
+            'level' => PuzzleLevel::of($overview['rating']['rating'] ?? $user->getLichessPuzzleRating()),
         ]);
     }
 
@@ -163,7 +166,7 @@ final class PuzzleController extends AbstractController
     }
 
     #[Route('/rush', name: 'puzzle_rush', methods: ['GET'])]
-    public function rush(#[CurrentUser] User $user, Request $request, RushRunRepository $runs, FriendshipRepository $friendships): Response
+    public function rush(#[CurrentUser] User $user, Request $request, RushRunRepository $runs, FriendshipRepository $friendships, ChessComPuzzles $chesscom): Response
     {
         if ($redirect = $this->guard($user)) {
             return $redirect;
@@ -185,6 +188,7 @@ final class PuzzleController extends AbstractController
             'best' => $runs->best($user, $minutes),
             'recent' => $runs->recent($user, 5),
             'leaderboard' => $runs->leaderboard([$user, ...$friendships->friendsOf($user)], $minutes),
+            'chesscom' => $chesscom->of($user),
         ]);
     }
 
@@ -203,7 +207,7 @@ final class PuzzleController extends AbstractController
 
     /** Lichess's dashboard: the rating and its curve, the last month and week, the themes, the last puzzles. */
     #[Route('/tableau-de-bord', name: 'puzzle_dashboard', methods: ['GET'])]
-    public function dashboard(#[CurrentUser] User $user): Response
+    public function dashboard(#[CurrentUser] User $user, ChessComPuzzles $chesscom): Response
     {
         if ($redirect = $this->guard($user)) {
             return $redirect;
@@ -227,6 +231,8 @@ final class PuzzleController extends AbstractController
             'dashboard' => $dashboard,
             'weakest' => \array_slice($themes, 0, 4),
             'strongest' => \array_slice(array_reverse($themes), 0, 4),
+            'level' => PuzzleLevel::of($dashboard['rating']['rating'] ?? null),
+            'chesscom' => $chesscom->of($user),
         ]);
     }
 
@@ -292,6 +298,7 @@ final class PuzzleController extends AbstractController
             'next_url' => $this->generateUrl($nextRoute, $nextQuery),
             'result_url' => $this->generateUrl('puzzle_result', ['id' => $puzzle->id]),
             'motifs' => PuzzleThemes::motifs($puzzle->themes),
+            'level' => PuzzleLevel::of($this->getUser() instanceof User ? $this->getUser()->getLichessPuzzleRating() : null),
         ]);
     }
 

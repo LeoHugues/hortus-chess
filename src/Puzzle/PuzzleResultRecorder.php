@@ -15,10 +15,14 @@ use Doctrine\ORM\EntityManagerInterface;
 /**
  * What a puzzle tried changes. On Lichess: the puzzle counts as played, and the rating moves when the
  * mode is rated (a hint or the solution counts as a miss, as a wrong move does there). Here: the XP,
- * the streak and the badges. Answers what the page shows after the puzzle.
+ * the puzzles solved in a row (a bonus every STREAK_STEP), the level in puzzles and the badges.
+ * Answers what the page shows after the puzzle.
  */
 final readonly class PuzzleResultRecorder
 {
+    /** Every so many puzzles in a row, a bonus. */
+    public const STREAK_STEP = 5;
+
     public function __construct(
         private EntityManagerInterface $em,
         private LichessPuzzles $lichess,
@@ -40,20 +44,38 @@ final readonly class PuzzleResultRecorder
             $player->setLichessPuzzleRating($lichess['rating']);
         }
 
+        $broken = $player->getPuzzleStreak();
+        $record = $player->notePuzzle($clean);
+        $streak = $player->getPuzzleStreak();
+        $milestone = $streak > 0 && 0 === $streak % self::STREAK_STEP;
+
         $firstDailyToday = PuzzleMode::Daily === $mode && $solved && 0 === $this->xp->countFor($player, ['daily_puzzle'], new \DateTimeImmutable('today'));
         $reward = $this->rewarder->grant($player, $clean ? 'puzzle_clean' : ($solved ? 'puzzle_helped' : 'puzzle_failed'));
         if ($firstDailyToday) {
             $reward->merge($this->rewarder->grant($player, 'daily_puzzle'));
         }
+        if ($milestone) {
+            $reward->merge($this->rewarder->grant($player, 'puzzle_streak'));
+        }
         $this->em->flush();
+        $rating = $lichess['rating'] ?? $player->getLichessPuzzleRating();
 
         return [
             'solved' => $solved,
             'clean' => $clean,
-            'rating' => $lichess['rating'] ?? $player->getLichessPuzzleRating(),
+            'rating' => $rating,
             'ratingDiff' => $mode->isRated() ? $lichess['ratingDiff'] : null,
             'provisional' => $lichess['provisional'],
             'reward' => $reward->toArray(),
+            'streak' => [
+                'current' => $streak,
+                'best' => $player->getBestPuzzleStreak(),
+                // A record worth telling: not the first puzzles.
+                'record' => $record && $streak >= 3,
+                'milestone' => $milestone,
+                'broken' => 0 === $streak ? $broken : 0,
+            ],
+            'level' => PuzzleLevel::of($rating)->toArray(),
         ];
     }
 

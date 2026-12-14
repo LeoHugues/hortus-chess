@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { material } from '../../assets/chess/domain/Material.ts';
 import {
+    puzzleStreakLine,
     commentMove,
     escapeHtml,
     gameOver,
@@ -86,5 +87,21 @@ describe('Michel', () => {
     it('has tips to give', () => {
         expect(TIPS.length).toBeGreaterThan(5);
         expect(TIPS).toContain(tip(first).text);
+    });
+});
+
+describe('the puzzles solved in a row', () => {
+    const streak = { current: 0, best: 0, record: false, milestone: false, broken: 0 };
+
+    it('says a milestone, a record, a streak that ends', () => {
+        expect(puzzleStreakLine({ ...streak, current: 5, best: 5, milestone: true, record: true })?.text).toContain('ton record');
+        expect(puzzleStreakLine({ ...streak, current: 10, best: 14, milestone: true })?.text).toContain('<strong>10</strong> problèmes d’affilée');
+        expect(puzzleStreakLine({ ...streak, current: 7, best: 7, record: true })?.text).toContain('Nouveau record');
+        expect(puzzleStreakLine({ ...streak, broken: 6 })?.text).toContain('Ta série de 6');
+    });
+
+    it('keeps quiet otherwise', () => {
+        expect(puzzleStreakLine({ ...streak, current: 2, best: 9 })).toBeNull();
+        expect(puzzleStreakLine({ ...streak, broken: 2 })).toBeNull();
     });
 });

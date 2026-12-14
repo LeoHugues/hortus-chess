@@ -217,6 +217,12 @@ body.is-screen .page > * { animation: none; transform: none; }
 .rush-timebar i.is-low { background: var(--color-red); animation: blink-low 1s steps(2) infinite; }
 @keyframes blink-low { 50% { opacity: .55; } }
 /* The puzzle's side to move, under the board while one looks for the move. */
+.puzzle-streak { display: inline-flex; align-items: center; gap: 4px; height: 32px; padding: 0 10px; border-radius: 10px; background: var(--color-sun-tint); color: var(--color-sun); font-size: 14px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.puzzle-streak[hidden] { display: none; }
+.puzzle-streak.is-up strong { display: inline-block; animation: score-bump 420ms ease; }
+.puzzle-streak.is-broken { animation: shake 360ms ease; color: var(--color-muted); background: rgba(255, 255, 255, .07); }
+.puzzle-level { display: inline-flex; align-items: center; gap: 8px; min-width: 0; }
+.puzzle-level .bar { width: 56px; flex: none; }
 .puzzle-turn { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 700; color: var(--color-soft); }
 
 /* —— An online game: the actions fit however many are shown; the free board; the players' chat —— */
