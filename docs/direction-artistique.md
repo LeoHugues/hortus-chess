@@ -116,7 +116,13 @@ distance de son haut au milieu de l’écran, et la feuille de style y place le 
 reste garde sa place dessous (lue une fois par mise en page : l’échiquier ne bouge pas pendant qu’on joue).
 
 - **Pièces capturées** et différence de matériel sous le nom de chaque joueur.
-- **Indice** : une case dorée qui clignote doucement sur la pièce à jouer.
+- **Problèmes** : sous les coups, la fiche du problème : un jeton (le camp au trait, puis le verdict), « Les
+  Blancs jouent », le classement du problème, et une pastille par coup à trouver (sauge trouvé, corail manqué,
+  cerclée montrée par la solution). Une fois fini, les motifs remplacent la ligne du classement et la barre du
+  prochain palier vient dessous. « Comprendre » : Michel reprend la solution coup par coup, avec ses flèches,
+  puis dit l’idée du problème (`domain/coach/PuzzleCoach.ts`).
+- **Indice** : d’abord l’idée du problème dans les mots de Michel (« Cherche une fourchette… »), puis une case
+  dorée qui clignote doucement sur la pièce à jouer, puis la flèche du coup.
 - **Flèches** du moteur et des leçons plus épaisses et plus franches (vert, rouge, or), lisibles sur tous les damiers.
 - **Rush** en plein écran : barre de temps (terre cuite → soleil, rouge clignotant à la fin), score central qui
   grossit à chaque réussite, échiquier qui tremble à chaque erreur.
@@ -155,9 +161,13 @@ humeur, sautille de joie (`cheer`) et secoue la tête quand ça rate (`oops`).
   donne un conseil quand on le touche.
 - **Bulle** : feuille claire, texte encre (13:1 et plus sur chaque teinte), teintée en sauge (réussite), corail
   (erreur) ou soleil. Sur les écrans et dans les dialogues, elle a une **hauteur fixe** (3 lignes, 4 pour une
-  leçon, plus une ligne de titre si besoin) : une réplique trop longue passe à 14 puis 13 px, puis montre « … »
-  et s’ouvre d’un toucher par-dessus l’échiquier. Les mots s’écrivent un à un, mais tout le texte est posé dès
-  le départ (les mots non dits sont seulement transparents) : rien ne bouge.
+  leçon, plus une ligne de titre si besoin) : une réplique trop longue descend d’abord dans la place libre
+  sous la bulle, jamais sur l’échiquier (son ombre est courte, 6 px au plus, pour ne pas y tomber) ; au-dessus
+  du bilan, qui se décale d’autant, elle peut gagner quelques lignes. Ensuite seulement elle passe à 14 puis
+  13 px, puis montre « … » et s’ouvre d’un toucher par-dessus l’échiquier. Dans les problèmes, les leçons et
+  les parties, les mots s’écrivent un à un, mais tout le texte est posé dès le départ (les mots non dits sont
+  seulement transparents) : rien ne bouge. Dans l’analyse (bilan, coup par coup), on lit : ses mots sont là
+  tout de suite, avec l’échiquier.
 - **Ordre des retours** : la case et le son tout de suite, Michel 120 ms après (`REACTION_DELAY`), la récompense
   (confettis, XP) vers 450 ms.
 - Les noms de joueurs viennent des pseudos : ils sont échappés avant d’entrer dans ses bulles.

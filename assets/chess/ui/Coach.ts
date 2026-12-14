@@ -9,8 +9,11 @@ import type { Line, Mood, Tone } from '../domain/Michel.ts';
  * - the bubble of a dock (.coach-dock, .coach-lg, .coach-home) has a fixed height, whatever the line;
  * - the whole line is laid out at once, the words not yet said are only painted transparent
  *   (a CSS highlight, which never touches the layout);
- * - a line too long for the bubble first takes a smaller size (two steps), then shows a « … »:
- *   a tap opens the bubble over what lies below it, without pushing anything.
+ * - a line too long for the bubble first grows the bubble down into the free room below it (never onto
+ *   the board, its shadow included), then takes a smaller size (two steps), then shows a « … »: a tap
+ *   opens the bubble over what lies below it, without pushing anything;
+ * - over a page that makes room for him (an element marked data-coach-room, the game's report), the bubble
+ *   grows a few lines more and the page sets its content lower by as much (--coach-grow on the screen).
  */
 export interface SayOptions {
     /** Types the line (default), or shows it at once. */
@@ -28,6 +31,10 @@ export const REACTION_DELAY = 120;
 
 const UNSAID = 'coach-unsaid';
 const FIT_STEPS = 3;
+/** How far the bubble's shadow reaches below it (michel.css): the room kept between it and the board. */
+const SHADOW_REACH = 6;
+/** How much a page that makes room for the bubble lets it grow. */
+const PAGE_ROOM = 80;
 
 export class Coach {
     private readonly face: SVGElement | null;
@@ -114,17 +121,25 @@ export class Coach {
     }
 
     /**
-     * The text keeps the bubble's fixed box: at its size, else a step smaller, else two (one more line
-     * in the same room); past that the bubble shows « … » and opens on a tap.
+     * The text keeps the bubble's fixed box: at its size, else growing into the room below, else a step
+     * smaller (one more line in the same room), else two; past that the bubble shows « … » and opens on a tap.
      */
     private fit(): void {
         const bubble = this.bubble;
         const text = this.text;
-        if (!this.fixed || !bubble || !text || text.clientHeight === 0) return;
+        if (!this.fixed || !bubble || !text) return;
+        this.grow(0);
+        if (text.clientHeight === 0) return;
+        const room = this.room();
         let overflowing = true;
         for (let step = 0; step < FIT_STEPS && overflowing; step++) {
             bubble.dataset.fit = String(step);
-            overflowing = text.scrollHeight > text.clientHeight + 1;
+            const over = text.scrollHeight - text.clientHeight;
+            if (over <= 1) overflowing = false;
+            else if (over <= room) {
+                this.grow(over);
+                overflowing = false;
+            }
         }
         bubble.classList.toggle('is-overflowing', overflowing);
         if (overflowing && !this.element.matches('button, button *')) {
@@ -136,6 +151,30 @@ export class Coach {
             bubble.removeAttribute('role');
             bubble.removeAttribute('aria-expanded');
         }
+    }
+
+    /**
+     * How far the bubble may grow below its box: on a screen, down to the board, its shadow kept off it;
+     * over a page that makes room for it, a few lines. Nothing for the bubbles of a dialog or of a page.
+     */
+    private room(): number {
+        if (!this.bubble || !this.element.matches('.coach-dock')) return 0;
+        const screen = this.element.closest<HTMLElement>('.screen');
+        if (screen?.querySelector('[data-coach-room]')) return PAGE_ROOM;
+        const board = screen?.querySelector('.board-stage');
+        if (!board) return 0;
+        const bottom = this.element.getBoundingClientRect().top + this.bubble.offsetTop + this.bubble.offsetHeight;
+        return Math.max(0, Math.floor(board.getBoundingClientRect().top - bottom - SHADOW_REACH));
+    }
+
+    /** The bubble grown by so much below its box (and the page making room, if it does). */
+    private grow(px: number): void {
+        const value = px > 0 ? `${Math.ceil(px)}px` : '';
+        this.bubble?.style.setProperty('--coach-grow', value || '0px');
+        const screen = this.element.closest<HTMLElement>('.screen');
+        if (!screen) return;
+        if (value && screen.querySelector('[data-coach-room]')) screen.style.setProperty('--coach-grow', value);
+        else screen.style.removeProperty('--coach-grow');
     }
 
     /** The long line, opened over the board, and closed by a tap anywhere. */

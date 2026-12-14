@@ -61,9 +61,9 @@ final readonly class LichessPuzzle
         return intdiv(\count($this->solution) + 1, 2);
     }
 
-    /** @return array{id: string, pgn: string, initialPly: int, solution: list<string>, rating: int} what the board in the browser needs */
+    /** @return array{id: string, pgn: string, initialPly: int, solution: list<string>, rating: int, themes: list<string>} what the board in the browser needs (the themes for Michel, once it is over) */
     public function toArray(): array
     {
-        return ['id' => $this->id, 'pgn' => $this->pgn, 'initialPly' => $this->initialPly, 'solution' => $this->solution, 'rating' => $this->rating];
+        return ['id' => $this->id, 'pgn' => $this->pgn, 'initialPly' => $this->initialPly, 'solution' => $this->solution, 'rating' => $this->rating, 'themes' => $this->themes];
     }
 }

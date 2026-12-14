@@ -126,7 +126,7 @@ export function puzzleHint(level: 1 | 2): Line {
 }
 
 export function puzzleSolution(): Line {
-    return { text: 'Regarde bien la solution, rejoue-la dans ta tête : elle reviendra.', mood: 'think' };
+    return { text: 'Regarde bien la solution. Ensuite, touche « Comprendre » : je t’explique l’idée.', mood: 'think' };
 }
 
 export function puzzleRetry(): Line {

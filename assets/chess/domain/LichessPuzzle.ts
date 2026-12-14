@@ -12,6 +12,8 @@ export interface LichessPuzzleData {
     initialPly: number;
     solution: Uci[];
     rating: number;
+    /** Lichess's tags (fork, mateIn2…): Michel names the idea with them once the puzzle is over. */
+    themes?: string[];
 }
 
 export interface PuzzleStart {
