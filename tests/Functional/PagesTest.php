@@ -52,7 +52,7 @@ final class PagesTest extends WebTestCase
             '/jouer/en-ligne/parties', '/erreurs', '/apprendre', '/apprendre/lecon/la-fourchette', '/apprendre/ouverture/italienne',
             '/apprendre/finale/le-carre-du-pion', '/apprendre/finale/le-fou-et-le-cavalier',
             '/regarder', '/regarder/tv/blitz', '/profil', '/joueur/margot_k', '/profil/modifier', '/reglages', '/comptes', '/amis',
-            '/amis?q=ma', '/amis/inviter', '/bienvenue', '/parties', '/parties?source=bot&resultat=win', '/analyse', '/analyse?pgn=1.e4%20e5'] as $url) {
+            '/amis?q=ma', '/amis/inviter', '/notifications', '/bienvenue', '/parties', '/parties?source=bot&resultat=win', '/analyse', '/analyse?pgn=1.e4%20e5'] as $url) {
             yield $url => [$url];
         }
     }

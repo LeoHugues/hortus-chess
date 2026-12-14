@@ -4,7 +4,10 @@ namespace App\Tests\Functional;
 
 use App\Entity\User;
 use App\Lichess\LichessApi;
+use App\Entity\SentNotification;
+use App\Notification\ChallengeNotifier;
 use App\Notification\Notice;
+use App\Notification\Notifier;
 use App\Notification\PushSender;
 use App\Notification\TurnWatcher;
 use App\Play\PlannedMoves;
@@ -12,6 +15,7 @@ use App\Repository\PlannedMoveRepository;
 use App\Repository\PushDeviceRepository;
 use App\Repository\SentNotificationRepository;
 use App\Repository\UserRepository;
+use Psr\Log\NullLogger;
 use App\Tests\Lichess\FakeLichess;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
@@ -138,30 +142,47 @@ final class NotificationsTest extends WebTestCase
         self::assertResponseStatusCodeSame(400);
     }
 
-    public function testItIsYourTurnOnceAPosition(): void
+    public function testItIsYourTurnOnceAPositionAndAChallengeOnce(): void
     {
         $container = self::getContainer();
         $em = $container->get(EntityManagerInterface::class);
+        $em->createQuery('DELETE FROM '.SentNotification::class.' s')->execute();
         $demo = $container->get(UserRepository::class)->findOneByUsername('demo');
         $container->get(PushDeviceRepository::class)->register($demo, 'fcm-token-turn-'.str_repeat('b', 30));
 
         /** @var list<Notice> $sent */
         $sent = [];
-        $push = self::createStub(PushSender::class);
-        $push->method('send')->willReturnCallback(static function (User $player, Notice $notice) use (&$sent): int {
-            $sent[] = $notice;
+        $watcher = $this->watcher($this->push($sent), $container->get(PlannedMoves::class));
 
-            return 1;
-        });
-        $watcher = new TurnWatcher($container->get(LichessApi::class), $container->get(PushDeviceRepository::class), $container->get(SentNotificationRepository::class), $push, $em, $container->get(PlannedMoves::class), $container->get(PlannedMoveRepository::class));
-
-        self::assertSame(1, $watcher->round());
-        self::assertSame(0, $watcher->round(), 'The same position is not notified twice.');
-        self::assertCount(1, $sent);
+        self::assertSame(2, $watcher->round());
+        self::assertSame(0, $watcher->round(), 'The same position, the same challenge, are not notified twice.');
+        self::assertCount(2, $sent);
         self::assertSame('À toi de jouer', $sent[0]->title);
         self::assertSame('Margot a joué. Il te reste 2 j.', $sent[0]->body);
         self::assertSame('/jouer/en-ligne/partie/'.FakeLichess::PLAYING['gameId'], $sent[0]->path);
         self::assertSame('game-corresp1', $sent[0]->tag);
+        self::assertSame('Nouveau défi', $sent[1]->title);
+        self::assertSame('Margot te défie : 3 j par coup, partie amicale.', $sent[1]->body);
+        self::assertSame('/notifications', $sent[1]->path);
+
+        // Both in the inbox, new until the page is opened.
+        $demo = $container->get(UserRepository::class)->findOneByUsername('demo');
+        self::assertSame(2, $container->get(SentNotificationRepository::class)->countUnread($demo));
+        $this->signIn();
+        $this->client->request('GET', '/');
+        self::assertSelectorTextContains('a[href="/notifications"] .dot-count', '3', 'The two notices, and the friend request waiting.');
+        $this->client->request('GET', '/notifications');
+        self::assertResponseIsSuccessful();
+        self::assertSelectorTextContains('#received-title', 'Défis reçus');
+        self::assertSelectorExists('form[action="/jouer/en-ligne/defi/chalin01/accepter"]');
+        self::assertSelectorTextContains('#requests-title', 'Demandes d’ami');
+        self::assertCount(2, $this->client->getCrawler()->filter('.notice-row.is-new'));
+        $this->client->request('GET', '/notifications');
+        self::assertCount(0, $this->client->getCrawler()->filter('.notice-row.is-new'));
+        self::assertCount(2, $this->client->getCrawler()->filter('.notice-row'));
+        // Read: only the friend request counts still, until answered.
+        $this->client->request('GET', '/');
+        self::assertSelectorTextContains('a[href="/notifications"] .dot-count', '1');
     }
 
     public function testThePlanIsSavedFromTheGamesPage(): void
@@ -192,20 +213,16 @@ final class NotificationsTest extends WebTestCase
         $planned = $container->get(PlannedMoveRepository::class);
 
         $sent = [];
-        $push = self::createStub(PushSender::class);
-        $push->method('send')->willReturnCallback(static function (User $player, Notice $notice) use (&$sent): int {
-            $sent[] = $notice;
-
-            return 1;
-        });
-        $plannedMoves = new PlannedMoves($container->get(LichessApi::class), $planned, $push, $em);
+        $plannedMoves = new PlannedMoves($container->get(LichessApi::class), $planned, $this->push($sent), $em);
         // Nf3 after ...e5 (this very position), a move for a position the game never reached, and one further on.
         $plannedMoves->replace($demo, 'corresp1', [
             ['ply' => 2, 'position' => 'rnbqkbnr/pppp1ppp/8/4p3/2B1P3/8/PPPP1PPP/RNBQK1NR', 'uci' => 'd1h5', 'label' => 'Dh5 si Fc4'],
             ['ply' => 2, 'position' => explode(' ', FakeLichess::PLAYING['fen'])[0], 'uci' => 'g1f3', 'label' => 'Cf3 si e5'],
             ['ply' => 4, 'position' => null, 'uci' => 'f1c4', 'label' => 'Fc4 quoi qu’il joue'],
         ]);
-        $watcher = new TurnWatcher($container->get(LichessApi::class), $container->get(PushDeviceRepository::class), $container->get(SentNotificationRepository::class), $push, $em, $plannedMoves, $planned);
+        // The other notices (the challenge received) on phones of their own.
+        $others = [];
+        $watcher = $this->watcher($this->push($others), $plannedMoves);
         FakeLichess::$posted = [];
 
         $watcher->round();
@@ -226,6 +243,40 @@ final class NotificationsTest extends WebTestCase
         self::assertSame('Ta partie contre Stockfish niveau 3 commence. Il te reste 10 min.', $start->body);
         self::assertSame('5 h', TurnWatcher::duration(5 * 3600 + 59));
         self::assertNotSame(TurnWatcher::key(FakeLichess::PLAYING), TurnWatcher::key(['lastMove' => 'g1f3'] + FakeLichess::PLAYING));
+    }
+
+    /**
+     * A push sender that keeps what it sends.
+     *
+     * @param list<Notice> $sent
+     */
+    private function push(array &$sent): PushSender
+    {
+        $push = self::createStub(PushSender::class);
+        $push->method('isEnabled')->willReturn(true);
+        $push->method('send')->willReturnCallback(static function (User $player, Notice $notice) use (&$sent): int {
+            $sent[] = $notice;
+
+            return 1;
+        });
+
+        return $push;
+    }
+
+    private function watcher(PushSender $push, PlannedMoves $plannedMoves): TurnWatcher
+    {
+        $container = self::getContainer();
+        $notifier = new Notifier($container->get(SentNotificationRepository::class), $push, new NullLogger());
+
+        return new TurnWatcher(
+            $container->get(LichessApi::class),
+            $container->get(PushDeviceRepository::class),
+            $notifier,
+            new ChallengeNotifier($notifier, $container->get(LichessApi::class), $container->get(UserRepository::class), $container->get(SentNotificationRepository::class)),
+            $container->get(EntityManagerInterface::class),
+            $plannedMoves,
+            $container->get(PlannedMoveRepository::class),
+        );
     }
 
     private function signIn(): void

@@ -4,7 +4,8 @@ namespace App\Notification;
 
 /**
  * What a notification says, and where a tap leads. [channel] is one of the app's notification channels
- * (android/…/Push.kt): « turn » (à toi de jouer), « test ». [tag]: a later notice with the same tag
+ * (android/…/Push.kt): « turn » (à toi de jouer), « challenge », « friend », « test » (the app shows them
+ * all on its one channel). [tag]: a later notice with the same tag
  * replaces this one on the phone (one notification per game, not one per move).
  */
 final readonly class Notice

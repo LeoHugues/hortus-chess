@@ -90,14 +90,18 @@
                     <h2 class="section-title">Défier quelqu’un</h2>
                     <input type="hidden" name="_token" value="{{ csrf_token('challenge') }}">
                     {% if friends %}
+                        {% set chosen = friends|filter(f => f.lichessUsername|lower == challenge_to)|first ?: friends|first %}
                         <fieldset class="field">
                             <legend class="label mb-2">Un ami</legend>
                             <div class="pills">
                                 {% for friend in friends %}
-                                    <label class="pill max-w-full"><input type="radio" name="username" value="{{ friend.lichessUsername }}" {{ loop.first ? 'checked' }}><span class="truncate">{{ friend.username }}</span></label>
+                                    <label class="pill max-w-full"><input type="radio" name="username" value="{{ friend.lichessUsername }}" {{ friend == chosen ? 'checked' }}><span class="truncate">{{ friend.username }}</span></label>
                                 {% endfor %}
                             </div>
                         </fieldset>
+                    {% endif %}
+                    {% if friends_offline %}
+                        <p class="meta text-pretty -mt-2">{{ friends_offline }} ami{{ friends_offline > 1 ? 's n’ont' : ' n’a' }} pas encore relié Lichess : on ne peut pas encore {{ friends_offline > 1 ? 'les' : 'le' }} défier.</p>
                     {% endif %}
                     <div class="field">
                         <label for="challenge-other">{{ friends ? 'Ou un autre joueur Lichess' : 'Un joueur Lichess' }}</label>
@@ -113,6 +117,7 @@
                         </div>
                     </fieldset>
                     <label class="switch-row !py-0 !min-h-11"><span class="font-semibold">Partie classée</span><input class="switch" type="checkbox" name="rated" value="1"></label>
+                    <p class="meta text-pretty">Avec une pendule, le défi attend tant que tu restes sur la page. En différé, il attend que ton ami ait le temps : il reçoit une notification dans les deux cas.</p>
                     <button class="btn btn-primary w-full" type="submit">Envoyer le défi</button>
                 </form>
 

@@ -1,26 +1,47 @@
 {% extends 'base.html.twig' %}
 {% from '_ui/icons.html.twig' import icon %}
 
-{% block title %}Défi envoyé · Hortus Chess{% endblock %}
+{% block title %}Défi · Hortus Chess{% endblock %}
 
+{# The screen stays on: the challenge lives as long as this page is open. #}
+{% block keep_awake %}true{% endblock %}
+
+{#
+ # A challenge with a clock (OnlineController::challengeWait): the page sends it to Lichess and keeps it
+ # alive while it stays open (assets/controllers/challenge_wait_controller.ts), then opens the game.
+ #}
 {% block body %}
-    {{ include('_ui/header.html.twig', {title: 'Défi envoyé', back: path('play_index') ~ '#en-ligne'}) }}
+    {{ include('_ui/header.html.twig', {title: 'Défi', back: path('play_index') ~ '#en-ligne'}) }}
 
     <div class="sheet flex flex-col items-center gap-4 text-center py-8"
          data-controller="challenge-wait"
-         data-challenge-wait-challenge-id-value="{{ challenge_id }}"
-         data-challenge-wait-game-url-value="{{ path('online_game', {id: 'GAMEIDXX'})|replace({GAMEIDXX: '__ID__'}) }}">
-        {{ include('_ui/arch.html.twig', {piece: 'R', tone: 'sun', class: 'arch-lg animate-pulse'}) }}
-        <div>
-            <p class="section-title justify-center">{{ opponent ? 'En attente de ' ~ opponent : 'En attente de réponse' }}</p>
-            <p class="meta mt-1" data-challenge-wait-target="status">La partie commencera dès que le défi sera accepté.</p>
+         data-challenge-wait-username-value="{{ opponent }}"
+         data-challenge-wait-limit-value="{{ time_control.minutes * 60 }}"
+         data-challenge-wait-increment-value="{{ time_control.increment }}"
+         data-challenge-wait-color-value="{{ color }}"
+         data-challenge-wait-rated-value="{{ rated ? 'true' : 'false' }}"
+         data-challenge-wait-game-url-value="{{ path('online_game', {id: 'GAMEIDXX'})|replace({GAMEIDXX: '__ID__'}) }}"
+         data-challenge-wait-sent-url-value="{{ path('online_challenge_sent', {id: 'CHALIDXX'})|replace({CHALIDXX: '__ID__'}) }}"
+         data-challenge-wait-back-url-value="{{ path('play_index') }}#en-ligne">
+        {% if friend %}
+            {{ include('_ui/avatar.html.twig', {user: friend, size: 'lg'}) }}
+        {% else %}
+            {{ include('_ui/arch.html.twig', {piece: 'R', tone: 'sun', class: 'arch-lg animate-pulse'}) }}
+        {% endif %}
+        <div class="flex flex-col gap-1">
+            <p class="section-title justify-center">{{ friend ? friend.username : opponent }}</p>
+            <p class="meta num">
+                {{ include('_ui/cadence.html.twig', {speed: time_control.speed.value, size: 14, label: false}) }}
+                {{ time_control.label }} · {{ rated ? 'classée' : 'amicale' }} · {{ {white: 'tu as les blancs', black: 'tu as les noirs'}[color] ?? 'couleurs au hasard' }}
+            </p>
         </div>
-        <div class="flex gap-2">
-            <button class="btn btn-sheet btn-sm" type="button" data-controller="clipboard" data-clipboard-text-value="https://lichess.org/{{ challenge_id }}" data-action="clipboard#copy">{{ icon('copy', 16) }} Copier le lien</button>
-            <form method="post" action="{{ path('online_challenge_answer', {id: challenge_id, answer: 'annuler'}) }}">
-                <input type="hidden" name="_token" value="{{ csrf_token('challenge') }}">
-                <button class="btn btn-ghost btn-sm" type="submit">Annuler le défi</button>
-            </form>
+        <p class="text-pretty" data-challenge-wait-target="status" aria-live="polite">Envoi du défi…</p>
+        <p class="meta text-pretty" data-challenge-wait-target="hint">Garde cette page ouverte : le défi reste valable tant que tu attends.{{ friend ? ' ' ~ friend.username ~ ' reçoit une notification.' }}</p>
+        <div class="flex flex-wrap justify-center gap-2">
+            <button class="btn btn-sheet btn-sm" type="button" data-challenge-wait-target="link" data-controller="clipboard" data-action="clipboard#copy" hidden>{{ icon('copy', 16) }} Copier le lien</button>
+            <button class="btn btn-ghost btn-sm" type="button" data-challenge-wait-target="cancel" data-action="challenge-wait#cancel">Annuler le défi</button>
         </div>
     </div>
+
+    <p class="meta text-pretty">Ton adversaire n’est pas disponible maintenant ? Propose plutôt une partie en différé : il aura tout son temps pour accepter, puis pour jouer chaque coup.</p>
 {% endblock %}

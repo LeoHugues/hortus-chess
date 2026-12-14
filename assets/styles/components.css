@@ -72,6 +72,10 @@
   .row-value { font-weight: 800; font-variant-numeric: tabular-nums; flex-shrink: 0; }
   .chevron { color: var(--color-faint); flex-shrink: 0; display: inline-flex; transition: transform var(--dur-fast) var(--ease-out), color var(--dur-fast) ease; }
   .row-danger, .row-danger .row-title { color: var(--color-coral); }
+  /* The notifications page: a notice's words may take two lines; the new ones carry a clay dot. */
+  .notice-body { color: var(--color-soft); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; text-wrap: pretty; }
+  .notice-row.is-new .row-icon { color: var(--color-clay-soft); }
+  .notice-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--color-clay); flex-shrink: 0; }
   .scroller { display: flex; gap: 12px; overflow-x: auto; scroll-snap-type: x mandatory; margin-inline: calc(var(--gutter) * -1); padding: 4px var(--gutter) 16px; margin-bottom: -12px; scrollbar-width: none; scroll-padding-inline: var(--gutter); }
   .scroller::-webkit-scrollbar { display: none; }
   .scroller > * { scroll-snap-align: start; flex-shrink: 0; }
@@ -225,6 +229,8 @@
   .tabbar a[aria-current="page"]::before { content: ""; position: absolute; left: 50%; top: 50%; width: 58px; height: 40px; margin: -20px 0 0 -29px; border-radius: 20px; background: color-mix(in srgb, var(--color-clay) 17%, var(--color-nav)); box-shadow: inset 0 1px 0 rgba(255, 220, 190, .08); view-transition-name: tab-pill; }
   .tabbar a[aria-current="page"] .tab-icon { transform: translateY(-1px); }
   .tabbar a:focus-visible { outline-offset: -2px; }
+  /* Something new in the notifications: a clay dot on the home tab's icon. */
+  .tab-dot { position: absolute; top: -2px; right: -4px; width: 9px; height: 9px; border-radius: 50%; background: var(--color-clay); box-shadow: 0 0 0 2px var(--color-nav); animation: var(--animate-pop); }
   /* The screen's one action, held above the tab bar; what scrolls under it fades into the ground. */
   .bottom-cta { position: sticky; bottom: calc(76px + var(--safe-bottom)); z-index: 20; margin-top: 4px; }
   .bottom-cta::before { content: ""; position: absolute; z-index: -1; inset: -28px calc(var(--gutter) * -1) -16px; background: linear-gradient(to bottom, transparent, var(--color-ground) 55%); pointer-events: none; }

@@ -13,9 +13,12 @@
         </div>
         <div class="flex items-center gap-2 shrink-0">
             <span class="chip" title="Série : {{ streak }} jour{{ streak > 1 ? 's' }}" aria-label="Série de {{ streak }} jour{{ streak > 1 ? 's' }}">{{ flame(streak_lit(app.user), 18) }}{{ streak }}</span>
-            <a class="btn-icon-sm" href="{{ path('friends_index') }}" aria-label="Amis{{ incoming ? ', ' ~ incoming ~ ' demande' ~ (incoming > 1 ? 's') }}">
-                {{ icon('friends', 20) }}
-                {% if incoming %}<span class="dot-count">{{ incoming }}</span>{% endif %}
+            {# The notifications: the challenges, the friend requests (until answered), the turns. The friends
+               themselves are on the profile. #}
+            {% set waiting = unread_notifications() %}
+            <a class="btn-icon-sm" href="{{ path('notifications_index') }}" aria-label="Notifications{{ waiting ? ', ' ~ waiting ~ ' nouvelle' ~ (waiting > 1 ? 's') }}">
+                {{ icon('bell', 20) }}
+                {% if waiting %}<span class="dot-count">{{ waiting }}</span>{% endif %}
             </a>
         </div>
     </header>

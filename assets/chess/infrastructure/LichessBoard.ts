@@ -86,7 +86,8 @@ export class LichessBoard implements OnlineGameGateway, Seeker {
      * on the account's event stream, which is listened to meanwhile.
      */
     async seek(minutes: number, increment: number, rated: boolean, signal: AbortSignal): Promise<string> {
-        const started = this.nextGameStart(signal);
+        // The games already under way, known before the seek: the new one is the game not among them.
+        const started = this.nextGameStart(signal, null, await this.ongoingGames());
         const body = new URLSearchParams({ rated: String(rated), time: String(minutes), increment: String(increment), variant: 'standard', color: 'random' });
         const seek = fetch(`${LICHESS}/api/board/seek`, { method: 'POST', headers: this.headers(), body, signal }).then(async (response) => {
             if (!response.ok) {
@@ -100,16 +101,21 @@ export class LichessBoard implements OnlineGameGateway, Seeker {
     /**
      * The id of the next game that starts on the account (a seek met, a challenge accepted), read
      * from its event stream; a challenge declined rejects with Lichess's reason.
+     *
+     * The stream opens with the games already under way (correspondence ones included): those are not the
+     * one awaited. With a challenge, only its own game is (a challenge's game takes its id).
      */
-    nextGameStart(signal: AbortSignal, challengeId: string | null = null): Promise<string> {
+    nextGameStart(signal: AbortSignal, challengeId: string | null = null, known: Set<string> | null = null): Promise<string> {
         const events = new AbortController();
         signal.addEventListener('abort', () => events.abort());
         return new Promise<string>((resolve, reject) => {
-            fetch(`${LICHESS}/api/stream/event`, { headers: this.headers(), signal: events.signal })
-                .then((response) => readNdjson<Json>(response, (event) => {
+            (known ? Promise.resolve(known) : this.ongoingGames())
+                .then((ongoing) => fetch(`${LICHESS}/api/stream/event`, { headers: this.headers(), signal: events.signal }).then((response) => readNdjson<Json>(response, (event) => {
                     if (event.type === 'gameStart') {
+                        const gameId = String(event.game.gameId ?? event.game.id);
+                        if (challengeId ? gameId !== challengeId : ongoing.has(gameId)) return;
                         events.abort();
-                        resolve(String(event.game.gameId ?? event.game.id));
+                        resolve(gameId);
                     } else if (event.type === 'challengeDeclined' && challengeId && event.challenge?.id === challengeId) {
                         events.abort();
                         reject(new Error(event.challenge.declineReason ? `Défi refusé : ${event.challenge.declineReason}` : 'Défi refusé.'));
@@ -117,9 +123,61 @@ export class LichessBoard implements OnlineGameGateway, Seeker {
                         events.abort();
                         reject(new Error('Défi annulé.'));
                     }
-                }, events.signal))
+                }, events.signal)))
                 .catch((error) => (events.signal.aborted ? undefined : reject(error)));
         });
+    }
+
+    /** The ids of the games under way on the account. */
+    private async ongoingGames(): Promise<Set<string>> {
+        const response = await fetch(`${LICHESS}/api/account/playing?nb=50`, { headers: this.headers() }).catch(() => null);
+        const answer = response?.ok ? ((await response.json().catch(() => ({}))) as Json) : {};
+        return new Set<string>((Array.isArray(answer.nowPlaying) ? answer.nowPlaying : []).map((game: Json) => String(game.gameId)));
+    }
+
+    /**
+     * Challenges a player to a game with a clock, kept alive as long as the signal is not aborted (Lichess's
+     * keepAliveStream: without it, a challenge expires after 20 seconds). [onCreated] gets the challenge's id
+     * once Lichess has it; the promise ends with Lichess's last word: « accepted », « declined », « canceled »,
+     * or null when the stream closed without one.
+     */
+    async challenge(
+        username: string,
+        clock: { limit: number; increment: number; color: string; rated: boolean },
+        signal: AbortSignal,
+        onCreated: (id: string) => void,
+    ): Promise<string | null> {
+        const body = new URLSearchParams({
+            'clock.limit': String(clock.limit),
+            'clock.increment': String(clock.increment),
+            color: clock.color,
+            rated: String(clock.rated),
+            variant: 'standard',
+            keepAliveStream: 'true',
+        });
+        const response = await fetch(`${LICHESS}/api/challenge/${encodeURIComponent(username)}`, { method: 'POST', headers: this.headers(), body, signal });
+        if (!response.ok) {
+            const error = (await response.json().catch(() => ({}))) as Json;
+            throw new Error(lichessError(error, response.status));
+        }
+        let done: string | null = null;
+        let created = false;
+        await readNdjson<Json>(response, (line) => {
+            if (typeof line.done === 'string') {
+                done = line.done;
+                return;
+            }
+            const challenge = (line.challenge ?? line) as Json;
+            if (!created && typeof challenge.id === 'string') {
+                created = true;
+                onCreated(challenge.id);
+            }
+        }, signal);
+        return done;
+    }
+
+    async cancelChallenge(challengeId: string): Promise<void> {
+        await this.post(`/api/challenge/${challengeId}/cancel`);
     }
 
     private async post(path: string, body?: URLSearchParams): Promise<void> {
@@ -133,6 +191,18 @@ export class LichessBoard implements OnlineGameGateway, Seeker {
     private headers(): HeadersInit {
         return { Authorization: `Bearer ${this.token}` };
     }
+}
+
+/** Lichess's error, as a sentence: its own words when it gave some, often an object of field errors. */
+export function lichessError(error: Json, status: number): string {
+    if (typeof error.error === 'string') return error.error;
+    if (error.error && typeof error.error === 'object') {
+        const first = Object.values(error.error as Json).flat()[0];
+        if (typeof first === 'string') return first;
+    }
+    if (status === 404) return 'Ce joueur n’existe pas sur Lichess.';
+    if (status === 429) return 'Lichess limite les défis : réessaie dans une minute.';
+    return `Lichess a refusé le défi (${status}).`;
 }
 
 function toPlayer(side: Json): OnlinePlayer {
