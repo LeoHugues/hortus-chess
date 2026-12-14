@@ -116,11 +116,12 @@ distance de son haut au milieu de l’écran, et la feuille de style y place le 
 reste garde sa place dessous (lue une fois par mise en page : l’échiquier ne bouge pas pendant qu’on joue).
 
 - **Pièces capturées** et différence de matériel sous le nom de chaque joueur.
-- **Problèmes** : sous les coups, la fiche du problème : un jeton (le camp au trait, puis le verdict), « Les
-  Blancs jouent », le classement du problème, et une pastille par coup à trouver (sauge trouvé, corail manqué,
-  cerclée montrée par la solution). Une fois fini, les motifs remplacent la ligne du classement et la barre du
-  prochain palier vient dessous. « Comprendre » : Michel reprend la solution coup par coup, avec ses flèches,
-  puis dit l’idée du problème (`domain/coach/PuzzleCoach.ts`).
+- **Problèmes** : sous l’échiquier, une seule rangée, jamais de défilement (pas de liste des coups) : les
+  flèches ‹ › aux deux bouts (revoir le coup de l’adversaire, puis la solution), et entre elles un jeton (le camp
+  au trait, puis le verdict), « Les Blancs jouent », le classement du problème, et une pastille par coup à
+  trouver (sauge trouvé, corail manqué, cerclée montrée par la solution). Une fois fini, les motifs remplacent
+  la ligne du classement et la barre du prochain palier court au pied de l’en-tête. « Comprendre » : Michel
+  reprend la solution coup par coup, avec ses flèches, puis dit l’idée du problème (`domain/coach/PuzzleCoach.ts`).
 - **Indice** : d’abord l’idée du problème dans les mots de Michel (« Cherche une fourchette… »), puis une case
   dorée qui clignote doucement sur la pièce à jouer, puis la flèche du coup.
 - **Flèches** du moteur et des leçons plus épaisses et plus franches (vert, rouge, or), lisibles sur tous les damiers.

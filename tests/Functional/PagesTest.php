@@ -82,7 +82,7 @@ final class PagesTest extends WebTestCase
         $this->signIn();
         $this->client->request('GET', '/problemes/themes/rookEndgame');
         self::assertSelectorExists('[data-controller="puzzle"][data-puzzle-puzzle-value*="jmoKJ"]');
-        self::assertSelectorTextContains('.puzzle-card-title', 'Les Noirs jouent');
+        self::assertSelectorTextContains('.puzzle-bar-title', 'Les Noirs jouent');
 
         FakeLichess::$solved = [];
         $answer = $this->postJson('/problemes/jmoKJ/resultat', ['solved' => true, 'helped' => false]);
@@ -165,8 +165,8 @@ final class PagesTest extends WebTestCase
 
         // The puzzle's own board walks its moves too.
         $this->client->request('GET', '/problemes/du-jour');
-        self::assertSelectorExists('.puzzle-strip [data-action="puzzle#back"]');
-        self::assertSelectorExists('.puzzle-strip [data-action="puzzle#forward"]');
+        self::assertSelectorExists('.puzzle-bar [data-action="puzzle#back"]');
+        self::assertSelectorExists('.puzzle-bar [data-action="puzzle#forward"]');
     }
 
     public function testOnlyAPuzzleServedHereTakesAResult(): void

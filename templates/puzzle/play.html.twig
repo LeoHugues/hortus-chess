@@ -36,6 +36,12 @@
                 <a class="btn-icon-sm" href="{{ path('analysis_board') }}" data-puzzle-target="explore" aria-label="Explorer cette position" title="Explorer cette position" hidden>{{ icon('search', 20) }}</a>
                 <button class="btn-icon-sm" type="button" data-action="puzzle#flip" aria-label="Retourner l’échiquier">{{ icon('flip', 20) }}</button>
             </div>
+            {# The level in puzzles (PuzzleLevel), once it is over: the way to the next milestone, along the
+               header's foot, moved by the result. #}
+            {% set level_text = level.next ? (level.rating ? level.next.title ~ ' dans ' ~ level.toGo|fr_number ~ ' pts' : level.title) : level.title %}
+            <div class="screen-progress is-sage" data-puzzle-target="details" role="img" title="{{ level_text }}" aria-label="Niveau : {{ level_text }}" hidden>
+                <span data-puzzle-target="levelBar" style="width: {{ (level.progress * 100)|round }}%"></span>
+            </div>
         </header>
 
         {{ include('_ui/coach.html.twig', {
@@ -52,44 +58,27 @@
                     <div class="insight-host" data-puzzle-target="arrows"></div>
                 </div>
             </div>
-            <div class="board-rest">
-                {# The moves played, in memory: back to the opponent's move, and forward again. #}
-                <div class="move-strip puzzle-strip">
-                    <button class="btn-icon-sm" type="button" data-action="puzzle#back" data-puzzle-target="backButton" aria-label="Coup précédent" disabled>{{ icon('prev', 20) }}</button>
-                    <div class="moves" data-puzzle-target="moves"></div>
-                    <button class="btn-icon-sm" type="button" data-action="puzzle#forward" data-puzzle-target="forwardButton" aria-label="Coup suivant" disabled>{{ icon('next', 20) }}</button>
-                </div>
-
-                {# The puzzle's card: who plays and how far the solution is found; once it is over, the verdict,
-                   the motifs (they would give it away before) and the way to the next level. #}
-                <section class="puzzle-card" aria-label="Le problème">
-                    <div class="puzzle-card-head">
-                        <span class="puzzle-token" data-puzzle-target="token" data-color="{{ color }}" aria-hidden="true">
-                            <span class="puzzle-token-side"></span>
-                            <span class="puzzle-token-verdict" data-verdict="solved">{{ icon('check', 18) }}</span>
-                            <span class="puzzle-token-verdict" data-verdict="helped">{{ icon('check', 18) }}</span>
-                            <span class="puzzle-token-verdict" data-verdict="shown">{{ icon('eye', 18) }}</span>
-                        </span>
-                        <div class="min-w-0">
-                            <p class="puzzle-card-title" data-puzzle-target="verdict">{{ color == 'white' ? 'Les Blancs jouent' : 'Les Noirs jouent' }}</p>
-                            <p class="puzzle-card-sub{{ motifs ? ' has-motifs' }}">Problème <strong class="num">{{ puzzle.rating|fr_number }}</strong> · {{ puzzle.moves() }} coup{{ puzzle.moves() > 1 ? 's' }} à trouver</p>
-                            {# Once it is over, the motifs in its place (they would give it away before). #}
-                            {% if motifs %}
-                                <p class="puzzle-motifs">{% for motif in motifs|slice(0, 3) %}<span class="puzzle-motif">{{ motif }}</span>{% endfor %}</p>
-                            {% endif %}
-                        </div>
-                        {# One pip a move to find: found, missed, or shown by the solution. #}
-                        <span class="puzzle-pips" data-puzzle-target="pips" role="img" aria-label="0 coup trouvé sur {{ puzzle.moves() }}">
-                            {%- for i in 1..puzzle.moves() %}<i></i>{% endfor -%}
-                        </span>
+            {# One row under the board, never a scroll: the arrows walk the moves (to see the opponent's move
+               again, or the solution), and between them the puzzle: who plays and how far the solution is
+               found; once it is over, the verdict and the motifs (they would give it away before). #}
+            <div class="board-rest puzzle-rest">
+                <section class="puzzle-bar" aria-label="Le problème">
+                    <button class="puzzle-nav" type="button" data-action="puzzle#back" data-puzzle-target="backButton" aria-label="Coup précédent" disabled>{{ icon('prev', 22) }}</button>
+                    <span class="puzzle-token" data-puzzle-target="token" data-color="{{ color }}" aria-hidden="true">
+                        <span class="puzzle-token-side"></span>
+                        <span class="puzzle-token-verdict" data-verdict="solved">{{ icon('check', 16) }}</span>
+                        <span class="puzzle-token-verdict" data-verdict="helped">{{ icon('check', 16) }}</span>
+                        <span class="puzzle-token-verdict" data-verdict="shown">{{ icon('eye', 16) }}</span>
+                    </span>
+                    <div class="puzzle-bar-text">
+                        <p class="puzzle-bar-title" data-puzzle-target="verdict">{{ color == 'white' ? 'Les Blancs jouent' : 'Les Noirs jouent' }}</p>
+                        <p class="puzzle-bar-sub" data-puzzle-target="about" data-done="{{ motifs ? motifs|slice(0, 2)|join(' · ') : 'Problème ' ~ puzzle.rating|fr_number }}">Problème <strong class="num">{{ puzzle.rating|fr_number }}</strong> · {{ puzzle.moves() }} coup{{ puzzle.moves() > 1 ? 's' }}</p>
                     </div>
-                    <div class="puzzle-card-foot" data-puzzle-target="details" hidden>
-                        {# The level in puzzles (PuzzleLevel): the way to the next milestone, moved by the result. #}
-                        <span class="puzzle-level" title="{{ level.title }}">
-                            <span class="bar bar-thin"><span data-puzzle-target="levelBar" style="width: {{ (level.progress * 100)|round }}%"></span></span>
-                            <span class="puzzle-level-text num" data-puzzle-target="levelText">{{ level.next ? (level.rating ? level.next.title ~ ' dans ' ~ level.toGo|fr_number ~ ' pts' : level.title) : level.title }}</span>
-                        </span>
-                    </div>
+                    {# One pip a move to find: found, missed, or shown by the solution. #}
+                    <span class="puzzle-pips" data-puzzle-target="pips" role="img" aria-label="0 coup trouvé sur {{ puzzle.moves() }}">
+                        {%- for i in 1..puzzle.moves() %}<i></i>{% endfor -%}
+                    </span>
+                    <button class="puzzle-nav" type="button" data-action="puzzle#forward" data-puzzle-target="forwardButton" aria-label="Coup suivant" disabled>{{ icon('next', 22) }}</button>
                 </section>
             </div>
         </div>

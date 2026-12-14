@@ -12,7 +12,6 @@ import { puzzleCorrect, puzzleHint, puzzleRetry, puzzleSolution, puzzleSolved, p
 import { puzzleStart as lichessPuzzleStart, type LichessPuzzleData, type PuzzleStart } from '../chess/domain/LichessPuzzle.ts';
 import { type PuzzleReading, readPuzzle } from '../chess/domain/coach/PuzzleCoach.ts';
 import { levelOf } from '../chess/domain/coach/Pedagogy.ts';
-import { renderMoveList } from '../chess/ui/MoveList.ts';
 import { parseUci } from '../chess/domain/types.ts';
 import { Chess } from 'chess.js';
 
@@ -59,13 +58,14 @@ interface ResultAnswer {
 }
 
 export default class extends Controller<HTMLElement> {
-    static targets = ['board', 'arrows', 'coach', 'playing', 'failed', 'done', 'rating', 'ratingDiff', 'details', 'explore', 'moves', 'backButton', 'forwardButton', 'streak', 'streakCount', 'levelText', 'levelBar', 'token', 'verdict', 'pips', 'explainButton'];
+    static targets = ['board', 'arrows', 'coach', 'playing', 'failed', 'done', 'rating', 'ratingDiff', 'details', 'explore', 'backButton', 'forwardButton', 'streak', 'streakCount', 'levelBar', 'token', 'verdict', 'about', 'pips', 'explainButton'];
     static values = { puzzle: Object, resultUrl: String, nextUrl: String, analysisUrl: String };
 
     declare readonly boardTarget: HTMLElement;
     declare readonly arrowsTarget: HTMLElement;
     declare readonly tokenTarget: HTMLElement;
     declare readonly verdictTarget: HTMLElement;
+    declare readonly aboutTarget: HTMLElement;
     declare readonly pipsTarget: HTMLElement;
     declare readonly explainButtonTarget: HTMLButtonElement;
     declare readonly coachTarget: HTMLElement;
@@ -77,12 +77,10 @@ export default class extends Controller<HTMLElement> {
     declare readonly ratingDiffTarget: HTMLElement;
     declare readonly detailsTarget: HTMLElement;
     declare readonly exploreTarget: HTMLAnchorElement;
-    declare readonly movesTarget: HTMLElement;
     declare readonly backButtonTarget: HTMLButtonElement;
     declare readonly forwardButtonTarget: HTMLButtonElement;
     declare readonly streakTarget: HTMLElement;
     declare readonly streakCountTarget: HTMLElement;
-    declare readonly levelTextTarget: HTMLElement;
     declare readonly levelBarTarget: HTMLElement;
     declare readonly puzzleValue: LichessPuzzleData;
     declare readonly resultUrlValue: string;
@@ -234,7 +232,7 @@ export default class extends Controller<HTMLElement> {
         return this.reading;
     }
 
-    /** A move played or another position shown: the moves, the pips, the walk-through. */
+    /** A move played or another position shown: the arrows, the pips, the walk-through. */
     private renderView(): void {
         this.renderMoves();
         this.renderPips();
@@ -272,12 +270,13 @@ export default class extends Controller<HTMLElement> {
         this.pipsTarget.setAttribute('aria-label', `${this.found} coup${this.found > 1 ? 's' : ''} trouvé${this.found > 1 ? 's' : ''} sur ${total}`);
     }
 
-    /** The puzzle is over: the verdict on the card, the motifs and the level below it, « Comprendre ». */
+    /** The puzzle is over: the verdict and the motifs under the board, the level under the header, « Comprendre ». */
     private finish(verdict: Verdict): void {
         this.verdict = verdict;
         this.show('done');
         this.tokenTarget.dataset.verdict = verdict;
         this.verdictTarget.textContent = verdict === 'solved' ? 'Réussi du premier coup' : verdict === 'helped' ? 'Réussi avec de l’aide' : 'Solution vue';
+        this.aboutTarget.textContent = this.aboutTarget.dataset.done ?? '';
         this.detailsTarget.hidden = false;
         this.renderPips();
     }
@@ -292,22 +291,15 @@ export default class extends Controller<HTMLElement> {
     }
 
     /**
-     * The moves played, the one shown marked (a tap shows another), the arrows, and the loupe's link: the
-     * whole line in the explorer, at the position shown, the explorer leading back here.
+     * The arrows, as far as the moves go, and the loupe's link: the whole line in the explorer, at the
+     * position shown, the explorer leading back here.
      */
     private renderMoves(): void {
         const { session } = this.puzzle;
         const line = this.puzzle.line;
-        const wrong = this.puzzle.wrongMove;
         const chess = new Chess(session.fen);
-        const items = line.map((uci, i) => ({ san: chess.move(parseUci(uci)).san, tone: wrong && i === line.length - 1 ? ('wrong' as const) : undefined }));
-        const [, turn, , , , fullmove] = session.fen.split(' ');
-        const startPly = (Number(fullmove ?? 1) - 1) * 2 + (turn === 'b' ? 1 : 0);
+        line.forEach((uci) => chess.move(parseUci(uci)));
         const shown = this.puzzle.shown;
-        renderMoveList(this.movesTarget, items, startPly + shown, (ply) => {
-            this.explainWhenOver();
-            this.puzzle.view(ply - startPly);
-        }, startPly);
         this.backButtonTarget.disabled = shown === 0;
         this.forwardButtonTarget.disabled = shown >= line.length;
         // The setup and the moves only: the empty tags would only lengthen the address.
@@ -360,7 +352,9 @@ export default class extends Controller<HTMLElement> {
     }
 
     private renderLevel(level: PuzzleLevel, rated: boolean): void {
-        this.levelTextTarget.textContent = level.next && level.toGo !== null && rated ? `${level.next} dans ${level.toGo.toLocaleString('fr-FR')} pts` : level.title;
+        const text = level.next && level.toGo !== null && rated ? `${level.next} dans ${level.toGo.toLocaleString('fr-FR')} pts` : level.title;
+        this.detailsTarget.title = text;
+        this.detailsTarget.setAttribute('aria-label', `Niveau : ${text}`);
         this.levelBarTarget.style.width = `${Math.round(level.progress * 100)}%`;
     }
 
