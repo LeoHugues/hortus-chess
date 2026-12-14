@@ -7,11 +7,10 @@ use App\Lichess\LichessApi;
 use App\Play\PlannedMoves;
 use App\Repository\PlannedMoveRepository;
 use App\Repository\PushDeviceRepository;
-use App\Repository\SentNotificationRepository;
 use Doctrine\ORM\EntityManagerInterface;
 
 /**
- * « À toi de jouer » : for every player who linked Lichess and has a phone to notify, asks Lichess for the
+ * « À toi de jouer », « Nouveau défi » : for every player who linked Lichess and has a phone to notify, asks Lichess for the
  * games they are playing, and notifies once each position where it is their turn. Run every half minute
  * by `app:notifications:watch` (src/Command/WatchTurnsCommand.php).
  *
@@ -20,6 +19,9 @@ use Doctrine\ORM\EntityManagerInterface;
  *
  * The fast games (bullet, blitz) are left out: a notification half a minute late does not help there,
  * and the player is on the board anyway. The app does not show the notice while it is on screen.
+ *
+ * The challenges received are told too (src/Notification/ChallengeNotifier.php): those of players of Hortus
+ * are told when sent, the others here.
  */
 class TurnWatcher
 {
@@ -29,15 +31,15 @@ class TurnWatcher
     public function __construct(
         private readonly LichessApi $lichess,
         private readonly PushDeviceRepository $devices,
-        private readonly SentNotificationRepository $sent,
-        private readonly PushSender $push,
+        private readonly Notifier $notifier,
+        private readonly ChallengeNotifier $challenges,
         private readonly EntityManagerInterface $entityManager,
         private readonly PlannedMoves $plannedMoves,
         private readonly PlannedMoveRepository $planned,
     ) {
     }
 
-    /** One look at every player's games. @return int how many notices went out */
+    /** One look at every player's games and challenges. @return int how many new notices */
     public function round(): int
     {
         $count = 0;
@@ -71,13 +73,12 @@ class TurnWatcher
             if ('' === $id || \in_array($id, $played, true)) {
                 continue;
             }
-            $key = self::key($game);
-            if ($this->sent->wasSent($player, $key)) {
-                continue;
+            if ($this->notifier->notify($player, self::key($game), self::notice($game))) {
+                ++$count;
             }
-            // Noted even when no phone took it (Firebase out of reach): it is not worth a flood later.
-            $this->sent->remember($player, $key);
-            if ($this->push->send($player, self::notice($game)) > 0) {
+        }
+        foreach ($this->lichess->challenges($player)['in'] as $challenge) {
+            if ($this->challenges->received($player, $challenge)) {
                 ++$count;
             }
         }

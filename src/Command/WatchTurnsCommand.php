@@ -11,7 +11,7 @@ use Symfony\Component\Console\Attribute\Option;
 use Symfony\Component\Console\Style\SymfonyStyle;
 
 /**
- * The watch behind « À toi de jouer » and the planned moves (src/Notification/TurnWatcher.php): a round every half minute, for
+ * The watch behind « À toi de jouer », the challenges received and the planned moves (src/Notification/TurnWatcher.php): a round every half minute, for
  * an hour, then it stops and is started again (docker/prod/entrypoint.sh), which keeps its memory fresh.
  */
 #[AsCommand(name: 'app:notifications:watch', description: 'Notifies the players whose turn it is in their Lichess games')]
@@ -43,7 +43,7 @@ final readonly class WatchTurnsCommand
             try {
                 $count = $this->watcher->round();
                 if ($count > 0) {
-                    $io->writeln(\sprintf('[%s] %d notification(s) « À toi de jouer »', date('H:i:s'), $count));
+                    $io->writeln(\sprintf('[%s] %d notification(s) (tours, défis)', date('H:i:s'), $count));
                 }
             } catch (\Throwable $e) {
                 // Lichess or the database out of reach for a moment: the next round will tell.

@@ -32,7 +32,12 @@
         {% elseif not friendship.accepted %}
             <span class="tag mt-1">Demande en attente</span>
         {% else %}
-            <span class="tag tag-sage mt-1">Ami</span>
+            <div class="flex items-center gap-2 mt-1">
+                <span class="tag tag-sage">Ami</span>
+                {% if player.lichessUsername and app.user.canPlayOnline %}
+                    <a class="btn btn-primary btn-sm" href="{{ path('play_index', {defi: player.lichessUsername}) }}#en-ligne">{{ icon('swords', 18) }} Défier</a>
+                {% endif %}
+            </div>
         {% endif %}
     </section>
 

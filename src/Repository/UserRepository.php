@@ -34,6 +34,37 @@ class UserRepository extends ServiceEntityRepository implements PasswordUpgrader
             ->getQuery()->getOneOrNullResult();
     }
 
+    /** The player who linked this Lichess account (its name or its id, Lichess's name in lower case). */
+    public function findOneByLichessUsername(string $lichessName): ?User
+    {
+        return $this->createQueryBuilder('u')
+            ->where('LOWER(u.lichessUsername) = :name')
+            ->setParameter('name', mb_strtolower($lichessName))
+            ->setMaxResults(1)
+            ->getQuery()->getOneOrNullResult();
+    }
+
+    /**
+     * The players who linked these Lichess accounts, by Lichess id (the name in lower case).
+     *
+     * @param list<string> $lichessNames
+     *
+     * @return array<string, User>
+     */
+    public function byLichessNames(array $lichessNames): array
+    {
+        $names = array_values(array_unique(array_map('mb_strtolower', array_filter($lichessNames))));
+        if ([] === $names) {
+            return [];
+        }
+        $found = [];
+        foreach ($this->createQueryBuilder('u')->where('LOWER(u.lichessUsername) IN (:names)')->setParameter('names', $names)->getQuery()->getResult() as $user) {
+            $found[mb_strtolower((string) $user->getLichessUsername())] = $user;
+        }
+
+        return $found;
+    }
+
     /** @return list<User> players whose name starts with (or contains) the search, the closest first */
     public function search(string $query, User $except, int $limit = 20): array
     {

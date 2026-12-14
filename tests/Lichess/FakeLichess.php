@@ -45,6 +45,13 @@ final class FakeLichess
         'perf' => 'correspondence', 'rated' => true, 'secondsLeft' => 190000, 'source' => 'lobby', 'speed' => 'correspondence', 'variant' => ['key' => 'standard', 'name' => 'Standard'],
     ];
 
+    /** A correspondence challenge the player received, from Margot, as /api/challenge lists it. */
+    public const CHALLENGE_IN = [
+        'id' => 'chalin01', 'status' => 'created', 'rated' => false, 'speed' => 'correspondence',
+        'timeControl' => ['type' => 'correspondence', 'daysPerTurn' => 3], 'color' => 'random',
+        'challenger' => ['id' => 'margot', 'name' => 'Margot', 'rating' => 1620], 'destUser' => ['id' => 'demo_lichess', 'name' => 'demo_lichess', 'rating' => 1500],
+    ];
+
     /** @param array<string, mixed> $options */
     public function __invoke(string $method, string $url, array $options = []): MockResponse
     {
@@ -66,7 +73,7 @@ final class FakeLichess
             'POST' === $method => $this->post($path, (string) ($options['body'] ?? '')),
             '/api/board/game/stream/corresp1' === $path => new MockResponse(json_encode(['type' => 'gameFull', 'id' => 'corresp1', 'state' => ['type' => 'gameState', 'moves' => 'e2e4 e7e5', 'status' => 'started']])."\n"),
             '/api/account/playing' === $path => new JsonMockResponse(['nowPlaying' => [self::PLAYING], 'nbMyTurn' => 1]),
-            '/api/challenge' === $path => new JsonMockResponse(['in' => [], 'out' => [[
+            '/api/challenge' === $path => new JsonMockResponse(['in' => [self::CHALLENGE_IN], 'out' => [[
                 'id' => 'chal0001', 'status' => 'created', 'rated' => true, 'speed' => 'correspondence',
                 'timeControl' => ['type' => 'correspondence', 'daysPerTurn' => 3], 'destUser' => ['id' => 'nadia', 'name' => 'Nadia', 'rating' => 1450],
             ]]]),
@@ -96,7 +103,7 @@ final class FakeLichess
         return match (true) {
             '/api/board/seek' === $path => new JsonMockResponse(['id' => 'seek0001']),
             '/api/challenge/ai' === $path => new JsonMockResponse(['id' => 'aigame01'], ['http_code' => 201]),
-            (bool) preg_match('#^/api/challenge/[\w-]+$#', $path) => new JsonMockResponse(['challenge' => ['id' => 'chal0002']]),
+            (bool) preg_match('#^/api/challenge/[\w-]+$#', $path) => new JsonMockResponse(['challenge' => ['id' => 'chal0001']]),
             default => new JsonMockResponse([]),
         };
     }

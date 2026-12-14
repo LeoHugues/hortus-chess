@@ -4,6 +4,8 @@ namespace App\Controller;
 
 use App\Entity\Friendship;
 use App\Entity\User;
+use App\Notification\FriendNotices;
+use App\Notification\Notifier;
 use App\Progress\BadgeAwarder;
 use App\Repository\FriendshipRepository;
 use App\Repository\RushRunRepository;
@@ -24,6 +26,7 @@ final class FriendsController extends AbstractController
     public function __construct(
         private readonly FriendshipRepository $friendships,
         private readonly EntityManagerInterface $em,
+        private readonly Notifier $notifier,
     ) {
     }
 
@@ -56,11 +59,16 @@ final class FriendsController extends AbstractController
             return $this->back($request);
         }
         if (null === $existing) {
-            $this->em->persist(new Friendship($user, $other));
+            $friendship = new Friendship($user, $other);
+            $this->em->persist($friendship);
+            $this->em->flush();
+            $this->notifier->notify($other, FriendNotices::requestKey($friendship), FriendNotices::request($friendship));
             $this->addFlash('success', \sprintf('Demande envoyée à %s.', $other->getUsername()));
         } elseif (!$existing->isAccepted() && $existing->getAddressee() === $user) {
             // They had asked first: asking back is accepting.
             $existing->accept();
+            $this->em->flush();
+            $this->notifier->notify($other, FriendNotices::acceptedKey($existing), FriendNotices::accepted($existing));
             $this->addFlash('success', \sprintf('%s et toi êtes maintenant amis.', $other->getUsername()));
         }
         $this->em->flush();
@@ -79,6 +87,7 @@ final class FriendsController extends AbstractController
         }
         $friendship->accept();
         $this->em->flush();
+        $this->notifier->notify($friendship->getRequester(), FriendNotices::acceptedKey($friendship), FriendNotices::accepted($friendship));
         $awarder->check($user);
         $awarder->check($friendship->getRequester());
         $this->addFlash('success', \sprintf('%s et toi êtes maintenant amis.', $friendship->getRequester()->getUsername()));

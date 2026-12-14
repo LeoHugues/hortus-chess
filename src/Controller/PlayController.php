@@ -21,8 +21,10 @@ final class PlayController extends AbstractController
     use JsonApi;
 
     #[Route('', name: 'play_index')]
-    public function index(#[CurrentUser] User $user, GameRepository $games, FriendshipRepository $friendships): Response
+    public function index(#[CurrentUser] User $user, GameRepository $games, FriendshipRepository $friendships, Request $request): Response
     {
+        $friends = $friendships->friendsOf($user);
+        $online = array_values(array_filter($friends, fn (User $f) => null !== $f->getLichessUsername()));
         $record = [];
         foreach (BotRoster::all() as $bot) {
             $record[$bot->id] = $games->record($user, $bot->name);
@@ -34,7 +36,10 @@ final class PlayController extends AbstractController
             'presets' => TimeControl::presets(),
             'online' => TimeControl::online(),
             'correspondence' => TimeControl::correspondence(),
-            'friends' => array_filter($friendships->friendsOf($user), fn (User $f) => null !== $f->getLichessUsername()),
+            'friends' => $online,
+            'friends_offline' => \count($friends) - \count($online),
+            // The friend to challenge, from their profile (« Défier »).
+            'challenge_to' => mb_strtolower($request->query->getString('defi')),
         ]);
     }
 

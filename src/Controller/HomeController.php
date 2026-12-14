@@ -7,7 +7,6 @@ use App\Learn\LessonCatalog;
 use App\Lichess\LichessApi;
 use App\Lichess\LichessPuzzles;
 use App\Play\BotRoster;
-use App\Repository\FriendshipRepository;
 use App\Repository\GameRepository;
 use App\Repository\MistakeRepository;
 use App\Repository\XpEntryRepository;
@@ -26,7 +25,6 @@ final class HomeController extends AbstractController
         MistakeRepository $mistakes,
         LichessPuzzles $puzzles,
         XpEntryRepository $xp,
-        FriendshipRepository $friendships,
         LessonCatalog $catalog,
     ): Response {
         if (!$user) {
@@ -47,7 +45,6 @@ final class HomeController extends AbstractController
             'daily' => $daily,
             'daily_solved' => $daily && $xp->countFor($user, ['daily_puzzle'], $today) > 0,
             'recent' => $games->findRecent($user, 6),
-            'incoming' => \count($friendships->incoming($user)),
         ]);
     }
 
