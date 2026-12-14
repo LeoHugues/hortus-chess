@@ -48,6 +48,7 @@ export interface OnlineGameGateway {
     takeback(gameId: string, accept: boolean): Promise<void>;
     claimVictory(gameId: string): Promise<void>;
     say(gameId: string, text: string): Promise<void>;
+    chat(gameId: string): Promise<{ user: string; text: string }[]>;
 }
 
 /** Looking for an opponent: resolves with the game id once paired. */

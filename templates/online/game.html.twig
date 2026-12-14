@@ -36,6 +36,8 @@
                 </div>
                 <div class="board-frame" data-online-game-target="frame">
                     <div class="board-wrap" data-online-game-target="board"></div>
+                    {# The free board is never taken for the game's: greyed, and said. #}
+                    <p class="study-badge" data-online-game-target="studyBadge" hidden>{{ icon('board', 14) }} Échiquier libre</p>
                 </div>
                 <div class="player-strip" data-online-game-target="stripBottom">
                     <div class="who">
@@ -55,6 +57,13 @@
                     <button class="btn btn-sm btn-ghost" type="button" data-action="online-game#declineDraw">Refuser</button>
                     <button class="btn btn-sm btn-primary" type="button" data-action="online-game#acceptDraw">Accepter</button>
                 </div>
+                {# A correspondence move waits for its confirmation: no move sent by a slip of the finger. #}
+                <div class="offer offer-confirm" data-online-game-target="confirm" hidden>
+                    <span class="offer-icon">{{ icon('check', 20) }}</span>
+                    <span class="offer-text" data-online-game-target="confirmText">Jouer ce coup ?</span>
+                    <button class="btn btn-sm btn-ghost" type="button" data-action="online-game#cancelMove">Annuler</button>
+                    <button class="btn btn-sm btn-primary" type="button" data-haptic="none" data-action="online-game#confirmMove">Confirmer</button>
+                </div>
                 <div class="offer" data-online-game-target="takebackOffer" hidden>
                     <span class="offer-icon">{{ icon('undo', 20) }}</span>
                     <span class="offer-text">L’adversaire veut reprendre son coup</span>
@@ -66,20 +75,45 @@
                 <div class="move-strip">
                     <span class="live-dot" data-online-game-target="live" aria-hidden="true"></span>
                     <div class="moves" data-online-game-target="moves"></div>
+                    <button class="btn-icon-sm" type="button" data-online-game-target="backToGame" data-action="online-game#backToGame" aria-label="Revenir à la position actuelle" title="Revenir à la position actuelle" hidden>{{ icon('last', 20) }}</button>
                 </div>
                 <p class="status-note" data-online-game-target="status" aria-live="polite">Connexion à la partie…</p>
             </div>
         </div>
 
         <div class="board-dock">
-            <div class="game-actions">
+            <div class="game-actions game-actions-fit" data-online-game-target="gameDock">
                 <button class="game-action" type="button" data-tone="danger" data-action="online-game#abort" data-online-game-target="abort" hidden>{{ icon('close', 22) }}<span>Annuler</span></button>
                 <button class="game-action" type="button" data-tone="danger" data-haptic="warning" data-action="online-game#resign" data-online-game-target="resign">{{ icon('flag', 22) }}<span>Abandon</span></button>
                 <button class="game-action" type="button" data-action="online-game#offerDraw" data-online-game-target="drawButton">{{ icon('handshake', 22) }}<span>Nulle</span></button>
                 <button class="game-action" type="button" data-action="online-game#proposeTakeback" data-online-game-target="takebackButton">{{ icon('undo', 22) }}<span>Reprendre</span></button>
                 <button class="game-action" type="button" data-tone="sage" data-action="online-game#claimVictory" data-online-game-target="claim" hidden>{{ icon('check', 22) }}<span>Victoire</span></button>
+                <button class="game-action" type="button" data-action="online-game#openStudy">{{ icon('board', 22) }}<span>Étudier</span></button>
+                <button class="game-action has-dot" type="button" data-action="online-game#openChat" data-online-game-target="chatButton" hidden>{{ icon('chat', 22) }}<span>Discuter</span><i class="action-dot" data-online-game-target="chatDot" hidden></i></button>
+            </div>
+            {# The free board: try lines, both sides, no engine; then back to the game. #}
+            <div class="game-actions game-actions-fit" data-online-game-target="studyDock" hidden>
+                <button class="game-action" type="button" data-action="online-game#studyUndo" data-online-game-target="studyUndo">{{ icon('undo', 22) }}<span>Annuler</span></button>
+                <button class="game-action" type="button" data-action="online-game#studyReset">{{ icon('refresh', 22) }}<span>Recommencer</span></button>
+                <button class="game-action is-primary !col-span-2" type="button" data-action="online-game#backToGame">{{ icon('play', 22) }}<span>Retour à la partie</span></button>
             </div>
         </div>
+
+        {# The players' chat: Lichess's own, so the opponent reads it on lichess.org as well. #}
+        <dialog class="sheet-dialog chat-sheet" data-online-game-target="chat" aria-labelledby="chat-title">
+            <div class="dialog-handle"></div>
+            <div class="flex items-center justify-between gap-3">
+                <h2 class="title" id="chat-title">Discussion</h2>
+                <button class="btn-icon-sm" type="button" data-action="online-game#closeChat" aria-label="Fermer">{{ icon('close', 20) }}</button>
+            </div>
+            <div class="chat-lines" data-online-game-target="chatLines" aria-live="polite"></div>
+            <p class="meta chat-empty" data-online-game-target="chatEmpty">Pas encore de message. Un petit mot à ton adversaire ?</p>
+            <form class="chat-form" data-action="online-game#sendChat">
+                <input class="input" type="text" maxlength="140" placeholder="Ton message" autocomplete="off" enterkeyhint="send" data-online-game-target="chatInput" aria-label="Ton message">
+                <button class="btn btn-primary" type="submit">Envoyer</button>
+            </form>
+            <p class="meta mt-2">Les messages passent par Lichess : ton adversaire les lit aussi sur lichess.org.</p>
+        </dialog>
 
         <dialog class="sheet-dialog" data-online-game-target="result">
             <div class="dialog-handle"></div>
