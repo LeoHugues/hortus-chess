@@ -22,7 +22,12 @@
         <title>{% block title %}Hortus Chess{% endblock %}</title>
         <link rel="manifest" href="/manifest.webmanifest">
         <link rel="icon" href="/icon.svg" type="image/svg+xml">
-        <link rel="apple-touch-icon" href="/icon.svg">
+        {# The web app on an iPhone (docs/iphone.md): a PNG icon, full bleed (iOS rounds it), and the page under
+           the status bar, the layout keeping clear of it (--safe-top). #}
+        <link rel="apple-touch-icon" href="/icon-180.png">
+        <meta name="apple-mobile-web-app-title" content="Hortus">
+        <meta name="mobile-web-app-capable" content="yes">
+        <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
         <link rel="preconnect" href="https://fonts.googleapis.com">
         <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
         <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..800&display=swap" rel="stylesheet">
@@ -62,6 +67,10 @@
             {# In the app: asks once for the right to notify, and gives the server the phone's token
                (assets/controllers/notifications_controller.ts). #}
             <div data-controller="notifications" data-notifications-register-value="true" hidden></div>
+        {% elseif app.user and web_push_key() %}
+            {# In a browser where the player allowed the notifications: keeps the server's subscription fresh
+               (assets/controllers/web_push_controller.ts). #}
+            <div data-controller="web-push" data-web-push-key-value="{{ web_push_key() }}" data-web-push-register-value="true" hidden></div>
         {% endif %}
         <template id="michel-template">{{ include('_ui/michel.html.twig') }}</template>
         {% block main %}

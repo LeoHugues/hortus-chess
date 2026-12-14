@@ -32,3 +32,8 @@
   .invite-link { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .85rem; color: var(--color-muted); overflow-wrap: anywhere; }
   .invite-actions { display: flex; flex-wrap: wrap; gap: 8px; padding: 0 16px 14px; }
 }
+
+/* In the web app added to the Home Screen (docs/iphone.md): no « install the app ». Outside the layers, over any display. */
+@media (display-mode: standalone) {
+  .hide-installed { display: none !important; }
+}

@@ -15,8 +15,11 @@ class PushDeviceRepository extends ServiceEntityRepository
         parent::__construct($registry, PushDevice::class);
     }
 
-    /** The phone the app gave this token for: now the player's, seen today. */
-    public function register(User $player, string $token): PushDevice
+    /**
+     * The phone the app gave this token for (or the web app this subscription): now the player's, seen
+     * today. [p256dh] and [auth]: a Web Push subscription's keys.
+     */
+    public function register(User $player, string $token, ?string $p256dh = null, ?string $auth = null): PushDevice
     {
         $device = $this->findOneBy(['token' => $token]);
         if (null === $device) {
@@ -24,6 +27,9 @@ class PushDeviceRepository extends ServiceEntityRepository
             $this->getEntityManager()->persist($device);
         } else {
             $device->seen($player);
+        }
+        if (null !== $p256dh && null !== $auth) {
+            $device->withKeys($p256dh, $auth);
         }
         $this->getEntityManager()->flush();
 

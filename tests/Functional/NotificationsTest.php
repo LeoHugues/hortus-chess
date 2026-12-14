@@ -22,6 +22,11 @@ final class NotificationsTest extends WebTestCase
 {
     private const APP = 'HortusChess/1.0.80; Hotwire Native Android; bridge-components: [haptics diagnostic update notifications]';
 
+    private const IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_2 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.2 Mobile/15E148 Safari/604.1';
+
+    /** The public key of the test VAPID key (.env.test). */
+    private const VAPID_PUBLIC = 'BP4z9KsN6nGRTbVYI_c7VJSPQTBtkgcy27mlmlMoZIIgDll6e3vCYLocInmYWAmS6TlzAC8wEqKK6PBru3jl7A8';
+
     private KernelBrowser $client;
 
     protected function setUp(): void
@@ -67,12 +72,70 @@ final class NotificationsTest extends WebTestCase
         self::assertResponseStatusCodeSame(400);
     }
 
-    public function testWithoutFirebaseTheTestSaysSo(): void
+    public function testWithoutFirebaseTheTestOfAnAndroidPhoneSaysSo(): void
     {
         $this->signIn();
+        $this->postJson('/api/notifications/appareil', ['token' => 'fcm-token-test-'.str_repeat('d', 30)]);
         $this->postJson('/api/notifications/test', []);
         self::assertResponseStatusCodeSame(503);
         self::assertStringContainsString('FIREBASE_SERVICE_ACCOUNT est vide', json_decode((string) $this->client->getResponse()->getContent(), true)['error']);
+        $this->client->request('GET', '/deconnexion');
+    }
+
+    public function testInABrowserTheProfileOffersTheWebAppsNotifications(): void
+    {
+        $this->signIn();
+        $this->client->request('GET', '/profil');
+        self::assertSelectorExists('[data-controller="web-push"][data-web-push-register-value="true"][data-web-push-key-value="'.self::VAPID_PUBLIC.'"]');
+        self::assertSelectorExists('a[data-controller="web-push"][hidden] [data-web-push-target="meta"]');
+        self::assertSelectorExists('a.hide-installed[href$="/hortus-chess.apk"]');
+
+        // In the Android app: its own notifications, not the web's.
+        $this->client->request('GET', '/profil', server: ['HTTP_USER_AGENT' => self::APP]);
+        self::assertSelectorNotExists('[data-controller="web-push"]');
+    }
+
+    public function testOnAnIphoneTheProfileAndThePortalSayHowToInstallTheWebApp(): void
+    {
+        $this->client->request('GET', '/', server: ['HTTP_USER_AGENT' => self::IPHONE]);
+        self::assertSelectorTextContains('.hide-installed .install-help', 'Sur l’écran d’accueil');
+        self::assertSelectorNotExists('a[href$="/hortus-chess.apk"]');
+        self::assertSelectorExists('link[rel="apple-touch-icon"][href="/icon-180.png"]');
+
+        $this->signIn();
+        $this->client->request('GET', '/profil', server: ['HTTP_USER_AGENT' => self::IPHONE]);
+        self::assertSelectorTextContains('.row.hide-installed', 'Appli iPhone');
+        self::assertSelectorNotExists('a[href$="/hortus-chess.apk"]');
+    }
+
+    public function testTheBrowsersSubscriptionIsRegisteredThenForgottenOnSignOut(): void
+    {
+        $this->signIn();
+        $endpoint = 'https://web.push.apple.com/QG'.str_repeat('x', 40);
+        $subscription = ['endpoint' => $endpoint, 'expirationTime' => null, 'keys' => [
+            'p256dh' => 'BCVxsr7N_eNgVRqvHtD0zTZsEc6-VV-JvLexhqUzORcxaOzi6-AYWXvTBHm4bjyPjs7Vd8pZGH6SRpkNtoIAiw4',
+            'auth' => 'BTBZMqHH6r4Tts7J_aSIgg',
+        ]];
+        $this->postJson('/api/notifications/navigateur', $subscription);
+        self::assertResponseIsSuccessful();
+        $devices = self::getContainer()->get(PushDeviceRepository::class);
+        $device = $devices->findOneBy(['token' => $endpoint]);
+        self::assertNotNull($device);
+        self::assertTrue($device->isWeb());
+        self::assertSame('BTBZMqHH6r4Tts7J_aSIgg', $device->getAuth());
+
+        $this->client->request('GET', '/deconnexion');
+        self::assertNull($devices->findOneBy(['token' => $endpoint]));
+    }
+
+    public function testASubscriptionElsewhereThanAPushServiceIsRefused(): void
+    {
+        $this->signIn();
+        $keys = ['p256dh' => 'BCVxsr7N_eNgVRqvHtD0zTZsEc6-VV-JvLexhqUzORcxaOzi6-AYWXvTBHm4bjyPjs7Vd8pZGH6SRpkNtoIAiw4', 'auth' => 'BTBZMqHH6r4Tts7J_aSIgg'];
+        $this->postJson('/api/notifications/navigateur', ['endpoint' => 'https://169.254.169.254/latest/meta-data', 'keys' => $keys]);
+        self::assertResponseStatusCodeSame(400);
+        $this->postJson('/api/notifications/navigateur', ['endpoint' => 'https://web.push.apple.com/QGabc', 'keys' => ['p256dh' => 'court', 'auth' => 'court']]);
+        self::assertResponseStatusCodeSame(400);
     }
 
     public function testItIsYourTurnOnceAPosition(): void

@@ -6,9 +6,14 @@ use App\Repository\PushDeviceRepository;
 use Doctrine\ORM\Mapping as ORM;
 
 /**
- * A phone where the player uses the app, known by its Firebase Cloud Messaging token: the notifications
- * go there (src/Notification/PushSender.php). The app gives the token on each start
- * (assets/controllers/push_controller.ts); a token that Firebase no longer knows is forgotten.
+ * A phone where the player uses the app, where the notifications go (src/Notification/PushSender.php):
+ *
+ * - the Android app, known by its Firebase Cloud Messaging token, given on each start
+ *   (assets/controllers/notifications_controller.ts);
+ * - the web app (iPhone, browsers), known by its Web Push subscription: the push service's address as
+ *   the token, and the browser's keys to encrypt for it (assets/controllers/web_push_controller.ts).
+ *
+ * A phone its push service no longer knows is forgotten.
  */
 #[ORM\Entity(repositoryClass: PushDeviceRepository::class)]
 #[ORM\UniqueConstraint(name: 'push_device_token', columns: ['token'])]
@@ -25,6 +30,14 @@ class PushDevice
 
     #[ORM\Column(length: 512)]
     private string $token;
+
+    /** The browser's public key (Web Push only), base64url. */
+    #[ORM\Column(length: 100, nullable: true)]
+    private ?string $p256dh = null;
+
+    /** The browser's authentication secret (Web Push only), base64url. */
+    #[ORM\Column(length: 50, nullable: true)]
+    private ?string $auth = null;
 
     #[ORM\Column]
     private \DateTimeImmutable $createdAt;
@@ -53,6 +66,31 @@ class PushDevice
     public function getToken(): string
     {
         return $this->token;
+    }
+
+    /** A web app's subscription rather than the Android app's Firebase token. */
+    public function isWeb(): bool
+    {
+        return null !== $this->p256dh;
+    }
+
+    public function getP256dh(): ?string
+    {
+        return $this->p256dh;
+    }
+
+    public function getAuth(): ?string
+    {
+        return $this->auth;
+    }
+
+    /** The keys of a Web Push subscription: the browser may renew them. */
+    public function withKeys(string $p256dh, string $auth): static
+    {
+        $this->p256dh = $p256dh;
+        $this->auth = $auth;
+
+        return $this;
     }
 
     public function getSeenAt(): \DateTimeImmutable

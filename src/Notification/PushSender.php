@@ -2,6 +2,7 @@
 
 namespace App\Notification;
 
+use App\Entity\PushDevice;
 use App\Entity\User;
 use App\Repository\PushDeviceRepository;
 use Psr\Log\LoggerInterface;
@@ -12,7 +13,10 @@ use Symfony\Contracts\HttpClient\Exception\ExceptionInterface;
 use Symfony\Contracts\HttpClient\HttpClientInterface;
 
 /**
- * Sends the notifications to the players' phones through Firebase Cloud Messaging (HTTP v1 API): the
+ * Sends the notifications to the players' phones: the web app's (iPhone, browsers) through Web Push
+ * (src/Notification/WebPushSender.php), the Android app's through Firebase Cloud Messaging, here.
+ *
+ * Firebase Cloud Messaging (HTTP v1 API) is the
  * only way Android wakes an app in the background without delay, even asleep (Doze). A job that would ask
  * the server from time to time is put off for hours when the app is seldom opened.
  *
@@ -20,7 +24,7 @@ use Symfony\Contracts\HttpClient\HttpClientInterface;
  * and not while it is on screen. The server signs in to Google with its service account
  * (FIREBASE_SERVICE_ACCOUNT, a JWT signed with its key), and keeps the access token for most of its hour.
  *
- * Off when FIREBASE_SERVICE_ACCOUNT is empty.
+ * Android's are off when FIREBASE_SERVICE_ACCOUNT is empty, the web's when VAPID_PRIVATE_KEY is.
  */
 class PushSender
 {
@@ -29,7 +33,7 @@ class PushSender
     /** @var array{project_id: string, client_email: string, private_key: string, token_uri: string}|null */
     private ?array $account;
 
-    /** Why there are no notifications: null when there are. */
+    /** Why there are no notifications on Android: null when there are. */
     private ?string $problem = null;
 
     public function __construct(
@@ -39,6 +43,7 @@ class PushSender
         private readonly LoggerInterface $logger,
         #[Autowire('%env(FIREBASE_SERVICE_ACCOUNT)%')]
         string $serviceAccount,
+        private readonly WebPushSender $web,
     ) {
         try {
             $this->account = self::readAccount($serviceAccount);
@@ -53,26 +58,46 @@ class PushSender
         }
     }
 
-    /** Why there are no notifications, in a sentence for the player; null when they work. */
+    /** Why there are no notifications at all, in a sentence for the player; null when some work. */
     public function problem(): ?string
     {
-        return $this->problem;
+        return $this->isEnabled() ? null : trim($this->problem.' '.$this->web->problem());
     }
 
+    /** Some notifications work: Android's, the web's, or both. */
     public function isEnabled(): bool
     {
-        return null !== $this->account;
+        return null !== $this->account || $this->web->isEnabled();
     }
 
-    /** @return int how many of the player's phones Firebase took the notice for */
+    /**
+     * Why none of these phones can be notified, in a sentence for the player; null when one can.
+     *
+     * @param list<PushDevice> $devices
+     */
+    public function problemFor(array $devices): ?string
+    {
+        foreach ($devices as $device) {
+            if ($device->isWeb() ? $this->web->isEnabled() : null !== $this->account) {
+                return null;
+            }
+        }
+        if ([] === $devices) {
+            return $this->problem();
+        }
+
+        return $devices[0]->isWeb() ? $this->web->problem() : $this->problem;
+    }
+
+    /** @return int how many of the player's phones their push service took the notice for */
     public function send(User $player, Notice $notice): int
     {
-        if (null === $this->account) {
-            return 0;
-        }
         $sent = 0;
         foreach ($this->devices->ofPlayer($player) as $device) {
-            if ($this->sendTo($device->getToken(), $notice)) {
+            $taken = $device->isWeb()
+                ? $this->web->send($device, $notice)
+                : null !== $this->account && $this->sendTo($device->getToken(), $notice);
+            if ($taken) {
                 ++$sent;
             }
         }

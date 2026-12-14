@@ -31,7 +31,7 @@ security:
     access_control:
         # The portal (home, for a visitor) and the invitation links are open to all.
         - { path: ^/$, roles: PUBLIC_ACCESS }
-        - { path: ^/(connexion|invitation/|manifest\.webmanifest|icon\.svg|native/), roles: PUBLIC_ACCESS }
+        - { path: ^/(connexion|invitation/|manifest\.webmanifest|icon\.svg|icon-\d+\.png|sw\.js|native/), roles: PUBLIC_ACCESS }
         - { path: ^/, roles: ROLE_USER }
 
 when@test:

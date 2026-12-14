@@ -1,0 +1,10 @@
+{# How to get the app on this phone: on an iPhone, the site added to the Home Screen
+   (_ui/install_iphone.html.twig); elsewhere, the Android app (_ui/install_android.html.twig). Hidden once in
+   the installed web app (.hide-installed). Parameters: primary (Android's button as the screen's action). #}
+<div class="hide-installed">
+    {% if is_iphone() %}
+        {{ include('_ui/install_iphone.html.twig', {open: true}) }}
+    {% else %}
+        {{ include('_ui/install_android.html.twig', {primary: primary|default(false)}) }}
+    {% endif %}
+</div>
