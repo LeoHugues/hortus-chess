@@ -23,6 +23,7 @@ import { feedback, moveCue, playerSettings } from '../chess/ui/page.ts';
 import { postJson } from '../chess/ui/http.ts';
 import { celebrate, confetti, type Reward } from '../chess/ui/Celebration.ts';
 import { toast } from '../chess/ui/Toast.ts';
+import { isReturning, pageAddress, recall, remember } from '../chess/ui/history.ts';
 import { Coach, REACTION_DELAY, type SayOptions } from '../chess/ui/Coach.ts';
 import { analysing, commentLine, escapeHtml, moveExplanation, moveHeadline, type Line, reviewFailed, reviewOffer, reviewStart, reviewSummary, reviewUnanalysed, reviewVariation } from '../chess/domain/Michel.ts';
 
@@ -160,6 +161,7 @@ export default class extends Controller<HTMLElement> {
     private variationFrom: number | null = null;
     private engineBeforeVariation = false;
     private current = 0; // the ply shown (0: the start)
+    private address = ''; // the page's, to note where the review was left (chess/ui/history.ts)
     private reviewed: ReportPly[] | null = null;
     private accuracy: Accuracy = {};
     private phases: PhaseStarts = { middlegame: null, endgame: null };
@@ -188,6 +190,7 @@ export default class extends Controller<HTMLElement> {
     private verdict: ReturnType<typeof reviewSummary> | null = null;
 
     connect(): void {
+        this.address = pageAddress();
         const token = document.querySelector<HTMLMetaElement>('meta[name="lichess-token"]')?.content ?? null;
         this.lichessData = new LichessData(token);
         this.load(this.pgnValue, this.fenValue);
@@ -224,7 +227,14 @@ export default class extends Controller<HTMLElement> {
             return;
         }
         this.setView('summary', false);
-        if (this.reviewed) {
+        // Back from the explorer (the loupe) or another page: the review where it was left.
+        const left = isReturning() ? recall<{ view: View; ply: number }>('review') : null;
+        if (this.reviewed && left?.view === 'review') {
+            this.setState('done');
+            this.renderSummary('light');
+            this.show(Math.min(left.ply, this.gameMoves.length), true, false);
+            this.setView('review', false);
+        } else if (this.reviewed) {
             this.setState('done');
             this.renderSummary('light');
         } else if (this.autoReviewValue && this.moves.length) {
@@ -238,6 +248,7 @@ export default class extends Controller<HTMLElement> {
     }
 
     disconnect(): void {
+        if (this.isGame) remember('review', { view: this.viewShown, ply: this.moves === this.gameMoves ? this.current : 0 }, this.address);
         this.engine?.terminate();
         this.board?.destroy();
         this.destroyMiniBoards();

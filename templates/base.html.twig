@@ -51,6 +51,8 @@
           style="--board-light: {{ board_settings.colors.light }}; --board-dark: {{ board_settings.colors.dark }}; --room: {{ board_settings.room }}"
           {% endif %}>
         <div data-controller="haptics" hidden></div>
+        {# « Retour » goes back to the page before (assets/controllers/navigation_controller.ts). #}
+        <div data-controller="navigation" hidden></div>
         {# The screen stays on where a board is shown (assets/controllers/keep_awake_controller.ts). #}
         <div data-controller="keep-awake" data-keep-awake-on-value="{% block keep_awake %}{{ 'is-screen' in block('body_class') ? 'true' : 'false' }}{% endblock %}" hidden></div>
         {% if app.user and ux_is_native() %}

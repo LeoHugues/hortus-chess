@@ -1,4 +1,5 @@
-import { BridgeComponent } from '@hotwired/hotwire-native-bridge';
+import { Controller } from '@hotwired/stimulus';
+import { nativeSupports, sendNative } from '../chess/ui/bridge.ts';
 
 /**
  * The screen kept on while a board is shown (a game, a puzzle, a lesson, an analysis): one may think for a
@@ -9,8 +10,7 @@ import { BridgeComponent } from '@hotwired/hotwire-native-bridge';
  * browser, the Screen Wake Lock API does it, taken again when the page comes back to the foreground (the
  * browser lets it go when the page is hidden).
  */
-export default class extends BridgeComponent {
-    static component = 'screen';
+export default class extends Controller {
     static values = { on: Boolean };
 
     declare readonly onValue: boolean;
@@ -20,10 +20,9 @@ export default class extends BridgeComponent {
     };
 
     connect(): void {
-        super.connect();
-        if (this.enabled) {
+        if (nativeSupports('screen')) {
             // Every page says it, so that a page without a board lets the screen sleep again.
-            this.send('keepAwake', { on: this.onValue });
+            sendNative('screen', 'keepAwake', { on: this.onValue });
             return;
         }
         if (!this.onValue) return;
@@ -35,7 +34,6 @@ export default class extends BridgeComponent {
         document.removeEventListener('visibilitychange', this.onVisible);
         void this.lock?.release().catch(() => undefined);
         this.lock = null;
-        super.disconnect();
     }
 
     private async acquire(): Promise<void> {

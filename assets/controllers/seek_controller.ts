@@ -33,7 +33,8 @@ export default class extends Controller<HTMLElement> {
         try {
             const gameId = await new LichessBoard(token).seek(minutes!, increment!, this.ratedTarget.checked, this.controller.signal);
             feedback().play('notify');
-            visit(this.gameUrlValue.replace('__ID__', gameId));
+            // The game in place of the wait: going back from it leads to where one came from.
+            visit(this.gameUrlValue.replace('__ID__', gameId), { action: 'replace' });
         } catch (error) {
             if (this.controller?.signal.aborted) return;
             this.errorTarget.textContent = error instanceof Error ? error.message : 'La recherche a échoué.';

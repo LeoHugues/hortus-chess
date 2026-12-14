@@ -21,7 +21,7 @@ export default class extends Controller<HTMLElement> {
         try {
             const gameId = await new LichessBoard(token).nextGameStart(this.controller.signal, this.challengeIdValue);
             feedback().play('notify');
-            visit(this.gameUrlValue.replace('__ID__', gameId));
+            visit(this.gameUrlValue.replace('__ID__', gameId), { action: 'replace' });
         } catch (error) {
             if (this.controller?.signal.aborted) return;
             this.statusTarget.textContent = error instanceof Error ? error.message : 'Le défi a échoué.';

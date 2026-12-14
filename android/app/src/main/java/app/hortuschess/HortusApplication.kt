@@ -39,6 +39,8 @@ class HortusApplication : Application() {
             BridgeComponentFactory("share", ::ShareComponent),
             // The screen kept on while a board is shown (assets/controllers/keep_awake_controller.ts).
             BridgeComponentFactory("screen", ::ScreenComponent),
+            // The pages' « Retour » buttons: the screen before (assets/controllers/navigation_controller.ts).
+            BridgeComponentFactory("navigation", ::NavigationComponent),
         )
         // « À toi de jouer », pushed by the server (Push).
         Push.setUp(this)
