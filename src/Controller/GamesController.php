@@ -77,7 +77,12 @@ final class GamesController extends AbstractController
         if (!\is_array($data['plies'] ?? null) || \count($data['plies']) > 1000) {
             return $this->jsonError('Analyse invalide.');
         }
-        $saved = $recorder->record($game, array_values(array_filter($data['plies'], 'is_array')), \is_array($data['accuracy'] ?? null) ? $data['accuracy'] : []);
+        $saved = $recorder->record(
+            $game,
+            array_values(array_filter($data['plies'], 'is_array')),
+            \is_array($data['accuracy'] ?? null) ? $data['accuracy'] : [],
+            \is_array($data['feats'] ?? null) ? array_values($data['feats']) : [],
+        );
 
         return new JsonResponse(['reward' => $saved['reward']->toArray(), 'mistakes' => $saved['mistakes']]);
     }

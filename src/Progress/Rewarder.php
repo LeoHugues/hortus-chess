@@ -23,6 +23,7 @@ final readonly class Rewarder
         'game_draw' => 15,
         'game_loss' => 10,
         'review' => 15,
+        'review_feat' => 5,
         'mistake_fixed' => 6,
         'lesson_step' => 4,
         'lesson_done' => 40,

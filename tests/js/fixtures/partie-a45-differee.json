@@ -1,0 +1,3787 @@
+{
+ "player": "white",
+ "moves": "d4 Nf6 Bf4 Nc6 Nf3 d6 e3 Bg4 Be2 Qd7 c4 O-O-O Nc3 e5 dxe5 dxe5 Qxd7+ Rxd7 Nxe5 Nxe5 Bxe5 Bb4 Bxf6 gxf6 Bxg4 Rd8 Bxd7+ Rxd7 Rc1 Rd3 Ke2 Rd6 a3 Bxc3 Rxc3 c5 Rd3 Rxd3 Kxd3 b6 Rd1 f5 Ke2 a6 b3 b5 Kf3 Kc7 Kf4 Kc6 Kxf5 b4 a4 a5 Kf6 Kb6 Kxf7 h5 h4 Kc6 e4 Kc7 e5",
+ "plies": [
+  {
+   "san": "d4",
+   "uci": "d2d4",
+   "fen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+   "cp": 27,
+   "mate": null,
+   "best": "d2d4",
+   "bestSan": "d4",
+   "class": "best",
+   "loss": 0.6,
+   "evidence": {
+    "best": {
+     "moves": [
+      "d2d4",
+      "d7d5",
+      "c2c4",
+      "e7e6",
+      "g1f3",
+      "f8e7",
+      "b1c3",
+      "g8f6",
+      "c1f4",
+      "e8g8"
+     ],
+     "cp": 34,
+     "mate": null
+    },
+    "reply": {
+     "moves": [
+      "g8f6",
+      "c2c4",
+      "e7e6",
+      "b1c3",
+      "d7d5",
+      "c1g5",
+      "f8e7",
+      "g1f3",
+      "h7h6",
+      "g5f6"
+     ],
+     "cp": 27,
+     "mate": null
+    },
+    "threat": {
+     "moves": [
+      "e2e4",
+      "e7e6",
+      "g1f3",
+      "d7d5",
+      "b1c3",
+      "c7c6",
+      "f1d3"
+     ],
+     "cp": 80,
+     "mate": null
+    }
+   }
+  },
+  {
+   "san": "Nf6",
+   "uci": "g8f6",
+   "fen": "rnbqkbnr/pppppppp/8/8/3P4/8/PPP1PPPP/RNBQKBNR b KQkq - 0 1",
+   "cp": 22,
+   "mate": null,
+   "best": "g8f6",
+   "bestSan": "Nf6",
+   "class": "best",
+   "loss": 0,
+   "evidence": {
+    "best": {
+     "moves": [
+      "g8f6",
+      "c2c4",
+      "e7e6",
+      "b1c3",
+      "d7d5",
+      "c1g5",
+      "f8e7",
+      "g1f3",
+      "h7h6",
+      "g5f6"
+     ],
+     "cp": 27,
+     "mate": null
+    },
+    "reply": {
+     "moves": [
+      "c2c4",
+      "e7e6",
+      "g1f3",
+      "d7d5",
+      "c1g5",
+      "f8e7",
+      "e2e3",
+      "h7h6",
+      "g5h4",
+      "e8g8"
+     ],
+     "cp": 22,
+     "mate": null
+    },
+    "threat": {
+     "moves": [
+      "d7d5",
+      "g1f3",
+      "c7c5",
+      "d4c5",
+      "d8a5",
+      "b1d2",
+      "a5c5",
+      "c2c3",
+      "e7e6"
+     ],
+     "cp": -12,
+     "mate": null
+    }
+   }
+  },
+  {
+   "san": "Bf4",
+   "uci": "c1f4",
+   "fen": "rnbqkb1r/pppppppp/5n2/8/3P4/8/PPP1PPPP/RNBQKBNR w KQkq - 1 2",
+   "cp": 18,
+   "mate": null,
+   "best": "c2c4",
+   "bestSan": "c4",
+   "class": "excellent",
+   "loss": 0.4,
+   "evidence": {
+    "best": {
+     "moves": [
+      "c2c4",
+      "e7e6",
+      "g1f3",
+      "d7d5",
+      "c1g5",
+      "f8e7",
+      "e2e3",
+      "h7h6",
+      "g5h4",
+      "e8g8"
+     ],
+     "cp": 22,
+     "mate": null
+    },
+    "reply": {
+     "moves": [
+      "d7d5",
+      "g1f3",
+      "c7c5",
+      "e2e3",
+      "e7e6",
+      "c2c3",
+      "f8d6",
+      "f3e5",
+      "e8g8"
+     ],
+     "cp": 18,
+     "mate": null
+    },
+    "threat": {
+     "moves": [
+      "c2c4",
+      "e7e6",
+      "b1c3"
+     ],
+     "cp": 56,
+     "mate": null
+    }
+   }
+  },
+  {
+   "san": "Nc6",
+   "uci": "b8c6",
+   "fen": "rnbqkb1r/pppppppp/5n2/8/3P1B2/8/PPP1PPPP/RN1QKBNR b KQkq - 2 2",
+   "cp": 35,
+   "mate": null,
+   "best": "d7d5",
+   "bestSan": "d5",
+   "class": "excellent",
+   "loss": 1.6,
+   "evidence": {
+    "best": {
+     "moves": [
+      "d7d5",
+      "g1f3",
+      "c7c5",
+      "e2e3",
+      "e7e6",
+      "c2c3",
+      "f8d6",
+      "f3e5",
+      "e8g8"
+     ],
+     "cp": 18,
+     "mate": null
+    },
+    "reply": {
+     "moves": [
+      "e2e3",
+      "d7d6",
+      "g1f3",
+      "g7g6",
+      "d4d5",
+      "e7e5",
+      "f4g5",
+      "c6b8",
+      "b1c3"
+     ],
+     "cp": 35,
+     "mate": null
+    },
+    "threat": {
+     "moves": [
+      "h7h6",
+      "e2e3",
+      "d7d6",
+      "a2a3",
+      "e7e5",
+      "f4g3",
+      "h6h5",
+      "d4e5",
+      "d6e5",
+      "d1d8"
+     ],
+     "cp": 6,
+     "mate": null
+    }
+   }
+  },
+  {
+   "san": "Nf3",
+   "uci": "g1f3",
+   "fen": "r1bqkb1r/pppppppp/2n2n2/8/3P1B2/8/PPP1PPPP/RN1QKBNR w KQkq - 3 3",
+   "cp": 33,
+   "mate": null,
+   "best": "e2e3",
+   "bestSan": "e3",
+   "class": "excellent",
+   "loss": 0.2,
+   "evidence": {
+    "best": {
+     "moves": [
+      "e2e3",
+      "d7d6",
+      "g1f3",
+      "g7g6",
+      "d4d5",
+      "e7e5",
+      "f4g5",
+      "c6b8",
+      "b1c3"
+     ],
+     "cp": 35,
+     "mate": null
+    },
+    "reply": {
+     "moves": [
+      "e7e6",
+      "e2e3",
+      "h7h6",
+      "h2h3",
+      "f8d6",
+      "f3e5",
+      "f6d5"
+     ],
+     "cp": 33,
+     "mate": null
+    },
+    "threat": {
+     "moves": [
+      "e2e3",
+      "e7e6",
+      "c2c4",
+      "f8b4",
+      "b1c3",
+      "d7d6",
+      "f1d3",
+      "f6h5"
+     ],
+     "cp": 76,
+     "mate": null
+    }
+   }
+  },
+  {
+   "san": "d6",
+   "uci": "d7d6",
+   "fen": "r1bqkb1r/pppppppp/2n2n2/8/3P1B2/5N2/PPP1PPPP/RN1QKB1R b KQkq - 4 3",
+   "cp": 32,
+   "mate": null,
+   "best": "e7e6",
+   "bestSan": "e6",
+   "class": "excellent",
+   "loss": 0,
+   "evidence": {
+    "best": {
+     "moves": [
+      "e7e6",
+      "e2e3",
+      "h7h6",
+      "h2h3",
+      "f8d6",
+      "f3e5",
+      "f6d5"
+     ],
+     "cp": 33,
+     "mate": null
+    },
+    "reply": {
+     "moves": [
+      "c2c4",
+      "e7e5",
+      "d4e5",
+      "f6e4",
+      "e5d6",
+      "d8f6",
+      "d1c1",
+      "f8d6",
+      "f4d6",
+      "e4d6"
+     ],
+     "cp": 32,
+     "mate": null
+    },
+    "threat": {
+     "moves": [
+      "c8f5",
+      "c2c3",
+      "e7e6",
+      "e2e3",
+      "f8e7"
+     ],
+     "cp": -2,
+     "mate": null
+    }
+   }
+  },
+  {
+   "san": "e3",
+   "uci": "e2e3",
+   "fen": "r1bqkb1r/ppp1pppp/2np1n2/8/3P1B2/5N2/PPP1PPPP/RN1QKB1R w KQkq - 0 4",
+   "cp": 19,
+   "mate": null,
+   "best": "c2c4",
+   "bestSan": "c4",
+   "class": "excellent",
+   "loss": 1.2,
+   "evidence": {
+    "best": {
+     "moves": [
+      "c2c4",
+      "e7e5",
+      "d4e5",
+      "f6e4",
+      "e5d6",
+      "d8f6",
+      "d1c1",
+      "f8d6",
+      "f4d6",
+      "e4d6"
+     ],
+     "cp": 32,
+     "mate": null
+    },
+    "reply": {
+     "moves": [
+      "f6h5",
+      "b1c3",
+      "h5f4",
+      "e3f4",
+      "d6d5",
+      "f1b5",
+      "c8g4",
+      "h2h3",
+      "g4f3",
+      "d1f3"
+     ],
+     "cp": 19,
+     "mate": null
+    },
+    "threat": {
+     "moves": [
+      "b1c3",
+      "g7g6",
+      "d4d5",
+      "c6b8",
+      "e3e4",
+      "f8g7",
+      "d1d2",
+      "b8d7"
+     ],
+     "cp": 69,
+     "mate": null
+    }
+   }
+  },
+  {
+   "san": "Bg4",
+   "uci": "c8g4",
+   "fen": "r1bqkb1r/ppp1pppp/2np1n2/8/3P1B2/4PN2/PPP2PPP/RN1QKB1R b KQkq - 0 4",
+   "cp": 65,
+   "mate": null,
+   "best": "f6h5",
+   "bestSan": "Nh5",
+   "class": "good",
+   "loss": 4.2,
+   "evidence": {
+    "best": {
+     "moves": [
+      "f6h5",
+      "b1c3",
+      "h5f4",
+      "e3f4",
+      "d6d5",
+      "f1b5",
+      "c8g4",
+      "h2h3",
+      "g4f3",
+      "d1f3"
+     ],
+     "cp": 19,
+     "mate": null
+    },
+    "reply": {
+     "moves": [
+      "f1e2",
+      "e7e6",
+      "c2c4",
+      "d6d5",
+      "h2h3",
+      "g4f3",
+      "e2f3",
+      "f8b4",
+      "b1d2",
+      "d5c4"
+     ],
+     "cp": 65,
+     "mate": null
+    },
+    "threat": {
+     "moves": [
+      "e7e5",
+      "f4g5"
+     ],
+     "cp": -51,
+     "mate": null
+    }
+   }
+  },
+  {
+   "san": "Be2",
+   "uci": "f1e2",
+   "fen": "r2qkb1r/ppp1pppp/2np1n2/8/3P1Bb1/4PN2/PPP2PPP/RN1QKB1R w KQkq - 1 5",
+   "cp": 58,
+   "mate": null,
+   "best": "f1e2",
+   "bestSan": "Be2",
+   "class": "best",
+   "loss": 0.6,
+   "evidence": {
+    "best": {
+     "moves": [
+      "f1e2",
+      "e7e6",
+      "c2c4",
+      "d6d5",
+      "h2h3",
+      "g4f3",
+      "e2f3",
+      "f8b4",
+      "b1d2",
+      "d5c4"
+     ],
+     "cp": 65,
+     "mate": null
+    },
+    "reply": {
+     "moves": [
+      "e7e6",
+      "h2h3",
+      "g4f3",
+      "e2f3",
+      "d6d5",
+      "c2c4",
+      "d5c4",
+      "e1g1",
+      "d8d7",
+      "b1d2"
+     ],
+     "cp": 58,
+     "mate": null
+    },
+    "threat": {
+     "moves": [
+      "e1g1",
+      "g7g6",
+      "h2h3",
+      "g4f3",
+      "e2f3"
+     ],
+     "cp": 106,
+     "mate": null
+    }
+   }
+  },
+  {
+   "san": "Qd7",
+   "uci": "d8d7",
+   "fen": "r2qkb1r/ppp1pppp/2np1n2/8/3P1Bb1/4PN2/PPP1BPPP/RN1QK2R b KQkq - 2 5",
+   "cp": 90,
+   "mate": null,
+   "best": "e7e6",
+   "bestSan": "e6",
+   "class": "good",
+   "loss": 2.9,
+   "evidence": {
+    "best": {
+     "moves": [
+      "e7e6",
+      "h2h3",
+      "g4f3",
+      "e2f3",
+      "d6d5",
+      "c2c4",
+      "d5c4",
+      "e1g1",
+      "d8d7",
+      "b1d2"
+     ],
+     "cp": 58,
+     "mate": null
+    },
+    "reply": {
+     "moves": [
+      "e1g1",
+      "g7g6",
+      "h2h3",
+      "g4f3",
+      "e2f3",
+      "f8g7",
+      "c2c4",
+      "e8g8",
+      "b1c3",
+      "a8b8"
+     ],
+     "cp": 90,
+     "mate": null
+    },
+    "threat": {
+     "moves": [
+      "g4f3",
+      "e2f3",
+      "e7e5",
+      "f4g5",
+      "f8e7",
+      "c2c3",
+      "e8g8",
+      "e1g1",
+      "a8d8",
+      "f3e2"
+     ],
+     "cp": 43,
+     "mate": null
+    }
+   }
+  },
+  {
+   "san": "c4",
+   "uci": "c2c4",
+   "fen": "r3kb1r/pppqpppp/2np1n2/8/3P1Bb1/4PN2/PPP1BPPP/RN1QK2R w KQkq - 3 6",
+   "cp": 36,
+   "mate": null,
+   "best": "e1g1",
+   "bestSan": "O-O",
+   "class": "good",
+   "loss": 4.9,
+   "evidence": {
+    "best": {
+     "moves": [
+      "e1g1",
+      "g7g6",
+      "h2h3",
+      "g4f3",
+      "e2f3",
+      "f8g7",
+      "c2c4",
+      "e8g8",
+      "b1c3",
+      "a8b8"
+     ],
+     "cp": 90,
+     "mate": null
+    },
+    "reply": {
+     "moves": [
+      "e7e5",
+      "d4e5",
+      "d6e5",
+      "f3e5",
+      "f8b4",
+      "b1c3",
+      "b4c3",
+      "b2c3",
+      "c6e5",
+      "f4e5"
+     ],
+     "cp": 36,
+     "mate": null
+    },
+    "threat": {
+     "moves": [
+      "e1g1",
+      "g7g6",
+      "h2h3",
+      "g4f3",
+      "e2f3",
+      "f8g7",
+      "b1c3",
+      "e8g8",
+      "f4g5",
+      "e7e5"
+     ],
+     "cp": 126,
+     "mate": null
+    }
+   }
+  },
+  {
+   "san": "O-O-O",
+   "uci": "e8c8",
+   "fen": "r3kb1r/pppqpppp/2np1n2/8/2PP1Bb1/4PN2/PP2BPPP/RN1QK2R b KQkq - 0 6",
+   "cp": 185,
+   "mate": null,
+   "best": "e7e5",
+   "bestSan": "e5",
+   "class": "mistake",
+   "loss": 13.1,
+   "evidence": {
+    "best": {
+     "moves": [
+      "e7e5",
+      "d4e5",
+      "d6e5",
+      "f3e5",
+      "f8b4",
+      "b1c3",
+      "b4c3",
+      "b2c3",
+      "c6e5",
+      "f4e5"
+     ],
+     "cp": 36,
+     "mate": null
+    },
+    "reply": {
+     "moves": [
+      "d4d5",
+      "c6e5",
+      "b1c3",
+      "g4f3",
+      "g2f3",
+      "e7e6",
+      "f4g3",
+      "c8b8",
+      "h2h4",
+      "e5g6"
+     ],
+     "cp": 185,
+     "mate": null
+    },
+    "threat": {
+     "moves": [
+      "e7e5",
+      "f4g5",
+      "g4f3",
+      "e2f3",
+      "e5d4",
+      "g5f6",
+      "g7f6"
+     ],
+     "cp": -2,
+     "mate": null
+    }
+   }
+  },
+  {
+   "san": "Nc3",
+   "uci": "b1c3",
+   "fen": "2kr1b1r/pppqpppp/2np1n2/8/2PP1Bb1/4PN2/PP2BPPP/RN1QK2R w KQ - 1 7",
+   "cp": 112,
+   "mate": null,
+   "best": "d4d5",
+   "bestSan": "d5",
+   "class": "miss",
+   "loss": 6.2,
+   "evidence": {
+    "best": {
+     "moves": [
+      "d4d5",
+      "c6e5",
+      "b1c3",
+      "g4f3",
+      "g2f3",
+      "e7e6",
+      "f4g3",
+      "c8b8",
+      "h2h4",
+      "e5g6"
+     ],
+     "cp": 185,
+     "mate": null
+    },
+    "reply": {
+     "moves": [
+      "e7e5",
+      "f4g5",
+      "e5d4",
+      "e3d4",
+      "d7f5",
+      "g5f6",
+      "f5f6",
+      "c3d5",
+      "f6g6",
+      "b2b4"
+     ],
+     "cp": 112,
+     "mate": null
+    },
+    "threat": {
+     "moves": [
+      "d4d5",
+      "g4f3",
+      "e2f3",
+      "c6e5",
+      "f3e2",
+      "h7h6",
+      "d1b3"
+     ],
+     "cp": 275,
+     "mate": null
+    }
+   }
+  },
+  {
+   "san": "e5",
+   "uci": "e7e5",
+   "fen": "2kr1b1r/pppqpppp/2np1n2/8/2PP1Bb1/2N1PN2/PP2BPPP/R2QK2R b KQ - 2 7",
+   "cp": 96,
+   "mate": null,
+   "best": "e7e5",
+   "bestSan": "e5",
+   "class": "best",
+   "loss": 0,
+   "evidence": {
+    "best": {
+     "moves": [
+      "e7e5",
+      "f4g5",
+      "e5d4",
+      "e3d4",
+      "d7f5",
+      "g5f6",
+      "f5f6",
+      "c3d5",
+      "f6g6",
+      "b2b4"
+     ],
+     "cp": 112,
+     "mate": null
+    },
+    "reply": {
+     "moves": [
+      "f4g5",
+      "e5d4",
+      "e3d4",
+      "d6d5",
+      "c4d5",
+      "f6d5",
+      "g5d8",
+      "f8b4",
+      "a1c1",
+      "h8d8"
+     ],
+     "cp": 96,
+     "mate": null
+    },
+    "threat": {
+     "moves": [
+      "e5f4",
+      "d4d5",
+      "g4f3",
+      "g2f3",
+      "c6b8",
+      "d1d4",
+      "c7c5"
+     ],
+     "cp": -522,
+     "mate": null
+    },
+    "recaptures": [
+     {
+      "of": "threat",
+      "line": {
+       "moves": [
+        "e5f4",
+        "e3f4",
+        "d6d5",
+        "e1g1",
+        "d5c4",
+        "d1a4",
+        "g4f3",
+        "e2f3"
+       ],
+       "cp": -474,
+       "mate": null
+      }
+     }
+    ]
+   }
+  },
+  {
+   "san": "dxe5",
+   "uci": "d4e5",
+   "fen": "2kr1b1r/pppq1ppp/2np1n2/4p3/2PP1Bb1/2N1PN2/PP2BPPP/R2QK2R w KQ - 0 8",
+   "cp": -73,
+   "mate": null,
+   "best": "f4g5",
+   "bestSan": "Bg5",
+   "class": "blunder",
+   "loss": 15.4,
+   "evidence": {
+    "best": {
+     "moves": [
+      "f4g5",
+      "e5d4",
+      "e3d4",
+      "d6d5",
+      "c4d5",
+      "f6d5",
+      "g5d8",
+      "f8b4",
+      "a1c1",
+      "h8d8"
+     ],
+     "cp": 96,
+     "mate": null
+    },
+    "reply": {
+     "moves": [
+      "d6e5",
+      "f4g5",
+      "d7f5",
+      "d1b1",
+      "f8b4",
+      "b1f5",
+      "g4f5",
+      "g5f6",
+      "b4c3",
+      "b2c3"
+     ],
+     "cp": -73,
+     "mate": null
+    },
+    "threat": {
+     "moves": [
+      "e5f6",
+      "g4f3",
+      "e2f3",
+      "c6e5",
+      "f3e2",
+      "d7f5",
+      "e1g1",
+      "e5g6",
+      "f4g3"
+     ],
+     "cp": 805,
+     "mate": null
+    },
+    "recaptures": [
+     {
+      "of": "reply",
+      "line": {
+       "moves": [
+        "d6e5",
+        "f4e5",
+        "g4f3",
+        "e5f6",
+        "f3e2",
+        "d1d7",
+        "d8d7",
+        "e1e2",
+        "g7f6",
+        "a1d1"
+       ],
+       "cp": -447,
+       "mate": null
+      }
+     },
+     {
+      "of": "threat",
+      "line": {
+       "moves": [
+        "e5f6",
+        "g7f6",
+        "h2h3",
+        "g4f5",
+        "g2g4",
+        "f5e6",
+        "d1a4",
+        "c6e5",
+        "a4a7",
+        "e6c4"
+       ],
+       "cp": 804,
+       "mate": null
+      }
+     }
+    ]
+   }
+  },
+  {
+   "san": "dxe5",
+   "uci": "d6e5",
+   "fen": "2kr1b1r/pppq1ppp/2np1n2/4P3/2P2Bb1/2N1PN2/PP2BPPP/R2QK2R b KQ - 0 8",
+   "cp": -72,
+   "mate": null,
+   "best": "d6e5",
+   "bestSan": "dxe5",
+   "class": "best",
+   "loss": 0.1,
+   "evidence": {
+    "best": {
+     "moves": [
+      "d6e5",
+      "f4g5",
+      "d7f5",
+      "d1b1",
+      "f8b4",
+      "b1f5",
+      "g4f5",
+      "g5f6",
+      "b4c3",
+      "b2c3"
+     ],
+     "cp": -73,
+     "mate": null
+    },
+    "reply": {
+     "moves": [
+      "f4g5",
+      "d7f5",
+      "d1b1",
+      "f8b4",
+      "b1f5",
+      "g4f5",
+      "g5f6",
+      "b4c3",
+      "b2c3",
+      "g7f6"
+     ],
+     "cp": -72,
+     "mate": null
+    },
+    "threat": {
+     "moves": [
+      "e5f4",
+      "d1d7",
+      "g4d7",
+      "a2a3",
+      "f4e3",
+      "f2e3",
+      "d8e8",
+      "f3g5",
+      "c6d8"
+     ],
+     "cp": -752,
+     "mate": null
+    },
+    "recaptures": [
+     {
+      "of": "played",
+      "line": {
+       "moves": [
+        "d6e5",
+        "f4e5",
+        "g4f3",
+        "e5f6",
+        "f3e2",
+        "d1d7",
+        "d8d7",
+        "e1e2",
+        "g7f6",
+        "a1d1"
+       ],
+       "cp": -449,
+       "mate": null
+      }
+     },
+     {
+      "of": "threat",
+      "line": {
+       "moves": [
+        "e5f4",
+        "e3f4",
+        "d7f5",
+        "d1a4",
+        "f8d6",
+        "h2h3",
+        "g4f3",
+        "e2f3"
+       ],
+       "cp": -724,
+       "mate": null
+      }
+     }
+    ]
+   }
+  },
+  {
+   "san": "Qxd7+",
+   "uci": "d1d7",
+   "fen": "2kr1b1r/pppq1ppp/2n2n2/4p3/2P2Bb1/2N1PN2/PP2BPPP/R2QK2R w KQ - 0 9",
+   "cp": -131,
+   "mate": null,
+   "best": "f4g5",
+   "bestSan": "Bg5",
+   "class": "inaccuracy",
+   "loss": 5.2,
+   "evidence": {
+    "best": {
+     "moves": [
+      "f4g5",
+      "d7f5",
+      "d1b1",
+      "f8b4",
+      "b1f5",
+      "g4f5",
+      "g5f6",
+      "b4c3",
+      "b2c3",
+      "g7f6"
+     ],
+     "cp": -72,
+     "mate": null
+    },
+    "reply": {
+     "moves": [
+      "f6d7",
+      "f4g3",
+      "f8b4",
+      "a1c1",
+      "f7f6",
+      "f3d2",
+      "g4f5",
+      "d2b3",
+      "d7b6",
+      "e1g1"
+     ],
+     "cp": -131,
+     "mate": null
+    }
+   }
+  },
+  {
+   "san": "Rxd7",
+   "uci": "d8d7",
+   "fen": "2kr1b1r/pppQ1ppp/2n2n2/4p3/2P2Bb1/2N1PN2/PP2BPPP/R3K2R b KQ - 0 9",
+   "cp": 173,
+   "mate": null,
+   "best": "f6d7",
+   "bestSan": "Nxd7",
+   "class": "blunder",
+   "loss": 27.2,
+   "evidence": {
+    "best": {
+     "moves": [
+      "f6d7",
+      "f4g3",
+      "f8b4",
+      "a1c1",
+      "f7f6",
+      "f3d2",
+      "g4f5",
+      "d2b3",
+      "d7b6",
+      "e1g1"
+     ],
+     "cp": -131,
+     "mate": null
+    },
+    "reply": {
+     "moves": [
+      "f3e5",
+      "c6e5",
+      "f4e5",
+      "g4e6",
+      "e5d4",
+      "f8b4",
+      "e1g1",
+      "c7c5",
+      "d4f6",
+      "g7f6"
+     ],
+     "cp": 173,
+     "mate": null
+    },
+    "threat": {
+     "moves": [
+      "e5f4",
+      "e3f4",
+      "g4f3",
+      "e2f3",
+      "f8e7",
+      "e1g1"
+     ],
+     "cp": -661,
+     "mate": null
+    }
+   }
+  },
+  {
+   "san": "Nxe5",
+   "uci": "f3e5",
+   "fen": "2k2b1r/pppr1ppp/2n2n2/4p3/2P2Bb1/2N1PN2/PP2BPPP/R3K2R w KQ - 0 10",
+   "cp": 173,
+   "mate": null,
+   "best": "f3e5",
+   "bestSan": "Nxe5",
+   "class": "great",
+   "loss": 0,
+   "evidence": {
+    "best": {
+     "moves": [
+      "f3e5",
+      "c6e5",
+      "f4e5",
+      "g4e6",
+      "e5d4",
+      "f8b4",
+      "e1g1",
+      "c7c5",
+      "d4f6",
+      "g7f6"
+     ],
+     "cp": 173,
+     "mate": null
+    },
+    "reply": {
+     "moves": [
+      "c6e5",
+      "f4e5",
+      "g4e6",
+      "e5d4",
+      "f8b4",
+      "e1g1",
+      "c7c5",
+      "d4f6",
+      "g7f6",
+      "c3d5"
+     ],
+     "cp": 173,
+     "mate": null
+    },
+    "threat": {
+     "moves": [
+      "e5g4",
+      "f6e4",
+      "c3e4",
+      "f7f5",
+      "e4c3",
+      "f8b4",
+      "g4e5"
+     ],
+     "cp": 620,
+     "mate": null
+    },
+    "recaptures": [
+     {
+      "of": "threat",
+      "line": {
+       "moves": [
+        "e5g4",
+        "f6g4",
+        "e2g4",
+        "f8b4",
+        "e1g1"
+       ],
+       "cp": 658,
+       "mate": null
+      }
+     }
+    ]
+   }
+  },
+  {
+   "san": "Nxe5",
+   "uci": "c6e5",
+   "fen": "2k2b1r/pppr1ppp/2n2n2/4N3/2P2Bb1/2N1P3/PP2BPPP/R3K2R b KQ - 0 10",
+   "cp": 152,
+   "mate": null,
+   "best": "c6e5",
+   "bestSan": "Nxe5",
+   "class": "best",
+   "loss": 0,
+   "evidence": {
+    "best": {
+     "moves": [
+      "c6e5",
+      "f4e5",
+      "g4e6",
+      "e5d4",
+      "f8b4",
+      "e1g1",
+      "c7c5",
+      "d4f6",
+      "g7f6",
+      "c3d5"
+     ],
+     "cp": 173,
+     "mate": null
+    },
+    "reply": {
+     "moves": [
+      "f4e5",
+      "g4e6",
+      "a1c1",
+      "f6g4",
+      "e5g3",
+      "g4f6",
+      "a2a3",
+      "f8e7",
+      "c3b5",
+      "f6e4"
+     ],
+     "cp": 152,
+     "mate": null
+    },
+    "threat": {
+     "moves": [
+      "g4e2",
+      "e1e2",
+      "e5g6",
+      "f4g5",
+      "f6g4",
+      "g5h4"
+     ],
+     "cp": -560,
+     "mate": null
+    }
+   }
+  },
+  {
+   "san": "Bxe5",
+   "uci": "f4e5",
+   "fen": "2k2b1r/pppr1ppp/5n2/4n3/2P2Bb1/2N1P3/PP2BPPP/R3K2R w KQ - 0 11",
+   "cp": 156,
+   "mate": null,
+   "best": "f4e5",
+   "bestSan": "Bxe5",
+   "class": "best",
+   "loss": 0,
+   "evidence": {
+    "best": {
+     "moves": [
+      "f4e5",
+      "g4e6",
+      "a1c1",
+      "f6g4",
+      "e5g3",
+      "g4f6",
+      "a2a3",
+      "f8e7",
+      "c3b5",
+      "f6e4"
+     ],
+     "cp": 152,
+     "mate": null
+    },
+    "reply": {
+     "moves": [
+      "g4e6",
+      "e5d4",
+      "f8e7",
+      "h2h3",
+      "h8d8",
+      "e1g1",
+      "c7c5"
+     ],
+     "cp": 156,
+     "mate": null
+    },
+    "threat": {
+     "moves": [
+      "e5f6",
+      "g4e2",
+      "e1e2",
+      "g7f6",
+      "a1d1",
+      "f6f5",
+      "d1d7",
+      "c8d7",
+      "h1d1",
+      "f8d6"
+     ],
+     "cp": 408,
+     "mate": null
+    },
+    "recaptures": [
+     {
+      "of": "threat",
+      "line": {
+       "moves": [
+        "e5f6",
+        "g7f6",
+        "e2g4",
+        "f8b4",
+        "g4d7",
+        "c8d7",
+        "e1c1",
+        "d7c8",
+        "c3b1",
+        "b4d6"
+       ],
+       "cp": 798,
+       "mate": null
+      }
+     }
+    ]
+   }
+  },
+  {
+   "san": "Bb4",
+   "uci": "f8b4",
+   "fen": "2k2b1r/pppr1ppp/5n2/4B3/2P3b1/2N1P3/PP2BPPP/R3K2R b KQ - 0 11",
+   "cp": 493,
+   "mate": null,
+   "best": "g4e6",
+   "bestSan": "Be6",
+   "class": "blunder",
+   "loss": 22,
+   "evidence": {
+    "best": {
+     "moves": [
+      "g4e6",
+      "e5d4",
+      "f8e7",
+      "h2h3",
+      "h8d8",
+      "e1g1",
+      "c7c5"
+     ],
+     "cp": 156,
+     "mate": null
+    },
+    "reply": {
+     "moves": [
+      "e5f6",
+      "g4e2",
+      "f6g7",
+      "h8g8",
+      "e1e2",
+      "g8g7",
+      "c3d5",
+      "b4a5",
+      "g2g3",
+      "c7c6"
+     ],
+     "cp": 493,
+     "mate": null
+    },
+    "threat": {
+     "moves": [
+      "g4e2",
+      "e1e2",
+      "b4c3",
+      "e5c3",
+      "f6e4",
+      "h1d1",
+      "e4c3",
+      "b2c3",
+      "b7b6"
+     ],
+     "cp": 113,
+     "mate": null
+    },
+    "recaptures": [
+     {
+      "of": "reply",
+      "line": {
+       "moves": [
+        "e5f6",
+        "g7f6",
+        "e2g4",
+        "b4c3",
+        "b2c3",
+        "h7h5",
+        "g4f5"
+       ],
+       "cp": 660,
+       "mate": null
+      }
+     }
+    ]
+   }
+  },
+  {
+   "san": "Bxf6",
+   "uci": "e5f6",
+   "fen": "2k4r/pppr1ppp/5n2/4B3/1bP3b1/2N1P3/PP2BPPP/R3K2R w KQ - 1 12",
+   "cp": 425,
+   "mate": null,
+   "best": "e5f6",
+   "bestSan": "Bxf6",
+   "class": "great",
+   "loss": 3.3,
+   "evidence": {
+    "best": {
+     "moves": [
+      "e5f6",
+      "g4e2",
+      "f6g7",
+      "h8g8",
+      "e1e2",
+      "g8g7",
+      "c3d5",
+      "b4a5",
+      "g2g3",
+      "c7c6"
+     ],
+     "cp": 493,
+     "mate": null
+    },
+    "reply": {
+     "moves": [
+      "g4e2",
+      "f6g7",
+      "h8g8",
+      "e1e2",
+      "g8g7",
+      "c3d5",
+      "b4a5",
+      "g2g3",
+      "c7c6",
+      "d5c3"
+     ],
+     "cp": 425,
+     "mate": null
+    },
+    "threat": {
+     "moves": [
+      "e2g4",
+      "g7f6",
+      "g4d7",
+      "c8d7",
+      "e1c1",
+      "d7c8",
+      "c3d5",
+      "b4d6",
+      "d5f6"
+     ],
+     "cp": 727,
+     "mate": null
+    },
+    "recaptures": [
+     {
+      "of": "played",
+      "line": {
+       "moves": [
+        "e5f6",
+        "g7f6",
+        "e2g4",
+        "b4c3",
+        "b2c3",
+        "h7h5",
+        "g4f5",
+        "c8d8",
+        "e1e2",
+        "d7d6"
+       ],
+       "cp": 651,
+       "mate": null
+      }
+     }
+    ]
+   }
+  },
+  {
+   "san": "gxf6",
+   "uci": "g7f6",
+   "fen": "2k4r/pppr1ppp/5B2/8/1bP3b1/2N1P3/PP2BPPP/R3K2R b KQ - 0 12",
+   "cp": 615,
+   "mate": null,
+   "best": "g4e2",
+   "bestSan": "Bxe2",
+   "class": "inaccuracy",
+   "loss": 7.9,
+   "evidence": {
+    "best": {
+     "moves": [
+      "g4e2",
+      "f6g7",
+      "h8g8",
+      "e1e2",
+      "g8g7",
+      "c3d5",
+      "b4a5",
+      "g2g3",
+      "c7c6",
+      "d5c3"
+     ],
+     "cp": 425,
+     "mate": null
+    },
+    "reply": {
+     "moves": [
+      "e2g4",
+      "b4c3",
+      "b2c3",
+      "h7h5",
+      "g4f5",
+      "c8d8",
+      "g2g3",
+      "d7d6",
+      "e1e2",
+      "b7b6"
+     ],
+     "cp": 615,
+     "mate": null
+    },
+    "threat": {
+     "moves": [
+      "b4c3",
+      "b2c3",
+      "g4e6",
+      "c4c5",
+      "h8d8",
+      "c5c6"
+     ],
+     "cp": 3,
+     "mate": null
+    },
+    "recaptures": [
+     {
+      "of": "best",
+      "line": {
+       "moves": [
+        "g4e2",
+        "e1e2",
+        "g7f6",
+        "c3d5",
+        "a7a5",
+        "a1d1",
+        "f6f5",
+        "d1d4"
+       ],
+       "cp": 392,
+       "mate": null
+      }
+     }
+    ]
+   }
+  },
+  {
+   "san": "Bxg4",
+   "uci": "e2g4",
+   "fen": "2k4r/pppr1p1p/5p2/8/1bP3b1/2N1P3/PP2BPPP/R3K2R w KQ - 0 13",
+   "cp": 611,
+   "mate": null,
+   "best": "e2g4",
+   "bestSan": "Bxg4",
+   "class": "great",
+   "loss": 0.1,
+   "evidence": {
+    "best": {
+     "moves": [
+      "e2g4",
+      "b4c3",
+      "b2c3",
+      "h7h5",
+      "g4f5",
+      "c8d8",
+      "g2g3",
+      "d7d6",
+      "e1e2",
+      "b7b6"
+     ],
+     "cp": 615,
+     "mate": null
+    },
+    "reply": {
+     "moves": [
+      "b4c3",
+      "b2c3",
+      "h7h5",
+      "g4f5",
+      "h5h4",
+      "e1g1",
+      "c8d8"
+     ],
+     "cp": 611,
+     "mate": null
+    },
+    "threat": {
+     "moves": [
+      "g4d7",
+      "c8d7",
+      "e1c1",
+      "d7c8",
+      "c3d5",
+      "b4d6",
+      "g2g3",
+      "d6e5"
+     ],
+     "cp": 823,
+     "mate": null
+    }
+   }
+  },
+  {
+   "san": "Rd8",
+   "uci": "h8d8",
+   "fen": "2k4r/pppr1p1p/5p2/8/1bP3B1/2N1P3/PP3PPP/R3K2R b KQ - 0 13",
+   "cp": 645,
+   "mate": null,
+   "best": "b4c3",
+   "bestSan": "Bxc3+",
+   "class": "excellent",
+   "loss": 1,
+   "evidence": {
+    "best": {
+     "moves": [
+      "b4c3",
+      "b2c3",
+      "h7h5",
+      "g4f5",
+      "h5h4",
+      "e1g1",
+      "c8d8"
+     ],
+     "cp": 611,
+     "mate": null
+    },
+    "reply": {
+     "moves": [
+      "g4d7",
+      "d8d7",
+      "c4c5",
+      "b4c3",
+      "b2c3",
+      "c7c6",
+      "e1g1",
+      "c8d8",
+      "f1e1"
+     ],
+     "cp": 645,
+     "mate": null
+    },
+    "threat": {
+     "moves": [
+      "b4c3",
+      "b2c3",
+      "c7c5",
+      "g4f5",
+      "c8c7",
+      "f5d7",
+      "d8d7"
+     ],
+     "cp": 644,
+     "mate": null
+    }
+   }
+  },
+  {
+   "san": "Bxd7+",
+   "uci": "g4d7",
+   "fen": "2kr4/pppr1p1p/5p2/8/1bP3B1/2N1P3/PP3PPP/R3K2R w KQ - 1 14",
+   "cp": 633,
+   "mate": null,
+   "best": "g4d7",
+   "bestSan": "Bxd7+",
+   "class": "best",
+   "loss": 0.4,
+   "evidence": {
+    "best": {
+     "moves": [
+      "g4d7",
+      "d8d7",
+      "c4c5",
+      "b4c3",
+      "b2c3",
+      "c7c6",
+      "e1g1",
+      "c8d8",
+      "f1e1"
+     ],
+     "cp": 645,
+     "mate": null
+    },
+    "reply": {
+     "moves": [
+      "d8d7",
+      "a1c1",
+      "c8d8",
+      "e1e2",
+      "f6f5",
+      "c3d5",
+      "d7d5",
+      "c4d5",
+      "b4d6",
+      "h1d1"
+     ],
+     "cp": 633,
+     "mate": null
+    }
+   }
+  },
+  {
+   "san": "Rxd7",
+   "uci": "d8d7",
+   "fen": "2kr4/pppB1p1p/5p2/8/1bP5/2N1P3/PP3PPP/R3K2R b KQ - 0 14",
+   "cp": 636,
+   "mate": null,
+   "best": "d8d7",
+   "bestSan": "Rxd7",
+   "class": "best",
+   "loss": 0.1,
+   "evidence": {
+    "best": {
+     "moves": [
+      "d8d7",
+      "a1c1",
+      "c8d8",
+      "e1e2",
+      "f6f5",
+      "c3d5",
+      "d7d5",
+      "c4d5",
+      "b4d6",
+      "h1d1"
+     ],
+     "cp": 633,
+     "mate": null
+    },
+    "reply": {
+     "moves": [
+      "a1c1",
+      "f6f5",
+      "e1g1",
+      "b4c3",
+      "c1c3",
+      "c7c5",
+      "e3e4",
+      "f5e4",
+      "c3e3"
+     ],
+     "cp": 636,
+     "mate": null
+    },
+    "threat": {
+     "moves": [
+      "b4c3",
+      "b2c3",
+      "a7a6",
+      "e1e2",
+      "c7c5",
+      "a2a3",
+      "f6f5",
+      "a3a4"
+     ],
+     "cp": 583,
+     "mate": null
+    }
+   }
+  },
+  {
+   "san": "Rc1",
+   "uci": "a1c1",
+   "fen": "2k5/pppr1p1p/5p2/8/1bP5/2N1P3/PP3PPP/R3K2R w KQ - 0 15",
+   "cp": 607,
+   "mate": null,
+   "best": "a1c1",
+   "bestSan": "Rc1",
+   "class": "best",
+   "loss": 0.9,
+   "evidence": {
+    "best": {
+     "moves": [
+      "a1c1",
+      "f6f5",
+      "e1g1",
+      "b4c3",
+      "c1c3",
+      "c7c5",
+      "e3e4",
+      "f5e4",
+      "c3e3"
+     ],
+     "cp": 636,
+     "mate": null
+    },
+    "reply": {
+     "moves": [
+      "f6f5",
+      "e1g1",
+      "b4c3",
+      "c1c3",
+      "c7c5",
+      "e3e4",
+      "f5e4",
+      "c3h3",
+      "f7f5",
+      "h3h5"
+     ],
+     "cp": 607,
+     "mate": null
+    },
+    "threat": {
+     "moves": [
+      "e1e2",
+      "b4c3",
+      "c1c3",
+      "d7d6",
+      "c4c5"
+     ],
+     "cp": 644,
+     "mate": null
+    }
+   }
+  },
+  {
+   "san": "Rd3",
+   "uci": "d7d3",
+   "fen": "2k5/pppr1p1p/5p2/8/1bP5/2N1P3/PP3PPP/2R1K2R b K - 1 15",
+   "cp": 797,
+   "mate": null,
+   "best": "f6f5",
+   "bestSan": "f5",
+   "class": "good",
+   "loss": 4.6,
+   "evidence": {
+    "best": {
+     "moves": [
+      "f6f5",
+      "e1g1",
+      "b4c3",
+      "c1c3",
+      "c7c5",
+      "e3e4",
+      "f5e4",
+      "c3h3",
+      "f7f5",
+      "h3h5"
+     ],
+     "cp": 607,
+     "mate": null
+    },
+    "reply": {
+     "moves": [
+      "e1e2",
+      "d3d8",
+      "c3b1",
+      "d8g8",
+      "g2g3",
+      "f6f5",
+      "h1d1",
+      "b4d6",
+      "d1d3",
+      "f5f4"
+     ],
+     "cp": 797,
+     "mate": null
+    },
+    "threat": {
+     "moves": [
+      "b4c3",
+      "b2c3",
+      "f6f5",
+      "e1e2",
+      "d3d6",
+      "c4c5"
+     ],
+     "cp": 602,
+     "mate": null
+    }
+   }
+  },
+  {
+   "san": "Ke2",
+   "uci": "e1e2",
+   "fen": "2k5/ppp2p1p/5p2/8/1bP5/2NrP3/PP3PPP/2R1K2R w K - 2 16",
+   "cp": 774,
+   "mate": null,
+   "best": "e1e2",
+   "bestSan": "Ke2",
+   "class": "best",
+   "loss": 0.4,
+   "evidence": {
+    "best": {
+     "moves": [
+      "e1e2",
+      "d3d8",
+      "c3b1",
+      "d8g8",
+      "g2g3",
+      "f6f5",
+      "h1d1",
+      "b4d6",
+      "d1d3",
+      "f5f4"
+     ],
+     "cp": 797,
+     "mate": null
+    },
+    "reply": {
+     "moves": [
+      "d3d8",
+      "c3d5",
+      "b4d6",
+      "c4c5",
+      "d6e5",
+      "d5e7",
+      "c8d7",
+      "e7f5",
+      "d7e6",
+      "h1d1"
+     ],
+     "cp": 774,
+     "mate": null
+    },
+    "threat": {
+     "moves": [
+      "e2d3",
+      "b4c3",
+      "d3c3",
+      "a7a5",
+      "h1d1",
+      "a5a4",
+      "d1d2",
+      "a4a3",
+      "b2b4"
+     ],
+     "cp": 1324,
+     "mate": null
+    }
+   }
+  },
+  {
+   "san": "Rd6",
+   "uci": "d3d6",
+   "fen": "2k5/ppp2p1p/5p2/8/1bP5/2NrP3/PP2KPPP/2R4R b - - 3 16",
+   "cp": 793,
+   "mate": null,
+   "best": "d3d8",
+   "bestSan": "Rd8",
+   "class": "excellent",
+   "loss": 0.4,
+   "evidence": {
+    "best": {
+     "moves": [
+      "d3d8",
+      "c3d5",
+      "b4d6",
+      "c4c5",
+      "d6e5",
+      "d5e7",
+      "c8d7",
+      "e7f5",
+      "d7e6",
+      "h1d1"
+     ],
+     "cp": 774,
+     "mate": null
+    },
+    "reply": {
+     "moves": [
+      "c3d5",
+      "d6d5",
+      "c4d5",
+      "b4d6",
+      "c1c4",
+      "f6f5",
+      "c4h4",
+      "c8d8",
+      "g2g3",
+      "d8e7"
+     ],
+     "cp": 793,
+     "mate": null
+    },
+    "threat": {
+     "moves": [
+      "b4c3",
+      "c1c3",
+      "c7c5",
+      "f2f3",
+      "c8d7"
+     ],
+     "cp": 669,
+     "mate": null
+    }
+   }
+  },
+  {
+   "san": "a3",
+   "uci": "a2a3",
+   "fen": "2k5/ppp2p1p/3r1p2/8/1bP5/2N1P3/PP2KPPP/2R4R w - - 4 17",
+   "cp": 647,
+   "mate": null,
+   "best": "c3d5",
+   "bestSan": "Nd5",
+   "class": "good",
+   "loss": 3.3,
+   "evidence": {
+    "best": {
+     "moves": [
+      "c3d5",
+      "d6d5",
+      "c4d5",
+      "b4d6",
+      "c1c4",
+      "f6f5",
+      "c4h4",
+      "c8d8",
+      "g2g3",
+      "d8e7"
+     ],
+     "cp": 793,
+     "mate": null
+    },
+    "reply": {
+     "moves": [
+      "b4c3",
+      "c1c3",
+      "c7c5",
+      "c3c1",
+      "f6f5",
+      "c1d1",
+      "d6d7"
+     ],
+     "cp": 647,
+     "mate": null
+    },
+    "threat": {
+     "moves": [
+      "a3b4",
+      "c7c6",
+      "f2f4",
+      "d6d8",
+      "c3b1",
+      "d8g8"
+     ],
+     "cp": 989,
+     "mate": null
+    }
+   }
+  },
+  {
+   "san": "Bxc3",
+   "uci": "b4c3",
+   "fen": "2k5/ppp2p1p/3r1p2/8/1bP5/P1N1P3/1P2KPPP/2R4R b - - 0 17",
+   "cp": 619,
+   "mate": null,
+   "best": "b4c3",
+   "bestSan": "Bxc3",
+   "class": "best",
+   "loss": 0,
+   "evidence": {
+    "best": {
+     "moves": [
+      "b4c3",
+      "c1c3",
+      "c7c5",
+      "c3c1",
+      "f6f5",
+      "c1d1",
+      "d6d7"
+     ],
+     "cp": 647,
+     "mate": null
+    },
+    "reply": {
+     "moves": [
+      "c1c3",
+      "c7c5",
+      "c3c1",
+      "d6d8",
+      "h1d1",
+      "b7b6",
+      "c1a1",
+      "a7a5",
+      "d1d8",
+      "c8d8"
+     ],
+     "cp": 619,
+     "mate": null
+    },
+    "threat": {
+     "moves": [
+      "d6d2",
+      "e2f3",
+      "c3b2",
+      "c1d1",
+      "d2c2",
+      "d1d5",
+      "b2a3",
+      "h1a1"
+     ],
+     "cp": 283,
+     "mate": null
+    }
+   }
+  },
+  {
+   "san": "Rxc3",
+   "uci": "c1c3",
+   "fen": "2k5/ppp2p1p/3r1p2/8/2P5/P1b1P3/1P2KPPP/2R4R w - - 0 18",
+   "cp": 607,
+   "mate": null,
+   "best": "c1c3",
+   "bestSan": "Rxc3",
+   "class": "best",
+   "loss": 0.4,
+   "evidence": {
+    "best": {
+     "moves": [
+      "c1c3",
+      "c7c5",
+      "c3c1",
+      "d6d8",
+      "h1d1",
+      "b7b6",
+      "c1a1",
+      "a7a5",
+      "d1d8",
+      "c8d8"
+     ],
+     "cp": 619,
+     "mate": null
+    },
+    "reply": {
+     "moves": [
+      "c7c5",
+      "c3c1",
+      "c8d7",
+      "c1d1",
+      "f6f5",
+      "h2h3",
+      "d6d1",
+      "h1d1",
+      "d7e7"
+     ],
+     "cp": 607,
+     "mate": null
+    },
+    "threat": {
+     "moves": [
+      "c4c5",
+      "d6d5",
+      "c3c4",
+      "b7b5",
+      "c4f4",
+      "d5c5",
+      "h1d1",
+      "c5c2",
+      "e2f1"
+     ],
+     "cp": 702,
+     "mate": null
+    }
+   }
+  },
+  {
+   "san": "c5",
+   "uci": "c7c5",
+   "fen": "2k5/ppp2p1p/3r1p2/8/2P5/P1R1P3/1P2KPPP/7R b - - 0 18",
+   "cp": 621,
+   "mate": null,
+   "best": "c7c5",
+   "bestSan": "c5",
+   "class": "best",
+   "loss": 0.4,
+   "evidence": {
+    "best": {
+     "moves": [
+      "c7c5",
+      "c3c1",
+      "c8d7",
+      "c1d1",
+      "f6f5",
+      "h2h3",
+      "d6d1",
+      "h1d1",
+      "d7e7"
+     ],
+     "cp": 607,
+     "mate": null
+    },
+    "reply": {
+     "moves": [
+      "h1d1",
+      "d6d1",
+      "e2d1",
+      "c8d7",
+      "c3d3",
+      "d7e6",
+      "d1e2",
+      "b7b6",
+      "e2f3",
+      "a7a5"
+     ],
+     "cp": 621,
+     "mate": null
+    },
+    "threat": {
+     "moves": [
+      "f6f5",
+      "c3c1",
+      "f5f4",
+      "h1d1",
+      "d6d1",
+      "c1d1",
+      "f4e3",
+      "e2e3",
+      "b7b5",
+      "d1d5"
+     ],
+     "cp": 613,
+     "mate": null
+    }
+   }
+  },
+  {
+   "san": "Rd3",
+   "uci": "c3d3",
+   "fen": "2k5/pp3p1p/3r1p2/2p5/2P5/P1R1P3/1P2KPPP/7R w - - 0 19",
+   "cp": 608,
+   "mate": null,
+   "best": "h1d1",
+   "bestSan": "Rd1",
+   "class": "excellent",
+   "loss": 0.4,
+   "evidence": {
+    "best": {
+     "moves": [
+      "h1d1",
+      "d6d1",
+      "e2d1",
+      "c8d7",
+      "c3d3",
+      "d7e6",
+      "d1e2",
+      "b7b6",
+      "e2f3",
+      "a7a5"
+     ],
+     "cp": 621,
+     "mate": null
+    },
+    "reply": {
+     "moves": [
+      "d6d3",
+      "e2d3",
+      "c8d7",
+      "d3e2",
+      "b7b5",
+      "c4b5"
+     ],
+     "cp": 608,
+     "mate": null
+    },
+    "threat": {
+     "moves": [
+      "d3d6",
+      "c8c7",
+      "d6f6",
+      "c7d8",
+      "h1d1",
+      "d8e7"
+     ],
+     "cp": 1250,
+     "mate": null
+    }
+   }
+  },
+  {
+   "san": "Rxd3",
+   "uci": "d6d3",
+   "fen": "2k5/pp3p1p/3r1p2/2p5/2P5/P2RP3/1P2KPPP/7R b - - 1 19",
+   "cp": 582,
+   "mate": null,
+   "best": "d6d3",
+   "bestSan": "Rxd3",
+   "class": "best",
+   "loss": 0,
+   "evidence": {
+    "best": {
+     "moves": [
+      "d6d3",
+      "e2d3",
+      "c8d7",
+      "d3e2",
+      "b7b5",
+      "c4b5"
+     ],
+     "cp": 608,
+     "mate": null
+    },
+    "reply": {
+     "moves": [
+      "e2d3",
+      "c8d7",
+      "h1d1",
+      "d7e6",
+      "d3e4",
+      "a7a5",
+      "e4f4",
+      "a5a4",
+      "d1d5",
+      "e6e7"
+     ],
+     "cp": 582,
+     "mate": null
+    },
+    "threat": {
+     "moves": [
+      "d3b3",
+      "h1b1",
+      "f6f5",
+      "e2d2",
+      "b3b6",
+      "b2b3",
+      "b6h6",
+      "h2h3",
+      "c8d7",
+      "d2c2"
+     ],
+     "cp": 208,
+     "mate": null
+    }
+   }
+  },
+  {
+   "san": "Kxd3",
+   "uci": "e2d3",
+   "fen": "2k5/pp3p1p/5p2/2p5/2P5/P2rP3/1P2KPPP/7R w - - 0 20",
+   "cp": 578,
+   "mate": null,
+   "best": "e2d3",
+   "bestSan": "Kxd3",
+   "class": "best",
+   "loss": 0.1,
+   "evidence": {
+    "best": {
+     "moves": [
+      "e2d3",
+      "c8d7",
+      "h1d1",
+      "d7e6",
+      "d3e4",
+      "a7a5",
+      "e4f4",
+      "a5a4",
+      "d1d5",
+      "e6e7"
+     ],
+     "cp": 582,
+     "mate": null
+    },
+    "reply": {
+     "moves": [
+      "b7b6",
+      "h1d1",
+      "c8d7",
+      "d3e2",
+      "d7e6",
+      "d1d5",
+      "f6f5",
+      "e2f3",
+      "a7a6"
+     ],
+     "cp": 578,
+     "mate": null
+    },
+    "threat": {
+     "moves": [
+      "h1d1",
+      "a7a5",
+      "d3e2",
+      "b7b6",
+      "e2f3",
+      "a5a4",
+      "d1d5"
+     ],
+     "cp": 634,
+     "mate": null
+    }
+   }
+  },
+  {
+   "san": "b6",
+   "uci": "b7b6",
+   "fen": "2k5/pp3p1p/5p2/2p5/2P5/P2KP3/1P3PPP/7R b - - 0 20",
+   "cp": 602,
+   "mate": null,
+   "best": "b7b6",
+   "bestSan": "b6",
+   "class": "best",
+   "loss": 0.8,
+   "evidence": {
+    "best": {
+     "moves": [
+      "b7b6",
+      "h1d1",
+      "c8d7",
+      "d3e2",
+      "d7e6",
+      "d1d5",
+      "f6f5",
+      "e2f3",
+      "a7a6"
+     ],
+     "cp": 578,
+     "mate": null
+    },
+    "reply": {
+     "moves": [
+      "d3e2",
+      "h7h6",
+      "h1d1",
+      "c8b7",
+      "d1d5",
+      "a7a6",
+      "d5h5",
+      "b6b5",
+      "h5c5",
+      "b7b6"
+     ],
+     "cp": 602,
+     "mate": null
+    },
+    "threat": {
+     "moves": [
+      "f6f5",
+      "h1d1",
+      "f7f6"
+     ],
+     "cp": 570,
+     "mate": null
+    }
+   }
+  },
+  {
+   "san": "Rd1",
+   "uci": "h1d1",
+   "fen": "2k5/p4p1p/1p3p2/2p5/2P5/P2KP3/1P3PPP/7R w - - 0 21",
+   "cp": 614,
+   "mate": null,
+   "best": "d3e2",
+   "bestSan": "Ke2",
+   "class": "excellent",
+   "loss": 0,
+   "evidence": {
+    "best": {
+     "moves": [
+      "d3e2",
+      "h7h6",
+      "h1d1",
+      "c8b7",
+      "d1d5",
+      "a7a6",
+      "d5h5",
+      "b6b5",
+      "h5c5",
+      "b7b6"
+     ],
+     "cp": 602,
+     "mate": null
+    },
+    "reply": {
+     "moves": [
+      "c8d7",
+      "d3e4",
+      "d7e7",
+      "e4f3",
+      "a7a5",
+      "d1d5",
+      "e7f8",
+      "f3e2",
+      "a5a4",
+      "e2f3"
+     ],
+     "cp": 614,
+     "mate": null
+    },
+    "threat": {
+     "moves": [
+      "d3e2",
+      "h7h6",
+      "d1d5",
+      "a7a6"
+     ],
+     "cp": 657,
+     "mate": null
+    }
+   }
+  },
+  {
+   "san": "f5",
+   "uci": "f6f5",
+   "fen": "2k5/p4p1p/1p3p2/2p5/2P5/P2KP3/1P3PPP/3R4 b - - 1 21",
+   "cp": 650,
+   "mate": null,
+   "best": "c8d7",
+   "bestSan": "Kd7",
+   "class": "excellent",
+   "loss": 1.1,
+   "evidence": {
+    "best": {
+     "moves": [
+      "c8d7",
+      "d3e4",
+      "d7e7",
+      "e4f3",
+      "a7a5",
+      "d1d5",
+      "e7f8",
+      "f3e2",
+      "a5a4",
+      "e2f3"
+     ],
+     "cp": 614,
+     "mate": null
+    },
+    "reply": {
+     "moves": [
+      "d3e2",
+      "f5f4",
+      "e3f4",
+      "f7f6",
+      "a3a4",
+      "c8b7",
+      "e2f3",
+      "f6f5",
+      "d1d5",
+      "b7a6"
+     ],
+     "cp": 650,
+     "mate": null
+    },
+    "threat": {
+     "moves": [
+      "f5f4",
+      "d3e2",
+      "f4e3",
+      "e2e3",
+      "a7a5",
+      "e3f4",
+      "a5a4",
+      "d1d5",
+      "c8b8"
+     ],
+     "cp": 568,
+     "mate": null
+    }
+   }
+  },
+  {
+   "san": "Ke2",
+   "uci": "d3e2",
+   "fen": "2k5/p4p1p/1p6/2p2p2/2P5/P2KP3/1P3PPP/3R4 w - - 0 22",
+   "cp": 663,
+   "mate": null,
+   "best": "d3e2",
+   "bestSan": "Ke2",
+   "class": "best",
+   "loss": 0,
+   "evidence": {
+    "best": {
+     "moves": [
+      "d3e2",
+      "f5f4",
+      "e3f4",
+      "f7f6",
+      "a3a4",
+      "c8b7",
+      "e2f3",
+      "f6f5",
+      "d1d5",
+      "b7a6"
+     ],
+     "cp": 650,
+     "mate": null
+    },
+    "reply": {
+     "moves": [
+      "f5f4",
+      "e3f4",
+      "f7f6",
+      "d1d5",
+      "a7a5",
+      "d5f5",
+      "a5a4",
+      "f5f6",
+      "h7h5",
+      "f6h6"
+     ],
+     "cp": 663,
+     "mate": null
+    },
+    "threat": {
+     "moves": [
+      "e2f3",
+      "b6b5",
+      "d1d5",
+      "b5c4",
+      "d5c5",
+      "c8d7",
+      "c5c4"
+     ],
+     "cp": 672,
+     "mate": null
+    }
+   }
+  },
+  {
+   "san": "a6",
+   "uci": "a7a6",
+   "fen": "2k5/p4p1p/1p6/2p2p2/2P5/P3P3/1P2KPPP/3R4 b - - 1 22",
+   "cp": 675,
+   "mate": null,
+   "best": "f5f4",
+   "bestSan": "f4",
+   "class": "excellent",
+   "loss": 0.3,
+   "evidence": {
+    "best": {
+     "moves": [
+      "f5f4",
+      "e3f4",
+      "f7f6",
+      "d1d5",
+      "a7a5",
+      "d5f5",
+      "a5a4",
+      "f5f6",
+      "h7h5",
+      "f6h6"
+     ],
+     "cp": 663,
+     "mate": null
+    },
+    "reply": {
+     "moves": [
+      "e2f3",
+      "a6a5",
+      "d1d6",
+      "a5a4",
+      "d6d5",
+      "f5f4",
+      "f3f4",
+      "c8b7",
+      "f4f3",
+      "b7c7"
+     ],
+     "cp": 675,
+     "mate": null
+    },
+    "threat": {
+     "moves": [
+      "a6a5",
+      "d1d5",
+      "f5f4",
+      "e3f4",
+      "a5a4",
+      "d5f5"
+     ],
+     "cp": 590,
+     "mate": null
+    }
+   }
+  },
+  {
+   "san": "b3",
+   "uci": "b2b3",
+   "fen": "2k5/5p1p/pp6/2p2p2/2P5/P3P3/1P2KPPP/3R4 w - - 0 23",
+   "cp": 649,
+   "mate": null,
+   "best": "e2f3",
+   "bestSan": "Kf3",
+   "class": "excellent",
+   "loss": 0.7,
+   "evidence": {
+    "best": {
+     "moves": [
+      "e2f3",
+      "a6a5",
+      "d1d6",
+      "a5a4",
+      "d6d5",
+      "f5f4",
+      "f3f4",
+      "c8b7",
+      "f4f3",
+      "b7c7"
+     ],
+     "cp": 675,
+     "mate": null
+    },
+    "reply": {
+     "moves": [
+      "h7h5",
+      "e2f3",
+      "c8c7",
+      "f3f4",
+      "c7c6",
+      "h2h3",
+      "b6b5"
+     ],
+     "cp": 649,
+     "mate": null
+    },
+    "threat": {
+     "moves": [
+      "e2f3",
+      "c8c7",
+      "d1d5",
+      "f5f4",
+      "f3f4"
+     ],
+     "cp": 662,
+     "mate": null
+    }
+   }
+  },
+  {
+   "san": "b5",
+   "uci": "b6b5",
+   "fen": "2k5/5p1p/pp6/2p2p2/2P5/PP2P3/4KPPP/3R4 b - - 0 23",
+   "cp": 869,
+   "mate": null,
+   "best": "h7h5",
+   "bestSan": "h5",
+   "class": "good",
+   "loss": 4.5,
+   "evidence": {
+    "best": {
+     "moves": [
+      "h7h5",
+      "e2f3",
+      "c8c7",
+      "f3f4",
+      "c7c6",
+      "h2h3",
+      "b6b5"
+     ],
+     "cp": 649,
+     "mate": null
+    },
+    "reply": {
+     "moves": [
+      "c4b5",
+      "f5f4",
+      "b5a6",
+      "f4f3",
+      "e2f3",
+      "c8b8",
+      "a6a7",
+      "b8a8",
+      "d1d8",
+      "a8a7"
+     ],
+     "cp": 869,
+     "mate": null
+    },
+    "threat": {
+     "moves": [
+      "b5b4",
+      "a3a4",
+      "c8c7",
+      "d1d5",
+      "f5f4",
+      "e3f4"
+     ],
+     "cp": 612,
+     "mate": null
+    }
+   }
+  },
+  {
+   "san": "Kf3",
+   "uci": "e2f3",
+   "fen": "2k5/5p1p/p7/1pp2p2/2P5/PP2P3/4KPPP/3R4 w - - 0 24",
+   "cp": 666,
+   "mate": null,
+   "best": "c4b5",
+   "bestSan": "cxb5",
+   "class": "good",
+   "loss": 4,
+   "evidence": {
+    "best": {
+     "moves": [
+      "c4b5",
+      "f5f4",
+      "b5a6",
+      "f4f3",
+      "e2f3",
+      "c8b8",
+      "a6a7",
+      "b8a8",
+      "d1d8",
+      "a8a7"
+     ],
+     "cp": 869,
+     "mate": null
+    },
+    "reply": {
+     "moves": [
+      "b5b4",
+      "a3a4",
+      "h7h5",
+      "f3f4",
+      "h5h4",
+      "f4f5",
+      "a6a5",
+      "f5f4",
+      "c8c7",
+      "e3e4"
+     ],
+     "cp": 666,
+     "mate": null
+    },
+    "threat": {
+     "moves": [
+      "d1d5",
+      "f5f4",
+      "f3f4",
+      "c8b7",
+      "c4b5",
+      "f7f6",
+      "d5c5"
+     ],
+     "cp": 739,
+     "mate": null
+    }
+   }
+  },
+  {
+   "san": "Kc7",
+   "uci": "c8c7",
+   "fen": "2k5/5p1p/p7/1pp2p2/2P5/PP2PK2/5PPP/3R4 b - - 1 24",
+   "cp": 740,
+   "mate": null,
+   "best": "b5b4",
+   "bestSan": "b4",
+   "class": "excellent",
+   "loss": 1.8,
+   "evidence": {
+    "best": {
+     "moves": [
+      "b5b4",
+      "a3a4",
+      "h7h5",
+      "f3f4",
+      "h5h4",
+      "f4f5",
+      "a6a5",
+      "f5f4",
+      "c8c7",
+      "e3e4"
+     ],
+     "cp": 666,
+     "mate": null
+    },
+    "reply": {
+     "moves": [
+      "d1d5",
+      "f5f4",
+      "d5c5",
+      "c7d6",
+      "c5h5",
+      "h7h6",
+      "f3f4",
+      "d6c7",
+      "c4b5",
+      "c7b8"
+     ],
+     "cp": 740,
+     "mate": null
+    },
+    "threat": {
+     "moves": [
+      "b5b4",
+      "a3a4",
+      "h7h5",
+      "d1d5",
+      "f7f6",
+      "d5c5",
+      "c7b8",
+      "c5a5",
+      "f5f4",
+      "e3f4"
+     ],
+     "cp": 649,
+     "mate": null
+    }
+   }
+  },
+  {
+   "san": "Kf4",
+   "uci": "f3f4",
+   "fen": "8/2k2p1p/p7/1pp2p2/2P5/PP2PK2/5PPP/3R4 w - - 2 25",
+   "cp": 662,
+   "mate": null,
+   "best": "d1d5",
+   "bestSan": "Rd5",
+   "class": "excellent",
+   "loss": 1.9,
+   "evidence": {
+    "best": {
+     "moves": [
+      "d1d5",
+      "f5f4",
+      "d5c5",
+      "c7d6",
+      "c5h5",
+      "h7h6",
+      "f3f4",
+      "d6c7",
+      "c4b5",
+      "c7b8"
+     ],
+     "cp": 740,
+     "mate": null
+    },
+    "reply": {
+     "moves": [
+      "b5b4",
+      "a3a4",
+      "c7c6",
+      "d1d5",
+      "h7h5",
+      "f4f5",
+      "a6a5"
+     ],
+     "cp": 662,
+     "mate": null
+    },
+    "threat": {
+     "moves": [
+      "a3a4",
+      "b5c4",
+      "b3c4",
+      "h7h6",
+      "f4f5",
+      "c7c6",
+      "f5f4"
+     ],
+     "cp": 658,
+     "mate": null
+    }
+   }
+  },
+  {
+   "san": "Kc6",
+   "uci": "c7c6",
+   "fen": "8/2k2p1p/p7/1pp2p2/2P2K2/PP2P3/5PPP/3R4 b - - 3 25",
+   "cp": 749,
+   "mate": null,
+   "best": "b5b4",
+   "bestSan": "b4",
+   "class": "good",
+   "loss": 2.1,
+   "evidence": {
+    "best": {
+     "moves": [
+      "b5b4",
+      "a3a4",
+      "c7c6",
+      "d1d5",
+      "h7h5",
+      "f4f5",
+      "a6a5"
+     ],
+     "cp": 662,
+     "mate": null
+    },
+    "reply": {
+     "moves": [
+      "d1d5",
+      "h7h5",
+      "d5f5",
+      "h5h4",
+      "c4b5",
+      "a6b5",
+      "f4f3",
+      "c6d6"
+     ],
+     "cp": 749,
+     "mate": null
+    },
+    "threat": {
+     "moves": [
+      "h7h6",
+      "f4f5",
+      "c6b6",
+      "c4b5",
+      "a6b5",
+      "b3b4"
+     ],
+     "cp": 641,
+     "mate": null
+    }
+   }
+  },
+  {
+   "san": "Kxf5",
+   "uci": "f4f5",
+   "fen": "8/5p1p/p1k5/1pp2p2/2P2K2/PP2P3/5PPP/3R4 w - - 4 26",
+   "cp": 736,
+   "mate": null,
+   "best": "d1d5",
+   "bestSan": "Rd5",
+   "class": "excellent",
+   "loss": 0.3,
+   "evidence": {
+    "best": {
+     "moves": [
+      "d1d5",
+      "h7h5",
+      "d5f5",
+      "h5h4",
+      "c4b5",
+      "a6b5",
+      "f4f3",
+      "c6d6"
+     ],
+     "cp": 749,
+     "mate": null
+    },
+    "reply": {
+     "moves": [
+      "c6c7",
+      "f2f4",
+      "b5b4",
+      "a3a4",
+      "h7h5",
+      "e3e4",
+      "h5h4"
+     ],
+     "cp": 736,
+     "mate": null
+    },
+    "threat": {
+     "moves": [
+      "f5f6",
+      "h7h5",
+      "f6f7",
+      "h5h4",
+      "g2g4",
+      "h4h3",
+      "g4g5",
+      "b5b4"
+     ],
+     "cp": 737,
+     "mate": null
+    }
+   }
+  },
+  {
+   "san": "b4",
+   "uci": "b5b4",
+   "fen": "8/5p1p/p1k5/1pp2K2/2P5/PP2P3/5PPP/3R4 b - - 0 26",
+   "cp": 870,
+   "mate": null,
+   "best": "c6c7",
+   "bestSan": "Kc7",
+   "class": "good",
+   "loss": 2.3,
+   "evidence": {
+    "best": {
+     "moves": [
+      "c6c7",
+      "f2f4",
+      "b5b4",
+      "a3a4",
+      "h7h5",
+      "e3e4",
+      "h5h4"
+     ],
+     "cp": 736,
+     "mate": null
+    },
+    "reply": {
+     "moves": [
+      "a3b4",
+      "h7h5",
+      "d1d5",
+      "h5h4",
+      "d5c5",
+      "c6d7",
+      "c5d5",
+      "d7e8",
+      "b4b5",
+      "a6a5"
+     ],
+     "cp": 870,
+     "mate": null
+    },
+    "threat": {
+     "moves": [
+      "b4a3",
+      "d1a1",
+      "a6a5",
+      "a1a3"
+     ],
+     "cp": 640,
+     "mate": null
+    }
+   }
+  },
+  {
+   "san": "a4",
+   "uci": "a3a4",
+   "fen": "8/5p1p/p1k5/2p2K2/1pP5/PP2P3/5PPP/3R4 w - - 0 27",
+   "cp": 1070,
+   "mate": null,
+   "best": "a3b4",
+   "bestSan": "axb4",
+   "class": "excellent",
+   "loss": 0,
+   "evidence": {
+    "best": {
+     "moves": [
+      "a3b4",
+      "h7h5",
+      "d1d5",
+      "h5h4",
+      "d5c5",
+      "c6d7",
+      "c5d5",
+      "d7e8",
+      "b4b5",
+      "a6a5"
+     ],
+     "cp": 870,
+     "mate": null
+    },
+    "reply": {
+     "moves": [
+      "c6b6",
+      "f5f6",
+      "b6c7",
+      "f6f7",
+      "c7c8",
+      "f2f4",
+      "c8b8",
+      "g2g4",
+      "b8b7"
+     ],
+     "cp": 1070,
+     "mate": null
+    },
+    "threat": {
+     "moves": [
+      "f5f6",
+      "a6a5",
+      "f2f4",
+      "h7h6",
+      "f6f7",
+      "h6h5",
+      "h2h4",
+      "c6b6"
+     ],
+     "cp": 1013,
+     "mate": null
+    }
+   }
+  },
+  {
+   "san": "a5",
+   "uci": "a6a5",
+   "fen": "8/5p1p/p1k5/2p2K2/PpP5/1P2P3/5PPP/3R4 b - - 0 27",
+   "cp": 1989,
+   "mate": null,
+   "best": "c6b6",
+   "bestSan": "Kb6",
+   "class": "excellent",
+   "loss": 0,
+   "evidence": {
+    "best": {
+     "moves": [
+      "c6b6",
+      "f5f6",
+      "b6c7",
+      "f6f7",
+      "c7c8",
+      "f2f4",
+      "c8b8",
+      "g2g4",
+      "b8b7"
+     ],
+     "cp": 1070,
+     "mate": null
+    },
+    "reply": {
+     "moves": [
+      "f5f6",
+      "h7h5",
+      "f6f7",
+      "c6b6",
+      "f2f4",
+      "b6c7",
+      "f7f6",
+      "c7c6",
+      "f6g6",
+      "h5h4"
+     ],
+     "cp": 1989,
+     "mate": null
+    },
+    "threat": {
+     "moves": [
+      "h7h5",
+      "f2f4",
+      "h5h4",
+      "e3e4",
+      "c6b7",
+      "e4e5",
+      "b7b6",
+      "f5f6"
+     ],
+     "cp": 687,
+     "mate": null
+    }
+   }
+  },
+  {
+   "san": "Kf6",
+   "uci": "f5f6",
+   "fen": "8/5p1p/2k5/p1p2K2/PpP5/1P2P3/5PPP/3R4 w - - 0 28",
+   "cp": 1582,
+   "mate": null,
+   "best": "f5f6",
+   "bestSan": "Kf6",
+   "class": "best",
+   "loss": 0,
+   "evidence": {
+    "best": {
+     "moves": [
+      "f5f6",
+      "h7h5",
+      "f6f7",
+      "c6b6",
+      "f2f4",
+      "b6c7",
+      "f7f6",
+      "c7c6",
+      "f6g6",
+      "h5h4"
+     ],
+     "cp": 1989,
+     "mate": null
+    },
+    "reply": {
+     "moves": [
+      "c6b7",
+      "f2f4",
+      "b7a7",
+      "f6f7",
+      "a7a6",
+      "g2g4",
+      "a6b7",
+      "e3e4",
+      "b7a7",
+      "e4e5"
+     ],
+     "cp": 1582,
+     "mate": null
+    },
+    "threat": {
+     "moves": [
+      "f6f7",
+      "h7h6",
+      "f2f4",
+      "h6h5",
+      "f7g6",
+      "h5h4",
+      "g2g4",
+      "h4g3",
+      "h2g3"
+     ],
+     "cp": 1014,
+     "mate": null
+    }
+   }
+  },
+  {
+   "san": "Kb6",
+   "uci": "c6b6",
+   "fen": "8/5p1p/2k2K2/p1p5/PpP5/1P2P3/5PPP/3R4 b - - 1 28",
+   "cp": null,
+   "mate": 13,
+   "best": "c6b7",
+   "bestSan": "Kb7",
+   "class": "good",
+   "loss": 2.5,
+   "evidence": {
+    "best": {
+     "moves": [
+      "c6b7",
+      "f2f4",
+      "b7a7",
+      "f6f7",
+      "a7a6",
+      "g2g4",
+      "a6b7",
+      "e3e4",
+      "b7a7",
+      "e4e5"
+     ],
+     "cp": 1582,
+     "mate": null
+    },
+    "reply": {
+     "moves": [
+      "f2f4",
+      "b6a7",
+      "f6f7",
+      "a7a6",
+      "g2g4",
+      "a6b7",
+      "e3e4",
+      "b7a7",
+      "e4e5",
+      "h7h6"
+     ],
+     "cp": null,
+     "mate": 13
+    },
+    "threat": {
+     "moves": [
+      "h7h5",
+      "f2f4",
+      "b6c7",
+      "f6f7",
+      "c7b8",
+      "f7g6",
+      "h5h4",
+      "g2g4",
+      "b8a7",
+      "g4g5"
+     ],
+     "cp": 1090,
+     "mate": null
+    }
+   }
+  },
+  {
+   "san": "Kxf7",
+   "uci": "f6f7",
+   "fen": "8/5p1p/1k3K2/p1p5/PpP5/1P2P3/5PPP/3R4 w - - 2 29",
+   "cp": null,
+   "mate": 11,
+   "best": "f2f4",
+   "bestSan": "f4",
+   "class": "excellent",
+   "loss": 0,
+   "evidence": {
+    "best": {
+     "moves": [
+      "f2f4",
+      "b6a7",
+      "f6f7",
+      "a7a6",
+      "g2g4",
+      "a6b7",
+      "e3e4",
+      "b7a7",
+      "e4e5",
+      "h7h6"
+     ],
+     "cp": null,
+     "mate": 13
+    },
+    "reply": {
+     "moves": [
+      "b6a6",
+      "f2f4",
+      "a6b6",
+      "g2g4",
+      "b6a6",
+      "e3e4",
+      "a6b7",
+      "e4e5",
+      "b7a6",
+      "e5e6"
+     ],
+     "cp": null,
+     "mate": 11
+    },
+    "threat": {
+     "moves": [
+      "f2f4",
+      "h7h6",
+      "e3e4",
+      "b6a7",
+      "e4e5",
+      "a7a8",
+      "g2g4",
+      "a8b7",
+      "e5e6",
+      "h6h5"
+     ],
+     "cp": 1424,
+     "mate": null
+    }
+   }
+  },
+  {
+   "san": "h5",
+   "uci": "h7h5",
+   "fen": "8/5K1p/1k6/p1p5/PpP5/1P2P3/5PPP/3R4 b - - 0 29",
+   "cp": null,
+   "mate": 10,
+   "best": "b6a6",
+   "bestSan": "Ka6",
+   "class": "excellent",
+   "loss": 0,
+   "evidence": {
+    "best": {
+     "moves": [
+      "b6a6",
+      "f2f4",
+      "a6b6",
+      "g2g4",
+      "b6a6",
+      "e3e4",
+      "a6b7",
+      "e4e5",
+      "b7a6",
+      "e5e6"
+     ],
+     "cp": null,
+     "mate": 11
+    },
+    "reply": {
+     "moves": [
+      "f2f4",
+      "b6c7",
+      "e3e4",
+      "h5h4",
+      "f7f6",
+      "c7b6",
+      "e4e5",
+      "b6c7",
+      "e5e6",
+      "h4h3"
+     ],
+     "cp": null,
+     "mate": 10
+    },
+    "threat": {
+     "moves": [
+      "b6c7",
+      "f2f4",
+      "c7b8",
+      "f7g6",
+      "h5h4",
+      "g2g4",
+      "b8a7",
+      "g4g5",
+      "h4h3",
+      "e3e4"
+     ],
+     "cp": 1093,
+     "mate": null
+    }
+   }
+  },
+  {
+   "san": "h4",
+   "uci": "h2h4",
+   "fen": "8/5K2/1k6/p1p4p/PpP5/1P2P3/5PPP/3R4 w - - 0 30",
+   "cp": null,
+   "mate": 8,
+   "best": "f2f4",
+   "bestSan": "f4",
+   "class": "excellent",
+   "loss": 0,
+   "evidence": {
+    "best": {
+     "moves": [
+      "f2f4",
+      "b6c7",
+      "e3e4",
+      "h5h4",
+      "f7f6",
+      "c7b6",
+      "e4e5",
+      "b6c7",
+      "e5e6",
+      "h4h3"
+     ],
+     "cp": null,
+     "mate": 10
+    },
+    "reply": {
+     "moves": [
+      "b6c7",
+      "e3e4",
+      "c7b6",
+      "e4e5",
+      "b6c6",
+      "e5e6",
+      "c6b6",
+      "f2f4",
+      "b6c6",
+      "e6e7"
+     ],
+     "cp": null,
+     "mate": 8
+    },
+    "threat": {
+     "moves": [
+      "f7f6",
+      "b6b7",
+      "e3e4",
+      "b7c8",
+      "e4e5",
+      "c8c7",
+      "e5e6",
+      "c7c8",
+      "e6e7"
+     ],
+     "cp": 908,
+     "mate": null
+    }
+   }
+  },
+  {
+   "san": "Kc6",
+   "uci": "b6c6",
+   "fen": "8/5K2/1k6/p1p4p/PpP4P/1P2P3/5PP1/3R4 b - - 0 30",
+   "cp": null,
+   "mate": 8,
+   "best": "b6c7",
+   "bestSan": "Kc7",
+   "class": "excellent",
+   "loss": 0,
+   "evidence": {
+    "best": {
+     "moves": [
+      "b6c7",
+      "e3e4",
+      "c7b6",
+      "e4e5",
+      "b6c6",
+      "e5e6",
+      "c6b6",
+      "f2f4",
+      "b6c6",
+      "e6e7"
+     ],
+     "cp": null,
+     "mate": 8
+    },
+    "reply": {
+     "moves": [
+      "e3e4",
+      "c6c7",
+      "e4e5",
+      "c7c6",
+      "e5e6",
+      "c6b6",
+      "f2f4",
+      "b6c6",
+      "e6e7",
+      "c6c7"
+     ],
+     "cp": null,
+     "mate": 8
+    },
+    "threat": {
+     "moves": [
+      "c6b6",
+      "f2f4",
+      "b6c6",
+      "e3e4",
+      "c6c7",
+      "e4e5",
+      "c7b6",
+      "e5e6",
+      "b6c7",
+      "e6e7"
+     ],
+     "cp": null,
+     "mate": 8
+    }
+   }
+  },
+  {
+   "san": "e4",
+   "uci": "e3e4",
+   "fen": "8/5K2/2k5/p1p4p/PpP4P/1P2P3/5PP1/3R4 w - - 1 31",
+   "cp": null,
+   "mate": 7,
+   "best": "e3e4",
+   "bestSan": "e4",
+   "class": "best",
+   "loss": 0,
+   "evidence": {
+    "best": {
+     "moves": [
+      "e3e4",
+      "c6c7",
+      "e4e5",
+      "c7c6",
+      "e5e6",
+      "c6b6",
+      "f2f4",
+      "b6c6",
+      "e6e7",
+      "c6c7"
+     ],
+     "cp": null,
+     "mate": 8
+    },
+    "reply": {
+     "moves": [
+      "c6b7",
+      "e4e5",
+      "b7c6",
+      "e5e6",
+      "c6b6",
+      "f2f4",
+      "b6c6",
+      "e6e7",
+      "c6c7",
+      "e7e8q"
+     ],
+     "cp": null,
+     "mate": 7
+    },
+    "threat": {
+     "moves": [
+      "e4e5",
+      "c6c7",
+      "e5e6",
+      "c7b6",
+      "e6e7",
+      "b6c7",
+      "e7e8q",
+      "c7b6",
+      "e8b8",
+      "b6a6"
+     ],
+     "cp": null,
+     "mate": 6
+    }
+   }
+  },
+  {
+   "san": "Kc7",
+   "uci": "c6c7",
+   "fen": "8/5K2/2k5/p1p4p/PpP1P2P/1P6/5PP1/3R4 b - - 0 31",
+   "cp": null,
+   "mate": 6,
+   "best": "c6b7",
+   "bestSan": "Kb7",
+   "class": "excellent",
+   "loss": 0,
+   "evidence": {
+    "best": {
+     "moves": [
+      "c6b7",
+      "e4e5",
+      "b7c6",
+      "e5e6",
+      "c6b6",
+      "f2f4",
+      "b6c6",
+      "e6e7",
+      "c6c7",
+      "e7e8q"
+     ],
+     "cp": null,
+     "mate": 7
+    },
+    "reply": {
+     "moves": [
+      "e4e5",
+      "c7c6",
+      "e5e6",
+      "c6b6",
+      "e6e7",
+      "b6c7",
+      "e7e8q",
+      "c7b7",
+      "d1d7",
+      "b7c6"
+     ],
+     "cp": null,
+     "mate": 6
+    },
+    "threat": {
+     "moves": [
+      "c7c8",
+      "f2f4",
+      "c8b7",
+      "f7f6",
+      "b7c7",
+      "e4e5",
+      "c7c8",
+      "f6f5"
+     ],
+     "cp": 954,
+     "mate": null
+    }
+   }
+  },
+  {
+   "san": "e5",
+   "uci": "e4e5",
+   "fen": "8/2k2K2/8/p1p4p/PpP1P2P/1P6/5PP1/3R4 w - - 1 32",
+   "cp": null,
+   "mate": 5,
+   "best": "e4e5",
+   "bestSan": "e5",
+   "class": "best",
+   "loss": 0,
+   "evidence": {
+    "best": {
+     "moves": [
+      "e4e5",
+      "c7c6",
+      "e5e6",
+      "c6b6",
+      "e6e7",
+      "b6c7",
+      "e7e8q",
+      "c7b7",
+      "d1d7",
+      "b7c6"
+     ],
+     "cp": null,
+     "mate": 6
+    },
+    "reply": {
+     "moves": [
+      "c7b6",
+      "e5e6",
+      "b6c6",
+      "e6e7",
+      "c6c7",
+      "e7e8q",
+      "c7b7",
+      "d1d7",
+      "b7c6",
+      "e8e6"
+     ],
+     "cp": null,
+     "mate": 5
+    },
+    "threat": {
+     "moves": [
+      "e5e6",
+      "c7b6",
+      "e6e7",
+      "b6c7",
+      "e7e8q",
+      "c7b6",
+      "e8b8",
+      "b6a6",
+      "d1d6"
+     ],
+     "cp": null,
+     "mate": 5
+    }
+   }
+  }
+ ]
+}

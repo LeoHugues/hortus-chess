@@ -1,0 +1,149 @@
+import type { Side } from '../board/Position.ts';
+import { contextAt } from './Commentary.ts';
+import { reason, type Idea, type PlyInput } from './Reasoning.ts';
+import { frenchMove, THEME_NAMES } from './Words.ts';
+import type { MoveClass } from '../Review.ts';
+import type { Color } from '../types.ts';
+import { winPercent } from '../WinningChances.ts';
+
+/**
+ * The game in a word: what decided it, told by Michel at the top of the report. A tactic that won
+ * (« Élimination du défenseur »), a mate with a name, a blunder, a slow squeeze, a comeback, an
+ * endgame. Read from the same reasoning as the moves (Reasoning.ts), at the move where the game turned.
+ */
+export interface StoryPly extends PlyInput {
+    san: string;
+    loss: number;
+    /** The evaluation after the move, from White's point of view. */
+    cp: number | null;
+    mate: number | null;
+}
+
+export type StoryKind = 'tactic' | 'mate' | 'blunder' | 'comeback' | 'squeeze' | 'endgame' | 'draw' | 'balanced';
+
+export interface Story {
+    kind: StoryKind;
+    /** The word: the theme's name, « La gaffe », « Le retournement »… */
+    title: string;
+    /** Michel's sentence (HTML). */
+    text: string;
+    mood: 'cheer' | 'happy' | 'think' | 'oops' | 'wow' | 'neutral';
+    /** The move the story is about (its index from 0), to go and see it. */
+    ply: number | null;
+}
+
+const ERRORS: readonly MoveClass[] = ['mistake', 'miss', 'blunder'];
+const sideOf = (color: Color): Side => (color === 'white' ? 'w' : 'b');
+
+/** « 12.Fxf6 », « 11…Fb4 ». */
+export function moveLabel(index: number, san: string, first: Color = 'white'): string {
+    const offset = first === 'white' ? 0 : 1;
+    const number = Math.floor((index + offset) / 2) + 1;
+    const black = (index + offset) % 2 === 1;
+    return `${number}${black ? '…' : '.'}${frenchMove(san)}`;
+}
+
+/**
+ * The story of a game.
+ * @param player the side of the player the report is for
+ * @param result the player's result
+ */
+export function storyOf(plies: readonly StoryPly[], player: Color, result: 'win' | 'loss' | 'draw' | null, first: Color = 'white', ideasAt: (index: number) => Idea[] = (i) => reason(contextAt(plies, i))): Story | null {
+    if (plies.length < 4) return null;
+    const me = sideOf(player);
+    const moverOf = (i: number): Side => (plies[i]!.fen.split(' ')[1] === 'b' ? 'b' : 'w');
+    const mine = (i: number) => moverOf(i) === me;
+    const winForMe = (i: number) => {
+        const w = winPercent({ cp: plies[i]!.cp, mate: plies[i]!.mate });
+        return me === 'w' ? w : 100 - w;
+    };
+    const label = (i: number) => `<strong>${moveLabel(i, plies[i]!.san, first)}</strong>`;
+    const winner: Side | null = result === 'win' ? me : result === 'loss' ? (me === 'w' ? 'b' : 'w') : null;
+
+    // A mate with a name.
+    const last = plies.length - 1;
+    if (plies[last]!.mate === 0 || ideasAt(last).some((i) => i.kind === 'mate')) {
+        const mate = ideasAt(last).find((i) => i.kind === 'mate');
+        if (mate) {
+            const name = mate.theme ? THEME_NAMES[mate.theme] : 'Échec et mat';
+            return mine(last)
+                ? { kind: 'mate', title: name, text: `${name} pour finir : ${label(last)} ! Une partie conclue en beauté.`, mood: 'cheer', ply: last }
+                : { kind: 'mate', title: name, text: `Il conclut par un ${name.toLowerCase()} (${label(last)}). On retiendra le motif !`, mood: 'oops', ply: last };
+        }
+    }
+
+    // The move that turned the game: the error that cost the most.
+    let turning = -1;
+    plies.forEach((ply, i) => {
+        if (ERRORS.includes(ply.class ?? 'good') && (turning < 0 || ply.loss > plies[turning]!.loss)) turning = i;
+    });
+
+    // The tactic that won: by the winner, at or after the turn.
+    if (winner) {
+        for (let i = Math.max(0, turning); i < plies.length; i++) {
+            if (moverOf(i) !== winner) continue;
+            const tactic = ideasAt(i).find((idea) => idea.kind === 'tactic' && idea.by === winner && !idea.answer && idea.theme);
+            if (!tactic) continue;
+            const name = THEME_NAMES[tactic.theme!];
+            const after = conversion(plies, i, winner, ideasAt);
+            return winner === me
+                ? { kind: 'tactic', title: name, text: `Le coup de la partie : ${label(i)} ! ${name}${tactic.gain && tactic.gain >= 2 ? ', et du matériel gagné' : ''}.${after}`, mood: 'cheer', ply: i }
+                : { kind: 'tactic', title: name, text: `Le tournant : ${label(i)}. Ton adversaire a trouvé une ${name.toLowerCase()}${tactic.gain && tactic.gain >= 2 ? ' qui gagne du matériel' : ''}. Regardons comment l’éviter.`, mood: 'think', ply: i };
+        }
+    }
+
+    if (!winner) {
+        if (turning >= 0 && plies[turning]!.loss >= 15) {
+            return { kind: 'draw', title: 'Le partage', text: `Une nulle, mais pas sans frissons : ${label(turning)} aurait pu tout changer.`, mood: 'think', ply: turning };
+        }
+        return { kind: 'balanced', title: 'Bataille égale', text: 'Une partie équilibrée de bout en bout : personne n’a vraiment pris le dessus.', mood: 'neutral', ply: null };
+    }
+
+    // A comeback: the winner was lost at some point.
+    const winnerWin = (i: number) => (winner === me ? winForMe(i) : 100 - winForMe(i));
+    const lowest = plies.reduce((low, _, i) => Math.min(low, winnerWin(i)), 100);
+    if (lowest < 25) {
+        return winner === me
+            ? { kind: 'comeback', title: 'Le retournement', text: `Tu étais mal parti, mais tu n’as rien lâché${turning >= 0 ? ` : tout a basculé sur ${label(turning)}` : ''}. Quel retournement !`, mood: 'wow', ply: turning >= 0 ? turning : null }
+            : { kind: 'comeback', title: 'Le retournement', text: `Tu avais la partie en main, puis ${turning >= 0 ? `${label(turning)} a tout fait basculer` : 'elle t’a échappé'}. Ça arrive aux meilleurs.`, mood: 'oops', ply: turning >= 0 ? turning : null };
+    }
+
+    // A blunder without a named tactic.
+    if (turning >= 0 && plies[turning]!.loss >= 15) {
+        const byWinner = moverOf(turning) === winner;
+        if (!byWinner) {
+            return winner === me
+                ? { kind: 'blunder', title: 'Le cadeau', text: `Tout s’est joué sur ${label(turning)} : il a laissé passer quelque chose, et tu en as profité.${conversion(plies, turning, winner, ideasAt)}`, mood: 'happy', ply: turning }
+                : { kind: 'blunder', title: 'La gaffe', text: `Tout s’est joué sur ${label(turning)}. Une gaffe, ça arrive : on la regarde ensemble pour ne plus la refaire.`, mood: 'oops', ply: turning };
+        }
+    }
+
+    // Decided in the endgame.
+    const lateTurn = turning >= 0 && plies[turning]!.phase === 'endgame';
+    if (lateTurn) {
+        return winner === me
+            ? { kind: 'endgame', title: 'La finale', text: `Tout s’est décidé en finale, sur ${label(turning)}. La technique a fait la différence.`, mood: 'happy', ply: turning }
+            : { kind: 'endgame', title: 'La finale', text: `La partie s’est jouée en finale (${label(turning)}). Les finales, ça s’apprend : on en travaille une ?`, mood: 'think', ply: turning };
+    }
+
+    // A slow squeeze: no single blow, small advantages piled up.
+    return winner === me
+        ? { kind: 'squeeze', title: 'La progression', text: 'Pas de coup d’éclat : tu as accumulé les petits avantages, coup après coup. Une belle progression stratégique.', mood: 'happy', ply: null }
+        : { kind: 'squeeze', title: 'La progression', text: 'Il n’y a pas eu de grosse gaffe : ton adversaire a pris l’avantage petit à petit. Regardons où.', mood: 'think', ply: turning >= 0 ? turning : null };
+}
+
+/** How the winner finished the job after the decisive moment. */
+function conversion(plies: readonly StoryPly[], from: number, winner: Side, ideasAt: (i: number) => Idea[]): string {
+    let trades = 0;
+    let king = 0;
+    for (let i = from + 1; i < plies.length; i++) {
+        if ((plies[i]!.fen.split(' ')[1] === 'b' ? 'b' : 'w') !== winner) continue;
+        const kinds = ideasAt(i).map((idea) => idea.kind);
+        if (kinds.includes('trade')) trades++;
+        if (kinds.includes('kingActivity') && plies[i]!.phase === 'endgame') king++;
+    }
+    if (king >= 2 && trades >= 1) return ' Ensuite, les échanges, puis une finale menée avec le roi.';
+    if (king >= 2) return ' Ensuite, une finale menée avec le roi.';
+    if (trades >= 1) return ' Ensuite, les échanges pour simplifier.';
+    return '';
+}

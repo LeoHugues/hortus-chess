@@ -12,6 +12,9 @@ import { StockfishEngine } from '../chess/infrastructure/StockfishEngine.ts';
 import { LichessData, pieceCount, type ExplorerResult } from '../chess/infrastructure/LichessData.ts';
 import { gameAccuracy, LABELS, review, type MoveClass, type PositionEval, type ReviewedPly } from '../chess/domain/Review.ts';
 import { explainMistake, explainMove, isRecapture, type InsightShape } from '../chess/domain/Insight.ts';
+import { investigate, type LineSearch, type PlyEvidence, type ProbeLine } from '../chess/domain/coach/Evidence.ts';
+import { type CoachedPly, type CoachOptions, commentLineMove, GameCoach } from '../chess/domain/coach/GameCoach.ts';
+import { levelOf } from '../chess/domain/coach/Pedagogy.ts';
 import { BoardArrows } from '../chess/ui/BoardArrows.ts';
 import {
     classCount, colorOfPly, estimateSeconds, formatDuration, keyMoments, phaseReport, phaseStarts, SHOWN_CLASSES, suggestedTheme,
@@ -54,6 +57,8 @@ const STOPS_THEIRS: MoveClass[] = ['great', 'mistake', 'miss', 'blunder'];
 const WIDE = '(min-width: 960px) and (min-height: 600px)';
 /** How long a line shown by Michel runs, in moves (plies). */
 const LINE_LENGTH = 8;
+/** The share of the review's progress bar for the evaluations; the rest is for the lines that explain them. */
+const SEARCH_SHARE = 80;
 
 /** The timings of the report's reveal and of the review (ms). */
 const TIMING = { coach: REACTION_DELAY, ring: 900, ringLight: 600, ringGap: 120, later: 450, celebrate: 2400, holdDelay: 380, holdRepeat: 110, playStep: 700 };
@@ -71,7 +76,7 @@ export default class extends Controller<HTMLElement> {
         'graph', 'readout', 'readoutText', 'readoutGo', 'phases', 'accuracyHint', 'moments', 'momentsHint', 'classBars', 'classTable',
         'nextMistakes', 'nextMistakesText', 'nextTheme', 'nextThemeTitle', 'nextThemeText', 'rerunButton', 'nextButton',
         'estimate', 'progress', 'progressFill', 'progressValue', 'progressText', 'fenInput', 'pgnInput', 'importSheet'];
-    static values = { pgn: String, fen: String, orientation: String, analysis: Array, accuracy: Object, saveUrl: String, player: String, result: String, names: Object, autoReview: Boolean, explorerUrl: String };
+    static values = { pgn: String, fen: String, orientation: String, analysis: Array, accuracy: Object, saveUrl: String, player: String, result: String, names: Object, autoReview: Boolean, explorerUrl: String, rating: Number };
 
     declare readonly boardTarget: HTMLElement;
     declare readonly frameTarget: HTMLElement;
@@ -141,6 +146,7 @@ export default class extends Controller<HTMLElement> {
     declare readonly autoReviewValue: boolean;
     declare readonly playerValue: string; // the reviewed player's colour ("white"/"black"), or "" for a free analysis
     declare readonly resultValue: string;
+    declare readonly ratingValue: number; // the reviewed player's rating then, 0 if unknown (Michel speaks to their level)
     declare readonly namesValue: { me?: string; opponent?: string };
 
     private board!: BoardView;
@@ -162,7 +168,9 @@ export default class extends Controller<HTMLElement> {
     private engineBeforeVariation = false;
     private current = 0; // the ply shown (0: the start)
     private address = ''; // the page's, to note where the review was left (chess/ui/history.ts)
-    private reviewed: ReportPly[] | null = null;
+    private reviewed: CoachedPly[] | null = null;
+    /** Michel's reading of the review (domain/coach), for the review it was made from. */
+    private coachCache: { for: CoachedPly[]; coach: GameCoach | null } | null = null;
     private accuracy: Accuracy = {};
     private phases: PhaseStarts = { middlegame: null, endgame: null };
     private explorerDb: 'masters' | 'lichess' = 'lichess';
@@ -689,13 +697,15 @@ export default class extends Controller<HTMLElement> {
 
         const positions = [this.startFen, ...this.gameMoves.map((m) => m.after)];
         const evals: PositionEval[] = [];
+        // The engine's best line in each position: what Michel reads the moves with (domain/coach/Evidence.ts).
+        const probes: Array<ProbeLine | null> = [];
         // The opening books are read meanwhile (the explorer), for the « théorique » moves.
         const book = this.bookMoves(this.gameMoves);
         const started = performance.now();
         let stage = -1;
         try {
             for (const [i, fen] of positions.entries()) {
-                const progress = Math.round((i / positions.length) * 100);
+                const progress = Math.round((i / positions.length) * SEARCH_SHARE);
                 const newStage = progress < 30 ? 0 : progress < 70 ? 1 : 2;
                 if (newStage !== stage) {
                     stage = newStage;
@@ -706,8 +716,10 @@ export default class extends Controller<HTMLElement> {
                 if (chess.isCheckmate()) {
                     // Mated: from White's point of view, lost if White is to move, won otherwise.
                     evals.push({ cp: null, mate: chess.turn() === 'w' ? -1 : 1, best: null });
+                    probes.push(null);
                 } else if (chess.isGameOver()) {
                     evals.push({ cp: 0, mate: null, best: null });
+                    probes.push(null);
                 } else {
                     // Two lines: the second tells whether the best move was the only good one (« très bien »).
                     const result = await this.engine.search(fen, { depth: 14, movetime: 1500, multipv: 2 });
@@ -716,6 +728,7 @@ export default class extends Controller<HTMLElement> {
                     const white = line ? toWhitePov(line, chess.turn()) : { cp: 0, mate: null };
                     const bestSan = result.best ? new Chess(fen).move({ from: result.best.slice(0, 2), to: result.best.slice(2, 4), promotion: result.best[4] }).san : null;
                     evals.push({ ...white, best: result.best, bestSan, second: second ? toWhitePov(second, chess.turn()) : null });
+                    probes.push(line?.pv.length ? { moves: line.pv, ...white } : null);
                 }
                 if (!this.element.isConnected) return;
                 this.drawCurve(this.graphTarget, evals.map((e) => winPercent(e)), positions.length, { live: true });
@@ -729,7 +742,6 @@ export default class extends Controller<HTMLElement> {
             feedback().play('error');
             return;
         }
-        this.renderProgress(100, positions.length, positions.length, performance.now() - started);
         const known = await Promise.race([book, new Promise<boolean[]>((resolve) => window.setTimeout(() => resolve([]), 4000))]);
         const plies = this.gameMoves.map((move, i) => ({
             san: move.san,
@@ -740,8 +752,11 @@ export default class extends Controller<HTMLElement> {
             recapture: isRecapture(this.gameMoves[i - 1] ?? null, move),
         }));
         const reviewedPlies = review(plies, evals);
+        const evidence = await this.investigate(reviewedPlies, probes);
+        if (!this.element.isConnected) return;
+        this.renderProgress(100, positions.length, positions.length, performance.now() - started);
         this.accuracy = { white: gameAccuracy(reviewedPlies, evals, 'white'), black: gameAccuracy(reviewedPlies, evals, 'black') };
-        this.reviewed = reviewedPlies.map((p) => ({ san: p.san, cp: p.cp, mate: p.mate, best: p.best, bestSan: p.bestSan, class: p.class, loss: p.loss }));
+        this.reviewed = reviewedPlies.map((p, i) => ({ san: p.san, cp: p.cp, mate: p.mate, best: p.best, bestSan: p.bestSan, class: p.class, loss: p.loss, evidence: evidence[i] }));
         this.reviewing = false;
         this.engineToggleTarget.disabled = false;
         this.rerunButtonTargets.forEach((b) => (b.disabled = false));
@@ -753,13 +768,39 @@ export default class extends Controller<HTMLElement> {
         this.show(this.current, false, false);
         if (this.saveUrlValue && this.pristine) {
             try {
-                const answer = await postJson<{ reward: Reward; mistakes: number }>(this.saveUrlValue, { plies: reviewedPlies.map(toPayload), accuracy: this.accuracy });
+                const feats = this.isGame ? (this.gameCoach()?.feats(this.player).map((f) => f.code) ?? []) : [];
+                const answer = await postJson<{ reward: Reward; mistakes: number }>(this.saveUrlValue, { plies: reviewedPlies.map((p, i) => toPayload(p, evidence[i])), accuracy: this.accuracy, feats });
                 this.renderNext(answer.mistakes);
                 // The rewards come once the report has shown itself.
                 this.later(() => celebrate(answer.reward), TIMING.celebrate);
             } catch (error) {
                 toast(error instanceof Error ? error.message : 'L’analyse n’a pas été enregistrée.', 'error');
             }
+        }
+    }
+
+    /**
+     * After the evaluations, the lines that explain the moves (domain/coach/Evidence.ts): the threat each
+     * move makes, the recaptures that lose. Without them, Michel comments the old way.
+     */
+    private async investigate(plies: ReviewedPly[], probes: Array<ProbeLine | null>): Promise<Array<PlyEvidence | undefined>> {
+        const engine = this.engine;
+        if (!engine) return [];
+        const search: LineSearch = async (fen, options) => {
+            const line = (await engine.search(fen, options)).lines[0];
+            return line ? { cp: line.cp, mate: line.mate, pv: line.pv } : null;
+        };
+        try {
+            return await investigate(plies.map((p) => ({ fen: p.fen, uci: p.uci, class: p.class })), probes, search, (done, total) => {
+                if (!this.element.isConnected) throw new Error('gone');
+                const progress = SEARCH_SHARE + Math.round((done / total) * (100 - SEARCH_SHARE));
+                this.progressFillTarget.style.transform = `scaleX(${progress / 100})`;
+                this.progressValueTarget.textContent = `${progress} %`;
+                this.progressTarget.setAttribute('aria-valuenow', String(progress));
+                this.progressTextTarget.textContent = 'Michel cherche les idées de chaque coup…';
+            });
+        } catch {
+            return [];
         }
     }
 
@@ -945,12 +986,31 @@ export default class extends Controller<HTMLElement> {
         const move = this.moves[this.current - 1];
         if (!move) return { shapes: [], phrases: [] };
         const viewer = this.isGame ? this.player : null;
+        // A review that kept the engine's lines: Michel's reading (domain/coach).
+        const coach = this.gameCoach();
+        if (coach && this.variationFrom === null) {
+            const commentary = coach.commentAt(this.current - 1);
+            if (commentary) return commentary;
+        }
+        if (coach && this.lineKind && this.current > this.lineFrom) return commentLineMove(this.moves, this.current - 1, this.phases, this.coachOptions());
         const ply = this.plyAt(this.current);
         if (ply && ERRORS.includes(ply.class)) {
             const reply = this.variationFrom === null ? this.reviewed?.[this.current]?.best ?? null : null;
             return explainMistake(move.before, move.lan, ply.best, reply, { viewer });
         }
         return explainMove(move.before, move.lan, { viewer });
+    }
+
+    private gameCoach(): GameCoach | null {
+        if (!this.reviewed) return null;
+        if (this.coachCache?.for !== this.reviewed) {
+            this.coachCache = { for: this.reviewed, coach: GameCoach.of(this.reviewed, this.gameMoves, this.phases, this.coachOptions()) };
+        }
+        return this.coachCache.coach;
+    }
+
+    private coachOptions(): CoachOptions {
+        return { viewer: this.isGame ? this.player : null, level: levelOf(this.isGame ? this.ratingValue : null) };
     }
 
     private renderArrows(animate = true): void {
@@ -1355,7 +1415,7 @@ export default class extends Controller<HTMLElement> {
         if (!this.coach) return;
         const state = this.element.dataset.state as State;
         if (state === 'offer') {
-            this.speak(reviewOffer(formatDuration(estimateSeconds(this.gameMoves.length + 1))), this.plainTitle('Analyse de la partie'), { animate });
+            this.speak(reviewOffer(formatDuration(estimateSeconds(this.gameMoves.length + 1, 1.1))), this.plainTitle('Analyse de la partie'), { animate });
             return;
         }
         if (state === 'error') {
@@ -1366,12 +1426,21 @@ export default class extends Controller<HTMLElement> {
         const mine = this.reviewed.filter((_, i) => this.isMine(i));
         const result = (['win', 'loss', 'draw'].includes(this.resultValue) ? this.resultValue : null) as 'win' | 'loss' | 'draw' | null;
         // The verdict is drawn once; going back to the report shows it again as it was.
-        if (!this.verdictSaid) this.verdict = reviewSummary(this.accuracy[this.player] ?? null, mine.filter((p) => p.class === 'blunder').length, mine.filter((p) => p.class === 'mistake').length, result);
+        if (!this.verdictSaid) this.verdict = this.withStory(reviewSummary(this.accuracy[this.player] ?? null, mine.filter((p) => p.class === 'blunder').length, mine.filter((p) => p.class === 'mistake').length, result), result);
         this.speak(this.verdict!, this.plainTitle('Le bilan'), { animate: animate && !this.verdictSaid });
         this.verdictSaid = true;
     }
 
-    /** The accuracy of each side in each phase the game went through. */
+    /** The word of the game and the player's fine moves (domain/coach), before the accuracy. */
+    private withStory(summary: Line, result: 'win' | 'loss' | 'draw' | null): Line {
+        const coach = this.isGame ? this.gameCoach() : null;
+        const story = coach?.story(this.player, result, this.firstColor);
+        if (!coach || !story) return summary;
+        const feats = coach.feats(this.player);
+        const mentions = feats.length ? ` ${feats.length > 1 ? 'Tes beaux coups' : 'Ton beau coup'} : ${feats.map((f) => `${f.label.toLowerCase()} (${escapeHtml(this.moveName(f.ply))})`).join(', ')}.` : '';
+        return { text: `<strong>${escapeHtml(story.title)}.</strong> ${story.text}${mentions} ${summary.text}`, mood: story.mood, tone: summary.tone ?? null };
+    }
+
     /**
      * The accuracy of each phase, face to face: the player's on the left, the opponent's on the right, a
      * bar for each that meets the other at the phase's name; the better of the two stands out.
@@ -1796,6 +1865,6 @@ function countUp(element: Element, value: number | null, duration: number): void
     requestAnimationFrame(step);
 }
 
-function toPayload(ply: ReviewedPly): Record<string, unknown> {
-    return { fen: ply.fen, san: ply.san, uci: ply.uci, cp: ply.cp, mate: ply.mate, best: ply.best, bestSan: ply.bestSan, class: ply.class, loss: ply.loss };
+function toPayload(ply: ReviewedPly, evidence: PlyEvidence | undefined): Record<string, unknown> {
+    return { fen: ply.fen, san: ply.san, uci: ply.uci, cp: ply.cp, mate: ply.mate, best: ply.best, bestSan: ply.bestSan, class: ply.class, loss: ply.loss, ...(evidence ? { evidence } : {}) };
 }

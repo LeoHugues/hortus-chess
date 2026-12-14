@@ -1,0 +1,188 @@
+import { Chess, type Square as ChessSquare } from 'chess.js';
+import { VALUE } from '../board/Position.ts';
+import type { MoveClass } from '../Review.ts';
+import type { Uci } from '../types.ts';
+
+/**
+ * What the engine is asked, beyond the evaluation of each position, so that Michel can say why: the
+ * line after each move, the threat the move makes (what its side would play if it could play again:
+ * the « null move » Lichess uses to show a threat), and the line where the opponent takes back the
+ * obvious way, for « if he takes back, … ». Kept with the review (App\Review\ReviewRecorder): the
+ * explanations are the same each time the game is opened.
+ */
+export interface ProbeLine {
+    moves: Uci[];
+    /** The evaluation at the end of the search, from White's point of view. */
+    cp: number | null;
+    mate: number | null;
+}
+
+export type RecaptureOf = 'played' | 'reply' | 'threat' | 'best';
+
+export interface PlyEvidence {
+    /** The engine's line from the position before the move (its best move first). */
+    best?: ProbeLine;
+    /** The engine's line from the position after the move (the opponent's best answer first). */
+    reply?: ProbeLine;
+    /** What the side that moved threatens: the engine's line if it could play again. */
+    threat?: ProbeLine;
+    /** The same line with the obvious recapture instead of the engine's choice: why it cannot take back. */
+    recaptures?: Array<{ of: RecaptureOf; line: ProbeLine }>;
+}
+
+/** The engine, as the investigation needs it: a line and its evaluation from the side to move's point of view. */
+export type LineSearch = (fen: string, options: { depth: number; movetime: number }) => Promise<{ cp: number | null; mate: number | null; pv: Uci[] } | null>;
+
+/** How long the lines kept are: enough for a tactic, short enough to stay readable. */
+export const LINE_PLIES = 10;
+/** A threat counts from a pawn and a half won (or a mate). */
+export const THREAT_GAIN = 150;
+
+const THREAT_SEARCH = { depth: 9, movetime: 400 };
+const BRANCH_SEARCH = { depth: 12, movetime: 700 };
+
+/** The same position with the other side to move: the question « what if he could play again? ». */
+export function nullMoveFen(fen: string): string | null {
+    const parts = fen.split(' ');
+    const chess = new Chess(fen);
+    if (chess.isCheck() || chess.isGameOver()) return null;
+    parts[1] = parts[1] === 'w' ? 'b' : 'w';
+    parts[3] = '-';
+    const flipped = parts.join(' ');
+    try {
+        // The side that would move must not be able to take the king.
+        const probe = new Chess(flipped);
+        return probe.isCheck() ? null : flipped;
+    } catch {
+        return null;
+    }
+}
+
+/** The obvious way to take back on a square: with the cheapest piece, the king last. */
+export function naturalRecapture(fen: string, square: string): Uci | null {
+    const moves = new Chess(fen).moves({ verbose: true }).filter((m) => m.to === square && m.captured);
+    if (!moves.length) return null;
+    const cost = (m: (typeof moves)[number]) => (m.piece === 'k' ? 100 : VALUE[m.piece]);
+    const best = moves.reduce((a, b) => (cost(b) < cost(a) ? b : a));
+    return best.lan;
+}
+
+const whitePov = (fen: string, score: { cp: number | null; mate: number | null }) => {
+    const sign = fen.split(' ')[1] === 'w' ? 1 : -1;
+    return { cp: score.cp === null ? null : score.cp * sign, mate: score.mate === null ? null : score.mate * sign };
+};
+
+/** A score for comparing two evaluations from one side's point of view (a mate counts as a lot). */
+export function scoreFor(line: Pick<ProbeLine, 'cp' | 'mate'>, side: 'w' | 'b'): number {
+    const sign = side === 'w' ? 1 : -1;
+    if (line.mate !== null) return sign * Math.sign(line.mate) * (100000 - Math.abs(line.mate) * 100);
+    return sign * (line.cp ?? 0);
+}
+
+function play(fen: string, uci: Uci): string | null {
+    try {
+        return new Chess(fen).move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] }).after;
+    } catch {
+        return null;
+    }
+}
+
+/** Whether the line begins with a capture the next move does not take back on the same square. */
+function leavesRecapture(fen: string, moves: Uci[]): string | null {
+    const first = moves[0];
+    if (!first) return null;
+    const after = play(fen, first);
+    if (!after || !new Chess(fen).get(first.slice(2, 4) as ChessSquare)) return null;
+    const square = first.slice(2, 4);
+    if (moves[1]?.slice(2, 4) === square) return null;
+    return naturalRecapture(after, square) ? after : null;
+}
+
+export interface PlyToInvestigate {
+    /** The position before the move. */
+    fen: string;
+    uci: Uci;
+    class: MoveClass;
+}
+
+const ERRORS: readonly MoveClass[] = ['inaccuracy', 'mistake', 'miss', 'blunder'];
+
+/**
+ * The evidence of every move of a game.
+ * @param lines the engine's best line from each position (one more than the moves: the start, then after each)
+ */
+export async function investigate(plies: PlyToInvestigate[], lines: Array<ProbeLine | null>, search: LineSearch, onProgress?: (done: number, total: number) => void): Promise<PlyEvidence[]> {
+    const evidence: PlyEvidence[] = plies.map((_, i) => ({
+        ...(lines[i] ? { best: trim(lines[i]!) } : {}),
+        ...(lines[i + 1] ? { reply: trim(lines[i + 1]!) } : {}),
+    }));
+    let done = 0;
+    const total = plies.length;
+    // The threats.
+    for (const [i, ply] of plies.entries()) {
+        const after = play(ply.fen, ply.uci);
+        const flipped = after ? nullMoveFen(after) : null;
+        if (flipped) {
+            const found = await search(flipped, THREAT_SEARCH);
+            if (found && found.pv.length) evidence[i]!.threat = trim({ moves: found.pv, ...whitePov(flipped, found) });
+        }
+        onProgress?.(++done, total);
+    }
+    // The recaptures that do not work.
+    for (const [i, ply] of plies.entries()) {
+        const mine = evidence[i]!;
+        const mover = ply.fen.split(' ')[1] as 'w' | 'b';
+        const after = play(ply.fen, ply.uci);
+        if (!after) continue;
+        const asks: Array<{ of: RecaptureOf; fen: string; moves: Uci[] }> = [];
+        const error = ERRORS.includes(ply.class);
+        if (!error) asks.push({ of: 'played', fen: ply.fen, moves: [ply.uci, ...(mine.reply?.moves ?? [])] });
+        if (error && mine.reply) asks.push({ of: 'reply', fen: after, moves: mine.reply.moves });
+        if (error && mine.best) asks.push({ of: 'best', fen: ply.fen, moves: mine.best.moves });
+        if (mine.threat && mine.reply && scoreFor(mine.threat, mover) - scoreFor(mine.reply, mover) >= THREAT_GAIN) {
+            const flipped = nullMoveFen(after);
+            if (flipped) asks.push({ of: 'threat', fen: flipped, moves: mine.threat.moves });
+        }
+        for (const ask of asks) {
+            const afterFirst = leavesRecapture(ask.fen, ask.moves);
+            if (!afterFirst) continue;
+            const recapture = naturalRecapture(afterFirst, ask.moves[0]!.slice(2, 4))!;
+            const afterRecapture = play(afterFirst, recapture);
+            if (!afterRecapture) continue;
+            const found = new Chess(afterRecapture).isGameOver() ? null : await search(afterRecapture, BRANCH_SEARCH);
+            const outcome = found ?? { cp: 0, mate: null, pv: [] };
+            (mine.recaptures ??= []).push({ of: ask.of, line: trim({ moves: [ask.moves[0]!, recapture, ...outcome.pv], ...whitePov(afterRecapture, outcome) }) });
+        }
+    }
+    return evidence;
+}
+
+function trim(line: ProbeLine): ProbeLine {
+    return { moves: line.moves.slice(0, LINE_PLIES), cp: line.cp, mate: line.mate };
+}
+
+/** The evidence as kept and sent back by the server: only what has the right shape. */
+export function readEvidence(raw: unknown): PlyEvidence | undefined {
+    if (!raw || typeof raw !== 'object') return undefined;
+    const source = raw as Record<string, unknown>;
+    const line = (value: unknown): ProbeLine | undefined => {
+        if (!value || typeof value !== 'object') return undefined;
+        const v = value as Record<string, unknown>;
+        if (!Array.isArray(v.moves) || !v.moves.every((m) => typeof m === 'string' && /^[a-h][1-8][a-h][1-8][qrbn]?$/.test(m))) return undefined;
+        return { moves: (v.moves as string[]).slice(0, LINE_PLIES), cp: typeof v.cp === 'number' ? v.cp : null, mate: typeof v.mate === 'number' ? v.mate : null };
+    };
+    const out: PlyEvidence = {};
+    for (const key of ['best', 'reply', 'threat'] as const) {
+        const value = line(source[key]);
+        if (value) out[key] = value;
+    }
+    if (Array.isArray(source.recaptures)) {
+        const recaptures = source.recaptures.flatMap((r): Array<{ of: RecaptureOf; line: ProbeLine }> => {
+            const of = (r as Record<string, unknown>)?.of;
+            const value = line((r as Record<string, unknown>)?.line);
+            return value && (of === 'played' || of === 'reply' || of === 'threat' || of === 'best') ? [{ of, line: value }] : [];
+        });
+        if (recaptures.length) out.recaptures = recaptures;
+    }
+    return Object.keys(out).length ? out : undefined;
+}

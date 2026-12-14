@@ -25,6 +25,7 @@
       data-analysis-accuracy-value="{{ {(game.color): game.accuracy, (game.color == 'white' ? 'black' : 'white'): game.opponentAccuracy}|json_encode }}"
       data-analysis-save-url-value="{{ save_url|default('') }}"
       data-analysis-player-value="{{ game.color }}"
+      data-analysis-rating-value="{{ game.playerRating|default(0) }}"
       data-analysis-result-value="{{ game.result.value }}"
       data-analysis-names-value="{{ {me: mine ? 'Toi' : game.player.username, opponent: game.opponent}|json_encode }}"
       data-analysis-auto-review-value="{{ auto_review|default(false) ? 'true' : 'false' }}"
