@@ -257,7 +257,9 @@ export function moveExplanation(cls: MoveClass, san: string, bestSan: string | n
     const line = commentMove(cls, san, bestSan, mine, random);
     if (ideas.length === 0) return line;
     const [, better] = splitBetter(line.text);
-    return { ...line, text: `${ideas.join(' ')}${better ? ` ${better}` : ''}` };
+    // The ideas may already name the better move (« Tu pouvais jouer d5 ! »).
+    const said = bestSan !== null && ideas.some((idea) => idea.includes(`<strong>${bestSan}</strong>`));
+    return { ...line, text: `${ideas.join(' ')}${better && !said ? ` ${better}` : ''}` };
 }
 
 /** A move of a line shown by Michel (the best line, the punishment): what it does. */

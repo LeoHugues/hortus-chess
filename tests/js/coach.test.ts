@@ -1,0 +1,154 @@
+import { Chess } from 'chess.js';
+import { describe, expect, it } from 'vitest';
+import { see } from '../../assets/chess/domain/board/Exchange.ts';
+import { Position } from '../../assets/chess/domain/board/Position.ts';
+import { pawnStructure } from '../../assets/chess/domain/board/Structure.ts';
+import { type CoachedPly, commentLineMove, GameCoach } from '../../assets/chess/domain/coach/GameCoach.ts';
+import { levelOf, select } from '../../assets/chess/domain/coach/Pedagogy.ts';
+import { reason, type Idea } from '../../assets/chess/domain/coach/Reasoning.ts';
+import { phaseStarts } from '../../assets/chess/domain/GameReport.ts';
+import type { MoveClass } from '../../assets/chess/domain/Review.ts';
+import fixture from './fixtures/partie-a45-differee.json';
+
+/**
+ * The reference game (a correspondence game, 1.d4 Cf6 2.Ff4, won by White), reviewed by Stockfish with
+ * scripts/record-review.ts: what Michel must understand of it.
+ */
+const plies = fixture.plies as unknown as Array<CoachedPly & { fen: string; uci: string }>;
+const moves = plies.map((p) => ({ before: p.fen, lan: p.uci }));
+const phases = phaseStarts([plies[0]!.fen, ...plies.map((p) => new Chess(p.fen).move(p.san).after)]);
+const coaches = new Map<string, GameCoach>();
+const coach = (viewer: 'white' | 'black' = 'white') => {
+    if (!coaches.has(viewer)) coaches.set(viewer, GameCoach.of(plies, moves, phases, { viewer, level: 'intermediaire' })!);
+    return coaches.get(viewer)!;
+};
+const text = (index: number, viewer: 'white' | 'black' = 'white') => coach(viewer).commentAt(index)!.phrases.join(' ').replace(/<[^>]+>/g, '');
+const ideas = (index: number): Idea[] => coach().commentAt(index)!.ideas;
+/** The index of a move: « 11… » is index 21. */
+const at = (move: number, black = false) => (move - 1) * 2 + (black ? 1 : 0);
+
+describe('Michel reads the reference game', () => {
+    it('5.Fe2 lifts the pin', () => {
+        expect(ideas(at(5)).map((i) => i.kind)).toContain('unpins');
+        expect(text(at(5))).toContain('lève le clouage');
+    });
+
+    it('9.Dxd7+ trades the queens, it does not leave the queen en prise', () => {
+        const kinds = ideas(at(9)).map((i) => i.kind);
+        expect(kinds).toContain('trade');
+        expect(kinds).not.toContain('hangs');
+        expect(text(at(9))).toContain('les dames');
+    });
+
+    it('11.Fxe5 threatens to remove the defender of the bishop g4', () => {
+        const threat = ideas(at(11)).find((i) => i.kind === 'threat');
+        expect(threat?.theme).toBe('capturingDefender');
+        expect(text(at(11))).toContain('Fxf6');
+        expect(text(at(11))).toContain('S’il reprend (gxf6), Fxg4 gagne son fou');
+    });
+
+    it('11…Fb4 ignores that threat', () => {
+        const ignored = ideas(at(11, true)).find((i) => i.kind === 'ignoresThreat');
+        expect(ignored?.theme).toBe('capturingDefender');
+        expect(text(at(11, true))).toContain('Il n’a pas vu ta menace');
+    });
+
+    it('12.Fxf6 removes the defender, and 12…gxf6 walks into it', () => {
+        expect(ideas(at(12)).find((i) => i.kind === 'tactic')?.theme).toBe('capturingDefender');
+        const fell = ideas(at(12, true)).find((i) => i.kind === 'tactic');
+        expect(fell?.branch).toBe('fell');
+        expect(text(at(12, true))).toContain('Après gxf6, Fxg4 gagne son fou');
+    });
+
+    it('13.Fxg4 pins the rook, 14.Fxd7+ wins the quality', () => {
+        expect(ideas(at(13)).find((i) => i.kind === 'tactic')?.theme).toBe('pin');
+        expect(text(at(14))).toContain('la qualité');
+    });
+
+    it('19.Td3 offers an exchange when ahead', () => {
+        const trade = ideas(at(19)).find((i) => i.kind === 'trade');
+        expect(trade?.detail).toBe('offer');
+        expect(text(at(19))).toContain('chaque échange te rapproche de la victoire');
+    });
+
+    it('the king walks in, in the endgame', () => {
+        expect(ideas(at(24)).map((i) => i.kind)).toContain('kingActivity');
+    });
+
+    it('says no pins of pawns, and no vague threats', () => {
+        expect(text(at(2))).not.toContain('cloue');
+        for (let i = at(20); i < plies.length; i++) {
+            for (const idea of ideas(i).filter((x) => x.kind === 'threat')) expect(idea.theme ?? idea.actors.length).toBeTruthy();
+        }
+    });
+
+    it('speaks to Black the other way round', () => {
+        expect(text(at(11, true), 'black')).toContain('Tu n’as pas vu sa menace');
+    });
+
+    it('tells the word of the game', () => {
+        const story = coach().story('white', 'win');
+        expect(story?.kind).toBe('tactic');
+        expect(story?.title).toBe('Élimination du défenseur');
+        expect(story?.ply).toBe(at(12));
+        expect(coach('black').story('black', 'loss')?.text).toContain('Ton adversaire a trouvé');
+    });
+
+    it('finds the player’s fine moves', () => {
+        const feats = coach().feats('white').map((f) => f.code);
+        expect(feats).toEqual(expect.arrayContaining(['capturingDefender', 'pin', 'exchange']));
+        expect(coach('black').feats('black')).toEqual([]);
+    });
+
+    it('comments a line played out from the rest of the line', () => {
+        // 12.Fxf6 gxf6 13.Fxg4 Td8 14.Fxd7+ Txd7, as « Expliquer » would play it after 11…Fb4.
+        const line = moves.slice(0, at(14, true) + 1);
+        const commentary = commentLineMove(line, at(12), phases, { viewer: 'white', level: 'intermediaire' });
+        expect(commentary.ideas.some((i) => i.theme === 'capturingDefender')).toBe(true);
+    });
+
+    it('is not made without the engine’s lines', () => {
+        expect(GameCoach.of(plies.map(({ evidence: _, ...p }) => p), moves, phases, { viewer: 'white', level: 'debutant' })).toBeNull();
+    });
+});
+
+describe('the board', () => {
+    it('counts an exchange (SEE)', () => {
+        // The pawn e5 defended by d6: the knight takes it and is taken back.
+        const position = Position.fromFen('4k3/8/3p4/4p3/8/5N2/8/4K3 w - - 0 1');
+        expect(see(position, 'f3', 'e5')).toBe(1 - 3);
+        // Undefended: a pawn won.
+        expect(see(Position.fromFen('4k3/8/8/4p3/8/5N2/8/4K3 w - - 0 1'), 'f3', 'e5')).toBe(1);
+    });
+
+    it('sees pins, absolute and relative', () => {
+        // The bishop b5 pins the knight c6 on the king e8; the bishop g4 pins the knight f3 on the queen d1.
+        const position = Position.fromFen('4k3/8/2n5/1B6/6b1/5N2/8/3QK3 w - - 0 1');
+        const black = position.pinsOn('b');
+        expect(black).toEqual([expect.objectContaining({ pinner: 'b5', pinned: 'c6', behind: 'e8', absolute: true })]);
+        expect(position.pinsOn('w')).toEqual([expect.objectContaining({ pinner: 'g4', pinned: 'f3', behind: 'd1', absolute: false })]);
+    });
+
+    it('reads the pawns', () => {
+        const structure = pawnStructure(Position.fromFen('4k3/5p2/5p2/8/8/8/P7/4K3 b - - 0 1'), 'b');
+        expect(structure.doubled).toEqual([5]);
+        expect(structure.isolated).toEqual(expect.arrayContaining(['f7', 'f6']));
+        expect(pawnStructure(Position.fromFen('4k3/5p2/5p2/8/8/8/P7/4K3 b - - 0 1'), 'w').passed).toEqual(['a2']);
+    });
+});
+
+describe('the pedagogy', () => {
+    it('reads the level from the rating', () => {
+        expect(levelOf(null)).toBe('debutant');
+        expect(levelOf(1100)).toBe('debutant');
+        expect(levelOf(1455)).toBe('intermediaire');
+        expect(levelOf(2000)).toBe('confirme');
+    });
+
+    it('does not tell a strong player that a piece develops', () => {
+        const develops = reason({ ply: { fen: new Chess().fen(), uci: 'g1f3', class: 'best' as MoveClass, phase: 'opening' } });
+        expect(develops.map((i) => i.kind)).toContain('develops');
+        expect(select(develops, 'debutant').map((i) => i.kind)).toContain('develops');
+        expect(select(develops, 'confirme').map((i) => i.kind)).not.toContain('develops');
+    });
+});

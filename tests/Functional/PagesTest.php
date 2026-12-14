@@ -233,6 +233,37 @@ final class PagesTest extends WebTestCase
         self::assertSame(30, $answer['reward']['xp']); // a win
     }
 
+    /**
+     * A review keeps the engine's lines that explain the moves (only those of the right shape), and the
+     * player's fine moves bring a few XP, the first time only.
+     */
+    public function testSavingAReviewWithItsLinesAndFineMoves(): void
+    {
+        $this->signIn();
+        $answer = $this->postJson('/jouer/bot/enregistrer', ['bot' => 'leon', 'color' => 'black', 'pgn' => '1. f3 e5 2. g4 Qh4#', 'result' => '0-1', 'termination' => 'mate', 'fen' => '', 'timeControl' => '']);
+        $id = (int) basename((string) parse_url($answer['reviewUrl'], \PHP_URL_PATH));
+        $url = \sprintf('/parties/%d/analyse', $id);
+        $ply = static fn (string $fen, string $san, string $uci, array $extra = []): array => ['fen' => $fen, 'san' => $san, 'uci' => $uci, 'cp' => 0, 'mate' => null, 'best' => null, 'bestSan' => null, 'class' => 'good', 'loss' => 0] + $extra;
+        $plies = [
+            $ply('rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1', 'f3', 'f2f3', ['evidence' => [
+                'reply' => ['moves' => ['e7e5', 'g2g4', 'd8h4'], 'cp' => -50, 'mate' => null],
+                'threat' => ['moves' => ['not a move'], 'cp' => 0, 'mate' => null],
+                'recaptures' => [['of' => 'played', 'line' => ['moves' => ['f2f3'], 'cp' => 0, 'mate' => null]], ['of' => 'nonsense', 'line' => ['moves' => ['f2f3']]]],
+            ]]),
+            $ply('rnbqkbnr/pppppppp/8/8/8/5P2/PPPPP1PP/RNBQKBNR b KQkq - 0 1', 'e5', 'e7e5'),
+        ];
+        $saved = $this->postJson($url, ['plies' => $plies, 'accuracy' => ['white' => 20.0, 'black' => 100.0], 'feats' => ['backRankMate', 'fork', 'fork', 'not-a-feat']]);
+        self::assertSame(15 + 2 * 5, $saved['reward']['xp']); // the review, and two fine moves
+        $game = self::getContainer()->get(EntityManagerInterface::class)->getRepository(Game::class)->find($id);
+        $evidence = $game->getAnalysis()[0]['evidence'];
+        self::assertSame(['e7e5', 'g2g4', 'd8h4'], $evidence['reply']['moves']);
+        self::assertArrayNotHasKey('threat', $evidence);
+        self::assertSame([['of' => 'played', 'line' => ['moves' => ['f2f3'], 'cp' => 0, 'mate' => null]]], $evidence['recaptures']);
+        self::assertArrayNotHasKey('evidence', $game->getAnalysis()[1]);
+        // Reviewed again: no more XP.
+        self::assertSame(0, $this->postJson($url, ['plies' => $plies, 'accuracy' => [], 'feats' => ['fork']])['reward']['xp']);
+    }
+
     public function testSettingsAreSaved(): void
     {
         $this->signIn();
