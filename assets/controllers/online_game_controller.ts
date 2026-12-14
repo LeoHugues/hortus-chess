@@ -1,7 +1,7 @@
 import { Controller } from '@hotwired/stimulus';
 import { Chess } from 'chess.js';
 import { BoardView } from '../chess/ui/BoardView.ts';
-import { renderMoveList } from '../chess/ui/MoveList.ts';
+import { frenchSan, renderMoveList } from '../chess/ui/MoveList.ts';
 import { LichessBoard } from '../chess/infrastructure/LichessBoard.ts';
 import { Clock, formatClock } from '../chess/domain/Clock.ts';
 import { opposite, parseUci, type Color, type Uci } from '../chess/domain/types.ts';
@@ -19,6 +19,13 @@ import { gameOver } from '../chess/domain/Michel.ts';
 /**
  * A game played on Lichess from the app: the board follows the game's stream, the player's moves are
  * sent to Lichess. When the game ends it is fetched by the server, kept and rewarded.
+ *
+ * Besides the live game, the board can show:
+ * - a past position, picked in the moves (the game goes on underneath, « Revenir » brings it back);
+ * - the free board (« Étudier »): the position to try lines on, both sides moving, no engine (that would be
+ *   cheating), the board a little greyed so that it is never taken for the game's.
+ * In a correspondence game, each move waits for the player's confirmation before it is sent.
+ * The players' chat is Lichess's own (the opponent may well be on lichess.org).
  */
 const STATUS_TEXT: Record<string, string> = {
     mate: 'par mat',
@@ -33,8 +40,12 @@ const STATUS_TEXT: Record<string, string> = {
     variantEnd: 'fin de partie',
 };
 
+/** What the board shows: the game as it stands, a past position of it, or the free board. */
+type Mode = 'live' | 'history' | 'study';
+
 export default class extends Controller<HTMLElement> {
-    static targets = ['board', 'frame', 'moves', 'status', 'clockTop', 'clockBottom', 'nameTop', 'nameBottom', 'ratingTop', 'ratingBottom', 'capturedTop', 'capturedBottom', 'stripTop', 'stripBottom', 'turnChip', 'live', 'drawOffer', 'takebackOffer', 'abort', 'resign', 'drawButton', 'takebackButton', 'claim', 'result', 'resultTitle', 'resultText', 'reviewLink', 'coach', 'cadence'];
+    static targets = ['board', 'frame', 'moves', 'status', 'clockTop', 'clockBottom', 'nameTop', 'nameBottom', 'ratingTop', 'ratingBottom', 'capturedTop', 'capturedBottom', 'stripTop', 'stripBottom', 'turnChip', 'live', 'drawOffer', 'takebackOffer', 'abort', 'resign', 'drawButton', 'takebackButton', 'claim', 'result', 'resultTitle', 'resultText', 'reviewLink', 'coach', 'cadence',
+        'confirm', 'confirmText', 'backToGame', 'gameDock', 'studyDock', 'studyUndo', 'studyBadge', 'chatButton', 'chatDot', 'chat', 'chatLines', 'chatInput', 'chatEmpty'];
     static values = { gameId: String, username: String, finishedUrl: String };
 
     declare readonly hasCadenceTarget: boolean;
@@ -67,6 +78,19 @@ export default class extends Controller<HTMLElement> {
     declare readonly resultTitleTarget: HTMLElement;
     declare readonly resultTextTarget: HTMLElement;
     declare readonly reviewLinkTarget: HTMLAnchorElement;
+    declare readonly confirmTarget: HTMLElement;
+    declare readonly confirmTextTarget: HTMLElement;
+    declare readonly backToGameTarget: HTMLButtonElement;
+    declare readonly gameDockTarget: HTMLElement;
+    declare readonly studyDockTarget: HTMLElement;
+    declare readonly studyUndoTarget: HTMLButtonElement;
+    declare readonly studyBadgeTarget: HTMLElement;
+    declare readonly chatButtonTarget: HTMLButtonElement;
+    declare readonly chatDotTarget: HTMLElement;
+    declare readonly chatTarget: HTMLDialogElement;
+    declare readonly chatLinesTarget: HTMLElement;
+    declare readonly chatInputTarget: HTMLInputElement;
+    declare readonly chatEmptyTarget: HTMLElement;
     declare readonly gameIdValue: string;
     declare readonly usernameValue: string;
     declare readonly finishedUrlValue: string;
@@ -74,12 +98,23 @@ export default class extends Controller<HTMLElement> {
     private lichess!: LichessBoard;
     private board: BoardView | null = null;
     private game: OnlineGameFull | null = null;
+    private state: OnlineGameState | null = null;
     private chess = new Chess();
     private color: Color = 'white';
     private clock: Clock | null = null;
     private ticker = 0;
     private moves: Uci[] = [];
     private finished = false;
+    private mode: Mode = 'live';
+    /** The past position shown (a ply of the game), in history mode. */
+    private viewedPly = 0;
+    /** The move played and waiting for the player's confirmation (correspondence). */
+    private pending: Uci | null = null;
+    /** The free board's own moves, from the position it started at. */
+    private study: { start: string; moves: Uci[] } | null = null;
+    private chatLoaded = false;
+    /** My own lines sent, until Lichess echoes them in the stream. */
+    private readonly echoes: string[] = [];
 
     connect(): void {
         const token = document.querySelector<HTMLMetaElement>('meta[name="lichess-token"]')?.content;
@@ -91,6 +126,7 @@ export default class extends Controller<HTMLElement> {
         this.lichess.follow(this.gameIdValue, {
             full: (game) => this.onFull(game),
             state: (state) => this.onState(state),
+            chat: (user, text) => this.onChat(user, text),
             opponentGone: (gone, seconds) => this.onOpponentGone(gone, seconds),
             disconnected: () => {
                 if (this.finished) return;
@@ -154,6 +190,98 @@ export default class extends Controller<HTMLElement> {
         this.renderPlayers();
     }
 
+    /** The move waiting is sent to Lichess. */
+    async confirmMove(): Promise<void> {
+        const uci = this.pending;
+        if (!uci) return;
+        this.pending = null;
+        this.confirmTarget.hidden = true;
+        feedback().play('select');
+        await this.sendMove(uci);
+    }
+
+    /** The move waiting is taken back: the pieces as they were, the player's turn again. */
+    cancelMove(): void {
+        if (!this.pending) return;
+        this.pending = null;
+        this.confirmTarget.hidden = true;
+        this.showLive();
+    }
+
+    /** From a past position or the free board, back to the game as it stands. */
+    backToGame(): void {
+        feedback().play('select');
+        this.study = null;
+        this.showLive();
+    }
+
+    /** The free board, from the position shown (the game's, or a past one). */
+    openStudy(): void {
+        if (!this.board || !this.game) return;
+        this.cancelMove();
+        const start = this.mode === 'history' ? this.fenAt(this.viewedPly) : this.chess.fen();
+        this.study = { start, moves: [] };
+        this.mode = 'study';
+        feedback().play('select');
+        this.board.setShapes([]);
+        this.board.setPosition(start, null);
+        this.board.setMovable('both');
+        this.renderMode();
+    }
+
+    /** The free board's last move taken back. */
+    studyUndo(): void {
+        if (!this.study || !this.board || this.study.moves.length === 0) return;
+        this.study.moves.pop();
+        const chess = this.studyChess();
+        this.board.setPosition(chess.fen(), this.study.moves.at(-1) ?? null);
+        this.renderMode();
+    }
+
+    /** The free board back to where it started. */
+    studyReset(): void {
+        if (!this.study || !this.board) return;
+        this.study.moves = [];
+        this.board.setPosition(this.study.start, null);
+        this.renderMode();
+    }
+
+    async openChat(): Promise<void> {
+        this.chatDotTarget.hidden = true;
+        this.chatTarget.showModal();
+        if (!this.chatLoaded) {
+            this.chatLoaded = true;
+            const lines = await this.lichess.chat(this.gameIdValue).catch(() => []);
+            // Lines that came by the stream meanwhile are already shown: the history goes before them.
+            const shown = [...this.chatLinesTarget.children];
+            this.chatLinesTarget.replaceChildren();
+            lines.forEach((line) => this.addChatLine(line.user, line.text));
+            this.chatLinesTarget.append(...shown);
+        }
+        this.renderChat();
+        this.chatInputTarget.focus();
+    }
+
+    closeChat(): void {
+        this.chatTarget.close();
+    }
+
+    async sendChat(event: Event): Promise<void> {
+        event.preventDefault();
+        const text = this.chatInputTarget.value.trim().slice(0, 140);
+        if (!text) return;
+        this.chatInputTarget.value = '';
+        try {
+            await this.lichess.say(this.gameIdValue, text);
+            this.echoes.push(text);
+            this.addChatLine(this.usernameValue, text);
+            this.renderChat();
+        } catch (error) {
+            this.chatInputTarget.value = text;
+            toast(error instanceof Error ? error.message : 'Message refusé.', 'error');
+        }
+    }
+
     // —— The stream ——
 
     private onFull(game: OnlineGameFull): void {
@@ -165,22 +293,28 @@ export default class extends Controller<HTMLElement> {
             }
             // A correspondence game has no clock: the days per move instead.
             const days = this.cadenceTarget.querySelector<HTMLElement>('[data-days]');
-            if (days) days.textContent = game.daysPerTurn ? `\u00a0${game.daysPerTurn}\u00a0j par coup` : '';
+            if (days) days.textContent = game.daysPerTurn ? ` ${game.daysPerTurn} j par coup` : '';
         }
+        this.element.classList.toggle('is-correspondence', this.isCorrespondence);
         const me = this.usernameValue.toLowerCase();
         this.color = game.black.name.toLowerCase() === me ? 'black' : 'white';
         if (game.clock) {
             this.clock = new Clock(game.clock.initial, game.clock.increment);
         }
+        // No chat with Lichess's Stockfish.
+        this.chatButtonTarget.hidden = game[opposite(this.color)].aiLevel !== null;
         this.board?.destroy();
         this.board = new BoardView(this.boardTarget, {
             fen: game.initialFen,
             orientation: this.color,
             movable: 'none',
             settings: playerSettings(),
-            onMove: (uci) => void this.onPlayerMove(uci),
+            onMove: (uci) => void this.onBoardMove(uci),
         });
         this.moves = [];
+        this.mode = 'live';
+        this.study = null;
+        this.pending = null;
         this.chess = new Chess(game.initialFen);
         this.renderPlayers();
         this.onState(game.state);
@@ -188,26 +322,39 @@ export default class extends Controller<HTMLElement> {
 
     private onState(state: OnlineGameState): void {
         if (!this.board || !this.game) return;
+        this.state = state;
         // Moves not yet shown are played on the board; a takeback rebuilds it.
         const known = this.moves;
         const isContinuation = state.moves.length >= known.length && known.every((m, i) => state.moves[i] === m);
+        const live = this.mode === 'live';
         if (!isContinuation) {
             this.chess = new Chess(this.game.initialFen);
             state.moves.forEach((m) => this.chess.move(parseUci(m)));
-            this.board.setPosition(this.chess.fen(), state.moves.at(-1) ?? null);
+            if (live) this.board.setPosition(this.chess.fen(), state.moves.at(-1) ?? null);
         } else {
             for (const uci of state.moves.slice(known.length)) {
                 const move = this.chess.move(parseUci(uci));
-                if (this.board.chess.fen() !== this.chess.fen()) this.board.play(uci);
-                feedback().play(moveCue(move));
+                if (live && this.board.chess.fen() !== this.chess.fen()) this.board.play(uci);
+                if (live) feedback().play(moveCue(move));
             }
         }
+        const arrived = state.moves.length !== known.length || !isContinuation;
         this.moves = [...state.moves];
+        // A move waiting for confirmation is no longer the question once the game has moved (a takeback).
+        if (arrived && this.pending) {
+            this.pending = null;
+            this.confirmTarget.hidden = true;
+        }
+        // Away from the game (a past position, the free board), the opponent's move is told, not shown.
+        if (!live && arrived && state.moves.length > known.length && this.turn() === this.color) {
+            feedback().play('notify');
+            boardPill(this.frameTarget, 'L’adversaire a joué', 'sun', 2200);
+        }
         this.liveTarget.classList.remove('is-off');
-        const turn: Color = this.chess.turn() === 'w' ? 'white' : 'black';
+        const turn = this.turn();
         this.clock?.sync(state.wtime, state.btime, state.status === 'started' && state.moves.length >= 2 ? turn : null);
         const playing = state.status === 'started';
-        this.board.setMovable(playing ? this.color : 'none');
+        if (live && !this.pending) this.board.setMovable(playing ? this.color : 'none');
         this.showOffer(this.drawOfferTarget, playing && state.drawOffer === opposite(this.color));
         this.showOffer(this.takebackOfferTarget, playing && state.takebackOffer === opposite(this.color));
         this.abortTarget.hidden = !(playing && state.moves.length < 2);
@@ -215,15 +362,27 @@ export default class extends Controller<HTMLElement> {
         this.resignTarget.disabled = this.drawButtonTarget.disabled = !playing;
         this.takebackButtonTarget.disabled = !playing || state.moves.length < 2;
         this.renderTurn(playing ? turn : null);
-        renderCaptured(this.element, this.chess.fen());
-        if (playing && this.chess.inCheck() && turn === this.color && isContinuation && state.moves.length > known.length) boardPill(this.frameTarget, 'Échec !', 'check');
-        renderMoveList(this.movesTarget, this.chess.history().map((san) => ({ san })), this.chess.history().length, () => undefined);
-        if (playing) {
-            this.statusTarget.textContent = turn === this.color ? (this.chess.inCheck() ? 'Échec ! À toi de jouer' : 'À toi de jouer') : 'Au tour de l’adversaire';
-        } else {
-            void this.onFinished(state);
-        }
+        if (live) renderCaptured(this.element, this.chess.fen());
+        if (live && playing && this.chess.inCheck() && turn === this.color && isContinuation && state.moves.length > known.length) boardPill(this.frameTarget, 'Échec !', 'check');
+        this.renderMode();
+        if (!playing) void this.onFinished(state);
         this.renderClocks();
+    }
+
+    private onChat(user: string, text: string): void {
+        const mine = user.toLowerCase() === this.usernameValue.toLowerCase();
+        const echo = mine ? this.echoes.indexOf(text) : -1;
+        if (echo >= 0) {
+            this.echoes.splice(echo, 1);
+            return;
+        }
+        this.addChatLine(user, text);
+        this.renderChat();
+        if (!mine && user !== 'lichess' && !this.chatTarget.open) {
+            this.chatDotTarget.hidden = false;
+            feedback().play('notify');
+            boardPill(this.frameTarget, `${user} : ${text.length > 40 ? `${text.slice(0, 40)}…` : text}`, null, 2600);
+        }
     }
 
     private onOpponentGone(gone: boolean, seconds: number | null): void {
@@ -233,13 +392,35 @@ export default class extends Controller<HTMLElement> {
         }
     }
 
-    private async onPlayerMove(uci: Uci): Promise<void> {
+    /** A move on the board: the player's in the game, or a line tried on the free board. */
+    private async onBoardMove(uci: Uci): Promise<void> {
+        if (this.mode === 'study') {
+            this.study?.moves.push(uci);
+            const last = this.board?.chess.history({ verbose: true }).at(-1);
+            if (last) feedback().play(moveCue(last));
+            this.renderMode();
+            return;
+        }
+        if (this.mode !== 'live') return;
+        if (this.isCorrespondence) {
+            // A move on the board is only a proposal: it is sent once confirmed.
+            this.pending = uci;
+            this.board?.setMovable('none');
+            const san = this.board?.chess.history().at(-1) ?? uci;
+            this.confirmTextTarget.textContent = `Jouer ${frenchSan(san)}\u00a0?`;
+            this.confirmTarget.hidden = false;
+            feedback().play('select');
+            return;
+        }
+        await this.sendMove(uci);
+    }
+
+    private async sendMove(uci: Uci): Promise<void> {
         try {
             await this.lichess.move(this.gameIdValue, uci);
         } catch (error) {
             toast(error instanceof Error ? error.message : 'Coup refusé.', 'error');
-            this.board?.setPosition(this.chess.fen(), this.moves.at(-1) ?? null);
-            this.board?.setMovable(this.color);
+            this.showLive();
         }
     }
 
@@ -254,6 +435,8 @@ export default class extends Controller<HTMLElement> {
         this.statusTarget.textContent = `${title} · ${how}`;
         this.resultTitleTarget.textContent = title;
         this.resultTextTarget.textContent = how.charAt(0).toUpperCase() + how.slice(1);
+        this.study = null;
+        this.showLive();
         this.board?.setMovable('none');
         this.showOffer(this.drawOfferTarget, false);
         this.showOffer(this.takebackOfferTarget, false);
@@ -289,7 +472,86 @@ export default class extends Controller<HTMLElement> {
         }
     }
 
+    // —— What the board shows ——
+
+    /** A past position of the game, picked in the moves; its last one is the game as it stands. */
+    private viewPly(ply: number): void {
+        if (!this.board || this.mode === 'study') return;
+        if (ply >= this.moves.length) {
+            this.showLive();
+            return;
+        }
+        this.cancelMove();
+        this.mode = 'history';
+        this.viewedPly = ply;
+        feedback().play('select');
+        this.board.setMovable('none');
+        this.board.setPosition(this.fenAt(ply), this.moves[ply - 1] ?? null);
+        renderCaptured(this.element, this.fenAt(ply));
+        this.renderMode();
+    }
+
+    /** The game as it stands, the player's to move if it is their turn. */
+    private showLive(): void {
+        if (!this.board) return;
+        this.mode = 'live';
+        this.board.setShapes([]);
+        this.board.setPosition(this.chess.fen(), this.moves.at(-1) ?? null);
+        const playing = this.state?.status === 'started' && !this.finished;
+        this.board.setMovable(playing ? this.color : 'none');
+        renderCaptured(this.element, this.chess.fen());
+        this.renderMode();
+    }
+
+    private fenAt(ply: number): string {
+        const chess = new Chess(this.game?.initialFen);
+        this.moves.slice(0, ply).forEach((m) => chess.move(parseUci(m)));
+        return chess.fen();
+    }
+
+    private studyChess(): Chess {
+        const chess = new Chess(this.study?.start);
+        this.study?.moves.forEach((m) => chess.move(parseUci(m)));
+        return chess;
+    }
+
+    private turn(): Color {
+        return this.chess.turn() === 'w' ? 'white' : 'black';
+    }
+
+    private get isCorrespondence(): boolean {
+        return Boolean(this.game?.daysPerTurn) || this.game?.speed === 'correspondence';
+    }
+
     // —— Display ——
+
+    /** The moves, the docks and the words under the board, for what the board shows. */
+    private renderMode(): void {
+        const study = this.mode === 'study';
+        this.element.dataset.mode = this.mode;
+        this.frameTarget.classList.toggle('is-study', study);
+        this.studyBadgeTarget.hidden = !study;
+        this.gameDockTarget.hidden = study;
+        this.studyDockTarget.hidden = !study;
+        this.backToGameTarget.hidden = this.mode !== 'history';
+        if (study && this.study) {
+            const chess = this.studyChess();
+            const startPly = (Number(this.study.start.split(' ')[5] ?? 1) - 1) * 2 + (this.study.start.split(' ')[1] === 'b' ? 1 : 0);
+            renderMoveList(this.movesTarget, chess.history().map((san) => ({ san })), startPly + this.study.moves.length, () => undefined, startPly);
+            this.studyUndoTarget.disabled = this.study.moves.length === 0;
+            this.statusTarget.textContent = 'Essaie tes lignes : la partie n’est pas touchée';
+            return;
+        }
+        const shown = this.mode === 'history' ? this.viewedPly : this.moves.length;
+        renderMoveList(this.movesTarget, this.chess.history().map((san) => ({ san })), shown, (ply) => this.viewPly(ply));
+        if (this.finished) return;
+        if (this.mode === 'history') {
+            this.statusTarget.textContent = `Tu revois le coup ${Math.ceil(this.viewedPly / 2)} : ⏭ pour revenir à la partie`;
+        } else if (this.state?.status === 'started') {
+            const turn = this.turn();
+            this.statusTarget.textContent = turn === this.color ? (this.chess.inCheck() ? 'Échec ! À toi de jouer' : this.isCorrespondence ? 'À toi de jouer : ton coup sera à confirmer' : 'À toi de jouer') : 'Au tour de l’adversaire';
+        }
+    }
 
     private renderPlayers(): void {
         if (!this.game || !this.board) return;
@@ -305,8 +567,8 @@ export default class extends Controller<HTMLElement> {
         this.capturedBottomTarget.dataset.captured = bottom;
         delete this.capturedTopTarget.dataset.key;
         delete this.capturedBottomTarget.dataset.key;
-        renderCaptured(this.element, this.chess.fen());
-        if (!this.finished) this.renderTurn(this.chess.turn() === 'w' ? 'white' : 'black');
+        renderCaptured(this.element, this.board.chess.fen());
+        if (!this.finished) this.renderTurn(this.turn());
     }
 
     /** The strip of the player to move is lit; "À toi" when it is the player's own turn. */
@@ -323,6 +585,29 @@ export default class extends Controller<HTMLElement> {
         if (element.hidden === !shown) return;
         element.hidden = !shown;
         if (shown) feedback().play('notify');
+    }
+
+    private addChatLine(user: string, text: string): void {
+        const line = document.createElement('p');
+        const mine = user.toLowerCase() === this.usernameValue.toLowerCase();
+        line.className = 'chat-line';
+        line.dataset.from = user === 'lichess' ? 'lichess' : mine ? 'me' : 'them';
+        if (!mine && user !== 'lichess') {
+            const name = document.createElement('span');
+            name.className = 'chat-name';
+            name.textContent = user;
+            line.append(name);
+        }
+        const body = document.createElement('span');
+        body.className = 'chat-text';
+        body.textContent = text;
+        line.append(body);
+        this.chatLinesTarget.append(line);
+    }
+
+    private renderChat(): void {
+        this.chatEmptyTarget.hidden = this.chatLinesTarget.children.length > 0;
+        this.chatLinesTarget.scrollTop = this.chatLinesTarget.scrollHeight;
     }
 
     private renderClocks(): void {

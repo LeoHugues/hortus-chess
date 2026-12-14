@@ -218,3 +218,26 @@ body.is-screen .page > * { animation: none; transform: none; }
 @keyframes blink-low { 50% { opacity: .55; } }
 /* The puzzle's side to move, under the board while one looks for the move. */
 .puzzle-turn { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 700; color: var(--color-soft); }
+
+/* —— An online game: the actions fit however many are shown; the free board; the players' chat —— */
+.game-actions.game-actions-fit { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 6px; }
+.game-actions-fit .game-action { padding: 0 2px; font-size: 11.5px; letter-spacing: 0; }
+.game-action.has-dot { position: relative; }
+.action-dot { position: absolute; top: 7px; right: calc(50% - 19px); width: 9px; height: 9px; border-radius: 50%; background: var(--color-clay); box-shadow: 0 0 0 2px var(--room, var(--color-ground)); animation: var(--animate-pop); }
+.action-dot[hidden] { display: none; }
+/* The free board: greyed and ringed, so that it is never taken for the game's board. */
+.board-frame.is-study .cg-wrap { filter: saturate(.4) brightness(.8); transition: filter .3s ease; }
+.board-frame.is-study { outline: 2px dashed rgba(246, 234, 212, .4); outline-offset: 3px; }
+.study-badge { position: absolute; top: 8px; left: 8px; z-index: 7; display: inline-flex; align-items: center; gap: 6px; padding: 5px 11px; border-radius: 999px; background: rgba(26, 22, 19, .88); color: var(--color-text); font-size: 12px; font-weight: 800; letter-spacing: .02em; white-space: nowrap; pointer-events: none; box-shadow: 0 6px 16px rgba(0, 0, 0, .35); animation: var(--animate-pop); }
+.study-badge[hidden] { display: none; }
+.offer-confirm { border-color: rgba(232, 105, 44, .55); }
+.offer-confirm .offer-icon { background: rgba(232, 105, 44, .18); color: var(--color-clay); }
+.chat-lines { display: flex; flex-direction: column; gap: 6px; max-height: 46dvh; overflow-y: auto; overscroll-behavior: contain; margin: 14px 0 10px; }
+.chat-line { max-width: 82%; align-self: flex-start; display: flex; flex-direction: column; gap: 2px; padding: 8px 12px; border-radius: 16px 16px 16px 6px; background: var(--color-raised); line-height: 1.3; -webkit-user-select: text; user-select: text; overflow-wrap: anywhere; }
+.chat-line[data-from="me"] { align-self: flex-end; border-radius: 16px 16px 6px 16px; background: var(--color-clay); color: var(--color-ink); }
+.chat-line[data-from="lichess"] { align-self: center; max-width: 100%; padding: 2px 8px; background: none; color: var(--color-muted); font-size: 12px; font-style: italic; }
+.chat-name { font-size: 11px; font-weight: 800; color: var(--color-muted); }
+.chat-empty { margin: 14px 0; text-align: center; }
+.chat-empty[hidden] { display: none; }
+.chat-form { display: flex; gap: 8px; }
+.chat-form .input { flex: 1; }

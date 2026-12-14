@@ -69,6 +69,14 @@ export class LichessBoard implements OnlineGameGateway, Seeker {
         await this.post(`/api/board/game/${gameId}/claim-victory`);
     }
 
+    /** The players' chat of the game so far (the stream brings the lines that follow). */
+    async chat(gameId: string): Promise<{ user: string; text: string }[]> {
+        const response = await fetch(`${LICHESS}/api/board/game/${gameId}/chat`, { headers: this.headers() });
+        if (!response.ok) return [];
+        const lines = (await response.json().catch(() => [])) as Json[];
+        return Array.isArray(lines) ? lines.map((line) => ({ user: String(line.user ?? ''), text: String(line.text ?? '') })) : [];
+    }
+
     async say(gameId: string, text: string): Promise<void> {
         await this.post(`/api/board/game/${gameId}/chat`, new URLSearchParams({ room: 'player', text }));
     }
