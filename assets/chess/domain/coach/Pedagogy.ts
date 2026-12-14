@@ -28,6 +28,8 @@ const SPAN: Record<IdeaKind, [Level, Level]> = {
     ignoresThreat: ['debutant', 'confirme'],
     hangs: ['debutant', 'confirme'],
     punish: ['debutant', 'confirme'],
+    finesse: ['debutant', 'confirme'],
+    simpler: ['debutant', 'intermediaire'],
     wins: ['debutant', 'confirme'],
     threat: ['debutant', 'confirme'],
     parries: ['debutant', 'confirme'],

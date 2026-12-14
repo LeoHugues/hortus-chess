@@ -1,3 +1,4 @@
+import { type Concept, conceptTerms } from '../board/Concepts.ts';
 import type { Side } from '../board/Position.ts';
 import { contextAt } from './Commentary.ts';
 import { reason, type Idea, type PlyInput } from './Reasoning.ts';
@@ -87,7 +88,7 @@ export function storyOf(plies: readonly StoryPly[], player: Color, result: 'win'
             const name = THEME_NAMES[tactic.theme!];
             const after = conversion(plies, i, winner, ideasAt);
             return winner === me
-                ? { kind: 'tactic', title: name, text: `Le coup de la partie : ${label(i)} ! ${name}${tactic.gain && tactic.gain >= 2 ? ', et du matériel gagné' : ''}.${after}`, mood: 'cheer', ply: i }
+                ? { kind: 'tactic', title: name, text: `Le coup de la partie : ${label(i)} ! ${name}${tactic.gain && tactic.gain >= 2 ? ', et du matériel gagné' : ''}.${after} Une victoire ${after ? 'tactique, puis de la technique' : 'tactique'}.`, mood: 'cheer', ply: i }
                 : { kind: 'tactic', title: name, text: `Le tournant : ${label(i)}. Ton adversaire a trouvé une ${name.toLowerCase()}${tactic.gain && tactic.gain >= 2 ? ' qui gagne du matériel' : ''}. Regardons comment l’éviter.`, mood: 'think', ply: i };
         }
     }
@@ -126,10 +127,43 @@ export function storyOf(plies: readonly StoryPly[], player: Color, result: 'win'
             : { kind: 'endgame', title: 'La finale', text: `La partie s’est jouée en finale (${label(turning)}). Les finales, ça s’apprend : on en travaille une ?`, mood: 'think', ply: turning };
     }
 
-    // A slow squeeze: no single blow, small advantages piled up.
+    // A slow squeeze: no single blow, small advantages piled up; what they were made of, when it shows.
+    const built = builtOn(plies, winner, winnerWin);
     return winner === me
-        ? { kind: 'squeeze', title: 'La progression', text: 'Pas de coup d’éclat : tu as accumulé les petits avantages, coup après coup. Une belle progression stratégique.', mood: 'happy', ply: null }
-        : { kind: 'squeeze', title: 'La progression', text: 'Il n’y a pas eu de grosse gaffe : ton adversaire a pris l’avantage petit à petit. Regardons où.', mood: 'think', ply: turning >= 0 ? turning : null };
+        ? { kind: 'squeeze', title: 'La progression', text: `Pas de coup d’éclat : tu as accumulé les petits avantages, coup après coup${built ? `, surtout ${built.mine}` : ''}. Une victoire stratégique.`, mood: 'happy', ply: null }
+        : { kind: 'squeeze', title: 'La progression', text: `Il n’y a pas eu de grosse gaffe : ton adversaire a pris l’avantage petit à petit${built ? `, surtout ${built.theirs}` : ''}. Regardons où.`, mood: 'think', ply: turning >= 0 ? turning : null };
+}
+
+/** What a slow advantage is made of, told for the winner and for the loser. */
+const BUILT: Partial<Record<Concept, { mine: string; theirs: string }>> = {
+    mobility: { mine: 'grâce à des pièces plus actives', theirs: 'avec des pièces plus actives' },
+    space: { mine: 'en prenant de l’espace', theirs: 'en prenant de l’espace' },
+    king: { mine: 'en mettant la pression sur son roi', theirs: 'en mettant la pression sur ton roi' },
+    threats: { mine: 'en multipliant les menaces', theirs: 'en multipliant les menaces' },
+    passed: { mine: 'grâce à tes pions passés', theirs: 'grâce à ses pions passés' },
+    pieces: { mine: 'grâce à des pièces mieux placées', theirs: 'avec des pièces mieux placées' },
+    pawns: { mine: 'grâce à une meilleure structure de pions', theirs: 'grâce à une meilleure structure de pions' },
+};
+/** How far back the advantage is looked for, in plies, and how much a concept must have grown (Stockfish's pawns). */
+const BUILT_SPAN = 16;
+const BUILT_MIN = 0.4;
+
+/**
+ * The concept of Stockfish's classical evaluation that grew the most for the winner on the way to a
+ * clear advantage (75 % of winning chances): what a slow win was built on.
+ */
+function builtOn(plies: readonly StoryPly[], winner: Side, chances: (i: number) => number): { mine: string; theirs: string } | null {
+    const clear = plies.findIndex((_, i) => chances(i) >= 75);
+    if (clear < 0) return null;
+    const from = Math.max(0, clear - BUILT_SPAN);
+    const to = plies[clear + 1]?.fen ?? plies[clear]!.fen;
+    const a = conceptTerms(plies[from]!.fen);
+    const b = conceptTerms(to);
+    const sign = winner === 'w' ? 1 : -1;
+    const best = (Object.keys(BUILT) as Concept[])
+        .map((concept) => ({ concept, delta: (b[concept] - a[concept]) * sign }))
+        .sort((x, y) => y.delta - x.delta)[0];
+    return best && best.delta >= BUILT_MIN ? BUILT[best.concept]! : null;
 }
 
 /** How the winner finished the job after the decisive moment. */

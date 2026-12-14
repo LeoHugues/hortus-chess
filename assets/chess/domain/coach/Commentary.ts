@@ -13,6 +13,27 @@ export interface Commentary {
     ideas: Idea[];
     phrases: string[];
     shapes: InsightShape[];
+    /** What the move is about: a tactic (material, mate, a blow), or strategy (the position, the principles). */
+    nature: Nature;
+}
+
+export type Nature = 'tactic' | 'strategy' | null;
+
+const TACTICAL: readonly IdeaKind[] = ['mate', 'tactic', 'wins', 'hangs', 'ignoresThreat', 'promotes'];
+const STRATEGIC: readonly IdeaKind[] = ['structure', 'develops', 'center', 'castles', 'kingActivity', 'passedPawn', 'unpins', 'trade'];
+
+/** The nature of the strongest idea that has one. */
+export function natureOf(ideas: readonly Idea[]): Nature {
+    for (const idea of ideas) {
+        if (TACTICAL.includes(idea.kind) || (idea.kind === 'threat' && idea.theme)) return 'tactic';
+        if (idea.kind === 'missed' || idea.kind === 'punish' || idea.kind === 'finesse') {
+            if (idea.theme || (idea.gain ?? 0) >= 1 || idea.outcome?.nature === 'tactic') return 'tactic';
+            if (idea.outcome?.nature === 'strategy' || idea.kind === 'finesse') return 'strategy';
+            continue;
+        }
+        if (STRATEGIC.includes(idea.kind)) return 'strategy';
+    }
+    return null;
 }
 
 export interface CommentOptions {
@@ -31,6 +52,7 @@ export function comment(context: Context, options: CommentOptions, reasoned: Ide
         ideas,
         phrases: ideas.map((idea) => sentence(idea, voice)).filter(Boolean),
         shapes: collectShapes(ideas.map((idea) => shapesOf(idea, context.ply.uci))),
+        nature: natureOf(ideas),
     };
 }
 
