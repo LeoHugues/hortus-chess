@@ -1,7 +1,6 @@
 import { Chess } from 'chess.js';
 import { describe, expect, it } from 'vitest';
 import { CONCEPTS, conceptTerms } from '../../assets/chess/domain/board/Concepts.ts';
-import { natureOf } from '../../assets/chess/domain/coach/Commentary.ts';
 import { type CoachedPly, GameCoach } from '../../assets/chess/domain/coach/GameCoach.ts';
 import { readLine } from '../../assets/chess/domain/coach/LineReading.ts';
 import { reason } from '../../assets/chess/domain/coach/Reasoning.ts';
@@ -37,7 +36,6 @@ describe('Michel reads a line to its end', () => {
         expect(outcome.nature).toBe('strategy');
         expect(outcome.facts.map((f) => f.kind)).toContain('bishopPair');
         expect(text(index)).toContain('avantage de position : la paire de fous');
-        expect(coach('intermediaire').commentAt(index)!.nature).toBe('strategy');
     });
 
     it('8.dxe5: Fg5 wins the exchange at the end of its line', () => {
@@ -46,7 +44,6 @@ describe('Michel reads a line to its end', () => {
         const outcome = readLine(plies[index]!.fen, best.moves, best, plies[index - 1]!.fen)!;
         expect(outcome).toMatchObject({ side: 'w', nature: 'tactic', gain: 2, exchange: true });
         expect(text(index)).toContain('Il fallait Fg5. Au bout de la suite, tu gagnes la qualité');
-        expect(coach('intermediaire').commentAt(index)!.nature).toBe('tactic');
     });
 
     it('a recapture is not a gain: the line is counted from the position before the move', () => {
@@ -59,14 +56,6 @@ describe('Michel reads a line to its end', () => {
     it('9.Dxd7+, an inaccuracy: a finesse of the engine, nothing serious for a beginner', () => {
         expect(text(at(9), 'debutant')).toContain('Une finesse de moteur : il préférait Fg5. Rien de grave à ton niveau.');
         expect(text(at(9))).toContain('nuance de position');
-    });
-});
-
-describe('tactics and strategy', () => {
-    it('a won piece is tactics, a lifted pin strategy', () => {
-        expect(coach('intermediaire').commentAt(at(13))!.nature).toBe('tactic');
-        expect(coach('intermediaire').commentAt(at(5))!.nature).toBe('strategy');
-        expect(natureOf([])).toBeNull();
     });
 });
 

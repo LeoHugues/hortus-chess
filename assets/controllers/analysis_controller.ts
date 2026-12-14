@@ -17,7 +17,6 @@ import { type CoachedPly, type CoachOptions, commentLineMove, GameCoach } from '
 import { levelOf } from '../chess/domain/coach/Pedagogy.ts';
 import { type LineOutcome, readLine } from '../chess/domain/coach/LineReading.ts';
 import { outcomeText } from '../chess/domain/coach/Words.ts';
-import type { Nature } from '../chess/domain/coach/Commentary.ts';
 import { BoardArrows } from '../chess/ui/BoardArrows.ts';
 import {
     classCount, colorOfPly, estimateSeconds, formatDuration, keyMoments, phaseReport, phaseStarts, SHOWN_CLASSES, suggestedTheme,
@@ -1005,7 +1004,7 @@ export default class extends Controller<HTMLElement> {
      * What the move shown does, drawn by Michel (domain/Insight.ts): after a mistake, the answer that
      * punishes it and the move to play; after any other move, what it aims at, attacks or protects.
      */
-    private insight(): { shapes: InsightShape[]; phrases: string[]; nature?: Nature } {
+    private insight(): { shapes: InsightShape[]; phrases: string[] } {
         const move = this.moves[this.current - 1];
         if (!move) return { shapes: [], phrases: [] };
         const viewer = this.isGame ? this.player : null;
@@ -1126,9 +1125,8 @@ export default class extends Controller<HTMLElement> {
                 this.speak({ text: 'Ce coup n’est pas dans l’analyse : le moteur te dira ce qu’il en pense.', mood: 'think' }, this.plainTitle(this.moveName(this.current - 1)));
                 return;
             }
-            const insight = this.insight();
-            const line = moveExplanation(ply.class, frenchSan(ply.san), ply.bestSan ? frenchSan(ply.bestSan) : null, this.isMine(this.current - 1), insight.phrases);
-            this.speak(insight.nature ? { ...line, text: `${natureTag(insight.nature)} ${line.text}` } : line, this.moveTitle(ply));
+            const line = moveExplanation(ply.class, frenchSan(ply.san), ply.bestSan ? frenchSan(ply.bestSan) : null, this.isMine(this.current - 1), this.insight().phrases);
+            this.speak(line, this.moveTitle(ply));
             if (ply.class === 'blunder' && this.isMine(this.current - 1)) feedback().play('heavy');
         }, delay);
     }
@@ -1923,9 +1921,4 @@ function countUp(element: Element, value: number | null, duration: number): void
 
 function toPayload(ply: ReviewedPly, evidence: PlyEvidence | undefined): Record<string, unknown> {
     return { fen: ply.fen, san: ply.san, uci: ply.uci, cp: ply.cp, mate: ply.mate, best: ply.best, bestSan: ply.bestSan, class: ply.class, loss: ply.loss, ...(evidence ? { evidence } : {}) };
-}
-
-/** « Tactique » or « Stratégie », before Michel's words on a move. */
-function natureTag(nature: Exclude<Nature, null>): string {
-    return nature === 'tactic' ? '<span class="tag tag-clay">Tactique</span>' : '<span class="tag tag-sage">Stratégie</span>';
 }
