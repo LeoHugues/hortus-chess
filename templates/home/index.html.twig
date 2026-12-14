@@ -39,8 +39,10 @@
 
     {# What waits for the player comes first: the challenges, the games where it is their turn (lit). #}
     {% if app.user.canPlayOnline %}
-        {# Loaded at once, not lazily: the frames are display: contents (components.css), without a box to see. #}
-        <turbo-frame id="home-online" src="{{ path('app_home_online') }}"></turbo-frame>
+        {# Loaded at once, not lazily: the frames are display: contents (components.css), without a box to see.
+           target="_top" on this frame: Turbo keeps only the content of the frame it loads, not its attributes;
+           without it, a game opened from here is looked for inside the frame (« Content missing »). #}
+        <turbo-frame id="home-online" src="{{ path('app_home_online') }}" target="_top"></turbo-frame>
     {% endif %}
 
     <section class="flex flex-col gap-3" aria-labelledby="today-title">
