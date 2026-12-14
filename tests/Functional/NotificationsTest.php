@@ -7,6 +7,8 @@ use App\Lichess\LichessApi;
 use App\Notification\Notice;
 use App\Notification\PushSender;
 use App\Notification\TurnWatcher;
+use App\Play\PlannedMoves;
+use App\Repository\PlannedMoveRepository;
 use App\Repository\PushDeviceRepository;
 use App\Repository\SentNotificationRepository;
 use App\Repository\UserRepository;
@@ -88,7 +90,7 @@ final class NotificationsTest extends WebTestCase
 
             return 1;
         });
-        $watcher = new TurnWatcher($container->get(LichessApi::class), $container->get(PushDeviceRepository::class), $container->get(SentNotificationRepository::class), $push, $em);
+        $watcher = new TurnWatcher($container->get(LichessApi::class), $container->get(PushDeviceRepository::class), $container->get(SentNotificationRepository::class), $push, $em, $container->get(PlannedMoves::class), $container->get(PlannedMoveRepository::class));
 
         self::assertSame(1, $watcher->round());
         self::assertSame(0, $watcher->round(), 'The same position is not notified twice.');
@@ -97,6 +99,60 @@ final class NotificationsTest extends WebTestCase
         self::assertSame('Margot a joué. Il te reste 2 j.', $sent[0]->body);
         self::assertSame('/jouer/en-ligne/partie/'.FakeLichess::PLAYING['gameId'], $sent[0]->path);
         self::assertSame('game-corresp1', $sent[0]->tag);
+    }
+
+    public function testThePlanIsSavedFromTheGamesPage(): void
+    {
+        $this->signIn();
+        $this->postJson('/jouer/en-ligne/partie/corresp1/prevus', ['moves' => [
+            ['ply' => 2, 'position' => explode(' ', FakeLichess::PLAYING['fen'])[0], 'uci' => 'g1f3', 'label' => 'Cf3 si e5'],
+            ['ply' => 4, 'position' => null, 'uci' => 'f1c4', 'label' => 'Fc4 quoi qu’il joue'],
+        ]]);
+        self::assertResponseIsSuccessful();
+        $this->client->request('GET', '/jouer/en-ligne/partie/corresp1/prevus');
+        $moves = json_decode((string) $this->client->getResponse()->getContent(), true)['moves'];
+        self::assertSame(['g1f3', 'f1c4'], array_column($moves, 'uci'));
+        self::assertNull($moves[1]['position']);
+
+        $this->postJson('/jouer/en-ligne/partie/corresp1/prevus', ['moves' => [['ply' => 3, 'position' => null, 'uci' => 'roi']]]);
+        self::assertResponseStatusCodeSame(400);
+        $this->postJson('/jouer/en-ligne/partie/corresp1/prevus', ['moves' => []]);
+        self::assertSame([], json_decode((string) $this->client->getResponse()->getContent(), true)['moves']);
+    }
+
+    public function testAPlannedMoveIsPlayedWhenTheTurnComesAndOneOffTheLineIsForgotten(): void
+    {
+        $container = self::getContainer();
+        $em = $container->get(EntityManagerInterface::class);
+        $demo = $container->get(UserRepository::class)->findOneByUsername('demo');
+        $container->get(PushDeviceRepository::class)->register($demo, 'fcm-token-plan-'.str_repeat('c', 30));
+        $planned = $container->get(PlannedMoveRepository::class);
+
+        $sent = [];
+        $push = self::createStub(PushSender::class);
+        $push->method('send')->willReturnCallback(static function (User $player, Notice $notice) use (&$sent): int {
+            $sent[] = $notice;
+
+            return 1;
+        });
+        $plannedMoves = new PlannedMoves($container->get(LichessApi::class), $planned, $push, $em);
+        // Nf3 after ...e5 (this very position), a move for a position the game never reached, and one further on.
+        $plannedMoves->replace($demo, 'corresp1', [
+            ['ply' => 2, 'position' => 'rnbqkbnr/pppp1ppp/8/4p3/2B1P3/8/PPPP1PPP/RNBQK1NR', 'uci' => 'd1h5', 'label' => 'Dh5 si Fc4'],
+            ['ply' => 2, 'position' => explode(' ', FakeLichess::PLAYING['fen'])[0], 'uci' => 'g1f3', 'label' => 'Cf3 si e5'],
+            ['ply' => 4, 'position' => null, 'uci' => 'f1c4', 'label' => 'Fc4 quoi qu’il joue'],
+        ]);
+        $watcher = new TurnWatcher($container->get(LichessApi::class), $container->get(PushDeviceRepository::class), $container->get(SentNotificationRepository::class), $push, $em, $plannedMoves, $planned);
+        FakeLichess::$posted = [];
+
+        $watcher->round();
+        self::assertSame(['/api/board/game/corresp1/move/g1f3'], array_column(FakeLichess::$posted, 'path'));
+        self::assertCount(1, $sent, 'The move played, and no « À toi de jouer » for it.');
+        self::assertSame('Coup prévu joué', $sent[0]->title);
+        self::assertSame('Contre Margot : Cf3 si e5, comme tu l’avais prévu.', $sent[0]->body);
+        // The moves of this point of the game are gone; the one further on is kept.
+        self::assertSame([4], array_map(static fn ($move) => $move->getPly(), $planned->forGame($demo, 'corresp1')));
+        $plannedMoves->replace($demo, 'corresp1', []);
     }
 
     public function testFastGamesAndTheOpponentsTurnAreLeftOut(): void

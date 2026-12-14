@@ -7,7 +7,7 @@ import { Clock, formatClock } from '../chess/domain/Clock.ts';
 import { opposite, parseUci, type Color, type Uci } from '../chess/domain/types.ts';
 import type { OnlineGameFull, OnlineGameState } from '../chess/ports/OnlineGame.ts';
 import { feedback, moveCue, playerSettings } from '../chess/ui/page.ts';
-import { postJson } from '../chess/ui/http.ts';
+import { getJson, postJson } from '../chess/ui/http.ts';
 import { celebrate, type Reward } from '../chess/ui/Celebration.ts';
 import { toast } from '../chess/ui/Toast.ts';
 import { renderCaptured } from '../chess/ui/Captured.ts';
@@ -24,7 +24,12 @@ import { gameOver } from '../chess/domain/Michel.ts';
  * - a past position, picked in the moves (the game goes on underneath, « Revenir » brings it back);
  * - the free board (« Étudier »): the position to try lines on, both sides moving, no engine (that would be
  *   cheating), the board a little greyed so that it is never taken for the game's.
- * In a correspondence game, each move waits for the player's confirmation before it is sent.
+ * In a correspondence game, each move waits for the player's confirmation before it is sent, and moves can be
+ * planned ahead (src/Play/PlannedMoves.php plays them, even with the app closed):
+ * - « whatever he plays »: a move made on the board while it is the opponent's turn (a premove), kept by the
+ *   server and played after his move, if it is still legal;
+ * - conditional moves: a line tried on the free board from the game's position (« Prévoir »): each of the
+ *   player's moves is played if the opponent answered as in the line.
  * The players' chat is Lichess's own (the opponent may well be on lichess.org).
  */
 const STATUS_TEXT: Record<string, string> = {
@@ -43,10 +48,20 @@ const STATUS_TEXT: Record<string, string> = {
 /** What the board shows: the game as it stands, a past position of it, or the free board. */
 type Mode = 'live' | 'history' | 'study';
 
+/** A planned move (src/Entity/PlannedMove.php): at that ply, in that position (or whatever the opponent played). */
+interface PlannedMove {
+    ply: number;
+    position: string | null;
+    uci: Uci;
+    label: string;
+}
+
+const PIECE_LETTER: Record<string, string> = { k: 'R', q: 'D', r: 'T', b: 'F', n: 'C', p: '' };
+
 export default class extends Controller<HTMLElement> {
     static targets = ['board', 'frame', 'moves', 'status', 'clockTop', 'clockBottom', 'nameTop', 'nameBottom', 'ratingTop', 'ratingBottom', 'capturedTop', 'capturedBottom', 'stripTop', 'stripBottom', 'turnChip', 'live', 'drawOffer', 'takebackOffer', 'abort', 'resign', 'drawButton', 'takebackButton', 'claim', 'result', 'resultTitle', 'resultText', 'reviewLink', 'coach', 'cadence',
-        'confirm', 'confirmText', 'backToGame', 'gameDock', 'studyDock', 'studyUndo', 'studyBadge', 'chatButton', 'chatDot', 'chat', 'chatLines', 'chatInput', 'chatEmpty'];
-    static values = { gameId: String, username: String, finishedUrl: String };
+        'confirm', 'confirmText', 'backToGame', 'gameDock', 'studyDock', 'studyUndo', 'studyBadge', 'chatButton', 'chatDot', 'chat', 'chatLines', 'chatInput', 'chatEmpty', 'plan', 'planText', 'studyPlan'];
+    static values = { gameId: String, username: String, finishedUrl: String, planUrl: String };
 
     declare readonly hasCadenceTarget: boolean;
     declare readonly cadenceTarget: HTMLElement;
@@ -91,6 +106,10 @@ export default class extends Controller<HTMLElement> {
     declare readonly chatLinesTarget: HTMLElement;
     declare readonly chatInputTarget: HTMLInputElement;
     declare readonly chatEmptyTarget: HTMLElement;
+    declare readonly planTarget: HTMLElement;
+    declare readonly planTextTarget: HTMLElement;
+    declare readonly studyPlanTarget: HTMLButtonElement;
+    declare readonly planUrlValue: string;
     declare readonly gameIdValue: string;
     declare readonly usernameValue: string;
     declare readonly finishedUrlValue: string;
@@ -108,8 +127,11 @@ export default class extends Controller<HTMLElement> {
     private mode: Mode = 'live';
     /** The past position shown (a ply of the game), in history mode. */
     private viewedPly = 0;
-    /** The move played and waiting for the player's confirmation (correspondence). */
-    private pending: Uci | null = null;
+    /** What the confirmation bar asks (a move to send, a move to plan), and what « Annuler » undoes. */
+    private confirmAction: (() => Promise<void>) | null = null;
+    private cancelAction: (() => void) | null = null;
+    /** The moves planned ahead in this (correspondence) game. */
+    private plan: PlannedMove[] = [];
     /** The free board's own moves, from the position it started at. */
     private study: { start: string; moves: Uci[] } | null = null;
     private chatLoaded = false;
@@ -190,22 +212,50 @@ export default class extends Controller<HTMLElement> {
         this.renderPlayers();
     }
 
-    /** The move waiting is sent to Lichess. */
+    /** What the bar asks is done (a move sent, a move planned). */
     async confirmMove(): Promise<void> {
-        const uci = this.pending;
-        if (!uci) return;
-        this.pending = null;
+        const run = this.confirmAction;
+        if (!run) return;
+        this.confirmAction = this.cancelAction = null;
         this.confirmTarget.hidden = true;
         feedback().play('select');
-        await this.sendMove(uci);
+        await run();
     }
 
-    /** The move waiting is taken back: the pieces as they were, the player's turn again. */
+    /** What the bar asks is dropped: the pieces as they were. */
     cancelMove(): void {
-        if (!this.pending) return;
-        this.pending = null;
+        const cancel = this.cancelAction;
+        if (!this.confirmAction) return;
+        this.confirmAction = this.cancelAction = null;
         this.confirmTarget.hidden = true;
-        this.showLive();
+        cancel?.();
+    }
+
+    /** The planned moves, all forgotten. */
+    async clearPlan(): Promise<void> {
+        feedback().play('select');
+        this.plan = [];
+        await this.savePlan();
+    }
+
+    /**
+     * The line of the free board, planned: from the game's position, each of the player's moves is played if
+     * the opponent answered as in the line. When it is the player's turn, the line's first move is played now.
+     */
+    planStudy(): void {
+        const line = this.studyLine();
+        if (!line) return;
+        const { entries, first } = line;
+        const text = first ? `Jouer ${first.label} et prévoir la suite\u00a0?` : `Prévoir ${entries.length === 1 ? `« ${entries[0]!.label} »` : `ces ${entries.length} coups`}\u00a0?`;
+        this.ask(text, async () => {
+            // A move answering the same position replaces the one planned before.
+            this.plan = [...this.plan.filter((m) => !entries.some((e) => e.ply === m.ply && e.position === m.position)), ...entries];
+            if (!(await this.savePlan())) return;
+            this.study = null;
+            this.showLive();
+            if (first) await this.sendMove(first.uci);
+            boardPill(this.frameTarget, 'Coups prévus', 'good');
+        });
     }
 
     /** From a past position or the free board, back to the game as it stands. */
@@ -310,11 +360,14 @@ export default class extends Controller<HTMLElement> {
             movable: 'none',
             settings: playerSettings(),
             onMove: (uci) => void this.onBoardMove(uci),
+            // In correspondence, a move made during the opponent's turn is planned « whatever he plays ».
+            ...(this.isCorrespondence ? { onPremove: (uci: Uci) => this.onPremove(uci) } : {}),
         });
         this.moves = [];
         this.mode = 'live';
         this.study = null;
-        this.pending = null;
+        this.confirmAction = this.cancelAction = null;
+        if (this.isCorrespondence && this.planUrlValue) void this.loadPlan();
         this.chess = new Chess(game.initialFen);
         this.renderPlayers();
         this.onState(game.state);
@@ -340,11 +393,8 @@ export default class extends Controller<HTMLElement> {
         }
         const arrived = state.moves.length !== known.length || !isContinuation;
         this.moves = [...state.moves];
-        // A move waiting for confirmation is no longer the question once the game has moved (a takeback).
-        if (arrived && this.pending) {
-            this.pending = null;
-            this.confirmTarget.hidden = true;
-        }
+        // What the bar asked is no longer the question once the game has moved.
+        if (arrived && this.confirmAction) this.cancelMove();
         // Away from the game (a past position, the free board), the opponent's move is told, not shown.
         if (!live && arrived && state.moves.length > known.length && this.turn() === this.color) {
             feedback().play('notify');
@@ -354,7 +404,7 @@ export default class extends Controller<HTMLElement> {
         const turn = this.turn();
         this.clock?.sync(state.wtime, state.btime, state.status === 'started' && state.moves.length >= 2 ? turn : null);
         const playing = state.status === 'started';
-        if (live && !this.pending) this.board.setMovable(playing ? this.color : 'none');
+        if (live && !this.confirmAction) this.board.setMovable(playing ? this.color : 'none');
         this.showOffer(this.drawOfferTarget, playing && state.drawOffer === opposite(this.color));
         this.showOffer(this.takebackOfferTarget, playing && state.takebackOffer === opposite(this.color));
         this.abortTarget.hidden = !(playing && state.moves.length < 2);
@@ -365,7 +415,9 @@ export default class extends Controller<HTMLElement> {
         if (live) renderCaptured(this.element, this.chess.fen());
         if (live && playing && this.chess.inCheck() && turn === this.color && isContinuation && state.moves.length > known.length) boardPill(this.frameTarget, 'Échec !', 'check');
         this.renderMode();
+        this.renderPlan();
         if (!playing) void this.onFinished(state);
+        else if (arrived && turn === this.color) void this.playPlanned();
         this.renderClocks();
     }
 
@@ -404,12 +456,9 @@ export default class extends Controller<HTMLElement> {
         if (this.mode !== 'live') return;
         if (this.isCorrespondence) {
             // A move on the board is only a proposal: it is sent once confirmed.
-            this.pending = uci;
             this.board?.setMovable('none');
             const san = this.board?.chess.history().at(-1) ?? uci;
-            this.confirmTextTarget.textContent = `Jouer ${frenchSan(san)}\u00a0?`;
-            this.confirmTarget.hidden = false;
-            feedback().play('select');
+            this.ask(`Jouer ${frenchSan(san)}\u00a0?`, () => this.sendMove(uci), () => this.showLive());
             return;
         }
         await this.sendMove(uci);
@@ -470,6 +519,107 @@ export default class extends Controller<HTMLElement> {
         } catch (error) {
             toast(error instanceof Error ? error.message : 'Lichess a refusé.', 'error');
         }
+    }
+
+    // —— The moves planned ahead (correspondence) ——
+
+    private ask(text: string, run: () => Promise<void>, cancel: (() => void) | null = null): void {
+        this.confirmTextTarget.textContent = text;
+        this.confirmAction = run;
+        this.cancelAction = cancel;
+        this.confirmTarget.hidden = false;
+        feedback().play('select');
+    }
+
+    /** A move made during the opponent's turn: planned, once confirmed, whatever he plays. */
+    private onPremove(uci: Uci): void {
+        if (this.mode !== 'live' || this.state?.status !== 'started' || this.turn() === this.color || !this.board) {
+            this.board?.cancelPremove();
+            return;
+        }
+        const piece = this.board.chess.get(uci.slice(0, 2) as Parameters<Chess['get']>[0]);
+        const promotes = piece?.type === 'p' && /[18]$/.test(uci.slice(2, 4));
+        const move = promotes ? `${uci}q` : uci;
+        const label = `${PIECE_LETTER[piece?.type ?? 'p'] ?? ''}${uci.slice(2, 4)} quoi qu’il joue`;
+        const ply = this.moves.length + 1;
+        this.ask(`Prévoir ${label}\u00a0?`, async () => {
+            this.plan = [...this.plan.filter((m) => !(m.ply === ply && m.position === null)), { ply, position: null, uci: move, label }];
+            this.board?.cancelPremove();
+            if (await this.savePlan()) boardPill(this.frameTarget, 'Coup d’avance prévu', 'good');
+        }, () => this.board?.cancelPremove());
+    }
+
+    /** At the player's turn, the move planned for it, played at once (the server would do it a moment later). */
+    private async playPlanned(): Promise<void> {
+        if (!this.isCorrespondence || this.plan.length === 0) return;
+        const ply = this.moves.length;
+        const placement = this.chess.fen().split(' ')[0]!;
+        const due = this.plan.filter((m) => m.ply === ply && (m.position === null || m.position === placement)).sort((a, b) => Number(a.position === null) - Number(b.position === null))[0];
+        // Whatever happens, the moves of this point of the game and before are of no more use.
+        this.plan = this.plan.filter((m) => m.ply > ply);
+        await this.savePlan();
+        if (!due || this.mode !== 'live' || this.confirmAction) return;
+        try {
+            await this.lichess.move(this.gameIdValue, due.uci);
+            toast(`Coup prévu joué : ${due.label}`);
+        } catch {
+            this.renderMode();
+        }
+    }
+
+    private async loadPlan(): Promise<void> {
+        try {
+            this.plan = (await getJson<{ moves: PlannedMove[] }>(this.planUrlValue)).moves;
+        } catch {
+            this.plan = [];
+        }
+        this.renderPlan();
+        if (this.state?.status === 'started' && this.turn() === this.color) void this.playPlanned();
+    }
+
+    private async savePlan(): Promise<boolean> {
+        try {
+            this.plan = (await postJson<{ moves: PlannedMove[] }>(this.planUrlValue, { moves: this.plan })).moves;
+            this.renderPlan();
+            return true;
+        } catch (error) {
+            toast(error instanceof Error ? error.message : 'Les coups prévus n’ont pas été enregistrés.', 'error');
+            return false;
+        }
+    }
+
+    /**
+     * The free board's line as planned moves, when it can be: from the game's position as it stands, in a
+     * correspondence game under way, with at least one of the opponent's moves and the player's answer.
+     */
+    private studyLine(): { entries: PlannedMove[]; first: { uci: Uci; label: string } | null } | null {
+        if (!this.study || !this.isCorrespondence || this.state?.status !== 'started' || this.study.start !== this.chess.fen()) return null;
+        const mine = this.turn() === this.color;
+        if (this.study.moves.length < (mine ? 3 : 2)) return null;
+        const chess = new Chess(this.study.start);
+        const entries: PlannedMove[] = [];
+        let first: { uci: Uci; label: string } | null = null;
+        let previous = '';
+        this.study.moves.forEach((uci, i) => {
+            const placement = chess.fen().split(' ')[0]!;
+            const number = Number(chess.fen().split(' ')[5]);
+            const white = chess.turn() === 'w';
+            const san = frenchSan(chess.move(parseUci(uci)).san);
+            const written = white ? `${number}.${san}` : `${number}…${san}`;
+            const isMine = (i % 2 === 0) === mine;
+            if (isMine && i === 0) first = { uci, label: written };
+            else if (isMine) entries.push({ ply: this.moves.length + i, position: placement, uci, label: `si ${previous}, ${written}` });
+            previous = written;
+        });
+        return entries.length ? { entries, first } : null;
+    }
+
+    private renderPlan(): void {
+        const next = this.plan.filter((m) => m.ply >= this.moves.length);
+        this.planTarget.hidden = next.length === 0;
+        if (next.length === 0) return;
+        const shown = next.slice(0, 2).map((m) => m.label).join(' · ');
+        this.planTextTarget.textContent = `Prévu : ${shown}${next.length > 2 ? ` (+${next.length - 2})` : ''}`;
     }
 
     // —— What the board shows ——
@@ -539,6 +689,8 @@ export default class extends Controller<HTMLElement> {
             const startPly = (Number(this.study.start.split(' ')[5] ?? 1) - 1) * 2 + (this.study.start.split(' ')[1] === 'b' ? 1 : 0);
             renderMoveList(this.movesTarget, chess.history().map((san) => ({ san })), startPly + this.study.moves.length, () => undefined, startPly);
             this.studyUndoTarget.disabled = this.study.moves.length === 0;
+            this.studyPlanTarget.hidden = !this.isCorrespondence || this.state?.status !== 'started';
+            this.studyPlanTarget.disabled = this.studyLine() === null;
             this.statusTarget.textContent = 'Essaie tes lignes : la partie n’est pas touchée';
             return;
         }

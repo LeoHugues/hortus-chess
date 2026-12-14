@@ -102,6 +102,50 @@ final readonly class LichessApi
      * unlike a real-time one, Lichess answers at once and keeps the seek in its lobby until someone joins.
      * The game then appears among the account's games.
      */
+    /**
+     * The moves of a game the account plays (UCI), read from the first line of its Board API stream: the
+     * export of a game under way may hold its last moves back.
+     *
+     * @return list<string>|null null when Lichess cannot be reached or the game is not the account's
+     */
+    public function gameMoves(User $player, string $gameId): ?array
+    {
+        if (!$player->canPlayOnline()) {
+            return null;
+        }
+        try {
+            $response = $this->lichess->request('GET', '/api/board/game/stream/'.rawurlencode($gameId), ['auth_bearer' => $player->getLichessToken(), 'timeout' => 10]);
+            if (200 !== $response->getStatusCode()) {
+                return null;
+            }
+            $line = '';
+            foreach ($this->lichess->stream($response, 10) as $chunk) {
+                if ($chunk->isTimeout()) {
+                    break;
+                }
+                $line .= $chunk->getContent();
+                if (str_contains($line, "\n") || $chunk->isLast()) {
+                    break;
+                }
+            }
+            $response->cancel();
+            $full = json_decode(trim(strtok($line, "\n") ?: ''), true);
+            if (!\is_array($full) || 'gameFull' !== ($full['type'] ?? null)) {
+                return null;
+            }
+
+            return array_values(array_filter(explode(' ', (string) ($full['state']['moves'] ?? ''))));
+        } catch (ExceptionInterface) {
+            return null;
+        }
+    }
+
+    /** Plays a move in one of the account's games (Board API). */
+    public function move(User $player, string $gameId, string $uci): void
+    {
+        $this->post('/api/board/game/'.rawurlencode($gameId).'/move/'.rawurlencode($uci), $player);
+    }
+
     public function seekCorrespondence(User $player, int $days, bool $rated): void
     {
         $this->post('/api/board/seek', $player, ['days' => $days, 'rated' => $rated ? 'true' : 'false', 'variant' => 'standard', 'color' => 'random']);

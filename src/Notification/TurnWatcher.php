@@ -4,6 +4,8 @@ namespace App\Notification;
 
 use App\Entity\User;
 use App\Lichess\LichessApi;
+use App\Play\PlannedMoves;
+use App\Repository\PlannedMoveRepository;
 use App\Repository\PushDeviceRepository;
 use App\Repository\SentNotificationRepository;
 use Doctrine\ORM\EntityManagerInterface;
@@ -12,6 +14,9 @@ use Doctrine\ORM\EntityManagerInterface;
  * « À toi de jouer » : for every player who linked Lichess and has a phone to notify, asks Lichess for the
  * games they are playing, and notifies once each position where it is their turn. Run every half minute
  * by `app:notifications:watch` (src/Command/WatchTurnsCommand.php).
+ *
+ * Before that, the moves the player planned are played for them (src/Play/PlannedMoves.php): a game where one
+ * was played is not their turn any more.
  *
  * The fast games (bullet, blitz) are left out: a notification half a minute late does not help there,
  * and the player is on the board anyway. The app does not show the notice while it is on screen.
@@ -27,6 +32,8 @@ class TurnWatcher
         private readonly SentNotificationRepository $sent,
         private readonly PushSender $push,
         private readonly EntityManagerInterface $entityManager,
+        private readonly PlannedMoves $plannedMoves,
+        private readonly PlannedMoveRepository $planned,
     ) {
     }
 
@@ -34,7 +41,12 @@ class TurnWatcher
     public function round(): int
     {
         $count = 0;
-        foreach ($this->devices->playersToWatch() as $player) {
+        // The players with a phone to notify, and those who planned moves (with a phone or not).
+        $players = [];
+        foreach ([...$this->devices->playersToWatch(), ...$this->planned->players()] as $player) {
+            $players[$player->getId()] = $player;
+        }
+        foreach ($players as $player) {
             $count += $this->watch($player);
         }
         // Fresh entities next round: the players may have unlinked Lichess or changed token meanwhile.
@@ -46,12 +58,17 @@ class TurnWatcher
     public function watch(User $player): int
     {
         $count = 0;
-        foreach ($this->lichess->playing($player, 50) as $game) {
+        $playing = $this->lichess->playing($player, 50);
+        $played = $this->plannedMoves->play($player, $playing);
+        if ([] === $this->devices->ofPlayer($player)) {
+            return 0;
+        }
+        foreach ($playing as $game) {
             if (!($game['isMyTurn'] ?? false) || !\in_array($game['speed'] ?? null, self::SPEEDS, true)) {
                 continue;
             }
             $id = (string) ($game['gameId'] ?? '');
-            if ('' === $id) {
+            if ('' === $id || \in_array($id, $played, true)) {
                 continue;
             }
             $key = self::key($game);
