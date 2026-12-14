@@ -1,0 +1,71 @@
+{% extends 'base.html.twig' %}
+{% from '_ui/icons.html.twig' import icon %}
+
+{% block title %}Hortus Chess · les échecs entre amis{% endblock %}
+{% block nav %}{% endblock %}
+
+{% macro sign_in(class) %}
+    {% from '_ui/icons.html.twig' import icon %}
+    {% if sso.enabled and ux_is_native() %}
+        <a class="{{ class }}" href="{{ path('sso_app_prepare') }}">{{ icon('user', 20) }} Se connecter avec {{ sso.name }}</a>
+    {% elseif sso.enabled %}
+        <a class="{{ class }}" href="{{ path('sso_login') }}" data-turbo="false">{{ icon('user', 20) }} Se connecter avec {{ sso.name }}</a>
+    {% else %}
+        <a class="{{ class }}" href="{{ path('app_login') }}">{{ icon('user', 20) }} Se connecter</a>
+    {% endif %}
+{% endmacro %}
+
+{% block body %}
+    <section class="welcome-hero">
+        {{ include('_ui/arch.html.twig', {piece: 'N', tone: 'clay', class: 'arch-lg'}) }}
+        <div class="flex flex-col items-center gap-3">
+            <h1 class="page-title">Les échecs entre amis</h1>
+            <p class="welcome-lead">On joue nos parties sur Lichess, on s’entraîne ici, et Michel, notre entraîneur, nous aide à progresser.</p>
+        </div>
+        {% if ux_is_native() %}
+            {{ _self.sign_in('btn btn-primary btn-lg w-full') }}
+        {% endif %}
+    </section>
+
+    {{ include('_ui/coach.html.twig', {text: 'Bonjour ! Ici, on est entre amis : pour entrer, il faut le lien d’invitation de l’un d’entre nous.', mood: 'happy'}) }}
+
+    <section class="flex flex-col gap-3">
+        <h2 class="section-title">Ce qu’on y fait</h2>
+        <div class="sheet sheet-list">
+            <div class="row">
+                {{ include('_ui/arch.html.twig', {piece: 'K', tone: 'sun', class: 'arch-sm'}) }}
+                <span class="row-main"><span class="row-title">Jouer</span><span class="meta">Contre les bots, ou en ligne contre tes amis avec ton compte Lichess. Ton téléphone te prévient quand c’est à toi de jouer.</span></span>
+            </div>
+            <div class="row">
+                {{ include('_ui/arch.html.twig', {piece: 'B', tone: 'sage', class: 'arch-sm'}) }}
+                <span class="row-main"><span class="row-title">S’entraîner</span><span class="meta">Les problèmes de Lichess, le rush, des leçons, des ouvertures et des finales à jouer.</span></span>
+            </div>
+            <div class="row">
+                {{ include('_ui/arch.html.twig', {piece: 'Q', tone: 'lilac', class: 'arch-sm'}) }}
+                <span class="row-main"><span class="row-title">Progresser</span><span class="meta">Chaque partie analysée, coup par coup, avec un mot de Michel, et tes erreurs à retravailler.</span></span>
+            </div>
+        </div>
+    </section>
+
+    <section class="flex flex-col gap-3">
+        <h2 class="section-title">Comment nous rejoindre</h2>
+        <div class="sheet steps">
+            <div class="step"><span class="step-num">1</span><span class="step-body"><span class="step-title">Un ami t’envoie un lien d’invitation</span><span class="meta">Chacun peut inviter quelques amis.</span></span></div>
+            <div class="step"><span class="step-num">2</span><span class="step-body"><span class="step-title">Tu choisis ton pseudo et ta clé d’accès</span><span class="meta">Pas de mot de passe : ton téléphone te reconnaît.</span></span></div>
+            <div class="step"><span class="step-num">3</span><span class="step-body"><span class="step-title">Tu installes l’appli et tu joues</span><span class="meta">Tu es déjà l’ami de tout le monde.</span></span></div>
+        </div>
+    </section>
+
+    {% if not ux_is_native() %}
+        <section class="flex flex-col gap-3">
+            <h2 class="section-title">L’appli Android</h2>
+            {{ include('_ui/install_android.html.twig') }}
+        </section>
+
+        <section class="flex flex-col items-center gap-3 pb-6">
+            <p class="muted">Déjà parmi nous ?</p>
+            {{ _self.sign_in('btn btn-sheet btn-lg w-full') }}
+            {% if sso.enabled %}<a class="link meta" href="{{ path('app_login') }}">Se connecter avec un mot de passe</a>{% endif %}
+        </section>
+    {% endif %}
+{% endblock %}

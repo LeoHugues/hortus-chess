@@ -8,6 +8,7 @@
 @import "./michel.css";
 @import "./review.css";
 @import "./icons.css";
+@import "./welcome.css";
 
 @source "../../templates";
 @source "../controllers";

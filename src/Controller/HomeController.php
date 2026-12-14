@@ -18,9 +18,10 @@ use Symfony\Component\Security\Http\Attribute\CurrentUser;
 
 final class HomeController extends AbstractController
 {
+    /** The player's home; for a visitor, the portal (what the app is, how to join, the Android app). */
     #[Route('/', name: 'app_home')]
     public function index(
-        #[CurrentUser] User $user,
+        #[CurrentUser] ?User $user,
         GameRepository $games,
         MistakeRepository $mistakes,
         LichessPuzzles $puzzles,
@@ -28,6 +29,12 @@ final class HomeController extends AbstractController
         FriendshipRepository $friendships,
         LessonCatalog $catalog,
     ): Response {
+        if (!$user) {
+            return $this->render('home/portal.html.twig');
+        }
+        if (!$user->isOnboarded()) {
+            return $this->redirectToRoute('onboarding');
+        }
         $today = new \DateTimeImmutable('today');
         $ratings = $games->latestRatings($user);
         $daily = $puzzles->daily();

@@ -1,0 +1,115 @@
+{% extends 'base.html.twig' %}
+{% from '_ui/icons.html.twig' import icon %}
+
+{# An invitation link, by its state: open (the welcome and the form), joined (the next steps, for the browser
+   that joined), used, closed (revoked or out of date), unknown, or opened by a player already signed in. #}
+{% set inviter = invitation ? invitation.inviter : null %}
+
+{% block title %}{{ inviter ? inviter.username ~ ' t’invite · ' }}Hortus Chess{% endblock %}
+{% block nav %}{% endblock %}
+
+{% block body %}
+    {% if state == 'open' %}
+        <section class="welcome-hero">
+            {{ include('_ui/avatar.html.twig', {user: inviter, size: 'lg'}) }}
+            <div class="flex flex-col items-center gap-3">
+                <h1 class="page-title">{{ inviter.username }} t’invite sur Hortus Chess</h1>
+                <p class="welcome-lead">Les échecs entre amis : on joue nos parties sur Lichess, on s’entraîne ici, et Michel, notre entraîneur, nous aide à progresser.</p>
+            </div>
+        </section>
+
+        <div class="sheet steps">
+            <div class="step is-current"><span class="step-num">1</span><span class="step-body"><span class="step-title">Ton joueur</span><span class="meta">Un pseudo, une adresse et ton avatar.</span></span></div>
+            <div class="step"><span class="step-num">2</span><span class="step-body"><span class="step-title">Ta clé d’accès</span><span class="meta">Pour te connecter sans mot de passe : ton téléphone te reconnaît.</span></span></div>
+            <div class="step"><span class="step-num">3</span><span class="step-body"><span class="step-title">L’appli</span><span class="meta">Tu l’installes, tu te connectes, et c’est parti.</span></span></div>
+        </div>
+
+        {% if not ready %}
+            <p class="notice notice-sun">{{ icon('info', 20) }}<span>Les invitations ne sont pas encore tout à fait prêtes : réessaie un peu plus tard, ou préviens {{ inviter.username }}.</span></p>
+        {% endif %}
+
+        {{ form_start(form, {attr: {class: 'flex flex-col gap-6', novalidate: 'novalidate'}}) }}
+            {% if form.vars.errors|length %}<p class="notice notice-coral" role="alert">{{ form.vars.errors|first.message }}</p>{% endif %}
+            <section class="sheet flex flex-col gap-4">
+                {% for field in [form.username, form.email] %}
+                    <div class="field">
+                        {{ form_label(field) }}
+                        {{ form_widget(field, {attr: {class: 'input'}}) }}
+                        <div class="field-error">{{ form_errors(field) }}</div>
+                    </div>
+                {% endfor %}
+                <p class="meta">Ton pseudo est celui que tes amis verront. Ton adresse sert à ton compte {{ sso.name }}, avec lequel tu te connectes : rien d’autre.</p>
+            </section>
+
+            <section class="flex flex-col gap-3">
+                <h2 class="section-title">Ton avatar</h2>
+                <div class="sheet flex flex-col gap-4">{{ include('security/_avatar_fields.html.twig') }}</div>
+            </section>
+
+            <button class="btn btn-primary btn-lg w-full" type="submit" {{ ready ? '' : 'disabled' }}>Créer mon joueur</button>
+        {{ form_end(form) }}
+
+    {% elseif state == 'joined' %}
+        <section class="welcome-hero">
+            {{ include('_ui/avatar.html.twig', {user: guest, size: 'lg'}) }}
+            <div class="flex flex-col items-center gap-3">
+                <h1 class="page-title">Bienvenue, {{ guest.username }} !</h1>
+                <p class="welcome-lead">Ton joueur est prêt, et tu es déjà l’ami de tout le monde. Encore deux étapes.</p>
+            </div>
+        </section>
+
+        <div class="sheet steps" data-controller="refresh">
+            <div class="step is-done"><span class="step-num">{{ icon('check', 18) }}</span><span class="step-body"><span class="step-title">Ton joueur</span><span class="meta">{{ guest.username }}, invité par {{ inviter.username }}.</span></span></div>
+            {% if passkey %}
+                <div class="step is-done"><span class="step-num">{{ icon('check', 18) }}</span><span class="step-body"><span class="step-title">Ta clé d’accès</span><span class="meta">Enregistrée : ton téléphone te reconnaîtra.</span></span></div>
+            {% else %}
+                <div class="step is-current">
+                    <span class="step-num">2</span>
+                    <span class="step-body">
+                        <span class="step-title">Ta clé d’accès</span>
+                        <span class="meta">Une page {{ sso.name }} s’ouvre, déjà connectée à ton compte : ajoute une clé d’accès (« passkey ») et valide avec ton empreinte, ton visage ou ton code. Puis reviens ici.</span>
+                        <a class="btn btn-primary" href="{{ path('invitation_passkey', {code: invitation.code}) }}" target="_blank" rel="noopener" data-turbo="false">{{ icon('lock', 18) }} Créer ma clé d’accès</a>
+                        {% if passkey is null %}<span class="meta">Déjà fait ? Cette page le verra dès que {{ sso.name }} répondra.</span>{% endif %}
+                    </span>
+                </div>
+            {% endif %}
+            <div class="step {{ passkey ? 'is-current' }}">
+                <span class="step-num">3</span>
+                <span class="step-body">
+                    <span class="step-title">L’appli</span>
+                    <span class="meta">Installe-la, puis touche « Se connecter avec {{ sso.name }} » : ta clé d’accès fait le reste.</span>
+                </span>
+            </div>
+        </div>
+
+        <section class="flex flex-col gap-3">
+            {{ include('_ui/install_android.html.twig', {primary: passkey}) }}
+            <p class="meta text-center text-pretty">Sur iPhone ou sur ordinateur, tu joues dans le navigateur : <a class="link" href="{{ path('sso_login') }}" data-turbo="false">connecte-toi ici</a>.</p>
+        </section>
+
+    {% else %}
+        <section class="welcome-hero">
+            {{ include('_ui/arch.html.twig', {piece: 'N', tone: state == 'signed_in' ? 'sage' : 'sand', class: 'arch-lg'}) }}
+            <div class="flex flex-col items-center gap-3">
+                {% if state == 'unknown' %}
+                    <h1 class="page-title">Ce lien n’existe pas</h1>
+                    <p class="welcome-lead">Vérifie qu’il est complet, ou demande un nouveau lien à l’ami qui te l’a envoyé.</p>
+                {% elseif state == 'used' %}
+                    <h1 class="page-title">Ce lien a déjà servi</h1>
+                    <p class="welcome-lead">Un lien n’accueille qu’un ami. Si c’était toi, connecte-toi ; sinon, demande un nouveau lien à {{ inviter.username }}.</p>
+                {% elseif state == 'closed' %}
+                    <h1 class="page-title">Ce lien n’est plus valable</h1>
+                    <p class="welcome-lead">Il a expiré ou a été annulé : demande un nouveau lien à {{ inviter.username }}.</p>
+                {% else %}
+                    <h1 class="page-title">Ce lien est pour un nouvel ami</h1>
+                    <p class="welcome-lead">Tu es déjà des nôtres : envoie-le à l’ami que tu veux inviter.</p>
+                {% endif %}
+            </div>
+        </section>
+        {% if state == 'signed_in' %}
+            <a class="btn btn-sheet btn-lg w-full" href="{{ path('invitations_index') }}">{{ icon('friends', 20) }} Mes invitations</a>
+        {% else %}
+            <a class="btn btn-sheet btn-lg w-full" href="{{ path('app_home') }}">Découvrir Hortus Chess</a>
+        {% endif %}
+    {% endif %}
+{% endblock %}

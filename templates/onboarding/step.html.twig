@@ -1,0 +1,112 @@
+{% extends 'base.html.twig' %}
+{% from '_ui/icons.html.twig' import icon %}
+
+{# The welcome of a new player, a step at a time (OnboardingController): each can be left for later. #}
+{% block title %}Bienvenue · Hortus Chess{% endblock %}
+{% block nav %}{% endblock %}
+
+{% macro next_link(next, label = 'Suivant', primary = true) %}
+    {% if next %}
+        <a class="btn {{ primary ? 'btn-primary' : 'btn-sheet' }} btn-lg w-full" href="{{ path('onboarding', {etape: next}) }}">{{ label }}</a>
+    {% else %}
+        <form method="post" action="{{ path('onboarding_finish') }}">
+            <input type="hidden" name="_token" value="{{ csrf_token('onboarding') }}">
+            <button class="btn {{ primary ? 'btn-primary' : 'btn-sheet' }} btn-lg w-full" type="submit">{{ label == 'Suivant' ? 'C’est parti !' : label }}</button>
+        </form>
+    {% endif %}
+{% endmacro %}
+
+{% block body %}
+    <div class="flex flex-col gap-3 pt-[calc(env(safe-area-inset-top)+24px)]">
+        <div class="stepper" aria-label="Étape {{ index + 1 }} sur {{ steps|length }}">
+            {% for s in steps %}<span class="stepper-dot {{ loop.index0 < index ? 'is-done' : (loop.index0 == index ? 'is-current') }}"></span>{% endfor %}
+        </div>
+    </div>
+
+    {% if step == 'bonjour' %}
+        {{ include('_ui/coach.html.twig', {mood: 'happy', text: 'Bienvenue ' ~ app.user.username ~ ' ! Je suis Michel, ton entraîneur. Je te commente tes parties, je t’aide dans les problèmes et les leçons. On fait le tour en trois minutes ?'}) }}
+
+        <section class="flex flex-col gap-3">
+            <h2 class="section-title">Ici, tu peux</h2>
+            <div class="sheet sheet-list">
+                <div class="row">
+                    {{ include('_ui/arch.html.twig', {piece: 'K', tone: 'sun', class: 'arch-sm'}) }}
+                    <span class="row-main"><span class="row-title">Jouer</span><span class="meta">Contre les bots tout de suite, et en ligne contre tes amis avec ton compte Lichess.</span></span>
+                </div>
+                <div class="row">
+                    {{ include('_ui/arch.html.twig', {piece: 'B', tone: 'sage', class: 'arch-sm'}) }}
+                    <span class="row-main"><span class="row-title">T’entraîner</span><span class="meta">Problèmes, rush, leçons, ouvertures et finales.</span></span>
+                </div>
+                <div class="row">
+                    {{ include('_ui/arch.html.twig', {piece: 'Q', tone: 'lilac', class: 'arch-sm'}) }}
+                    <span class="row-main"><span class="row-title">Progresser</span><span class="meta">Tes parties analysées coup par coup, et tes erreurs à retravailler.</span></span>
+                </div>
+            </div>
+        </section>
+
+        {% if friends %}
+            <section class="flex flex-col gap-3">
+                <h2 class="section-title">Tes amis sont déjà là <span class="count">{{ friends|length }}</span></h2>
+                <div class="sheet flex flex-col gap-3">
+                    <div class="flex flex-wrap gap-2">
+                        {% for friend in friends|slice(0, 12) %}{{ include('_ui/avatar.html.twig', {user: friend, size: 'sm'}) }}{% endfor %}
+                    </div>
+                    <p class="meta">{{ inviter ? inviter.username ~ ' t’a invité, et tu es l’ami de tout le monde' : 'Tu es l’ami de tout le monde' }} : vous comparez vos progrès chaque semaine.</p>
+                </div>
+            </section>
+        {% endif %}
+
+        {{ _self.next_link(next) }}
+
+    {% elseif step == 'notifications' %}
+        <section class="flex flex-col items-center gap-4 text-center pt-4">
+            {{ include('_ui/arch.html.twig', {piece: 'R', tone: 'sun', class: 'arch-lg'}) }}
+            <h1 class="page-title">À toi de jouer !</h1>
+            <p class="welcome-lead">Quand ton adversaire joue dans une partie en ligne, ton téléphone te prévient, même appli fermée.</p>
+        </section>
+        <div class="sheet sheet-list">
+            <a class="row" href="#" data-controller="notifications" data-action="notifications#tap">{{ icon('bell', 20) }}<span class="row-main"><span class="row-title">Notifications</span><span class="meta" data-notifications-target="meta">Mets l’appli à jour pour les recevoir</span></span><span class="chevron">{{ icon('chevron', 18) }}</span></a>
+        </div>
+        {{ _self.next_link(next) }}
+
+    {% elseif step == 'lichess' %}
+        <section class="flex flex-col items-center gap-4 text-center pt-4">
+            {{ include('_ui/arch.html.twig', {piece: 'N', tone: 'coral', class: 'arch-lg'}) }}
+            <h1 class="page-title">Ton compte Lichess</h1>
+            <p class="welcome-lead">Les parties en ligne et les problèmes passent par Lichess, gratuit et sans publicité. Relie ton compte pour défier tes amis.</p>
+        </section>
+        {% if app.user.canPlayOnline %}
+            <p class="notice notice-sage">{{ icon('check', 20) }}<span>Relié à Lichess : {{ app.user.lichessUsername }}.</span></p>
+            {{ _self.next_link(next) }}
+        {% else %}
+            <div class="flex flex-col gap-3">
+                <form method="post" action="{{ path('accounts_lichess_connect') }}" data-turbo="false">
+                    <input type="hidden" name="_token" value="{{ csrf_token('accounts') }}">
+                    <input type="hidden" name="back" value="{{ path('onboarding', {etape: next ?? 'lichess'}) }}">
+                    <button class="btn btn-primary btn-lg w-full">{{ icon('link', 20) }} Se connecter avec Lichess</button>
+                </form>
+                <p class="meta text-center text-pretty">Pas encore de compte ? Lichess te propose d’en créer un. Hortus Chess ne voit jamais ton mot de passe.</p>
+                {{ _self.next_link(next, 'Plus tard', false) }}
+            </div>
+        {% endif %}
+
+    {% elseif step == 'chesscom' %}
+        <section class="flex flex-col items-center gap-4 text-center pt-4">
+            {{ include('_ui/arch.html.twig', {piece: 'P', tone: 'sage', class: 'arch-lg'}) }}
+            <h1 class="page-title">Tu joues sur Chess.com ?</h1>
+            <p class="welcome-lead">Donne ton pseudo : tes parties arrivent ici pour être analysées avec les autres. Rien n’est publié.</p>
+        </section>
+        {% if app.user.chesscomUsername %}
+            <p class="notice notice-sage">{{ icon('check', 20) }}<span>Relié à Chess.com : {{ app.user.chesscomUsername }}.</span></p>
+            {{ _self.next_link(next) }}
+        {% else %}
+            <form method="post" action="{{ path('accounts_chesscom') }}" class="flex gap-2">
+                <input type="hidden" name="_token" value="{{ csrf_token('accounts') }}">
+                <input type="hidden" name="back" value="{{ path('onboarding', {etape: 'chesscom'}) }}">
+                <input class="input flex-1" type="text" name="username" placeholder="Ton pseudo Chess.com" aria-label="Ton pseudo Chess.com" autocapitalize="off" autocomplete="off">
+                <button class="btn btn-sheet">Relier</button>
+            </form>
+            {{ _self.next_link(next, next ? 'Plus tard' : 'Pas de compte Chess.com', false) }}
+        {% endif %}
+    {% endif %}
+{% endblock %}

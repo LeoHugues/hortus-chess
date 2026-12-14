@@ -87,7 +87,7 @@ final class AppFixtures extends Fixture
 
     private function player(string $username, string $email, string $color, string $piece, ?string $country, ?string $bio): User
     {
-        $user = (new User())->setUsername($username)->setEmail($email)->setAvatarColor($color)->setAvatarPiece($piece)->setCountry($country)->setBio($bio);
+        $user = (new User())->setUsername($username)->setEmail($email)->setAvatarColor($color)->setAvatarPiece($piece)->setCountry($country)->setBio($bio)->finishOnboarding();
 
         return $user->setPassword($this->hasher->hashPassword($user, self::PASSWORD));
     }

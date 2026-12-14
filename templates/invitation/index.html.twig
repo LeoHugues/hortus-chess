@@ -1,0 +1,73 @@
+{% extends 'base.html.twig' %}
+{% from '_ui/icons.html.twig' import icon %}
+
+{% block title %}Inviter des amis · Hortus Chess{% endblock %}
+
+{% block body %}
+    {{ include('_ui/header.html.twig', {title: 'Inviter des amis', back: path('friends_index')}) }}
+
+    <p class="notice notice-sun">{{ icon('info', 20) }}<span>Un lien accueille un ami, une seule fois, pendant {{ days }} jours. Ton ami devient aussitôt l’ami de tout le monde ici.</span></p>
+
+    <section class="flex flex-col gap-3">
+        <div class="section-head">
+            <h2 class="section-title">Nouveau lien</h2>
+            <span class="meta">{{ left is null ? 'Sans limite' : (left > 1 ? 'Encore ' ~ left ~ ' liens' : (left == 1 ? 'Encore 1 lien' : 'Plus de lien')) }}</span>
+        </div>
+        <form method="post" action="{{ path('invitations_create') }}" class="sheet flex flex-col gap-4">
+            <input type="hidden" name="_token" value="{{ csrf_token('invitations') }}">
+            <div class="field">
+                <label for="invitation-note">Pour qui ? <span class="muted font-medium">(facultatif)</span></label>
+                <input class="input" id="invitation-note" name="note" maxlength="40" placeholder="Julie, mon cousin…" autocomplete="off" {{ left == 0 and left is not null ? 'disabled' }}>
+            </div>
+            {% if left == 0 and left is not null %}
+                <p class="meta">Tu as {{ quota }} liens en attente : attends qu’ils servent, ou annules-en un.</p>
+            {% else %}
+                <button class="btn btn-primary btn-lg w-full" type="submit">{{ icon('link', 20) }} Créer un lien</button>
+            {% endif %}
+        </form>
+    </section>
+
+    {% if invitations %}
+        <section class="flex flex-col gap-3">
+            <h2 class="section-title">Mes liens</h2>
+            <div class="sheet sheet-list">
+                {% for invitation in invitations %}
+                    {% set url = url('invitation_show', {code: invitation.code}) %}
+                    <div id="invitation-{{ invitation.id }}">
+                        <div class="row">
+                            {% if invitation.guest %}
+                                {{ include('_ui/avatar.html.twig', {user: invitation.guest, size: 'sm'}) }}
+                            {% else %}
+                                <span class="row-icon">{{ icon('link', 20) }}</span>
+                            {% endif %}
+                            <span class="row-main">
+                                <span class="row-title">{{ invitation.guest ? invitation.guest.username : (invitation.note ?? ('Lien du ' ~ invitation.createdAt|date('d/m'))) }}</span>
+                                <span class="meta">
+                                    {%- if invitation.used %}A rejoint {{ invitation.usedAt|ago }}{% if invitation.note %} · {{ invitation.note }}{% endif %}
+                                    {%- elseif invitation.revoked %}Annulé
+                                    {%- elseif invitation.expired %}Expiré
+                                    {%- else %}Valable jusqu’au {{ invitation.expiresAt|date('d/m') }}{% endif -%}
+                                </span>
+                            </span>
+                            {% if invitation.used %}
+                                <span class="tag tag-sage">Ami</span>
+                            {% elseif invitation.open %}
+                                <form method="post" action="{{ path('invitations_revoke', {id: invitation.id}) }}">
+                                    <input type="hidden" name="_token" value="{{ csrf_token('invitations') }}">
+                                    <button class="btn-icon-sm" type="submit" aria-label="Annuler ce lien" title="Annuler ce lien">{{ icon('trash', 18) }}</button>
+                                </form>
+                            {% endif %}
+                        </div>
+                        {% if invitation.open %}
+                            <div class="invite-actions" data-controller="share" data-share-url-value="{{ url }}" data-share-text-value="{{ app.user.username }} t’invite sur Hortus Chess, pour jouer aux échecs entre amis :">
+                                <button class="btn btn-primary btn-sm" type="button" data-action="share#share">{{ icon('share', 16) }} Partager</button>
+                                <button class="btn btn-sheet btn-sm" type="button" data-action="share#copy">{{ icon('copy', 16) }} Copier</button>
+                                <span class="invite-link w-full">{{ url }}</span>
+                            </div>
+                        {% endif %}
+                    </div>
+                {% endfor %}
+            </div>
+        </section>
+    {% endif %}
+{% endblock %}

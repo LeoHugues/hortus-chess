@@ -29,7 +29,9 @@ security:
                 always_remember_me: true
 
     access_control:
-        - { path: ^/(connexion|inscription|manifest\.webmanifest|icon\.svg|native/), roles: PUBLIC_ACCESS }
+        # The portal (home, for a visitor) and the invitation links are open to all.
+        - { path: ^/$, roles: PUBLIC_ACCESS }
+        - { path: ^/(connexion|invitation/|manifest\.webmanifest|icon\.svg|native/), roles: PUBLIC_ACCESS }
         - { path: ^/, roles: ROLE_USER }
 
 when@test:

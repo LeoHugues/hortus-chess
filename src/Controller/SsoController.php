@@ -177,8 +177,8 @@ final class SsoController extends AbstractController
     }
 
     /**
-     * The account the provider vouched for: linked to the player signed in, or signed in with (a new
-     * player the first time).
+     * The account the provider vouched for: linked to the player signed in, or signed in with (the player
+     * made with it from an invitation).
      *
      * @param array{subject: string, email: ?string, username: ?string, name: ?string, link: bool} $account
      */
@@ -204,52 +204,17 @@ final class SsoController extends AbstractController
 
         $user = $owner;
         if (!$user) {
-            if ($account['email'] && $users->findOneBy(['email' => $account['email']])) {
-                $this->addFlash('error', \sprintf(
-                    'Un compte Hortus Chess utilise déjà l’adresse %s : connecte-toi avec ton mot de passe, puis relie ton compte %s depuis « Comptes liés ».',
-                    $account['email'],
-                    $this->sso->name(),
-                ));
+            // Only a friend with an invitation joins: their player is made with it (InvitationController),
+            // never from an account of the provider that turns up on its own.
+            $this->addFlash('error', \sprintf('Ce compte %s n’a pas de joueur ici : pour nous rejoindre, il faut le lien d’invitation d’un ami.', $this->sso->name()));
 
-                return $this->redirectToRoute('app_login');
-            }
-            $user = $this->newPlayer($account, $users);
-            $em->persist($user);
-            $em->flush();
-            $this->addFlash('success', \sprintf('Bienvenue, %s !', $user->getUsername()));
+            return $this->redirectToRoute('app_login');
         }
         // Remembered like a sign-in with the password (remember_me in security.yaml): the session alone
         // would not outlive the app being closed, nor the server's clean-up of idle sessions.
         $security->login($user, 'form_login', 'main', [(new RememberMeBadge())->enable()]);
 
         return $this->redirectToRoute('app_home');
-    }
-
-    /** @param array{subject: string, email: ?string, username: ?string, name: ?string} $account */
-    private function newPlayer(array $account, UserRepository $users): User
-    {
-        return (new User())
-            ->linkSso($account['subject'])
-            // No password of its own: the form never accepts an empty one, so only the provider signs it in.
-            ->setPassword('')
-            ->setEmail($account['email'] ?? substr(hash('sha256', $account['subject']), 0, 32).'@sso.invalid')
-            ->setUsername($this->freeUsername($account['username'] ?? $account['name'] ?? strstr((string) $account['email'], '@', true) ?: 'joueur', $users))
-            ->setAvatarColor(User::AVATAR_COLORS[array_rand(User::AVATAR_COLORS)])
-            ->setAvatarPiece(User::AVATAR_PIECES[array_rand(User::AVATAR_PIECES)]);
-    }
-
-    /** The name from the provider, made to fit the rules of a pseudo here, with a number if it is taken. */
-    private function freeUsername(string $wanted, UserRepository $users): string
-    {
-        $base = mb_substr((string) preg_replace('/[^\p{L}0-9_.-]+/u', '', str_replace(' ', '_', $wanted)), 0, 20);
-        if (mb_strlen($base) < 3) {
-            $base = 'joueur';
-        }
-        for ($n = 1, $name = $base; $users->findOneBy(['username' => $name]); ++$n) {
-            $name = $base.($n + 1);
-        }
-
-        return $name;
     }
 
     private function callbackUrl(): string
