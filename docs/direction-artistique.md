@@ -89,9 +89,10 @@ en « sur mesure ». Tout est déclaré dans `App\Settings\Settings` (`TABLES`, 
     rentre vite dessous, en se pinçant), un corps qui s’évase en cloche jusqu’à sa base au bord arrondi ; le
     col porte une ombre douce sur le corps.
 - **Le logo** (`public/icon.svg`, icônes Android `ic_launcher_foreground.xml` et `ic_launcher_monochrome.xml`,
-  écrits par `scripts/hortus/logo.mjs`) : le loup du cavalier **d’un seul trait** crème `#F6EAD4` sur le fond de
-  l’appli. Le trait suit le profil (mâchoire, museau, front, oreille, mèche de crinière), puis la mèche se
-  prolonge en un grand arc de cercle — le dos — qui s’arrête sous le menton.
+  écrits par `scripts/hortus/logo.mjs`) : le loup de notre cavalier, **en buste et en silhouette pleine**, crème
+  `#FBF3E6` sur l’orange terre cuite `#E8692C`, l’œil en creux. Même tête que la pièce (`scripts/hortus/tete-loup.mjs`,
+  partagé avec `loup.mjs`), sans socle ni ombres : lisible jusqu’à 24 px. Sur Android, le fond de l’icône
+  adaptative est la couleur `clay`.
 - **Marques** : dernier coup soleil, sélection terre cuite cerclée, destinations et prises à l’encre, échec
   corail, prémouvements sauge ; toutes translucides pour s’accorder à chaque damier.
 - **Les dessins de Michel** (`ui/BoardArrows.ts`) : des flèches épaisses, translucides, d’une seule pièce,
