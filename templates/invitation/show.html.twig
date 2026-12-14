@@ -58,7 +58,7 @@
             </div>
         </section>
 
-        <div class="sheet steps" data-controller="refresh">
+        <div class="sheet steps" data-controller="passkey" data-passkey-status-url-value="{{ path('invitation_passkey_status', {code: invitation.code}) }}">
             <div class="step is-done"><span class="step-num">{{ icon('check', 18) }}</span><span class="step-body"><span class="step-title">Ton joueur</span><span class="meta">{{ guest.username }}, invité par {{ inviter.username }}.</span></span></div>
             {% if passkey %}
                 <div class="step is-done"><span class="step-num">{{ icon('check', 18) }}</span><span class="step-body"><span class="step-title">Ta clé d’accès</span><span class="meta">Enregistrée : ton téléphone te reconnaîtra.</span></span></div>
@@ -67,8 +67,8 @@
                     <span class="step-num">2</span>
                     <span class="step-body">
                         <span class="step-title">Ta clé d’accès</span>
-                        <span class="meta">Une page {{ sso.name }} s’ouvre, déjà connectée à ton compte : ajoute une clé d’accès (« passkey ») et valide avec ton empreinte, ton visage ou ton code. Puis reviens ici.</span>
-                        <a class="btn btn-primary" href="{{ path('invitation_passkey', {code: invitation.code}) }}" target="_blank" rel="noopener" data-turbo="false">{{ icon('lock', 18) }} Créer ma clé d’accès</a>
+                        <span class="meta">Une page {{ sso.name }} s’ouvre, déjà connectée à ton compte : ajoute ta clé d’accès et valide avec ton empreinte, ton visage ou ton code. Dès que c’est fait, elle se referme et tu reviens ici.</span>
+                        <a class="btn btn-primary" href="{{ path('invitation_passkey', {code: invitation.code}) }}" target="_blank" data-turbo="false" data-action="passkey#open">{{ icon('lock', 18) }} Créer ma clé d’accès</a>
                         {% if passkey is null %}<span class="meta">Déjà fait ? Cette page le verra dès que {{ sso.name }} répondra.</span>{% endif %}
                     </span>
                 </div>

@@ -8,7 +8,6 @@ use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
-use Symfony\Component\PasswordHasher\Hasher\UserPasswordHasherInterface;
 use Symfony\Component\Routing\Attribute\Route;
 use Symfony\Component\Security\Http\Attribute\CurrentUser;
 
@@ -41,26 +40,5 @@ final class SettingsController extends AbstractController
             'pieces' => Settings::PIECES,
             'tables' => Settings::TABLES,
         ]);
-    }
-
-    #[Route('/reglages/mot-de-passe', name: 'settings_password', methods: ['POST'])]
-    public function password(#[CurrentUser] User $user, Request $request, UserPasswordHasherInterface $hasher, EntityManagerInterface $em): Response
-    {
-        if (!$this->isCsrfTokenValid('settings', $request->request->getString('_token'))) {
-            throw $this->createAccessDeniedException();
-        }
-        $current = $request->request->getString('current');
-        $new = $request->request->getString('new');
-        if (!$hasher->isPasswordValid($user, $current)) {
-            $this->addFlash('error', 'Le mot de passe actuel n’est pas le bon.');
-        } elseif (mb_strlen($new) < 8) {
-            $this->addFlash('error', 'Le nouveau mot de passe doit faire au moins 8 caractères.');
-        } else {
-            $user->setPassword($hasher->hashPassword($user, $new));
-            $em->flush();
-            $this->addFlash('success', 'Mot de passe changé.');
-        }
-
-        return $this->redirectToRoute('settings_index');
     }
 }

@@ -13,6 +13,7 @@ use App\Sso\SsoClient;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\Form\FormError;
+use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\RedirectResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -138,11 +139,7 @@ final class InvitationController extends AbstractController
     #[Route('/invitation/{code}/cle', name: 'invitation_passkey', methods: ['GET'])]
     public function passkey(string $code, Request $request): RedirectResponse
     {
-        $invitation = $this->invitations->byCode($code);
-        $guest = $invitation?->getGuest();
-        if (!$invitation || !$guest || $request->getSession()->get(self::GUEST_KEY) !== $invitation->getId()) {
-            throw $this->createNotFoundException();
-        }
+        $guest = $this->joined($code, $request);
         try {
             return $this->redirect($this->pocketId->loginLink((string) $guest->getSsoSubject()));
         } catch (PocketIdException $e) {
@@ -150,5 +147,30 @@ final class InvitationController extends AbstractController
 
             return $this->redirectToRoute('invitation_show', ['code' => $code]);
         }
+    }
+
+    /**
+     * For the browser that joined, while Pocket ID's page is open: whether the passkey is there yet (null
+     * when Pocket ID does not answer). Pocket ID cannot send the friend back by itself, so the invitation's
+     * page asks, and closes Pocket ID's window once it is (see passkey_controller).
+     */
+    #[Route('/invitation/{code}/cle/etat', name: 'invitation_passkey_status', methods: ['GET'])]
+    public function passkeyStatus(string $code, Request $request): JsonResponse
+    {
+        $guest = $this->joined($code, $request);
+
+        return new JsonResponse(['passkey' => $this->pocketId->hasPasskey((string) $guest->getSsoSubject())]);
+    }
+
+    /** The player this browser joined with, by the link's code: no one else's steps are shown to it. */
+    private function joined(string $code, Request $request): User
+    {
+        $invitation = $this->invitations->byCode($code);
+        $guest = $invitation?->getGuest();
+        if (!$invitation || !$guest || $request->getSession()->get(self::GUEST_KEY) !== $invitation->getId()) {
+            throw $this->createNotFoundException();
+        }
+
+        return $guest;
     }
 }

@@ -129,6 +129,10 @@ final class InvitationsTest extends WebTestCase
         self::assertSelectorExists('a[href$="/releases/latest/download/hortus-chess.apk"]');
         $this->client->request('GET', '/invitation/'.$invitation->getCode().'/cle');
         self::assertResponseRedirects(self::ISSUER.'/lc/code-unique?redirect=%2Fsettings%2Faccount');
+        // While Pocket ID's page is open, hers asks whether the passkey is there yet.
+        $this->client->request('GET', '/invitation/'.$invitation->getCode().'/cle/etat');
+        self::assertResponseIsSuccessful();
+        self::assertSame(['passkey' => false], json_decode((string) $this->client->getResponse()->getContent(), true));
 
         // Anyone else finds the link used, and no way into her account.
         $this->client->getCookieJar()->clear();
@@ -136,6 +140,8 @@ final class InvitationsTest extends WebTestCase
         self::assertResponseStatusCodeSame(410);
         self::assertSelectorTextContains('h1', 'Ce lien a déjà servi');
         $this->client->request('GET', '/invitation/'.$invitation->getCode().'/cle');
+        self::assertResponseStatusCodeSame(404);
+        $this->client->request('GET', '/invitation/'.$invitation->getCode().'/cle/etat');
         self::assertResponseStatusCodeSame(404);
     }
 

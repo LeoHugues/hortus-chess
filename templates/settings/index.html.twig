@@ -127,19 +127,6 @@
             <a class="row" href="{{ path('accounts_index') }}"><span class="row-icon">{{ icon('link', 20) }}</span><span class="row-main"><span class="row-title">Comptes liés</span><span class="meta">Lichess, Chess.com</span></span><span class="chevron">{{ icon('chevron', 18) }}</span></a>
             <div class="row"><span class="row-icon">{{ icon('mail', 20) }}</span><span class="row-main"><span class="row-title">E-mail</span><span class="meta truncate selectable">{{ app.user.email }}</span></span></div>
         </div>
-        <form method="post" action="{{ path('settings_password') }}" class="sheet flex flex-col gap-4">
-            <input type="hidden" name="_token" value="{{ csrf_token('settings') }}">
-            <p class="title flex items-center gap-2">{{ icon('lock', 18) }} Changer de mot de passe</p>
-            <div class="field">
-                <label for="password-current">Mot de passe actuel</label>
-                <input class="input" id="password-current" type="password" name="current" autocomplete="current-password" required>
-            </div>
-            <div class="field">
-                <label for="password-new">Nouveau mot de passe</label>
-                <input class="input" id="password-new" type="password" name="new" placeholder="8 caractères ou plus" autocomplete="new-password" minlength="8" required>
-            </div>
-            <button class="btn btn-sheet w-full" type="submit">Changer le mot de passe</button>
-        </form>
         <a class="btn btn-ghost btn-danger w-full" href="{{ path('app_logout') }}" data-turbo="false">{{ icon('logout', 18) }} Se déconnecter</a>
     </section>
 {% endblock %}

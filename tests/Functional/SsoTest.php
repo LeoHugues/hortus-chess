@@ -52,6 +52,7 @@ final class SsoTest extends WebTestCase
     {
         $this->client->request('GET', '/connexion');
         self::assertSelectorTextContains('a[href="/connexion/sso"]', 'Se connecter avec The Sweet Spot');
+        self::assertSelectorNotExists('input[type="password"]');
     }
 
     public function testAnInvitedPlayerSignsInWithTheirAccount(): void
