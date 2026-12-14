@@ -21,26 +21,27 @@
             {% else %}
                 <a class="btn btn-primary btn-lg w-full" href="{{ path('sso_login') }}" data-turbo="false">{{ icon('user', 20) }} Se connecter avec {{ sso.name }}</a>
             {% endif %}
-            <p class="divider">ou avec ton compte Hortus Chess</p>
+            <p class="meta text-center text-pretty">Pas de mot de passe : ta clé d’accès te connecte, avec ton empreinte, ton visage ou le code de ton téléphone.</p>
+        {% else %}
+            {# Without the shared account (a development machine): the demo players' passwords. #}
+            <form method="post" action="{{ path('app_login') }}" class="sheet flex flex-col gap-4">
+                {% if error %}
+                    <p class="notice notice-coral" role="alert">
+                        {{ error.messageKey == 'Invalid credentials.' ? 'E-mail ou mot de passe incorrect.' : error.messageKey|trans(error.messageData, 'security') }}
+                    </p>
+                {% endif %}
+                <div class="field">
+                    <label for="username">E-mail</label>
+                    <input class="input" type="email" id="username" name="_username" value="{{ last_username }}" autocomplete="email" required autofocus>
+                </div>
+                <div class="field">
+                    <label for="password">Mot de passe</label>
+                    <input class="input" type="password" id="password" name="_password" autocomplete="current-password" required>
+                </div>
+                <input type="hidden" name="_csrf_token" value="{{ csrf_token('authenticate') }}">
+                <button class="btn btn-primary btn-lg w-full" type="submit">Se connecter</button>
+            </form>
         {% endif %}
-
-        <form method="post" action="{{ path('app_login') }}" class="sheet flex flex-col gap-4">
-            {% if error %}
-                <p class="notice notice-coral" role="alert">
-                    {{ error.messageKey == 'Invalid credentials.' ? 'E-mail ou mot de passe incorrect.' : error.messageKey|trans(error.messageData, 'security') }}
-                </p>
-            {% endif %}
-            <div class="field">
-                <label for="username">E-mail</label>
-                <input class="input" type="email" id="username" name="_username" value="{{ last_username }}" autocomplete="email" required autofocus>
-            </div>
-            <div class="field">
-                <label for="password">Mot de passe</label>
-                <input class="input" type="password" id="password" name="_password" autocomplete="current-password" required>
-            </div>
-            <input type="hidden" name="_csrf_token" value="{{ csrf_token('authenticate') }}">
-            <button class="btn {{ sso.enabled ? 'btn-sheet' : 'btn-primary' }} btn-lg w-full" type="submit">Se connecter</button>
-        </form>
 
         <p class="text-center muted text-pretty pb-6">Pas encore de compte ? Il te faut le <a class="link" href="{{ path('app_home') }}">lien d’invitation</a> d’un ami.</p>
     </div>

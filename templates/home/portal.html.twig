@@ -65,7 +65,6 @@
         <section class="flex flex-col items-center gap-3 pb-6">
             <p class="muted">Déjà parmi nous ?</p>
             {{ _self.sign_in('btn btn-sheet btn-lg w-full') }}
-            {% if sso.enabled %}<a class="link meta" href="{{ path('app_login') }}">Se connecter avec un mot de passe</a>{% endif %}
         </section>
     {% endif %}
 {% endblock %}

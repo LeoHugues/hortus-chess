@@ -19,8 +19,9 @@ use Symfony\Component\Security\Http\Authenticator\Passport\Badge\RememberMeBadge
 
 /**
  * Signing in with the shared account of the server (see SsoClient): a first visit creates the player,
- * the next ones find them by the account's subject. A player who already has a password here links the
- * shared account from "Comptes liés", so that no one takes over an account by its e-mail address.
+ * the next ones find them by the account's subject. A player from before the shared account links it
+ * from "Comptes liés", never by the e-mail address, so that no one takes over an account by it. Passwords
+ * no longer open anything once it is on (see PasswordSignInGuard).
  *
  * In the Android app, the provider's page is opened in the phone's browser, which can use passkeys,
  * and the sign-in comes back to the app with a ticket (see AppHandoff).

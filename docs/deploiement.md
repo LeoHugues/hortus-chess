@@ -100,8 +100,10 @@ par une session Claude ne peut alors partir en production que tests au vert.
 
 ### 5. Le compte partagé (Pocket ID)
 
-Les joueurs peuvent se connecter avec leur compte du serveur (https://id.thesweetspotgame.cloud) au lieu
-d'un mot de passe propre à Hortus Chess.
+Les joueurs se connectent avec leur compte du serveur (https://id.thesweetspotgame.cloud) et sa clé
+d'accès. Dès que ce compte est branché, c'est la seule porte : les anciens mots de passe d'Hortus Chess
+n'ouvrent plus rien (`src/Security/PasswordSignInGuard.php`), et la page de connexion n'en montre plus.
+Sans lui (en développement), le formulaire e-mail et mot de passe sert aux joueurs de démonstration.
 
 1. **Pocket ID** → *Administration* → *OIDC Clients* → *Add OIDC Client* : nom `Hortus Chess`, *Callback
    URL* `https://chess.thesweetspotgame.cloud/connexion/sso/retour`, cocher **Public Client** et **PKCE**.
@@ -110,8 +112,8 @@ d'un mot de passe propre à Hortus Chess.
    `SSO_CLIENT_ID=<le Client ID>` (`SSO_NAME` vaut « The Sweet Spot » par défaut). Redéployer.
 
 Sans ces variables, la page de connexion n'affiche simplement pas le bouton. Un compte Pocket ID qui n'a pas
-de joueur ici est refusé : seul un lien d'invitation fait entrer quelqu'un (étape suivante). Un joueur qui a
-déjà un mot de passe relie le compte depuis « Comptes liés » (jamais de rattachement automatique par
+de joueur ici est refusé : seul un lien d'invitation fait entrer quelqu'un (étape suivante). Un joueur d'avant
+le compte partagé l'a relié depuis « Comptes liés » (jamais de rattachement automatique par
 l'adresse e-mail, qui se change dans Pocket ID).
 
 ### 5 bis. Les invitations (Pocket ID)
@@ -119,11 +121,14 @@ l'adresse e-mail, qui se change dans Pocket ID).
 On n'entre qu'avec le lien d'invitation d'un joueur (« Amis » → « Inviter des amis » : 3 liens en attente au
 plus chacun, d'un seul usage, valables 7 jours, révocables). L'ami choisit son pseudo et son avatar sur la page
 du lien ; Hortus Chess crée alors **son compte Pocket ID** par l'API, dans le groupe des joueurs, puis lui
-ouvre un lien de connexion à usage unique pour qu'il y ajoute sa clé d'accès (passkey). Il installe ensuite
+ouvre un lien de connexion à usage unique pour qu'il y ajoute sa clé d'accès (passkey). Pocket ID ne sait
+pas renvoyer ailleurs après la clé : sa page s'ouvre donc dans une fenêtre que la page du lien surveille, et
+qu'elle referme dès que la clé existe, ce qui ramène l'ami sur Hortus Chess. Il installe ensuite
 l'appli et se connecte avec « The Sweet Spot ». Il est d'emblée l'ami de tous.
 
 1. **Pocket ID** → *Administration* → *User Groups* → *Add Group* : `Hortus Chess`. Y ajouter les joueurs qui
-   se connectent déjà avec The Sweet Spot. Noter l'**identifiant du groupe** (dans l'adresse de sa page).
+   se connectent déjà avec The Sweet Spot. Noter l'**identifiant du groupe** : la longue suite de caractères à la fin de l'adresse de sa page
+   (pas son nom, `hortus_chess` par exemple, que l'API ignorerait sans rien dire).
 2. Dans le client OIDC `Hortus Chess` : *Allowed User Groups* → `Hortus Chess`. Les autres comptes du serveur
    ne peuvent plus s'y connecter (Hortus Chess les refuse de toute façon s'ils n'ont pas de joueur).
 3. **Pocket ID** → *Paramètres du compte* → *API Keys* → une clé `hortus-chess` avec les droits
