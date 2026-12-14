@@ -25,7 +25,7 @@ interface ResultAnswer {
 }
 
 export default class extends Controller<HTMLElement> {
-    static targets = ['board', 'coach', 'playing', 'failed', 'done', 'rating', 'ratingDiff', 'details', 'analysis'];
+    static targets = ['board', 'coach', 'playing', 'failed', 'done', 'rating', 'ratingDiff', 'details', 'analysis', 'explore'];
     static values = { puzzle: Object, resultUrl: String, nextUrl: String, analysisUrl: String };
 
     declare readonly boardTarget: HTMLElement;
@@ -38,6 +38,7 @@ export default class extends Controller<HTMLElement> {
     declare readonly ratingDiffTarget: HTMLElement;
     declare readonly detailsTarget: HTMLElement;
     declare readonly analysisTarget: HTMLAnchorElement;
+    declare readonly exploreTarget: HTMLAnchorElement;
     declare readonly puzzleValue: LichessPuzzleData;
     declare readonly resultUrlValue: string;
     declare readonly nextUrlValue: string;
@@ -67,8 +68,9 @@ export default class extends Controller<HTMLElement> {
             },
         });
         this.coach.say(puzzleStart(this.puzzle.session.playerColor), { animate: false });
-        // The position to analyse: the one the player faces, after the opponent's move.
-        this.analysisTarget.href = `${this.analysisUrlValue}?${new URLSearchParams({ fen: start.faced, orientation: this.puzzle.session.playerColor })}`;
+        // The position to explore: the one the player faces, after the opponent's move; the explorer leads back here.
+        const explorer = `${this.analysisUrlValue}?${new URLSearchParams({ fen: start.faced, orientation: this.puzzle.session.playerColor, retour: window.location.pathname })}`;
+        this.analysisTarget.href = this.exploreTarget.href = explorer;
     }
 
     disconnect(): void {
@@ -130,5 +132,6 @@ export default class extends Controller<HTMLElement> {
         this.playingTarget.hidden = which !== 'playing';
         this.failedTarget.hidden = which !== 'failed';
         this.doneTarget.hidden = which !== 'done';
+        this.exploreTarget.hidden = which === 'playing';
     }
 }

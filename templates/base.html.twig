@@ -2,7 +2,7 @@
 <html lang="fr">
     <head>
         <meta charset="UTF-8">
-        <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+        <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover, interactive-widget=resizes-content">
         <meta name="theme-color" content="{% block theme_color %}#1A1613{% endblock %}">
         <meta name="turbo-refresh-method" content="morph">
         <meta name="turbo-refresh-scroll" content="preserve">
@@ -51,6 +51,8 @@
           style="--board-light: {{ board_settings.colors.light }}; --board-dark: {{ board_settings.colors.dark }}; --room: {{ board_settings.room }}"
           {% endif %}>
         <div data-controller="haptics" hidden></div>
+        {# The screen stays on where a board is shown (assets/controllers/keep_awake_controller.ts). #}
+        <div data-controller="keep-awake" data-keep-awake-on-value="{% block keep_awake %}{{ 'is-screen' in block('body_class') ? 'true' : 'false' }}{% endblock %}" hidden></div>
         {% if app.user and ux_is_native() %}
             {# In the app: asks once for the right to notify, and gives the server the phone's token
                (assets/controllers/notifications_controller.ts). #}

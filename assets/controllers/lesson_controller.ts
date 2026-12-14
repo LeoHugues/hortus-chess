@@ -143,7 +143,7 @@ export default class extends Controller<HTMLElement> {
                     this.retryTarget.hidden = false;
                 },
                 onSolved: () => this.solved(step),
-            }, 0, false);
+            }, { delay: 0, opponentFirst: false });
         } else {
             this.board = new BoardView(this.boardTarget, {
                 fen: step.fen,

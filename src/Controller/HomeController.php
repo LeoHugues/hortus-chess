@@ -55,8 +55,13 @@ final class HomeController extends AbstractController
     #[Route('/accueil/en-ligne', name: 'app_home_online')]
     public function online(#[CurrentUser] User $user, LichessApi $lichess): Response
     {
+        // The games where it is the player's turn first: lit, they lead; the others wait, dimmed.
+        $playing = $lichess->playing($user);
+        usort($playing, static fn (array $a, array $b): int => (int) ($b['isMyTurn'] ?? false) <=> (int) ($a['isMyTurn'] ?? false));
+
         return $this->render('home/_online.html.twig', [
-            'playing' => $lichess->playing($user),
+            'playing' => $playing,
+            'my_turn' => \count(array_filter($playing, static fn (array $game): bool => (bool) ($game['isMyTurn'] ?? false))),
             'challenges' => $lichess->challenges($user)['in'],
         ]);
     }

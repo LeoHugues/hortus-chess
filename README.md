@@ -1,7 +1,7 @@
 # Hortus Chess
 
 Une application d’échecs complète, en français, inspirée de Lichess et de Chess.com, avec une interface soignée
-(thème « Base » : fond brun chaud, terre cuite, police Bricolage Grotesque) et un entraîneur, **Michel**, qui
+(thème « Base » : fond brun chaud, terre cuite, police Bricolage Grotesque) et un coach, **Michel**, qui
 accompagne le joueur dans les problèmes, les leçons, les erreurs et l’analyse.
 Web (Symfony + Hotwire) et prête pour les coques natives Hotwire Native.
 

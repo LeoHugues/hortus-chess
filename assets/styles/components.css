@@ -159,7 +159,8 @@
 
   /* —— Avatars & arches —— */
   .avatar { width: 42px; height: 42px; border-radius: 14px; display: inline-flex; align-items: center; justify-content: center; color: var(--color-ink); font-weight: 800; flex-shrink: 0; overflow: hidden; box-shadow: inset 0 -1.5px 0 rgba(0, 0, 0, .1); }
-  .avatar .piece-img { width: 78%; height: 78%; }
+  /* The vignette stands its foot high, for the arches' shadow: here, with no shadow, the piece is centred. */
+  .avatar .piece-img { width: 78%; height: 78%; translate: 0 4%; }
   .avatar-sm { width: 36px; height: 36px; border-radius: 11px; font-size: var(--text-meta); }
   .avatar-md { width: 52px; height: 52px; border-radius: 16px; font-size: var(--text-title); }
   .sheet .avatar-lg { box-shadow: var(--shadow-2); }
@@ -204,7 +205,10 @@
   .mini-board { width: 152px; display: flex; flex-direction: column; gap: 10px; transition: var(--press); }
   .mini-board:active { transform: scale(.96); transition-duration: var(--dur-press); }
   .mini-board .cg-wrap { width: 152px; height: 152px; border-radius: 12px; overflow: hidden; box-shadow: var(--shadow-1); }
-  .mini-board.is-your-turn .cg-wrap { box-shadow: 0 0 0 2px var(--color-ground), 0 0 0 4px var(--color-clay), var(--shadow-1); }
+  .mini-board.is-your-turn .cg-wrap { box-shadow: 0 0 0 2px var(--color-ground), 0 0 0 4px var(--color-clay), 0 6px 22px rgba(232, 105, 44, .35); }
+  /* A game where the opponent is to move: the board dimmed, it waits; the lit ones call the player. */
+  .mini-board.is-waiting .cg-wrap { filter: grayscale(.9) brightness(.7); opacity: .6; }
+  .mini-board.is-waiting .mini-board-name { color: var(--color-muted); }
   .board-thumb { width: 64px; height: 64px; flex-shrink: 0; }
   .board-thumb .cg-wrap { width: 64px; height: 64px; border-radius: 8px; overflow: hidden; }
 

@@ -13,12 +13,28 @@ export interface PuzzleEvents {
     onSolved?(clean: boolean): void;
 }
 
+export interface PuzzleBoardOptions {
+    /** The wait before the opponent's first move, in ms. */
+    delay?: number;
+    /** The player starts (a lesson's exercise): no opponent move first. */
+    opponentFirst?: boolean;
+    /**
+     * A wrong move is briefly shown then taken back (the rush, which goes on at once). Otherwise it stays on
+     * the board, ringed in red, until the page calls retry(): the player sees what they played.
+     */
+    bounceWrong?: boolean;
+}
+
 export class PuzzleBoard {
     readonly session: PuzzleSession;
     readonly board: BoardView;
     private readonly startedAt = performance.now();
 
-    constructor(element: HTMLElement, fen: string, solution: Uci[], private readonly events: PuzzleEvents, private readonly delay = 500, opponentFirst = true) {
+    private readonly bounceWrong: boolean;
+
+    constructor(element: HTMLElement, fen: string, solution: Uci[], private readonly events: PuzzleEvents, options: PuzzleBoardOptions = {}) {
+        const { delay = 500, opponentFirst = true, bounceWrong = false } = options;
+        this.bounceWrong = bounceWrong;
         this.session = new PuzzleSession(fen, solution, opponentFirst);
         this.board = new BoardView(element, {
             fen,
@@ -31,7 +47,7 @@ export class PuzzleBoard {
             const first = this.session.start();
             if (first) feedback().play(moveCue(this.board.play(first)));
             this.board.setMovable(this.session.playerColor);
-        }, this.delay);
+        }, delay);
     }
 
     get seconds(): number {
@@ -50,8 +66,11 @@ export class PuzzleBoard {
         }
     }
 
+    /** After a wrong move: the pieces back where they were, and the player's turn again. */
     retry(): void {
         this.session.retry();
+        this.board.setShapes([]);
+        this.board.setPosition(this.session.chess.fen(), this.lastMove());
         this.board.setMovable(this.session.playerColor);
     }
 
@@ -60,12 +79,21 @@ export class PuzzleBoard {
         this.board.setMovable('none');
         this.board.setShapes([]);
         this.session.retry();
+        // A wrong move left on the board is taken back first.
+        if (this.board.chess.fen() !== this.session.chess.fen()) {
+            this.board.setPosition(this.session.chess.fen(), this.lastMove());
+            await new Promise((resolve) => setTimeout(resolve, 400));
+        }
         let move: Uci | null;
         while ((move = this.session.playExpected())) {
             const played = this.board.play(move);
             feedback().play(moveCue(played));
             await new Promise((resolve) => setTimeout(resolve, 700));
         }
+    }
+
+    private lastMove(): Uci | null {
+        return this.session.chess.history({ verbose: true }).at(-1)?.lan ?? null;
     }
 
     destroy(): void {
@@ -84,8 +112,13 @@ export class PuzzleBoard {
             feedback().play('error');
             this.board.setMovable('none');
             this.events.onWrong?.();
-            await this.board.bounce(uci).catch(() => undefined);
-            this.board.setPosition(this.session.chess.fen());
+            if (this.bounceWrong) {
+                await this.board.bounce(uci).catch(() => undefined);
+                this.board.setPosition(this.session.chess.fen());
+            } else {
+                // The wrong move stays, ringed in red, until « Réessayer » (retry()).
+                this.board.setShapes([this.board.circle(uci.slice(2, 4), 'red')]);
+            }
             return;
         }
         if (verdict.solved) {

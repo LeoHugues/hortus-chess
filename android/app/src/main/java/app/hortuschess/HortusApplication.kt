@@ -37,6 +37,8 @@ class HortusApplication : Application() {
             // The notifications: asked for once, the phone's token for the server, « Notifications » in the profile.
             BridgeComponentFactory("notifications", ::NotificationsComponent),
             BridgeComponentFactory("share", ::ShareComponent),
+            // The screen kept on while a board is shown (assets/controllers/keep_awake_controller.ts).
+            BridgeComponentFactory("screen", ::ScreenComponent),
         )
         // « À toi de jouer », pushed by the server (Push).
         Push.setUp(this)
