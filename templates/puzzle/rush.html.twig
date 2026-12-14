@@ -36,6 +36,10 @@
                 {% if best %}
                     <div class="rush-record"><span class="label">Ton record</span><strong>{{ best.score }}</strong></div>
                 {% endif %}
+                {# Chess.com's Puzzle Rush lasts 5 minutes, with 3 mistakes too: the same race. #}
+                {% if minutes == 5 and chesscom and chesscom.rush %}
+                    <p class="meta text-center">Ton record Puzzle Rush sur Chess.com, en 5 minutes aussi : <strong class="text-[var(--color-soft)]">{{ chesscom.rush }}</strong></p>
+                {% endif %}
                 <button class="btn btn-primary btn-lg w-full" type="button" data-action="rush#start" {{ puzzles is empty ? 'disabled' }}>{{ icon('bolt', 22) }} Lancer la course</button>
             </div>
 

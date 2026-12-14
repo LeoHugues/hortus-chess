@@ -1,0 +1,23 @@
+{#
+ # The level in puzzles (App\Puzzle\PuzzleLevel): the milestone reached, the way to the next one, and the
+ # puzzles solved in a row. `level`, and optionally `streak` and `best` (the player's).
+ #}
+{% from '_ui/icons.html.twig' import icon %}
+<div class="flex flex-col gap-2">
+    <div class="flex items-baseline justify-between gap-3">
+        <span class="row-title">{{ level.title }}</span>
+        {% set next = level.nextName ? level.nextName|slice(0, 1)|upper ~ level.nextName|slice(1) : null %}
+        <span class="meta num shrink-0">
+            {%- if level.next and level.rating %}{{ next }} dans {{ level.toGo|fr_number }} pts
+            {%- elseif level.next %}{{ next }} à {{ level.next.puzzleRating|fr_number }}
+            {%- else %}Le dernier palier !{% endif -%}
+        </span>
+    </div>
+    <div class="bar bar-thin"><span style="width: {{ (level.progress * 100)|round }}%"></span></div>
+    {% if streak is defined %}
+        <p class="meta inline-flex items-center gap-1.5">{{ icon('bolt', 14) }}
+            {%- if streak > 0 %} Série en cours : <strong class="text-[var(--color-soft)]">{{ streak }}</strong> réussi{{ streak > 1 ? 's' }} d’affilée{% else %} Enchaîne les problèmes sans faute pour lancer une série{% endif %}
+            {%- if best > 0 %} · record {{ best }}{% endif -%}
+        </p>
+    {% endif %}
+</div>

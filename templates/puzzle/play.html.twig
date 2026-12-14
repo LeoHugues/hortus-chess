@@ -27,6 +27,8 @@
                 </p>
             </div>
             <div class="screen-actions">
+                {# The puzzles solved in a row, without a mistake nor a hint: it grows, or starts again, at each result. #}
+                <span class="puzzle-streak" data-puzzle-target="streak" title="Problèmes réussis d’affilée · record {{ app.user.bestPuzzleStreak }}" aria-label="{{ app.user.puzzleStreak }} réussis d’affilée" {{ app.user.puzzleStreak == 0 ? 'hidden' }}>{{ icon('bolt', 16) }}<strong data-puzzle-target="streakCount">{{ app.user.puzzleStreak }}</strong></span>
                 {# The position in the explorer (engine, openings, tablebases), once the puzzle is over: not before, it would give it away. #}
                 <a class="btn-icon-sm" href="{{ path('analysis_board') }}" data-puzzle-target="explore" aria-label="Explorer cette position" title="Explorer cette position" hidden>{{ icon('search', 20) }}</a>
                 <button class="btn-icon-sm" type="button" data-action="puzzle#flip" aria-label="Retourner l’échiquier">{{ icon('flip', 20) }}</button>
@@ -57,9 +59,14 @@
                     <span class="puzzle-turn"><span class="side-dot" data-color="{{ puzzle.playerColor() }}"></span>{{ puzzle.playerColor() == 'white' ? 'Les Blancs jouent' : 'Les Noirs jouent' }}</span>
                     <span class="meta">Problème <strong class="text-[var(--color-soft)]">{{ puzzle.rating|fr_number }}</strong> · {{ puzzle.moves() }} coup{{ puzzle.moves() > 1 ? 's' }}</span>
                 </div>
-                <div class="board-details justify-start" data-puzzle-target="details" hidden>
-                    <span class="flex flex-wrap gap-1">
-                        {% for motif in motifs|slice(0, 3) %}<span class="tag tag-clay">{{ motif }}</span>{% endfor %}
+                <div class="board-details" data-puzzle-target="details" hidden>
+                    <span class="flex flex-wrap gap-1 min-w-0">
+                        {% for motif in motifs|slice(0, 2) %}<span class="tag tag-clay">{{ motif }}</span>{% endfor %}
+                    </span>
+                    {# The level in puzzles (PuzzleLevel): the way to the next milestone, moved by the result. #}
+                    <span class="puzzle-level" title="{{ level.title }}">
+                        <span class="meta num" data-puzzle-target="levelText">{{ level.next ? (level.rating ? level.next.title ~ ' dans ' ~ level.toGo|fr_number ~ ' pts' : level.title) : level.title }}</span>
+                        <span class="bar bar-thin"><span data-puzzle-target="levelBar" style="width: {{ (level.progress * 100)|round }}%"></span></span>
                     </span>
                 </div>
             </div>

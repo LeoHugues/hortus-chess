@@ -99,6 +99,26 @@ export function puzzleSolved(clean: boolean, random: Random = Math.random): Line
         : { text: pick(['Résolu ! Avec un coup de pouce, mais résolu.', 'Voilà ! La prochaine fois, tu le trouveras seul.'], random), mood: 'happy', tone: 'good' };
 }
 
+/** The puzzles solved in a row, as the server counts them after a result. */
+export interface PuzzleStreak {
+    current: number;
+    best: number;
+    record: boolean;
+    milestone: boolean;
+    /** The streak a miss has just ended (0 when it goes on). */
+    broken: number;
+}
+
+/** After the result, a word on the streak when there is one to say; else null. */
+export function puzzleStreakLine(streak: PuzzleStreak): Line | null {
+    const n = streak.current;
+    if (streak.milestone && streak.record) return { text: `<strong>${n}</strong> d’affilée, et c’est ton record ! Bonus de série.`, mood: 'wow', tone: 'good' };
+    if (streak.milestone) return { text: `<strong>${n}</strong> problèmes d’affilée ! Bonus de série.`, mood: 'cheer', tone: 'good' };
+    if (streak.record) return { text: `Nouveau record : <strong>${n}</strong> problèmes d’affilée !`, mood: 'wow', tone: 'good' };
+    if (streak.broken >= 3) return { text: `Ta série de ${streak.broken} s’arrête là. On en relance une ?`, mood: 'think' };
+    return null;
+}
+
 export function puzzleHint(level: 1 | 2): Line {
     return level === 1
         ? { text: 'Regarde la case dorée : c’est cette pièce qui doit bouger. Mais où ?', mood: 'think', tone: 'sun' }

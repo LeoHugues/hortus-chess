@@ -36,6 +36,7 @@
                     <span class="meta">Sans fin, jamais deux fois le même, classé sur Lichess</span>
                 </div>
             </div>
+            {{ include('puzzle/_level.html.twig', {level: level, streak: app.user.puzzleStreak, best: app.user.bestPuzzleStreak}) }}
             <div class="field">
                 <span class="label mb-2">Difficulté</span>
                 <div class="pills">

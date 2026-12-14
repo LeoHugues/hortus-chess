@@ -93,6 +93,54 @@ final class PagesTest extends WebTestCase
         self::assertSame(1512, self::getContainer()->get(UserRepository::class)->findOneByUsername('demo')->getLichessPuzzleRating());
     }
 
+    /**
+     * The puzzles solved in a row: one more for a clean one, back to nothing after a hint; the level in
+     * puzzles comes with the result.
+     */
+    public function testThePuzzlesSolvedInARowAndTheLevel(): void
+    {
+        $this->signIn();
+        $this->client->request('GET', '/problemes/entrainement');
+        $before = self::getContainer()->get(UserRepository::class)->findOneByUsername('demo')->getPuzzleStreak();
+        $answer = $this->postJson('/problemes/jmoKJ/resultat', ['solved' => true, 'helped' => false]);
+        self::assertSame($before + 1, $answer['streak']['current']);
+        self::assertSame(0, $answer['streak']['broken']);
+        // 1512 on Lichess: the knight's milestone (1400) reached, the bishop's (1600) 88 points away.
+        self::assertSame('Palier du Cavalier', $answer['level']['title']);
+        self::assertSame('Palier du Fou', $answer['level']['next']);
+        self::assertSame(88, $answer['level']['toGo']);
+
+        $this->client->request('GET', '/problemes/entrainement');
+        self::assertSelectorTextContains('[data-puzzle-target="streakCount"]', (string) ($before + 1));
+        $answer = $this->postJson('/problemes/jmoKJ/resultat', ['solved' => true, 'helped' => true]);
+        self::assertSame(0, $answer['streak']['current']);
+        self::assertSame($before + 1, $answer['streak']['broken']);
+        self::assertGreaterThanOrEqual($before + 1, $answer['streak']['best']);
+    }
+
+    /** With a Chess.com account, its puzzle figures beside Lichess's, never mixed with them. */
+    public function testChessComPuzzlesAreShownApart(): void
+    {
+        $this->signIn();
+        $em = self::getContainer()->get(EntityManagerInterface::class);
+        $user = self::getContainer()->get(UserRepository::class)->findOneByUsername('demo');
+        $user->setChesscomUsername('demo_chesscom');
+        $em->flush();
+        try {
+            $this->client->request('GET', '/problemes/tableau-de-bord');
+            self::assertSelectorTextContains('main', 'Sur Chess.com');
+            self::assertMatchesRegularExpression('/Meilleur classement 1\W873 Record Puzzle Rush 23/u', $this->client->getCrawler()->filter('main')->text());
+            $this->client->request('GET', '/problemes/rush?minutes=5');
+            self::assertSelectorTextContains('main', 'Ton record Puzzle Rush sur Chess.com');
+            $this->client->request('GET', '/problemes/rush?minutes=3');
+            self::assertSelectorTextNotContains('main', 'Puzzle Rush sur Chess.com');
+        } finally {
+            $user = self::getContainer()->get(UserRepository::class)->findOneByUsername('demo');
+            $user->setChesscomUsername(null);
+            self::getContainer()->get(EntityManagerInterface::class)->flush();
+        }
+    }
+
     public function testAHintMakesItAMissAndAReplayIsUnrated(): void
     {
         $this->signIn();

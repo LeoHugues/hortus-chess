@@ -49,6 +49,14 @@ final class FakeLichess
     public function __invoke(string $method, string $url, array $options = []): MockResponse
     {
         $path = (string) parse_url($url, \PHP_URL_PATH);
+        // Chess.com's public statistics of one player, as /pub/player/{name}/stats gives them (cut short).
+        if (str_contains($url, 'api.chess.com') && '/pub/player/demo_chesscom/stats' === $path) {
+            return new JsonMockResponse([
+                'chess_daily' => ['last' => ['rating' => 1455, 'date' => 1765600000, 'rd' => 90]],
+                'tactics' => ['highest' => ['rating' => 1873, 'date' => 1765000000], 'lowest' => ['rating' => 642, 'date' => 1700000000]],
+                'puzzle_rush' => ['best' => ['total_attempts' => 26, 'score' => 23]],
+            ]);
+        }
         if (!str_contains($url, 'lichess.org')) {
             return new MockResponse('', ['http_code' => 404]);
         }

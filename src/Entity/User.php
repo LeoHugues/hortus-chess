@@ -81,6 +81,13 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
     #[ORM\Column]
     private int $bestRush = 0;
 
+    /** The puzzles solved in a row, without a mistake nor a hint (PuzzleResultRecorder). */
+    #[ORM\Column(options: ['default' => 0])]
+    private int $puzzleStreak = 0;
+
+    #[ORM\Column(options: ['default' => 0])]
+    private int $bestPuzzleStreak = 0;
+
     // —— Linked accounts ——
 
     /** The account's "sub" at the identity provider (see SsoClient): signing in without a password. */
@@ -293,6 +300,38 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
             return false;
         }
         $this->bestRush = $score;
+
+        return true;
+    }
+
+    public function getPuzzleStreak(): int
+    {
+        return $this->puzzleStreak;
+    }
+
+    public function getBestPuzzleStreak(): int
+    {
+        return $this->bestPuzzleStreak;
+    }
+
+    /**
+     * A puzzle tried: solved clean, the streak goes on; missed or helped (a hint, the solution), it starts
+     * again, as a hint counts as a miss on Lichess and Chess.com.
+     *
+     * @return bool whether the streak has just beaten the record
+     */
+    public function notePuzzle(bool $clean): bool
+    {
+        if (!$clean) {
+            $this->puzzleStreak = 0;
+
+            return false;
+        }
+        ++$this->puzzleStreak;
+        if ($this->puzzleStreak <= $this->bestPuzzleStreak) {
+            return false;
+        }
+        $this->bestPuzzleStreak = $this->puzzleStreak;
 
         return true;
     }
