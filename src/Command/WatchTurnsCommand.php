@@ -11,7 +11,7 @@ use Symfony\Component\Console\Attribute\Option;
 use Symfony\Component\Console\Style\SymfonyStyle;
 
 /**
- * The watch behind « À toi de jouer » (src/Notification/TurnWatcher.php): a round every half minute, for
+ * The watch behind « À toi de jouer » and the planned moves (src/Notification/TurnWatcher.php): a round every half minute, for
  * an hour, then it stops and is started again (docker/prod/entrypoint.sh), which keeps its memory fresh.
  */
 #[AsCommand(name: 'app:notifications:watch', description: 'Notifies the players whose turn it is in their Lichess games')]
@@ -33,13 +33,8 @@ final readonly class WatchTurnsCommand
     ): int {
         $end = $timeLimit > 0 ? time() + $timeLimit : \PHP_INT_MAX;
         if (!$this->push->isEnabled()) {
-            // Not configured: nothing to do, and no need to be started again every few seconds.
+            // Not configured: no notification, but the planned moves are still played.
             $io->note((string) $this->push->problem());
-            if (!$once) {
-                sleep(max(0, min($end, time() + 3600) - time()));
-            }
-
-            return 0;
         }
 
         $this->sent->forgetBefore(new \DateTimeImmutable('-60 days'));

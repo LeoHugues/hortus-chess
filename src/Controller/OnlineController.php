@@ -6,6 +6,8 @@ use App\Entity\User;
 use App\Lichess\LichessApi;
 use App\Lichess\LichessException;
 use App\Play\OnlineGameRecorder;
+use App\Play\PlannedMoves;
+use App\Repository\PlannedMoveRepository;
 use App\Play\TimeControl;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\JsonResponse;
@@ -89,6 +91,40 @@ final class OnlineController extends AbstractController
         }
 
         return $this->render('online/game.html.twig', ['game_id' => substr($id, 0, 8), 'include_lichess_token' => true]);
+    }
+
+    /** The moves the player planned in the game (correspondence), as the page shows them. */
+    #[Route('/partie/{id}/prevus', name: 'online_planned', requirements: ['id' => '[A-Za-z0-9]{8}'], methods: ['GET'])]
+    public function planned(#[CurrentUser] User $user, string $id, PlannedMoveRepository $planned): JsonResponse
+    {
+        return new JsonResponse(['moves' => array_map(static fn ($move) => $move->toArray(), $planned->forGame($user, $id))]);
+    }
+
+    /**
+     * The player's plan for the game, replaced: conditional moves (a position each) and the move « whatever he
+     * plays » (none). The watch plays them when the player's turn comes (src/Play/PlannedMoves.php).
+     */
+    #[Route('/partie/{id}/prevus', name: 'online_plan', requirements: ['id' => '[A-Za-z0-9]{8}'], methods: ['POST'])]
+    public function plan(#[CurrentUser] User $user, string $id, Request $request, PlannedMoves $plannedMoves, PlannedMoveRepository $planned): JsonResponse
+    {
+        $data = $this->readJson($request);
+        if (!$user->canPlayOnline()) {
+            return $this->jsonError('Relie d’abord ton compte Lichess.', 403);
+        }
+        $moves = [];
+        foreach (\array_slice(\is_array($data['moves'] ?? null) ? $data['moves'] : [], 0, 60) as $move) {
+            $ply = \is_array($move) ? ($move['ply'] ?? null) : null;
+            $position = $move['position'] ?? null;
+            $uci = (string) ($move['uci'] ?? '');
+            if (!\is_int($ply) || $ply < 1 || $ply > 1000 || !preg_match('/^[a-h][1-8][a-h][1-8][qrbn]?$/', $uci)
+                || (null !== $position && (!\is_string($position) || !preg_match('#^[1-8pnbrqkPNBRQK/]{15,90}$#', $position)))) {
+                return $this->jsonError('Coup prévu illisible.');
+            }
+            $moves[] = ['ply' => $ply, 'position' => $position, 'uci' => $uci, 'label' => mb_substr(trim((string) ($move['label'] ?? $uci)), 0, 60)];
+        }
+        $plannedMoves->replace($user, $id, $moves);
+
+        return new JsonResponse(['moves' => array_map(static fn ($move) => $move->toArray(), $planned->forGame($user, $id))]);
     }
 
     #[Route('/partie/{id}/fin', name: 'online_finished', requirements: ['id' => '[A-Za-z0-9]{8}'], methods: ['POST'])]

@@ -9,7 +9,8 @@
           data-controller="online-game"
           data-online-game-game-id-value="{{ game_id }}"
           data-online-game-username-value="{{ app.user.lichessUsername }}"
-          data-online-game-finished-url-value="{{ path('online_finished', {id: game_id}) }}">
+          data-online-game-finished-url-value="{{ path('online_finished', {id: game_id}) }}"
+          data-online-game-plan-url-value="{{ path('online_planned', {id: game_id}) }}">
 
         <header class="screen-header">
             <a class="back" href="{{ path('online_games') }}" aria-label="Retour">{{ icon('back', 20) }}</a>
@@ -78,6 +79,11 @@
                     <button class="btn-icon-sm" type="button" data-online-game-target="backToGame" data-action="online-game#backToGame" aria-label="Revenir à la position actuelle" title="Revenir à la position actuelle" hidden>{{ icon('last', 20) }}</button>
                 </div>
                 <p class="status-note" data-online-game-target="status" aria-live="polite">Connexion à la partie…</p>
+                {# The moves planned ahead (correspondence), played even with the app closed. #}
+                <div class="plan-note" data-online-game-target="plan" hidden>
+                    {{ icon('clock', 16) }}<span class="plan-text" data-online-game-target="planText"></span>
+                    <button class="link" type="button" data-action="online-game#clearPlan">Effacer</button>
+                </div>
             </div>
         </div>
 
@@ -95,6 +101,7 @@
             <div class="game-actions game-actions-fit" data-online-game-target="studyDock" hidden>
                 <button class="game-action" type="button" data-action="online-game#studyUndo" data-online-game-target="studyUndo">{{ icon('undo', 22) }}<span>Annuler</span></button>
                 <button class="game-action" type="button" data-action="online-game#studyReset">{{ icon('refresh', 22) }}<span>Recommencer</span></button>
+                <button class="game-action" type="button" data-tone="sun" data-action="online-game#planStudy" data-online-game-target="studyPlan" hidden>{{ icon('clock', 22) }}<span>Prévoir</span></button>
                 <button class="game-action is-primary !col-span-2" type="button" data-action="online-game#backToGame">{{ icon('play', 22) }}<span>Retour à la partie</span></button>
             </div>
         </div>

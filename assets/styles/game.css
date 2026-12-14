@@ -241,3 +241,8 @@ body.is-screen .page > * { animation: none; transform: none; }
 .chat-empty[hidden] { display: none; }
 .chat-form { display: flex; gap: 8px; }
 .chat-form .input { flex: 1; }
+/* The moves planned ahead, under the status. */
+.plan-note { flex: none; display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 28px; padding: 0 16px; font-size: 12.5px; font-weight: 700; color: var(--color-sun); }
+.plan-note[hidden] { display: none; }
+.plan-note .plan-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.plan-note .link { flex: none; font-size: 12.5px; }

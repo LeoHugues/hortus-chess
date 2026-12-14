@@ -56,6 +56,7 @@ final class FakeLichess
         return match (true) {
             'POST' === $method && preg_match('#^/api/puzzle/batch/(\w+)$#', $path, $m) => $this->solve($m[1], (string) ($options['body'] ?? '')),
             'POST' === $method => $this->post($path, (string) ($options['body'] ?? '')),
+            '/api/board/game/stream/corresp1' === $path => new MockResponse(json_encode(['type' => 'gameFull', 'id' => 'corresp1', 'state' => ['type' => 'gameState', 'moves' => 'e2e4 e7e5', 'status' => 'started']])."\n"),
             '/api/account/playing' === $path => new JsonMockResponse(['nowPlaying' => [self::PLAYING], 'nbMyTurn' => 1]),
             '/api/challenge' === $path => new JsonMockResponse(['in' => [], 'out' => [[
                 'id' => 'chal0001', 'status' => 'created', 'rated' => true, 'speed' => 'correspondence',

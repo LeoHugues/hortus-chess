@@ -30,6 +30,8 @@ export interface BoardOptions {
     movable: Color | 'both' | 'none';
     settings?: Partial<BoardSettings>;
     onMove?: (uci: Uci, move: Move) => void;
+    /** A move made while it is not the player's turn (chessground's premove): given to the page as it is set. */
+    onPremove?: (uci: Uci) => void;
 }
 
 /**
@@ -67,7 +69,7 @@ export class BoardView {
             coordinates: this.settings.coordinates,
             animation: { enabled: this.settings.animation, duration: 180 },
             highlight: { lastMove: this.settings.lastMove, check: true },
-            premovable: { enabled: this.settings.premove },
+            premovable: { enabled: this.settings.premove || Boolean(options.onPremove), events: { set: (orig, dest) => options.onPremove?.(`${orig}${dest}` as Uci) } },
             drawable: { enabled: true, visible: true, brushes: BRUSHES },
             draggable: { showGhost: true },
             movable: { free: false, showDests: this.settings.legalMoves, events: { after: (orig, dest) => void this.userMove(orig, dest) } },
@@ -146,6 +148,11 @@ export class BoardView {
         await new Promise((resolve) => setTimeout(resolve, 450));
         this.ground.set({ fen, lastMove: undefined });
         this.sync();
+    }
+
+    /** The premove set by the hand, taken back. */
+    cancelPremove(): void {
+        this.ground.cancelPremove();
     }
 
     destroy(): void {
