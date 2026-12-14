@@ -140,6 +140,16 @@ final class PagesTest extends WebTestCase
         self::assertSelectorTextContains('main', '3 j par coup');
     }
 
+    /** The home page brings the games under way: lit where it is the player's turn. */
+    public function testTheHomeShowsTheGamesUnderWayLitWhenItIsThePlayersTurn(): void
+    {
+        $this->signIn();
+        $this->client->request('GET', '/accueil/en-ligne');
+        self::assertSelectorTextContains('#playing-title', 'Tes parties en cours');
+        self::assertSelectorExists('a.mini-board.is-your-turn[href="/jouer/en-ligne/partie/corresp1"]');
+        self::assertSelectorNotExists('a.mini-board.is-waiting');
+    }
+
     public function testACorrespondenceSeekWaitsOnLichess(): void
     {
         $this->signIn();

@@ -26,6 +26,8 @@
                 </p>
             </div>
             <div class="screen-actions">
+                {# The position in the explorer (engine, openings, tablebases), once the puzzle is over: not before, it would give it away. #}
+                <a class="btn-icon-sm" href="{{ path('analysis_board') }}" data-puzzle-target="explore" aria-label="Explorer cette position" title="Explorer cette position" hidden>{{ icon('search', 20) }}</a>
                 <button class="btn-icon-sm" type="button" data-action="puzzle#flip" aria-label="Retourner l’échiquier">{{ icon('flip', 20) }}</button>
             </div>
         </header>
@@ -67,7 +69,7 @@
             </div>
             <div class="grid grid-cols-[auto_1fr] gap-2" data-puzzle-target="done" hidden>
                 {# The position is known once the board has replayed the game: the link is completed then. #}
-                <a class="btn btn-sheet btn-lg !px-0 w-14" href="{{ path('analysis_board') }}" data-puzzle-target="analysis" aria-label="Analyser la position">{{ icon('engine', 20) }}</a>
+                <a class="btn btn-sheet btn-lg !px-0 w-14" href="{{ path('analysis_board') }}" data-puzzle-target="analysis" aria-label="Explorer cette position">{{ icon('search', 20) }}</a>
                 <button class="btn btn-primary btn-lg w-full" type="button" data-action="puzzle#next">Problème suivant {{ icon('next', 20) }}</button>
             </div>
         </div>

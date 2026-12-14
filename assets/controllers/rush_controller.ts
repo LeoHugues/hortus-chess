@@ -80,7 +80,7 @@ export default class extends Controller<HTMLElement> {
         this.puzzle = new PuzzleBoard(this.boardTarget, start.fen, start.moves, {
             onSolved: () => this.done(data.id, true),
             onWrong: () => this.done(data.id, false),
-        }, 250);
+        }, { delay: 250, bounceWrong: true });
         const color = this.puzzle.session.playerColor;
         this.turnTarget.textContent = color === 'white' ? 'Les Blancs jouent' : 'Les Noirs jouent';
         this.ratingTarget.textContent = String(data.rating);

@@ -13,7 +13,7 @@ en bas, cartes de raccourcis, échiquier pleine largeur) sans leur identité, et
   pièce autour), voir « Tables » plus bas. Par défaut, la table Hortus : nos pièces sur notre damier (lin
   `#F2E3CA`, terre `#B97B58`). Coordonnées dans la couleur de la case opposée.
 - **Des écrans de jeu fixes** : là où l’on joue, rien ne défile et l’échiquier ne bouge jamais (voir « Écrans »).
-- **Michel, l’entraîneur** : un vieil amateur moustachu en casquette de tweed qui parle au joueur (voir « Michel »).
+- **Michel, le coach** : un vieil amateur moustachu en casquette de tweed qui parle au joueur (voir « Michel »).
 - **Des arches** : chaque vignette (bots, leçons, badges, raccourcis) est une pièce dans une arche colorée,
   comme les cartes de tâches de Companero. Palette « potager d’automne », en aplats sans dégradé ni halo, une
   ombre douce au sol sous la pièce : terre cuite `#D97A4E`, moutarde `#D9A644`, sauge `#8DB07A`, ardoise
@@ -136,7 +136,7 @@ reste garde sa place dessous (lue une fois par mise en page : l’échiquier ne 
 
 ## Michel
 
-L’entraîneur de l’application, dessiné en SVG (`templates/_ui/michel.html.twig`) en aplats à deux tons, sans
+Le coach de l’application, dessiné en SVG (`templates/_ui/michel.html.twig`) en aplats à deux tons, sans
 contour sauf ses lunettes : casquette de tweed, moustache blanche en guidon, sourcils broussailleux, lunettes
 rondes, gilet sauge et nœud papillon terre cuite. Partout (l’accueil, les pages, le dock des écrans de jeu, les
 fins de partie), il apparaît de la même façon : son buste hors de toute vignette, sur un halo terre cuite, à la

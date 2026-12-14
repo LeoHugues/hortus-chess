@@ -5,6 +5,6 @@
  * et sa version noire ; logo.mjs écrit public/icon.svg et les icônes Android. Celui-ci les relance tous.
  * Les règles du dessin sont dans docs/direction-artistique.md.
  */
-for (const name of ['roi', 'dame', 'tour', 'fou', 'loup', 'pion', 'logo']) {
+for (const name of ['roi', 'dame', 'tour', 'fou', 'loup', 'pion', 'vignettes', 'logo']) {
     await import(`./hortus/${name}.mjs`);
 }

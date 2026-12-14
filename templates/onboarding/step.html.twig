@@ -24,7 +24,7 @@
     </div>
 
     {% if step == 'bonjour' %}
-        {{ include('_ui/coach.html.twig', {mood: 'happy', text: 'Bienvenue ' ~ app.user.username ~ ' ! Je suis Michel, ton entraîneur. Je te commente tes parties, je t’aide dans les problèmes et les leçons. On fait le tour en trois minutes ?'}) }}
+        {{ include('_ui/coach.html.twig', {mood: 'happy', text: 'Bienvenue ' ~ app.user.username ~ ' ! Je suis Michel, ton coach. Je te commente tes parties, je t’aide dans les problèmes et les leçons. On fait le tour en trois minutes ?'}) }}
 
         <section class="flex flex-col gap-3">
             <h2 class="section-title">Ici, tu peux</h2>
