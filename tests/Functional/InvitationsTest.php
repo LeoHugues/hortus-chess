@@ -107,7 +107,7 @@ final class InvitationsTest extends WebTestCase
 
         // Her account at Pocket ID: a username it accepts, in the players' group.
         self::assertSame('POST', $this->calls[0]['method']);
-        self::assertSame(self::ISSUER.'/api/admin/users', $this->calls[0]['url']);
+        self::assertSame(self::ISSUER.'/api/users', $this->calls[0]['url']);
         self::assertSame(strtolower(PocketId::username($pseudo)), $this->calls[0]['body']['username']);
         self::assertStringStartsWith('celia_', $this->calls[0]['body']['username']);
         self::assertSame([self::GROUP], $this->calls[0]['body']['userGroupIds']);
@@ -232,7 +232,7 @@ final class InvitationsTest extends WebTestCase
             self::assertContains('X-API-Key: cle-api', $options['headers']);
 
             return match (true) {
-                'POST' === $method && str_ends_with($url, '/api/admin/users') => $this->emailTaken
+                'POST' === $method && str_ends_with($url, '/api/users') => $this->emailTaken
                     ? new JsonMockResponse(['error' => 'Email is already in use', 'code' => 'already_in_use'], ['http_code' => 409])
                     : new JsonMockResponse(['id' => 'id-'.$body['username'], 'username' => $body['username']], ['http_code' => 201]),
                 str_ends_with($url, '/one-time-access-token') => new JsonMockResponse(['token' => 'code-unique'], ['http_code' => 201]),

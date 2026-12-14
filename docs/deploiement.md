@@ -127,7 +127,8 @@ l'appli et se connecte avec « The Sweet Spot ». Il est d'emblée l'ami de tous
 2. Dans le client OIDC `Hortus Chess` : *Allowed User Groups* → `Hortus Chess`. Les autres comptes du serveur
    ne peuvent plus s'y connecter (Hortus Chess les refuse de toute façon s'ils n'ont pas de joueur).
 3. **Pocket ID** → *Paramètres du compte* → *API Keys* → une clé `hortus-chess` avec les droits
-   **users:read**, **users:write** et **users:login-codes** (les seuls dont l'appli a besoin).
+   **users:read** et **users:write** (les seuls dont l'appli a besoin ; à partir de Pocket ID v3, ajouter
+   **users:login-codes**). L'appli marche avec Pocket ID v2 comme v3 : elle trouve seule les routes d'administration.
 4. **Coolify**, variables de l'application (pas des variables partagées seules : une variable partagée doit
    être reprise dans l'application sous la forme `X={{environment.X}}`) :
    - `POCKET_ID_API_KEY=<la clé>` : un secret, ni dans le dépôt, ni dans un fichier versionné ;

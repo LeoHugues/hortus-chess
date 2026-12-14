@@ -33,6 +33,43 @@ final class PocketIdTest extends TestCase
         self::assertSame(['margot', 'margot2'], $asked);
     }
 
+    public function testPocketIdV3IsFoundUnderAdmin(): void
+    {
+        $urls = [];
+        $http = new MockHttpClient(function (string $method, string $url) use (&$urls) {
+            $urls[] = $method.' '.$url;
+
+            return str_contains($url, '/api/admin/')
+                ? new JsonMockResponse(str_ends_with($url, '/one-time-access-token') ? ['token' => 'abc'] : ['id' => 'id-1'], ['http_code' => 201])
+                : new JsonMockResponse(['error' => 'API endpoint not found'], ['http_code' => 404]);
+        });
+        $pocketId = new PocketId($http, 'https://id.example.test/', 'cle', '');
+        self::assertSame('id-1', $pocketId->createUser('Margot', 'margot@example.org'));
+        self::assertSame('https://id.example.test/lc/abc?redirect=%2Fsettings%2Faccount', $pocketId->loginLink('id-1'));
+        // v2's routes asked once, then only v3's.
+        self::assertSame([
+            'POST https://id.example.test/api/users',
+            'POST https://id.example.test/api/admin/users',
+            'POST https://id.example.test/api/admin/users/id-1/one-time-access-token',
+        ], $urls);
+    }
+
+    public function testAnUnknownUserIsNotAMissingRoute(): void
+    {
+        $asked = 0;
+        $http = new MockHttpClient(function () use (&$asked) {
+            ++$asked;
+
+            return new JsonMockResponse(['error' => 'User not found'], ['http_code' => 404]);
+        });
+        $this->expectExceptionMessage('Pocket ID a répondu 404 : User not found.');
+        try {
+            (new PocketId($http, 'https://id.example.test', 'cle', ''))->loginLink('inconnu');
+        } finally {
+            self::assertSame(1, $asked);
+        }
+    }
+
     public function testARefusedKeyIsSaid(): void
     {
         $http = new MockHttpClient(new JsonMockResponse(['error' => 'Unauthorized'], ['http_code' => 401]));

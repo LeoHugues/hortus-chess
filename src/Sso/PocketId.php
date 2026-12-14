@@ -10,13 +10,17 @@ use Symfony\Contracts\HttpClient\HttpClientInterface;
 /**
  * The admin API of the server's Pocket ID (the provider behind SsoClient): an invited friend's account is
  * made there by the app, in the players' group, then opened once with a one-time link for them to add
- * their passkey. The API key (POCKET_ID_API_KEY) needs the scopes users:read, users:write and
- * users:login-codes.
+ * their passkey. The API key (POCKET_ID_API_KEY) needs the scopes users:read and users:write (and, since
+ * Pocket ID v3, users:login-codes). The admin routes are under /api up to v2 and under /api/admin since v3:
+ * both are tried, the one that answers is kept.
  */
 class PocketId
 {
     /** How long the one-time link to add the passkey works. */
     private const LINK_TTL = '1h';
+
+    /** Where the admin routes are: /api (Pocket ID v2), /api/admin (v3). Null until one has answered. */
+    private ?string $prefix = null;
 
     public function __construct(
         private readonly HttpClientInterface $http,
@@ -45,7 +49,7 @@ class PocketId
         for ($n = 1; ; ++$n) {
             $candidate = 1 === $n ? $username : mb_substr($username, 0, 46).$n;
             try {
-                $user = $this->call('POST', '/api/admin/users', [
+                $user = $this->call('POST', '/users', [
                     'username' => $candidate,
                     'email' => $email,
                     'emailVerified' => false,
@@ -72,7 +76,7 @@ class PocketId
     /** A link that signs the account in once, onto its settings, where its passkey is added. */
     public function loginLink(string $userId): string
     {
-        $answer = $this->call('POST', '/api/admin/users/'.rawurlencode($userId).'/one-time-access-token', ['ttl' => self::LINK_TTL]);
+        $answer = $this->call('POST', '/users/'.rawurlencode($userId).'/one-time-access-token', ['ttl' => self::LINK_TTL]);
         if (!\is_string($answer['token'] ?? null)) {
             throw new PocketIdException('Pocket ID n’a pas donné de lien de connexion.');
         }
@@ -84,7 +88,7 @@ class PocketId
     public function hasPasskey(string $userId): ?bool
     {
         try {
-            $answer = $this->call('GET', '/api/admin/users/'.rawurlencode($userId).'/webauthn-credentials');
+            $answer = $this->call('GET', '/users/'.rawurlencode($userId).'/webauthn-credentials');
         } catch (PocketIdException) {
             return null;
         }
@@ -102,6 +106,7 @@ class PocketId
     }
 
     /**
+     * @param string                    $path an admin route, without its prefix ("/users")
      * @param array<string, mixed>|null $body
      *
      * @return array<mixed>
@@ -111,16 +116,14 @@ class PocketId
         if (!$this->isEnabled()) {
             throw new PocketIdException('Les invitations ne sont pas encore branchées sur Pocket ID (POCKET_ID_API_KEY).');
         }
-        try {
-            $response = $this->http->request($method, rtrim($this->issuer, '/').$path, array_filter([
-                'headers' => ['X-API-Key' => $this->apiKey, 'Accept' => 'application/json'],
-                'json' => $body,
-                'timeout' => 10,
-            ], static fn ($value) => null !== $value));
-            $status = $response->getStatusCode();
-            $answer = '' === $response->getContent(false) ? [] : $response->toArray(false);
-        } catch (ExceptionInterface) {
-            throw new PocketIdException('Pocket ID ne répond pas, réessaie dans un instant.');
+        foreach (null === $this->prefix ? ['/api', '/api/admin'] : [$this->prefix] as $prefix) {
+            [$status, $answer] = $this->send($method, $prefix.$path, $body);
+            // A route this version does not have (not a user it does not know): the other version's.
+            if (404 === $status && 'API endpoint not found' === ($answer['error'] ?? null)) {
+                continue;
+            }
+            $this->prefix = $prefix;
+            break;
         }
         if (409 === $status) {
             $message = strtolower(\is_string($answer['error'] ?? null) ? $answer['error'] : '');
@@ -134,5 +137,25 @@ class PocketId
         }
 
         return $answer;
+    }
+
+    /**
+     * @param array<string, mixed>|null $body
+     *
+     * @return array{int, array<mixed>}
+     */
+    private function send(string $method, string $path, ?array $body): array
+    {
+        try {
+            $response = $this->http->request($method, rtrim($this->issuer, '/').$path, array_filter([
+                'headers' => ['X-API-Key' => $this->apiKey, 'Accept' => 'application/json'],
+                'json' => $body,
+                'timeout' => 10,
+            ], static fn ($value) => null !== $value));
+
+            return [$response->getStatusCode(), '' === $response->getContent(false) ? [] : $response->toArray(false)];
+        } catch (ExceptionInterface) {
+            throw new PocketIdException('Pocket ID ne répond pas, réessaie dans un instant.');
+        }
     }
 }
