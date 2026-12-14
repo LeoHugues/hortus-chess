@@ -1,6 +1,7 @@
 import { Controller } from '@hotwired/stimulus';
 import { visit } from '@hotwired/turbo';
-import { PuzzleBoard } from '../chess/ui/PuzzleBoard.ts';
+import { PuzzleBoard, type PuzzleReplay } from '../chess/ui/PuzzleBoard.ts';
+import { isReturning, pageAddress, recall, remember } from '../chess/ui/history.ts';
 import { postJson } from '../chess/ui/http.ts';
 import { celebrate, type Reward } from '../chess/ui/Celebration.ts';
 import { toast } from '../chess/ui/Toast.ts';
@@ -8,6 +9,9 @@ import { Coach, REACTION_DELAY } from '../chess/ui/Coach.ts';
 import { confetti } from '../chess/ui/Celebration.ts';
 import { puzzleCorrect, puzzleHint, puzzleRetry, puzzleSolution, puzzleSolved, puzzleStart, puzzleWrong } from '../chess/domain/Michel.ts';
 import { puzzleStart as lichessPuzzleStart, type LichessPuzzleData } from '../chess/domain/LichessPuzzle.ts';
+import { renderMoveList } from '../chess/ui/MoveList.ts';
+import { parseUci } from '../chess/domain/types.ts';
+import { Chess } from 'chess.js';
 
 /**
  * One puzzle from Lichess (the training, a theme, the day, or one to replay). The result is sent once, at
@@ -17,6 +21,14 @@ import { puzzleStart as lichessPuzzleStart, type LichessPuzzleData } from '../ch
 /** The reward (XP, confetti) comes after the square, the sound and Michel (docs/refonte-ui.md, « Retours »). */
 const REWARD_DELAY = 450;
 
+/** The puzzle as it was left, to find it so when coming back (from the explorer, say). */
+interface SavedPuzzle extends PuzzleReplay {
+    id: string;
+    state: 'playing' | 'failed' | 'done';
+    recorded: boolean;
+    hints: number;
+}
+
 interface ResultAnswer {
     rating: number | null;
     ratingDiff: number | null;
@@ -25,7 +37,7 @@ interface ResultAnswer {
 }
 
 export default class extends Controller<HTMLElement> {
-    static targets = ['board', 'coach', 'playing', 'failed', 'done', 'rating', 'ratingDiff', 'details', 'analysis', 'explore'];
+    static targets = ['board', 'coach', 'playing', 'failed', 'done', 'rating', 'ratingDiff', 'details', 'analysis', 'explore', 'moves', 'backButton', 'forwardButton'];
     static values = { puzzle: Object, resultUrl: String, nextUrl: String, analysisUrl: String };
 
     declare readonly boardTarget: HTMLElement;
@@ -39,6 +51,9 @@ export default class extends Controller<HTMLElement> {
     declare readonly detailsTarget: HTMLElement;
     declare readonly analysisTarget: HTMLAnchorElement;
     declare readonly exploreTarget: HTMLAnchorElement;
+    declare readonly movesTarget: HTMLElement;
+    declare readonly backButtonTarget: HTMLButtonElement;
+    declare readonly forwardButtonTarget: HTMLButtonElement;
     declare readonly puzzleValue: LichessPuzzleData;
     declare readonly resultUrlValue: string;
     declare readonly nextUrlValue: string;
@@ -48,10 +63,14 @@ export default class extends Controller<HTMLElement> {
     private coach!: Coach;
     private recorded = false;
     private hints = 0;
+    private address = '';
 
     connect(): void {
+        this.address = pageAddress();
         this.coach = new Coach(this.coachTarget);
         const start = lichessPuzzleStart(this.puzzleValue);
+        const saved = isReturning() ? recall<SavedPuzzle>('puzzle', this.address) : null;
+        const back = saved?.id === this.puzzleValue.id ? saved : null;
         this.puzzle = new PuzzleBoard(this.boardTarget, start.fen, start.moves, {
             onCorrect: (progress) => this.coach.say(puzzleCorrect(progress.found, progress.total), { delay: REACTION_DELAY }),
             onWrong: () => {
@@ -66,14 +85,28 @@ export default class extends Controller<HTMLElement> {
                 this.show('done');
                 void this.record(true);
             },
-        });
-        this.coach.say(puzzleStart(this.puzzle.session.playerColor), { animate: false });
-        // The position to explore: the one the player faces, after the opponent's move; the explorer leads back here.
-        const explorer = `${this.analysisUrlValue}?${new URLSearchParams({ fen: start.faced, orientation: this.puzzle.session.playerColor, retour: window.location.pathname })}`;
-        this.analysisTarget.href = this.exploreTarget.href = explorer;
+            onView: () => this.renderMoves(),
+        }, back ? { replay: back } : {});
+        if (back) {
+            // As it was left: the result already sent, the same buttons, Michel's last words (in the snapshot).
+            this.recorded = back.recorded;
+            this.hints = back.hints;
+            this.show(back.state);
+            this.detailsTarget.hidden = !back.recorded;
+        } else {
+            this.coach.say(puzzleStart(this.puzzle.session.playerColor), { animate: false });
+        }
+        this.renderMoves();
     }
 
     disconnect(): void {
+        if (this.puzzle) {
+            const state = (this.element.dataset.state ?? 'playing') as SavedPuzzle['state'];
+            remember('puzzle', {
+                id: this.puzzleValue.id, line: this.puzzle.line.slice(0, this.puzzle.wrongMove ? -1 : undefined), wrong: this.puzzle.wrongMove,
+                shown: this.puzzle.shown, movable: state === 'playing', state, recorded: this.recorded, hints: this.hints,
+            } satisfies SavedPuzzle, this.address);
+        }
         this.puzzle?.destroy();
     }
 
@@ -103,6 +136,46 @@ export default class extends Controller<HTMLElement> {
 
     flip(): void {
         this.puzzle.board.flip();
+    }
+
+    /** One move back, to look at the opponent's move again. */
+    back(): void {
+        this.puzzle.back();
+    }
+
+    forward(): void {
+        this.puzzle.forward();
+    }
+
+    /** ← and → walk the moves, as on Lichess. */
+    key(event: KeyboardEvent): void {
+        if (event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement) return;
+        if (event.key === 'ArrowLeft') this.back();
+        else if (event.key === 'ArrowRight') this.forward();
+        else return;
+        event.preventDefault();
+    }
+
+    /**
+     * The moves played, the one shown marked (a tap shows another), the arrows, and the loupe's link: the
+     * whole line in the explorer, at the position shown, the explorer leading back here.
+     */
+    private renderMoves(): void {
+        const { session } = this.puzzle;
+        const line = this.puzzle.line;
+        const wrong = this.puzzle.wrongMove;
+        const chess = new Chess(session.fen);
+        const items = line.map((uci, i) => ({ san: chess.move(parseUci(uci)).san, tone: wrong && i === line.length - 1 ? ('wrong' as const) : undefined }));
+        const [, turn, , , , fullmove] = session.fen.split(' ');
+        const startPly = (Number(fullmove ?? 1) - 1) * 2 + (turn === 'b' ? 1 : 0);
+        const shown = this.puzzle.shown;
+        renderMoveList(this.movesTarget, items, startPly + shown, (ply) => this.puzzle.view(ply - startPly), startPly);
+        this.backButtonTarget.disabled = shown === 0;
+        this.forwardButtonTarget.disabled = shown >= line.length;
+        // The setup and the moves only: the empty tags would only lengthen the address.
+        const pgn = chess.pgn().replace(/^\[(Event|Site|Date|Round|White|Black|Result) "[?.*]+"\]\n/gm, '');
+        const params = new URLSearchParams({ pgn, coup: String(shown), orientation: session.playerColor, retour: window.location.pathname });
+        this.analysisTarget.href = this.exploreTarget.href = `${this.analysisUrlValue}?${params}`;
     }
 
     private async record(solved: boolean): Promise<void> {
