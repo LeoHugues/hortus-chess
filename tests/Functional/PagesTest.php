@@ -165,6 +165,8 @@ final class PagesTest extends WebTestCase
         // Loaded at once: a lazy frame, without a box (display: contents), would never load.
         $this->client->request('GET', '/');
         self::assertSelectorExists('turbo-frame#home-online[src="/accueil/en-ligne"]:not([loading="lazy"])');
+        // Its links open the whole page (a game), not inside the frame.
+        self::assertSelectorExists('turbo-frame#home-online[target="_top"]');
         $this->client->request('GET', '/accueil/en-ligne');
         self::assertSelectorTextContains('#playing-title', 'Parties en cours');
         self::assertSelectorExists('a.mini-board.is-your-turn[href="/jouer/en-ligne/partie/corresp1"]');
