@@ -22,6 +22,8 @@ final class AnalysisController extends AbstractController
         return $this->render('analysis/board.html.twig', [
             'fen' => preg_match('#^[1-8pnbrqkPNBRQK/]+ [wb] [KQkq-]+ [a-h1-8-]+ \d+ \d+$#', $fen) ? $fen : '',
             'pgn' => mb_substr($request->query->getString('pgn'), 0, 20000),
+            // The ply to show first (the position one was on), the moves after it kept for « Suivant ».
+            'ply' => $request->query->has('coup') ? max(0, min(1000, $request->query->getInt('coup'))) : -1,
             'orientation' => \in_array($orientation, ['white', 'black'], true) ? $orientation : 'white',
             'back' => $back,
             'include_lichess_token' => true,

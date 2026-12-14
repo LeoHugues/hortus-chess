@@ -226,10 +226,9 @@ body.is-screen .page > * { animation: none; transform: none; }
 .action-dot { position: absolute; top: 7px; right: calc(50% - 19px); width: 9px; height: 9px; border-radius: 50%; background: var(--color-clay); box-shadow: 0 0 0 2px var(--room, var(--color-ground)); animation: var(--animate-pop); }
 .action-dot[hidden] { display: none; }
 /* The free board: greyed and ringed, so that it is never taken for the game's board. */
-.board-frame.is-study .cg-wrap { filter: saturate(.4) brightness(.8); transition: filter .3s ease; }
-.board-frame.is-study { outline: 2px dashed rgba(246, 234, 212, .4); outline-offset: 3px; }
-.study-badge { position: absolute; top: 8px; left: 8px; z-index: 7; display: inline-flex; align-items: center; gap: 6px; padding: 5px 11px; border-radius: 999px; background: rgba(26, 22, 19, .88); color: var(--color-text); font-size: 12px; font-weight: 800; letter-spacing: .02em; white-space: nowrap; pointer-events: none; box-shadow: 0 6px 16px rgba(0, 0, 0, .35); animation: var(--animate-pop); }
-.study-badge[hidden] { display: none; }
+.board-frame .cg-wrap { transition: filter .3s ease; }
+/* The study board: the same board, its colours softened and lighter, so that it is never taken for the game's. */
+.board-frame.is-study .cg-wrap { filter: saturate(.62) brightness(1.1) contrast(.9); }
 .offer-confirm { border-color: rgba(232, 105, 44, .55); }
 .offer-confirm .offer-icon { background: rgba(232, 105, 44, .18); color: var(--color-clay); }
 .chat-lines { display: flex; flex-direction: column; gap: 6px; max-height: 46dvh; overflow-y: auto; overscroll-behavior: contain; margin: 14px 0 10px; }
@@ -246,3 +245,9 @@ body.is-screen .page > * { animation: none; transform: none; }
 .plan-note[hidden] { display: none; }
 .plan-note .plan-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .plan-note .link { flex: none; font-size: 12.5px; }
+.move[data-tone="line"] { color: var(--color-clay-soft); font-style: italic; }
+.move[data-tone="line"].is-current { background: var(--color-clay-soft); color: var(--color-ink); }
+.move[data-tone="wrong"] { color: var(--color-coral, #F08A7A); text-decoration: line-through; text-decoration-thickness: 2px; }
+.move-strip .btn-icon-sm:disabled { opacity: .35; }
+.move-strip .strip-arrow { flex: none; }
+.puzzle-strip { padding: 0; width: 100%; }

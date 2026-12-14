@@ -60,7 +60,7 @@ const PIECE_LETTER: Record<string, string> = { k: 'R', q: 'D', r: 'T', b: 'F', n
 
 export default class extends Controller<HTMLElement> {
     static targets = ['board', 'frame', 'moves', 'status', 'clockTop', 'clockBottom', 'nameTop', 'nameBottom', 'ratingTop', 'ratingBottom', 'capturedTop', 'capturedBottom', 'stripTop', 'stripBottom', 'turnChip', 'live', 'drawOffer', 'takebackOffer', 'abort', 'resign', 'drawButton', 'takebackButton', 'claim', 'result', 'resultTitle', 'resultText', 'reviewLink', 'coach', 'cadence',
-        'confirm', 'confirmText', 'backToGame', 'gameDock', 'studyDock', 'studyUndo', 'studyBadge', 'chatButton', 'chatDot', 'chat', 'chatLines', 'chatInput', 'chatEmpty', 'plan', 'planText', 'studyPlan'];
+        'confirm', 'confirmText', 'backToGame', 'gameDock', 'studyDock', 'backButton', 'forwardButton', 'chatButton', 'chatDot', 'chat', 'chatLines', 'chatInput', 'chatEmpty', 'plan', 'planText', 'studyPlan'];
     static values = { gameId: String, username: String, finishedUrl: String, planUrl: String };
 
     declare readonly hasCadenceTarget: boolean;
@@ -98,8 +98,8 @@ export default class extends Controller<HTMLElement> {
     declare readonly backToGameTarget: HTMLButtonElement;
     declare readonly gameDockTarget: HTMLElement;
     declare readonly studyDockTarget: HTMLElement;
-    declare readonly studyUndoTarget: HTMLButtonElement;
-    declare readonly studyBadgeTarget: HTMLElement;
+    declare readonly backButtonTarget: HTMLButtonElement;
+    declare readonly forwardButtonTarget: HTMLButtonElement;
     declare readonly chatButtonTarget: HTMLButtonElement;
     declare readonly chatDotTarget: HTMLElement;
     declare readonly chatTarget: HTMLDialogElement;
@@ -133,7 +133,11 @@ export default class extends Controller<HTMLElement> {
     /** The moves planned ahead in this (correspondence) game. */
     private plan: PlannedMove[] = [];
     /** The free board's own moves, from the position it started at. */
-    private study: { start: string; moves: Uci[] } | null = null;
+    /**
+     * The free board: the whole game in memory (moves from the start), the line tried from any point of it
+     * (what follows the game's moves), the ply shown, and the ply it was opened on.
+     */
+    private study: { moves: Uci[]; cursor: number; from: number } | null = null;
     private chatLoaded = false;
     /** My own lines sent, until Lichess echoes them in the stream. */
     private readonly echoes: string[] = [];
@@ -265,35 +269,50 @@ export default class extends Controller<HTMLElement> {
         this.showLive();
     }
 
-    /** The free board, from the position shown (the game's, or a past one). */
+    /** The free board, on the position shown (the game's, or a past one), with the whole game in memory. */
     openStudy(): void {
         if (!this.board || !this.game) return;
         this.cancelMove();
-        const start = this.mode === 'history' ? this.fenAt(this.viewedPly) : this.chess.fen();
-        this.study = { start, moves: [] };
+        const from = this.mode === 'history' ? this.viewedPly : this.moves.length;
+        this.study = { moves: [...this.moves], cursor: from, from };
         this.mode = 'study';
         feedback().play('select');
-        this.board.setShapes([]);
-        this.board.setPosition(start, null);
-        this.board.setMovable('both');
-        this.renderMode();
+        this.showStudy();
     }
 
-    /** The free board's last move taken back. */
-    studyUndo(): void {
-        if (!this.study || !this.board || this.study.moves.length === 0) return;
-        this.study.moves.pop();
-        const chess = this.studyChess();
-        this.board.setPosition(chess.fen(), this.study.moves.at(-1) ?? null);
-        this.renderMode();
-    }
-
-    /** The free board back to where it started. */
+    /** The free board back to the game's moves, on the position it was opened on: the lines tried are dropped. */
     studyReset(): void {
-        if (!this.study || !this.board) return;
-        this.study.moves = [];
-        this.board.setPosition(this.study.start, null);
-        this.renderMode();
+        if (!this.study) return;
+        feedback().play('select');
+        this.study.moves = [...this.moves];
+        this.study.cursor = Math.min(this.study.from, this.moves.length);
+        this.showStudy();
+    }
+
+    /** One move back: in the game (a past position), or in the free board's line. */
+    back(): void {
+        if (this.mode === 'study' && this.study) {
+            this.stepStudy(this.study.cursor - 1);
+            return;
+        }
+        this.viewPly(this.shownPly() - 1);
+    }
+
+    forward(): void {
+        if (this.mode === 'study' && this.study) {
+            this.stepStudy(this.study.cursor + 1);
+            return;
+        }
+        this.viewPly(this.shownPly() + 1);
+    }
+
+    /** ← and → walk the moves (not while writing in the chat). */
+    key(event: KeyboardEvent): void {
+        if (event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement || this.chatTarget.open) return;
+        if (event.key === 'ArrowLeft') this.back();
+        else if (event.key === 'ArrowRight') this.forward();
+        else return;
+        event.preventDefault();
     }
 
     async openChat(): Promise<void> {
@@ -446,10 +465,14 @@ export default class extends Controller<HTMLElement> {
 
     /** A move on the board: the player's in the game, or a line tried on the free board. */
     private async onBoardMove(uci: Uci): Promise<void> {
-        if (this.mode === 'study') {
-            this.study?.moves.push(uci);
+        if (this.mode === 'study' && this.study) {
+            // The next move of the line followed, or a new line from here (what followed is replaced).
+            const { moves, cursor } = this.study;
+            this.study.moves = moves[cursor] === uci ? moves : [...moves.slice(0, cursor), uci];
+            this.study.cursor = cursor + 1;
             const last = this.board?.chess.history({ verbose: true }).at(-1);
             if (last) feedback().play(moveCue(last));
+            renderCaptured(this.element, this.studyChess().fen());
             this.renderMode();
             return;
         }
@@ -593,14 +616,18 @@ export default class extends Controller<HTMLElement> {
      * correspondence game under way, with at least one of the opponent's moves and the player's answer.
      */
     private studyLine(): { entries: PlannedMove[]; first: { uci: Uci; label: string } | null } | null {
-        if (!this.study || !this.isCorrespondence || this.state?.status !== 'started' || this.study.start !== this.chess.fen()) return null;
+        if (!this.study || !this.isCorrespondence || this.state?.status !== 'started') return null;
+        // The line must go on from the game as it stands.
+        const game = this.moves;
+        if (this.study.moves.length <= game.length || game.some((move, i) => this.study!.moves[i] !== move)) return null;
+        const line = this.study.moves.slice(game.length);
         const mine = this.turn() === this.color;
-        if (this.study.moves.length < (mine ? 3 : 2)) return null;
-        const chess = new Chess(this.study.start);
+        if (line.length < (mine ? 3 : 2)) return null;
+        const chess = new Chess(this.chess.fen());
         const entries: PlannedMove[] = [];
         let first: { uci: Uci; label: string } | null = null;
         let previous = '';
-        this.study.moves.forEach((uci, i) => {
+        line.forEach((uci, i) => {
             const placement = chess.fen().split(' ')[0]!;
             const number = Number(chess.fen().split(' ')[5]);
             const white = chess.turn() === 'w';
@@ -626,7 +653,7 @@ export default class extends Controller<HTMLElement> {
 
     /** A past position of the game, picked in the moves; its last one is the game as it stands. */
     private viewPly(ply: number): void {
-        if (!this.board || this.mode === 'study') return;
+        if (!this.board || this.mode === 'study' || ply < 0 || ply === this.shownPly()) return;
         if (ply >= this.moves.length) {
             this.showLive();
             return;
@@ -659,10 +686,33 @@ export default class extends Controller<HTMLElement> {
         return chess.fen();
     }
 
+    /** The free board's position: the line up to the ply shown. */
     private studyChess(): Chess {
-        const chess = new Chess(this.study?.start);
-        this.study?.moves.forEach((m) => chess.move(parseUci(m)));
+        const chess = new Chess(this.game?.initialFen);
+        this.study?.moves.slice(0, this.study.cursor).forEach((m) => chess.move(parseUci(m)));
         return chess;
+    }
+
+    private showStudy(): void {
+        if (!this.board || !this.study) return;
+        const chess = this.studyChess();
+        this.board.setShapes([]);
+        this.board.setPosition(chess.fen(), this.study.moves[this.study.cursor - 1] ?? null);
+        this.board.setMovable('both');
+        renderCaptured(this.element, chess.fen());
+        this.renderMode();
+    }
+
+    private stepStudy(ply: number): void {
+        if (!this.study || ply < 0 || ply > this.study.moves.length || ply === this.study.cursor) return;
+        this.study.cursor = ply;
+        feedback().play('select');
+        this.showStudy();
+    }
+
+    /** The ply the board shows of the game (a past one, or the last). */
+    private shownPly(): number {
+        return this.mode === 'history' ? this.viewedPly : this.moves.length;
     }
 
     private turn(): Color {
@@ -680,22 +730,25 @@ export default class extends Controller<HTMLElement> {
         const study = this.mode === 'study';
         this.element.dataset.mode = this.mode;
         this.frameTarget.classList.toggle('is-study', study);
-        this.studyBadgeTarget.hidden = !study;
         this.gameDockTarget.hidden = study;
         this.studyDockTarget.hidden = !study;
         this.backToGameTarget.hidden = this.mode !== 'history';
         if (study && this.study) {
-            const chess = this.studyChess();
-            const startPly = (Number(this.study.start.split(' ')[5] ?? 1) - 1) * 2 + (this.study.start.split(' ')[1] === 'b' ? 1 : 0);
-            renderMoveList(this.movesTarget, chess.history().map((san) => ({ san })), startPly + this.study.moves.length, () => undefined, startPly);
-            this.studyUndoTarget.disabled = this.study.moves.length === 0;
+            // The game's moves, then the line tried (in clay): a tap on any of them shows it.
+            const chess = new Chess(this.game?.initialFen);
+            const items = this.study.moves.map((uci, i) => ({ san: chess.move(parseUci(uci)).san, tone: this.moves[i] === uci && this.study!.moves.slice(0, i).every((m, j) => m === this.moves[j]) ? undefined : ('line' as const) }));
+            renderMoveList(this.movesTarget, items, this.study.cursor, (ply) => this.stepStudy(ply));
+            this.backButtonTarget.disabled = this.study.cursor === 0;
+            this.forwardButtonTarget.disabled = this.study.cursor >= this.study.moves.length;
             this.studyPlanTarget.hidden = !this.isCorrespondence || this.state?.status !== 'started';
             this.studyPlanTarget.disabled = this.studyLine() === null;
-            this.statusTarget.textContent = 'Essaie tes lignes : la partie n’est pas touchée';
+            this.statusTarget.textContent = 'Échiquier d’étude : la partie n’est pas touchée';
             return;
         }
-        const shown = this.mode === 'history' ? this.viewedPly : this.moves.length;
+        const shown = this.shownPly();
         renderMoveList(this.movesTarget, this.chess.history().map((san) => ({ san })), shown, (ply) => this.viewPly(ply));
+        this.backButtonTarget.disabled = shown === 0;
+        this.forwardButtonTarget.disabled = shown >= this.moves.length;
         if (this.finished) return;
         if (this.mode === 'history') {
             this.statusTarget.textContent = `Tu revois le coup ${Math.ceil(this.viewedPly / 2)} : ⏭ pour revenir à la partie`;

@@ -3,5 +3,5 @@
 {% block body_class %}is-screen{% endblock %}
 {% block main %}
     {# Opened from a game's review (the loupe), it is that position's explorer, and takes one back to the game. #}
-    {{ include('analysis/_analysis.html.twig', back ? {title: 'Explorateur', subtitle: 'Joue tes lignes : moteur et ouvertures', back: back, pgn: pgn, fen: fen, orientation: orientation} : {title: 'Analyse', subtitle: 'Moteur, ouvertures et tables de finales', back: path('app_home'), pgn: pgn, fen: fen, orientation: orientation}) }}
+    {{ include('analysis/_analysis.html.twig', back ? {title: 'Explorateur', subtitle: 'Joue tes lignes : moteur et ouvertures', back: back, pgn: pgn, fen: fen, orientation: orientation, ply: ply} : {title: 'Analyse', subtitle: 'Moteur, ouvertures et tables de finales', back: path('app_home'), pgn: pgn, fen: fen, orientation: orientation, ply: ply}) }}
 {% endblock %}
