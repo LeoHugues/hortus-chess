@@ -4,7 +4,10 @@
         <meta charset="UTF-8">
         <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover, interactive-widget=resizes-content">
         <meta name="theme-color" content="{% block theme_color %}#1A1613{% endblock %}">
-        <meta name="turbo-refresh-method" content="morph">
+        {# A visit to the page's own address (a form sent back to it, a refresh) morphs it in place. A screen
+           whose next item has the same address (the puzzles) is rendered anew instead: morphing would keep its
+           controller and empty its board. #}
+        <meta name="turbo-refresh-method" content="{% block refresh_method %}morph{% endblock %}">
         <meta name="turbo-refresh-scroll" content="preserve">
         <meta name="view-transition" content="same-origin">
         <meta name="csrf-token" content="{{ csrf_token('api') }}">

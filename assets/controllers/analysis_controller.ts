@@ -114,6 +114,7 @@ export default class extends Controller<HTMLElement> {
     declare readonly coachTarget: HTMLElement;
     declare readonly viewTabTargets: HTMLButtonElement[];
     declare readonly hasSummaryViewTarget: boolean;
+    declare readonly summaryViewTarget: HTMLElement;
     declare readonly summaryScrollTarget: HTMLElement;
     declare readonly graphTarget: HTMLElement;
     declare readonly readoutTextTarget: HTMLElement;
@@ -326,6 +327,8 @@ export default class extends Controller<HTMLElement> {
         this.viewShown = view;
         this.element.dataset.view = view;
         this.viewTabTargets.forEach((tab) => tab.setAttribute('aria-selected', String(tab.dataset.view === view)));
+        // The report makes room under Michel for a longer bubble; the review keeps the board where it is.
+        if (this.hasSummaryViewTarget) this.summaryViewTarget.toggleAttribute('data-coach-room', view === 'summary');
         if (view === 'review') {
             this.closePanel();
             this.element.focus({ preventScroll: true });
@@ -1075,8 +1078,12 @@ export default class extends Controller<HTMLElement> {
      * Michel speaks in the review's bubble: a headline (the move's quality and the evaluation, or what
      * the line is), then his words.
      */
+    /**
+     * Michel's words in the review and the report are read, move after move: they are there at once, with
+     * the board, not written word by word.
+     */
     private speak(line: Line, title: string, options: SayOptions = {}): void {
-        this.coach?.say(line, { ...options, titleHtml: title });
+        this.coach?.say(line, { ...options, animate: false, titleHtml: title });
     }
 
     /** The headline of a move of the game: its badge, « e6 est le meilleur », the evaluation after it. */
@@ -1090,8 +1097,11 @@ export default class extends Controller<HTMLElement> {
         return `<span class="coach-head-text">${escapeHtml(text)}</span>`;
     }
 
-    /** Michel's word on the move shown, 120 ms after the board (and once only when the moves go by fast). */
-    private renderComment(delay = TIMING.coach): void {
+    /**
+     * Michel's word on the move shown, with the board; while a long press runs through the moves, once they
+     * stop going by (120 ms).
+     */
+    private renderComment(delay = this.held ? TIMING.coach : 0): void {
         window.clearTimeout(this.commentTimer);
         if (!this.coach || this.viewShown !== 'review') return;
         this.commentTimer = window.setTimeout(() => {
@@ -1426,9 +1436,10 @@ export default class extends Controller<HTMLElement> {
     }
 
     /**
-     * The report, revealed in order: the rings fill and count (0 ms, then 120 ms), Michel speaks (120 ms),
+     * The report, revealed in order: Michel speaks at once, the rings fill and count (0 ms, then 120 ms),
      * the mistakes pop on the curve from left to right (up to 600 ms), the phases, then the moments and
-     * the counts rise below (450 ms on). « light » when the page opens on a report already made.
+     * the counts rise below (from 120 ms: nothing to read waits long). « light » when the page opens on a
+     * report already made.
      */
     private renderSummary(mode: 'full' | 'light'): void {
         if (!this.hasSummaryViewTarget || !this.reviewed) return;
@@ -1436,9 +1447,10 @@ export default class extends Controller<HTMLElement> {
         const opponent: Color = player === 'white' ? 'black' : 'white';
         this.element.style.setProperty('--reveal', mode === 'full' ? '1' : '0');
         this.element.classList.toggle('is-revealing', mode === 'full');
+        this.summaryViewTarget.toggleAttribute('data-coach-room', this.viewShown === 'summary');
         this.accuracyHintTarget.textContent = '';
         // Michel's verdict.
-        this.later(() => this.sayVerdict(mode === 'full'), mode === 'full' ? TIMING.coach : 0);
+        this.sayVerdict(false);
         // The rings fill up, and the numbers count.
         ([player, opponent] as Color[]).forEach((color, index) => {
             const ring = this.element.querySelector<HTMLElement>(`.acc-ring[data-side="${color}"]`)!;

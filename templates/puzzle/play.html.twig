@@ -3,12 +3,15 @@
 
 {% block title %}{{ context.title }} · Problèmes{% endblock %}
 {% block body_class %}is-screen{% endblock %}
+{# « Problème suivant » visits the same address: a new page, not a morph of this one. #}
+{% block refresh_method %}replace{% endblock %}
 
 {% block main %}
     {% set rated = mode.rated() %}
-    <main class="screen"
+    {% set color = puzzle.playerColor() %}
+    <main class="screen puzzle-screen"
           data-controller="puzzle"
-          data-tone="neutral"
+          data-state="playing"
           data-puzzle-puzzle-value="{{ puzzle.toArray|json_encode }}"
           data-puzzle-result-url-value="{{ result_url }}"
           data-puzzle-next-url-value="{{ next_url }}"
@@ -19,11 +22,11 @@
             <a class="back" href="{{ path(mode.value == 'theme' ? 'puzzle_themes' : 'puzzle_index') }}" aria-label="Retour">{{ icon('back', 20) }}</a>
             <div class="min-w-0">
                 <p class="screen-title">{{ context.title }}</p>
+                {# The way it is played, and the player's rating, moved by the result. #}
                 <p class="screen-sub">
-                    {%- if context.sub is defined %}{{ context.sub }} · {% endif -%}
-                    {%- if mode.value == 'daily' %}{{ 'now'|format_date(pattern: 'd MMMM', locale: 'fr') }} · {% endif -%}
-                    {%- if rated %}Classé sur Lichess · <span data-puzzle-target="rating">{{ app.user.lichessPuzzleRating ? app.user.lichessPuzzleRating|fr_number : '…' }}</span> <span class="rating-diff font-bold" data-puzzle-target="ratingDiff" hidden></span>
-                    {%- else %}Non classé{% endif -%}
+                    {%- set label = rated ? 'classé' : 'non classé' -%}
+                    {%- if context.sub is defined %}{{ context.sub }} · {{ label }}{% else %}{{ label|capitalize }}{% endif -%}
+                    {%- if rated %} <span data-puzzle-target="rating">{{ app.user.lichessPuzzleRating ? app.user.lichessPuzzleRating|fr_number : '…' }}</span> <span class="rating-diff font-bold" data-puzzle-target="ratingDiff" hidden></span>{% endif -%}
                 </p>
             </div>
             <div class="screen-actions">
@@ -37,7 +40,7 @@
 
         {{ include('_ui/coach.html.twig', {
             size: 'dock',
-            text: 'À toi ! Trouve le meilleur coup pour ' ~ (puzzle.playerColor() == 'white' ? 'les Blancs.' : 'les Noirs.'),
+            text: 'À toi ! Trouve le meilleur coup pour ' ~ (color == 'white' ? 'les Blancs.' : 'les Noirs.'),
             attrs: 'data-puzzle-target="coach"',
         }) }}
 
@@ -45,6 +48,8 @@
             <div class="board-stage">
                 <div class="board-frame" data-puzzle-target="frame">
                     <div class="board-wrap" data-puzzle-target="board"></div>
+                    {# Michel's drawings, when he walks through the solution (ui/BoardArrows.ts). #}
+                    <div class="insight-host" data-puzzle-target="arrows"></div>
                 </div>
             </div>
             <div class="board-rest">
@@ -54,21 +59,38 @@
                     <div class="moves" data-puzzle-target="moves"></div>
                     <button class="btn-icon-sm" type="button" data-action="puzzle#forward" data-puzzle-target="forwardButton" aria-label="Coup suivant" disabled>{{ icon('next', 20) }}</button>
                 </div>
-                {# Who plays and how hard it is, from the start; the motifs once it is over (they would give it away). #}
-                <div class="board-details">
-                    <span class="puzzle-turn"><span class="side-dot" data-color="{{ puzzle.playerColor() }}"></span>{{ puzzle.playerColor() == 'white' ? 'Les Blancs jouent' : 'Les Noirs jouent' }}</span>
-                    <span class="meta">Problème <strong class="text-[var(--color-soft)]">{{ puzzle.rating|fr_number }}</strong> · {{ puzzle.moves() }} coup{{ puzzle.moves() > 1 ? 's' }}</span>
-                </div>
-                <div class="board-details" data-puzzle-target="details" hidden>
-                    <span class="flex flex-wrap gap-1 min-w-0">
-                        {% for motif in motifs|slice(0, 2) %}<span class="tag tag-clay">{{ motif }}</span>{% endfor %}
-                    </span>
-                    {# The level in puzzles (PuzzleLevel): the way to the next milestone, moved by the result. #}
-                    <span class="puzzle-level" title="{{ level.title }}">
-                        <span class="meta num" data-puzzle-target="levelText">{{ level.next ? (level.rating ? level.next.title ~ ' dans ' ~ level.toGo|fr_number ~ ' pts' : level.title) : level.title }}</span>
-                        <span class="bar bar-thin"><span data-puzzle-target="levelBar" style="width: {{ (level.progress * 100)|round }}%"></span></span>
-                    </span>
-                </div>
+
+                {# The puzzle's card: who plays and how far the solution is found; once it is over, the verdict,
+                   the motifs (they would give it away before) and the way to the next level. #}
+                <section class="puzzle-card" aria-label="Le problème">
+                    <div class="puzzle-card-head">
+                        <span class="puzzle-token" data-puzzle-target="token" data-color="{{ color }}" aria-hidden="true">
+                            <span class="puzzle-token-side"></span>
+                            <span class="puzzle-token-verdict" data-verdict="solved">{{ icon('check', 18) }}</span>
+                            <span class="puzzle-token-verdict" data-verdict="helped">{{ icon('check', 18) }}</span>
+                            <span class="puzzle-token-verdict" data-verdict="shown">{{ icon('eye', 18) }}</span>
+                        </span>
+                        <div class="min-w-0">
+                            <p class="puzzle-card-title" data-puzzle-target="verdict">{{ color == 'white' ? 'Les Blancs jouent' : 'Les Noirs jouent' }}</p>
+                            <p class="puzzle-card-sub{{ motifs ? ' has-motifs' }}">Problème <strong class="num">{{ puzzle.rating|fr_number }}</strong> · {{ puzzle.moves() }} coup{{ puzzle.moves() > 1 ? 's' }} à trouver</p>
+                            {# Once it is over, the motifs in its place (they would give it away before). #}
+                            {% if motifs %}
+                                <p class="puzzle-motifs">{% for motif in motifs|slice(0, 3) %}<span class="puzzle-motif">{{ motif }}</span>{% endfor %}</p>
+                            {% endif %}
+                        </div>
+                        {# One pip a move to find: found, missed, or shown by the solution. #}
+                        <span class="puzzle-pips" data-puzzle-target="pips" role="img" aria-label="0 coup trouvé sur {{ puzzle.moves() }}">
+                            {%- for i in 1..puzzle.moves() %}<i></i>{% endfor -%}
+                        </span>
+                    </div>
+                    <div class="puzzle-card-foot" data-puzzle-target="details" hidden>
+                        {# The level in puzzles (PuzzleLevel): the way to the next milestone, moved by the result. #}
+                        <span class="puzzle-level" title="{{ level.title }}">
+                            <span class="bar bar-thin"><span data-puzzle-target="levelBar" style="width: {{ (level.progress * 100)|round }}%"></span></span>
+                            <span class="puzzle-level-text num" data-puzzle-target="levelText">{{ level.next ? (level.rating ? level.next.title ~ ' dans ' ~ level.toGo|fr_number ~ ' pts' : level.title) : level.title }}</span>
+                        </span>
+                    </div>
+                </section>
             </div>
         </div>
 
@@ -81,10 +103,14 @@
                 <button class="btn btn-primary btn-lg" type="button" data-action="puzzle#retry">{{ icon('undo', 20) }} Réessayer</button>
                 <button class="btn btn-sheet btn-lg" type="button" data-action="puzzle#solution">{{ icon('eye', 20) }} Solution</button>
             </div>
-            <div class="grid grid-cols-[auto_1fr] gap-2" data-puzzle-target="done" hidden>
-                {# The position is known once the board has replayed the game: the link is completed then. #}
-                <a class="btn btn-sheet btn-lg !px-0 w-14" href="{{ path('analysis_board') }}" data-puzzle-target="analysis" aria-label="Explorer cette position">{{ icon('search', 20) }}</a>
-                <button class="btn btn-primary btn-lg w-full" type="button" data-action="puzzle#next">Problème suivant {{ icon('next', 20) }}</button>
+            {# Michel walks through the solution (« Comprendre », then a move at each tap), or the next puzzle. #}
+            <div class="grid grid-cols-2 gap-2" data-puzzle-target="done" hidden>
+                <button class="btn btn-sheet btn-lg puzzle-explain" type="button" data-action="puzzle#explain" data-puzzle-target="explainButton">
+                    <span data-step="start">{{ icon('learn', 20) }} Comprendre</span>
+                    <span data-step="next" hidden>Coup suivant {{ icon('next', 20) }}</span>
+                    <span data-step="again" hidden>{{ icon('undo', 20) }} Revoir</span>
+                </button>
+                <button class="btn btn-primary btn-lg" type="button" data-action="puzzle#next">Problème suivant</button>
             </div>
         </div>
     </main>

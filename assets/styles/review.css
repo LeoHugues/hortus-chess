@@ -141,6 +141,8 @@ cg-board square.insight-square.is-still { animation: none; }
 /* Michel's bubble in the review: a headline (the move's badge, « e6 est le meilleur », the evaluation),
    then his words. */
 .analysis-screen .coach.coach-dock.coach-review { --coach-head: 30px; }
+/* Above the report (z-index 20), over which his bubble may grow (Coach.ts, data-coach-room). */
+.analysis-screen > .coach.coach-dock { z-index: 25; }
 .coach-review .coach-title { height: 30px; margin-bottom: 2px; display: flex; align-items: center; gap: 8px; font-size: 16px; line-height: 1.1; color: #2E241C; }
 .coach-review .coach-title .class-badge { width: 24px; height: 24px; border-radius: 12px; font-size: 12px; box-shadow: 0 1px 2px rgba(0, 0, 0, .25), inset 0 -2px 0 rgba(0, 0, 0, .14); }
 .coach-head-text { min-width: 0; flex: 0 1 auto; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 800; }
@@ -299,7 +301,8 @@ cg-board square.insight-square.is-still { animation: none; }
 /* —— The report: a page of its own over the review —— */
 .summary-view { position: absolute; inset: 0; z-index: 20; display: flex; flex-direction: column; background: var(--room, var(--color-ground)); transition: opacity var(--dur-base, 240ms) var(--ease-out), transform var(--dur-base, 240ms) var(--ease-out), visibility 0s; }
 .analysis-screen[data-view="review"] .summary-view { opacity: 0; visibility: hidden; pointer-events: none; transform: translateX(-28px); transition: opacity var(--dur-fast, 160ms) ease, transform var(--dur-base, 240ms) var(--ease-out), visibility 0s var(--dur-base, 240ms); }
-.summary-scroll { flex: 1 1 auto; display: flex; flex-direction: column; gap: 16px; padding: 6px 16px 28px; }
+/* Michel's bubble may grow over the report's top (Coach.ts): the report starts lower by as much. */
+.summary-scroll { flex: 1 1 auto; display: flex; flex-direction: column; gap: 16px; padding: calc(6px + var(--coach-grow, 0px)) 16px 28px; }
 .summary-scroll > * { flex: none; }
 .report-results, .report-later { display: flex; flex-direction: column; gap: 16px; }
 
@@ -381,8 +384,8 @@ cg-board square.insight-square.is-still { animation: none; }
 .phase-side:not(.is-ahead) .phase-bar::before { opacity: .5; }
 .phase-label { text-align: center; font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--color-muted); }
 .phase-note { align-self: center; padding: 2px 12px 0; text-align: center; font-size: 13px; color: var(--color-muted); }
-.is-revealing .phase-vs { animation: rise var(--dur-slow, 420ms) var(--ease-out) both; animation-delay: calc(300ms + var(--i, 0) * 80ms); }
-.is-revealing .phase-bar::before { animation: bar-grow-side 700ms var(--ease-out) both; animation-delay: calc(450ms + var(--i, 0) * 80ms); }
+.is-revealing .phase-vs { animation: rise var(--dur-slow, 420ms) var(--ease-out) both; animation-delay: calc(80ms + var(--i, 0) * 60ms); }
+.is-revealing .phase-bar::before { animation: bar-grow-side 700ms var(--ease-out) both; animation-delay: calc(140ms + var(--i, 0) * 60ms); }
 @keyframes bar-grow-side { from { transform: scaleX(0); } }
 @keyframes shimmer { to { background-position: -300% 0; } }
 @keyframes waiting { 50% { opacity: .35; } }
@@ -437,8 +440,8 @@ cg-board square.insight-square.is-still { animation: none; }
 .moment-eval { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 700; color: var(--color-muted); font-variant-numeric: tabular-nums; }
 .moment-chevron { color: var(--color-muted); display: grid; place-items: center; }
 .moment-clean { display: flex; align-items: center; gap: 12px; }
-.is-revealing .moment-card { animation: rise var(--dur-slow, 420ms) var(--ease-out) both; animation-delay: calc(450ms + var(--i, 0) * 90ms); }
-.is-revealing .report-classes, .is-revealing .report-next, .is-revealing .moment-clean { animation: rise var(--dur-slow, 420ms) var(--ease-out) both; animation-delay: 700ms; }
+.is-revealing .moment-card { animation: rise var(--dur-slow, 420ms) var(--ease-out) both; animation-delay: calc(120ms + var(--i, 0) * 60ms); }
+.is-revealing .report-classes, .is-revealing .report-next, .is-revealing .moment-clean { animation: rise var(--dur-slow, 420ms) var(--ease-out) both; animation-delay: 240ms; }
 
 /* The moves by class */
 .class-bars { display: flex; flex-direction: column; gap: 10px; margin-bottom: 14px; }
@@ -446,7 +449,7 @@ cg-board square.insight-square.is-still { animation: none; }
 .class-bar-name { display: flex; align-items: center; gap: 6px; min-width: 0; font-size: 13px; font-weight: 600; color: var(--color-soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .class-bar { display: flex; gap: 2px; height: 12px; border-radius: 6px; overflow: hidden; background: var(--color-sheet-2); transform-origin: left; }
 .class-bar i { flex: 1 1 0; min-width: 3px; background: var(--c); }
-.is-revealing .class-bar { animation: bar-grow 600ms var(--ease-out) both; animation-delay: calc(800ms + var(--i, 0) * 120ms); }
+.is-revealing .class-bar { animation: bar-grow 600ms var(--ease-out) both; animation-delay: calc(300ms + var(--i, 0) * 80ms); }
 @keyframes bar-grow { from { transform: scaleX(0); } }
 .class-table { display: grid; grid-template-columns: minmax(0, 1fr) 72px 72px; column-gap: 8px; align-items: center; }
 .class-table .head { padding-bottom: 6px; font-size: 11px; font-weight: 600; letter-spacing: .1em; text-transform: uppercase; color: var(--color-muted); text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

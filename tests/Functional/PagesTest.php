@@ -82,7 +82,7 @@ final class PagesTest extends WebTestCase
         $this->signIn();
         $this->client->request('GET', '/problemes/themes/rookEndgame');
         self::assertSelectorExists('[data-controller="puzzle"][data-puzzle-puzzle-value*="jmoKJ"]');
-        self::assertSelectorTextContains('.puzzle-turn', 'Les Noirs jouent');
+        self::assertSelectorTextContains('.puzzle-card-title', 'Les Noirs jouent');
 
         FakeLichess::$solved = [];
         $answer = $this->postJson('/problemes/jmoKJ/resultat', ['solved' => true, 'helped' => false]);

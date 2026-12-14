@@ -78,13 +78,15 @@
 .coach-face .michel { position: absolute; left: 50%; bottom: 0; width: auto; height: var(--bust); aspect-ratio: 1; transform: translateX(-50%); mask-image: linear-gradient(#000 82%, transparent 99%); }
 
 .coach-bubble {
-  position: relative; flex: 1; min-width: 0; align-self: stretch; display: flex; flex-direction: column; margin-bottom: 8px;
+  /* --coach-grow (Coach.ts): the bubble reaches lower than its box, into the free room under it. */
+  position: relative; flex: 1; min-width: 0; align-self: stretch; display: flex; flex-direction: column; margin-bottom: calc(8px - var(--coach-grow, 0px));
   padding: var(--coach-pad) 14px; border-radius: 18px 18px 18px 6px;
   background: var(--color-text); color: var(--color-ink); font-weight: 600; font-size: 15px; line-height: var(--coach-lh);
-  box-shadow: 0 8px 20px rgba(0, 0, 0, .24), inset 0 1px 0 rgba(255, 255, 255, .7);
+  /* A short shadow (6 px at most, Coach.ts SHADOW_REACH): it never falls on the board below. */
+  box-shadow: 0 2px 5px -1px rgba(0, 0, 0, .3), inset 0 1px 0 rgba(255, 255, 255, .7);
   transform-origin: 0 100%; transition: background-color var(--coach-dur, 240ms) ease;
 }
-.coach-bubble::before { content: ""; position: absolute; left: -6px; bottom: 0; width: 14px; height: 14px; background: inherit; clip-path: polygon(100% 0, 100% 100%, 0 100%); transition: opacity .16s ease; }
+.coach-bubble::before { content: ""; position: absolute; left: -6px; bottom: var(--coach-grow, 0px); width: 14px; height: 14px; background: inherit; clip-path: polygon(100% 0, 100% 100%, 0 100%); transition: opacity .16s ease; }
 .coach-bubble.is-new { animation: coach-nudge .26s var(--ease-spring); }
 @keyframes coach-nudge { from { transform: scale(.975); } }
 .coach-bubble[data-tone="good"] { background: #DCEBC9; }
