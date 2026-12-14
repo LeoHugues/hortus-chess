@@ -97,7 +97,8 @@ export default class extends Controller<HTMLElement> {
     }
 
     next(): void {
-        visit(this.nextUrlValue);
+        // In place of this one: « Retour » leads out of the puzzles, not back through each of them.
+        visit(this.nextUrlValue, { action: 'replace' });
     }
 
     flip(): void {

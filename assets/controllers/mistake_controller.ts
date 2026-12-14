@@ -62,7 +62,7 @@ export default class extends Controller<HTMLElement> {
     next(): void {
         this.index++;
         if (this.index >= this.mistakesValue.length) {
-            visit(this.doneUrlValue);
+            visit(this.doneUrlValue, { action: 'replace' });
             return;
         }
         this.load();
