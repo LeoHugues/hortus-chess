@@ -16,13 +16,13 @@ use App\Repository\FriendshipRepository;
 use App\Repository\MistakeRepository;
 use App\Repository\RushRunRepository;
 use App\Repository\XpEntryRepository;
+use App\Settings\Habits;
 use App\Stats\Curve;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
-use Symfony\Component\HttpFoundation\Session\SessionInterface;
 use Symfony\Component\Routing\Attribute\Route;
 use Symfony\Component\Security\Http\Attribute\CurrentUser;
 
@@ -39,8 +39,6 @@ final class PuzzleController extends AbstractController
 
     /** The puzzles served lately, waiting for their result: [id => [mode, angle]] (no result for one never served). */
     private const SERVED = 'puzzles.served';
-    /** The difficulty chosen for the training and the themes (Difficulty). */
-    private const DIFFICULTY = 'puzzles.difficulty';
     /** The puzzles of the rush under way: [id => rating]. */
     private const RUSH = 'puzzles.rush';
 
@@ -51,7 +49,7 @@ final class PuzzleController extends AbstractController
     ) {
     }
 
-    /** The puzzle screen: the training at the difficulty chosen, and the other ways to train below. */
+    /** « Entraînement »: the puzzles at the difficulty chosen, and the other ways to train below. */
     #[Route('', name: 'puzzle_index', methods: ['GET'])]
     public function index(#[CurrentUser] User $user, Request $request, MistakeRepository $mistakes): Response
     {
@@ -65,18 +63,32 @@ final class PuzzleController extends AbstractController
                 $error = $e->getMessage();
             }
         }
+        $rating = $overview['rating']['rating'] ?? $user->getLichessPuzzleRating();
         $daily = $user->canSolvePuzzles() ? $this->lichess->daily() : null;
 
         return $this->render('puzzle/index.html.twig', [
             'overview' => $overview,
             'error' => $error,
-            'difficulty' => $this->chooseDifficulty($request),
-            'difficulties' => Difficulty::cases(),
+            'difficulty' => $this->chooseDifficulty($user, $request),
+            'levels' => array_map(static fn (Difficulty $d): array => ['value' => $d->value, 'label' => $d->label(), 'around' => $d->around($rating)], Difficulty::cases()),
             'daily' => $daily,
             'daily_solved' => $this->xp->countFor($user, ['daily_puzzle'], new \DateTimeImmutable('today')) > 0,
             'mistakes' => $mistakes->countPending($user),
-            'level' => PuzzleLevel::of($overview['rating']['rating'] ?? $user->getLichessPuzzleRating()),
+            'level' => PuzzleLevel::of($rating),
         ]);
+    }
+
+    /** The difficulty chosen on the page, kept for the next puzzles (assets/controllers/difficulty_controller.ts). */
+    #[Route('/difficulte', name: 'puzzle_difficulty', methods: ['POST'])]
+    public function setDifficulty(#[CurrentUser] User $user, Request $request): JsonResponse
+    {
+        $difficulty = Difficulty::tryFrom((string) ($this->readJson($request)['difficulty'] ?? ''));
+        if (null === $difficulty) {
+            return $this->jsonError('Difficulté inconnue.');
+        }
+        $this->keepDifficulty($user, $difficulty);
+
+        return new JsonResponse(['difficulty' => $difficulty->value]);
     }
 
     /** The training: one puzzle after the other, at the difficulty chosen (?difficulte=, kept for the next ones). */
@@ -86,10 +98,10 @@ final class PuzzleController extends AbstractController
         if ($redirect = $this->guard($user)) {
             return $redirect;
         }
-        $difficulty = $this->chooseDifficulty($request);
+        $difficulty = $this->chooseDifficulty($user, $request);
 
         return $this->serve($request, fn () => $this->lichess->next($user, null, $difficulty), PuzzleMode::Training, LichessPuzzles::MIX, 'puzzle_training', [
-            'title' => 'Entraînement',
+            'title' => 'Problèmes',
             'sub' => $difficulty->label(),
         ]);
     }
@@ -118,7 +130,7 @@ final class PuzzleController extends AbstractController
         if ($redirect = $this->guard($user)) {
             return $redirect;
         }
-        $difficulty = $this->chooseDifficulty($request);
+        $difficulty = $this->chooseDifficulty($user, $request);
 
         return $this->serve($request, fn () => $this->lichess->next($user, $theme, $difficulty), PuzzleMode::Theme, $theme, 'puzzle_theme', [
             'title' => PuzzleThemes::name($theme),
@@ -310,20 +322,23 @@ final class PuzzleController extends AbstractController
         return $user->canSolvePuzzles() ? null : $this->redirectToRoute('accounts_index', ['besoin' => 'problemes']);
     }
 
-    private function difficulty(SessionInterface $session): Difficulty
-    {
-        return Difficulty::tryFrom((string) $session->get(self::DIFFICULTY)) ?? Difficulty::Normal;
-    }
-
     /** The difficulty asked in the query (?difficulte=), kept for the next puzzles; else the one kept. */
-    private function chooseDifficulty(Request $request): Difficulty
+    private function chooseDifficulty(User $user, Request $request): Difficulty
     {
         $asked = Difficulty::tryFrom($request->query->getString('difficulte'));
         if (null !== $asked) {
-            $request->getSession()->set(self::DIFFICULTY, $asked->value);
+            $this->keepDifficulty($user, $asked);
         }
 
-        return $asked ?? $this->difficulty($request->getSession());
+        return $asked ?? Difficulty::tryFrom(Habits::get($user, Habits::PUZZLE_DIFFICULTY) ?? '') ?? Difficulty::Normal;
+    }
+
+    private function keepDifficulty(User $user, Difficulty $difficulty): void
+    {
+        if (Habits::get($user, Habits::PUZZLE_DIFFICULTY) !== $difficulty->value) {
+            Habits::keep($user, Habits::PUZZLE_DIFFICULTY, $difficulty->value);
+            $this->em->flush();
+        }
     }
 
     /** Keeps a copy of the rating Lichess just gave, for the pages that show it without asking (profile, badges). */

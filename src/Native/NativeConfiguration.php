@@ -32,7 +32,7 @@ final class NativeConfiguration
         return new Configuration(
             settings: ['tabs' => [
                 ['title' => 'Accueil', 'path' => '/'],
-                ['title' => 'Problèmes', 'path' => '/problemes'],
+                ['title' => 'Entraînement', 'path' => '/problemes'],
                 ['title' => 'Apprendre', 'path' => '/apprendre'],
                 ['title' => 'Regarder', 'path' => '/regarder'],
                 ['title' => 'Profil', 'path' => '/profil'],

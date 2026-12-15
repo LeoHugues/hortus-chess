@@ -1,9 +1,9 @@
 {% extends 'base.html.twig' %}
 {% from '_ui/icons.html.twig' import icon %}
-{% block title %}Problèmes · Hortus Chess{% endblock %}
+{% block title %}Entraînement · Hortus Chess{% endblock %}
 {# No puzzle to show: Lichess could not be reached (error), or it has none left in this selection. #}
 {% block body %}
-    {{ include('_ui/header.html.twig', {title: 'Problèmes', back: path('puzzle_index')}) }}
+    {{ include('_ui/header.html.twig', {title: 'Entraînement', back: path('puzzle_index')}) }}
     <div class="sheet empty">
         {{ include('_ui/arch.html.twig', {piece: 'N', tone: 'sand', class: 'arch-lg mb-2'}) }}
         {% if error %}
@@ -13,7 +13,7 @@
         {% else %}
             <h2 class="empty-title">Tu as tout résolu ici !</h2>
             <p class="meta">Lichess n’a plus de problème nouveau pour toi dans cette sélection. Essaie un autre thème, ou une autre difficulté.</p>
-            <a class="btn btn-primary w-full" href="{{ path('puzzle_index') }}">Retour aux problèmes</a>
+            <a class="btn btn-primary w-full" href="{{ path('puzzle_index') }}">Retour à l’entraînement</a>
         {% endif %}
     </div>
 {% endblock %}

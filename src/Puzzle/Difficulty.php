@@ -8,6 +8,9 @@ namespace App\Puzzle;
  */
 enum Difficulty: string
 {
+    /** The lowest rating on Lichess. */
+    private const LOWEST = 400;
+
     case Easiest = 'easiest';
     case Easier = 'easier';
     case Normal = 'normal';
@@ -23,5 +26,31 @@ enum Difficulty: string
             self::Harder => 'Difficile',
             self::Hardest => 'Très difficile',
         };
+    }
+
+    /** What Lichess adds to the player's rating to choose a puzzle. */
+    public function offset(): int
+    {
+        return match ($this) {
+            self::Easiest => -600,
+            self::Easier => -300,
+            self::Normal => 0,
+            self::Harder => 300,
+            self::Hardest => 600,
+        };
+    }
+
+    /** « autour de 1 540 »: the rating aimed at, to the nearest ten; how it compares to the player when unknown. */
+    public function around(?int $rating): string
+    {
+        if (null === $rating) {
+            return match (true) {
+                $this->offset() < 0 => 'sous ton niveau',
+                $this->offset() > 0 => 'au-dessus de ton niveau',
+                default => 'à ton niveau',
+            };
+        }
+
+        return 'autour de '.number_format((int) round(max(self::LOWEST, $rating + $this->offset()), -1), 0, ',', "\u{202F}");
     }
 }

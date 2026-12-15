@@ -2,7 +2,7 @@
 {% from '_ui/icons.html.twig' import icon %}
 
 {% block fresh %}return{% endblock %}
-{% block title %}Tableau de bord · Problèmes{% endblock %}
+{% block title %}Tableau de bord · Entraînement{% endblock %}
 
 {# Lichess's puzzle dashboard (PuzzleController::dashboard): its rating, its history, its results by theme. #}
 {% block body %}
@@ -15,7 +15,7 @@
                 <span class="label">Classement problèmes · Lichess</span>
                 <span class="figure">{{ rating ? rating.rating|fr_number : '—' }}{% if rating and rating.provisional %}<span class="muted text-section align-top ml-1" title="Provisoire">?</span>{% endif %}</span>
             </div>
-            <a class="btn btn-sheet btn-sm" href="{{ path('puzzle_training') }}">S’entraîner</a>
+            <a class="btn btn-sheet btn-sm" href="{{ path('puzzle_training') }}">Résoudre</a>
         </div>
         {{ include('_ui/chart.html.twig', {curve: curve, name: 'Classement aux problèmes', empty: 'Résous quelques problèmes classés pour voir ta courbe.'}) }}
         {% if rating and rating.provisional %}<p class="meta">Le « ? » disparaîtra après quelques problèmes classés : ton classement sera alors fiable.</p>{% endif %}

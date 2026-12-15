@@ -512,6 +512,16 @@
   .record-key { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
   .record-bar > .is-off, .record-legend > .is-off { opacity: .35; }
 
+  /* —— Entraînement (templates/puzzle/index.html.twig) —— */
+  /* A setting on one line, a step at a time: its value between − and +. */
+  .stepper { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  .stepper .btn-icon-sm { width: 44px; height: 44px; }
+  .stepper [aria-disabled="true"] { opacity: .35; pointer-events: none; }
+  .stepper-value { display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 0; text-align: center; }
+  .stepper-pips { display: flex; gap: 4px; margin-top: 6px; }
+  .stepper-pips i { width: 18px; height: 4px; border-radius: 2px; background: var(--color-line); transition: background-color var(--dur-fast) ease; }
+  .stepper-pips i.is-on { background: var(--color-sun); }
+
   /* —— Mes parties (templates/games/) —— */
   .filter-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
   /* The three choices and the button, on one line at 375 px. */
