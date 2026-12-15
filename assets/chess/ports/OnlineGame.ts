@@ -41,6 +41,8 @@ export interface OnlineGameListener {
 export interface OnlineGameGateway {
     follow(gameId: string, listener: OnlineGameListener): void;
     unfollow(): void;
+    /** The game's stream opened again at once (back in the app: the one held before may be dead). */
+    renew(): void;
     move(gameId: string, uci: Uci, offeringDraw?: boolean): Promise<void>;
     resign(gameId: string): Promise<void>;
     abort(gameId: string): Promise<void>;
@@ -48,10 +50,10 @@ export interface OnlineGameGateway {
     takeback(gameId: string, accept: boolean): Promise<void>;
     claimVictory(gameId: string): Promise<void>;
     say(gameId: string, text: string): Promise<void>;
-    chat(gameId: string): Promise<{ user: string; text: string }[]>;
+    chat(gameId: string): Promise<{ user: string; text: string }[] | null>;
 }
 
 /** Looking for an opponent: resolves with the game id once paired. */
 export interface Seeker {
-    seek(minutes: number, increment: number, rated: boolean, signal: AbortSignal): Promise<string>;
+    seek(minutes: number, increment: number, rated: boolean, signal: AbortSignal, known: Set<string>): Promise<string>;
 }

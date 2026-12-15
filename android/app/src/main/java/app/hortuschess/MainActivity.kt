@@ -62,7 +62,6 @@ class MainActivity : HotwireActivity() {
 
     override fun onResume() {
         super.onResume()
-        recoverClosedPage()
         // A newer build published? It is downloaded, then installed (see Updater).
         Updater.check(this)
     }
@@ -75,20 +74,6 @@ class MainActivity : HotwireActivity() {
         CookieManager.getInstance().flush()
         // Leaving the app: the right moment for a silent update.
         Updater.installIfReady(this)
-    }
-
-    /**
-     * Back to the app after Android closed the page's renderer to free memory while it was in the background:
-     * the page is loaded again, now that it is visible (Android's advice: recover on return, not in the
-     * background). Without this, the app came back to a frozen screen and had to be restarted.
-     */
-    private fun recoverClosedPage() {
-        val navigator = delegate.currentNavigator ?: return
-        val location = navigator.location ?: return
-        if (navigator.session.isRenderProcessGone) {
-            CrashReport.note(this, "Page fermée par Android en arrière-plan, rechargée au retour : $location")
-            navigator.route(location, VisitOptions(action = VisitAction.REPLACE))
-        }
     }
 
     /** Back from the browser with the shared account's sign-in (hortuschess://connexion): it is finished here. */
@@ -108,6 +93,12 @@ class MainActivity : HotwireActivity() {
 
     /** The page on screen. */
     fun currentLocation(): String? = delegate.currentNavigator?.location
+
+    /** Something new came for the player: the page on screen asks the server again (assets/chess/ui/freshness.ts). */
+    fun tellNews() {
+        delegate.currentNavigator?.session?.webView
+            ?.evaluateJavascript("document.dispatchEvent(new Event('hortus:news'))", null)
+    }
 
     fun signInWithLichess(location: String) {
         lichess.launch(Intent(this, AuthActivity::class.java).putExtra(AuthActivity.EXTRA_LOCATION, location))

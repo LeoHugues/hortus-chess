@@ -11,9 +11,18 @@ export default class extends Controller<HTMLElement> {
     declare readonly tabTargets: HTMLElement[];
     declare readonly panelTargets: HTMLElement[];
 
+    private current = '';
+    /** The page morphed puts the server's first tab back: the one chosen again. */
+    private readonly onMorph = (): void => this.select(this.current);
+
     connect(): void {
         const wanted = window.location.hash.slice(1) || (isReturning() ? (recall<string>('tab') ?? '') : '');
         this.select(this.tabTargets.find((t) => t.dataset.panel === wanted)?.dataset.panel ?? this.tabTargets[0]?.dataset.panel ?? '');
+        document.addEventListener('turbo:morph', this.onMorph);
+    }
+
+    disconnect(): void {
+        document.removeEventListener('turbo:morph', this.onMorph);
     }
 
     choose(event: Event): void {
@@ -24,6 +33,7 @@ export default class extends Controller<HTMLElement> {
     }
 
     private select(panel: string): void {
+        this.current = panel;
         this.tabTargets.forEach((tab) => {
             const active = tab.dataset.panel === panel;
             tab.classList.toggle('is-active', active);

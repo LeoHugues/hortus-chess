@@ -27,7 +27,7 @@ import java.lang.ref.WeakReference
  * server every quarter of an hour never gets once the app is seldom opened.
  *
  * The messages carry data only (title, body, path, tag): the app shows them itself, except when the
- * page they lead to is already on screen. A tap opens that page.
+ * page they lead to is already on screen. A tap opens that page. The page on screen, whichever it is, is told.
  *
  * Without app/google-services.json (a build for the Wi-Fi), there is no Firebase: no token, no notice.
  */
@@ -94,6 +94,7 @@ object Push {
             // The game is on screen already: the board says it better.
             val showing = visible.get()?.currentLocation()?.let { Uri.parse(it).path }
             if (test || showing != path) show(context, title, body, path, tag)
+            visible.get()?.tellNews()
         }
     }
 

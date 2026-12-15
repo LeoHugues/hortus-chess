@@ -68,6 +68,7 @@ Architecture :
 - `assets/chess/` : TypeScript découpé en `domain/` (règles sans navigateur, testées, dont les répliques de Michel), `ports/`, `infrastructure/` (Stockfish en Web Worker, Lichess), `ui/` (échiquier chessground, listes de coups, célébrations, Michel).
 - `public/pieces/` : les jeux de pièces (licences dans `LICENCES.md`) ; `node scripts/build-piece-css.mjs` régénère `assets/styles/piece-sets.css`.
 - `assets/controllers/` : un contrôleur Stimulus par écran.
+- `assets/chess/ui/freshness.ts` : les pages à jour. Une page qui montre ce qui change ailleurs (parties en cours, défis, notifications…) le déclare par le bloc Twig `fresh` (`return` : relue quand on y revient ou qu’on revient dans l’appli ; `live` : aussi toutes les 45 secondes) ; une action qui change ces pages le dit avec `tellNews()` (`ui/news.ts`). Les écrans de jeu se rattrapent eux-mêmes (événement `hortus:return`).
 - `content/` : leçons et ouvertures en YAML.
 - `docs/direction-artistique.md` : le thème, les tables, les écrans de jeu et Michel.
 

@@ -3,6 +3,7 @@ import './styles/app.css';
 import { feedback } from './chess/ui/page.ts';
 import { centreBoards } from './chess/ui/BoardCentring.ts';
 import { trackVisits } from './chess/ui/history.ts';
+import { keepPagesFresh } from './chess/ui/freshness.ts';
 
 /*
  * Hortus Chess. The pages are rendered by Symfony and navigated with Turbo; the boards come alive with
@@ -23,6 +24,9 @@ document.addEventListener('click', (event) => {
 
 // Coming back to a page finds it as it was left (chess/ui/history.ts).
 trackVisits();
+
+// …and up to date: asked for again behind what is shown, as when the app comes back to the foreground.
+keepPagesFresh();
 
 // The board in the middle of the screen, wherever one plays.
 centreBoards();

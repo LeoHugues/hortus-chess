@@ -77,8 +77,8 @@ kotlin {
 }
 
 dependencies {
-    implementation("dev.hotwire:core:1.3.1")
-    implementation("dev.hotwire:navigation-fragments:1.3.1")
+    implementation("dev.hotwire:core:1.4.1")
+    implementation("dev.hotwire:navigation-fragments:1.4.1")
     implementation("androidx.activity:activity-ktx:1.10.1")
     implementation("androidx.appcompat:appcompat:1.7.0")
     // The shared account's sign-in in the phone's browser, which can use passkeys (SignIn.kt).

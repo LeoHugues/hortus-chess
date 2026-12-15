@@ -437,7 +437,8 @@
   @keyframes hop { 40% { transform: translateY(-8px); } }
 
   turbo-frame { display: contents; }
-  turbo-frame[busy] > * { opacity: .6; transition: opacity var(--dur-base) ease; }
+  /* Not the one refreshed in place: what it shows stays as it is until the answer comes. */
+  turbo-frame[busy]:not([refresh]) > * { opacity: .6; transition: opacity var(--dur-base) ease; }
   .big-number { font-size: 64px; font-weight: 800; line-height: 1; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
 
   /* —— Hover, on devices that have it: a notch of light, never a jump —— */
