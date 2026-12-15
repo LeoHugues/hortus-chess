@@ -221,6 +221,27 @@ final class PagesTest extends WebTestCase
         self::assertSelectorNotExists('a.mini-board.is-waiting');
     }
 
+    /** The pages that show what changes elsewhere ask to be refreshed on return; the boards being played never do. */
+    #[DataProvider('freshness')]
+    public function testThePagesSayHowTheyStayFresh(string $url, string $fresh): void
+    {
+        $this->signIn();
+        $this->client->request('GET', $url);
+        self::assertSelectorExists(\sprintf('body[data-fresh="%s"]', $fresh));
+    }
+
+    public static function freshness(): iterable
+    {
+        yield 'home' => ['/', 'live'];
+        yield 'games under way' => ['/jouer/en-ligne/parties', 'live'];
+        yield 'notifications' => ['/notifications', 'live'];
+        yield 'friends' => ['/amis', 'return'];
+        yield 'play' => ['/jouer', 'return'];
+        yield 'an online game' => ['/jouer/en-ligne/partie/corresp1', ''];
+        yield 'a bot game' => ['/jouer/bot/gaspard?cadence=5%2B3', ''];
+        yield 'a puzzle' => ['/problemes/jmoKJ', ''];
+    }
+
     public function testACorrespondenceSeekWaitsOnLichess(): void
     {
         $this->signIn();

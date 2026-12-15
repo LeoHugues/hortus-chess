@@ -8,6 +8,7 @@ import { opposite, parseUci, type Color, type Uci } from '../chess/domain/types.
 import type { OnlineGameFull, OnlineGameState } from '../chess/ports/OnlineGame.ts';
 import { feedback, moveCue, playerSettings } from '../chess/ui/page.ts';
 import { getJson, postJson } from '../chess/ui/http.ts';
+import { RETURN, tellIfLeft } from '../chess/ui/news.ts';
 import { celebrate, type Reward } from '../chess/ui/Celebration.ts';
 import { toast } from '../chess/ui/Toast.ts';
 import { renderCaptured } from '../chess/ui/Captured.ts';
@@ -139,6 +140,8 @@ export default class extends Controller<HTMLElement> {
      */
     private study: { moves: Uci[]; cursor: number; from: number } | null = null;
     private chatLoaded = false;
+    /** The lines that come while the chat so far is being fetched. */
+    private chatMeanwhile: { user: string; text: string }[] | null = null;
     /** My own lines sent, until Lichess echoes them in the stream. */
     private readonly echoes: string[] = [];
 
@@ -161,13 +164,20 @@ export default class extends Controller<HTMLElement> {
             },
         });
         this.ticker = window.setInterval(() => this.renderClocks(), 200);
+        document.addEventListener(RETURN, this.onReturn);
     }
 
     disconnect(): void {
+        document.removeEventListener(RETURN, this.onReturn);
         this.lichess?.unfollow();
         window.clearInterval(this.ticker);
         this.board?.destroy();
     }
+
+    /** Back in the app: the phone cut the stream meanwhile, the board may be several moves late. */
+    private readonly onReturn = (): void => {
+        if (!this.finished) this.lichess?.renew();
+    };
 
     // —— Actions ——
 
@@ -318,17 +328,10 @@ export default class extends Controller<HTMLElement> {
     async openChat(): Promise<void> {
         this.chatDotTarget.hidden = true;
         this.chatTarget.showModal();
-        if (!this.chatLoaded) {
-            this.chatLoaded = true;
-            const lines = await this.lichess.chat(this.gameIdValue).catch(() => []);
-            // Lines that came by the stream meanwhile are already shown: the history goes before them.
-            const shown = [...this.chatLinesTarget.children];
-            this.chatLinesTarget.replaceChildren();
-            lines.forEach((line) => this.addChatLine(line.user, line.text));
-            this.chatLinesTarget.append(...shown);
-        }
-        this.renderChat();
         this.chatInputTarget.focus();
+        if (!this.chatLoaded) await this.loadChat();
+        this.renderChat();
+        this.noteChatSeen();
     }
 
     closeChat(): void {
@@ -354,6 +357,11 @@ export default class extends Controller<HTMLElement> {
     // —— The stream ——
 
     private onFull(game: OnlineGameFull): void {
+        void this.loadChat();
+        if (this.board && this.game?.id === game.id) {
+            this.catchUp(game);
+            return;
+        }
         this.game = game;
         // The game's cadence, in the header (its logo is drawn for each speed, the right one is shown).
         if (this.hasCadenceTarget) {
@@ -390,6 +398,15 @@ export default class extends Controller<HTMLElement> {
         this.chess = new Chess(game.initialFen);
         this.renderPlayers();
         this.onState(game.state);
+    }
+
+    /** The stream opened again (back in the app, the network back): what was missed, the board left as it is. */
+    private catchUp(game: OnlineGameFull): void {
+        this.game = game;
+        this.onState(game.state);
+        // A move shown on the board that Lichess never got.
+        if (this.mode === 'live' && !this.confirmAction && !this.finished && this.board?.chess.fen() !== this.chess.fen()) this.showLive();
+        if (this.isCorrespondence && this.planUrlValue) void this.loadPlan();
     }
 
     private onState(state: OnlineGameState): void {
@@ -447,8 +464,10 @@ export default class extends Controller<HTMLElement> {
             this.echoes.splice(echo, 1);
             return;
         }
+        this.chatMeanwhile?.push({ user, text });
         this.addChatLine(user, text);
         this.renderChat();
+        if (this.chatTarget.open) this.noteChatSeen();
         if (!mine && user !== 'lichess' && !this.chatTarget.open) {
             this.chatDotTarget.hidden = false;
             feedback().play('notify');
@@ -489,7 +508,7 @@ export default class extends Controller<HTMLElement> {
 
     private async sendMove(uci: Uci): Promise<void> {
         try {
-            await this.lichess.move(this.gameIdValue, uci);
+            await tellIfLeft(this.lichess.move(this.gameIdValue, uci));
         } catch (error) {
             toast(error instanceof Error ? error.message : 'Coup refusé.', 'error');
             this.showLive();
@@ -808,6 +827,50 @@ export default class extends Controller<HTMLElement> {
         body.textContent = text;
         line.append(body);
         this.chatLinesTarget.append(line);
+    }
+
+    /** The chat so far, the messages written while the player was away included: a dot says there are some. */
+    private async loadChat(): Promise<void> {
+        if (this.chatMeanwhile) return; // on its way already
+        this.chatMeanwhile = [];
+        const lines = await this.lichess.chat(this.gameIdValue).catch(() => null);
+        const meanwhile = this.chatMeanwhile;
+        this.chatMeanwhile = null;
+        if (!lines) return; // what is shown stays
+        // Those that came during the request may or may not be in the answer.
+        const end = lines.slice(-meanwhile.length || lines.length);
+        const missing = meanwhile.filter((line) => !end.some((known) => known.user === line.user && known.text === line.text));
+        this.chatLinesTarget.replaceChildren();
+        [...lines, ...missing].forEach((line) => this.addChatLine(line.user, line.text));
+        this.chatLoaded = true;
+        this.renderChat();
+        if (this.chatTarget.open) this.noteChatSeen();
+        else this.chatDotTarget.hidden = this.theirLines() <= this.chatSeen();
+    }
+
+    private theirLines(): number {
+        return this.chatLinesTarget.querySelectorAll('[data-from="them"]').length;
+    }
+
+    private get chatKey(): string {
+        return `hortus-chat:${this.gameIdValue}`;
+    }
+
+    /** How many of the opponent's messages were read in this game, on this phone. */
+    private chatSeen(): number {
+        try {
+            return Number(localStorage.getItem(this.chatKey) ?? 0);
+        } catch {
+            return 0;
+        }
+    }
+
+    private noteChatSeen(): void {
+        try {
+            localStorage.setItem(this.chatKey, String(this.theirLines()));
+        } catch {
+            // Private browsing: the dot may come back for a message already read.
+        }
     }
 
     private renderChat(): void {

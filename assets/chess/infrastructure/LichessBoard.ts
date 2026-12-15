@@ -1,12 +1,18 @@
 import type { OnlineGameFull, OnlineGameGateway, OnlineGameListener, OnlineGameState, OnlinePlayer, Seeker } from '../ports/OnlineGame.ts';
 import type { Color, Uci } from '../domain/types.ts';
 import { readNdjson } from './Ndjson.ts';
+import { SilenceGuard } from './SilenceGuard.ts';
 
 /**
  * Playing on Lichess through its Board API (https://lichess.org/api#tag/Board), straight from the
  * browser with the player's own token: the game is a stream of JSON lines held open.
  */
 const LICHESS = 'https://lichess.org';
+
+/** A stream silent for that long is dead: Lichess sends an empty line every few seconds. */
+const SILENCE = 45_000;
+/** A move, an offer: no answer after that long, the player is told. */
+const PATIENCE = 15_000;
 
 type Json = Record<string, any>;
 
@@ -15,34 +21,72 @@ export class LichessBoard implements OnlineGameGateway, Seeker {
 
     constructor(private readonly token: string) {}
 
+    /**
+     * The game's stream, opened again for as long as the game is followed: when it drops, when it falls silent
+     * (the phone cuts it in the background without saying so), or when asked (renew).
+     */
     follow(gameId: string, listener: OnlineGameListener): void {
         this.unfollow();
-        const controller = new AbortController();
-        this.controller = controller;
-        const connect = async (attempt: number): Promise<void> => {
-            try {
-                const response = await fetch(`${LICHESS}/api/board/game/stream/${gameId}`, { headers: this.headers(), signal: controller.signal });
-                if (!response.ok) throw new Error(`HTTP ${response.status}`);
-                await readNdjson<Json>(response, (event) => {
-                    if (event.type === 'gameFull') listener.full(toFull(event));
-                    else if (event.type === 'gameState') listener.state(toState(event));
-                    else if (event.type === 'chatLine' && event.room === 'player') listener.chat?.(event.username, event.text);
-                    else if (event.type === 'opponentGone') listener.opponentGone?.(event.gone, event.claimWinInSeconds ?? null);
-                }, controller.signal);
-            } catch {
-                if (controller.signal.aborted) return;
-            }
-            if (controller.signal.aborted) return;
-            // The stream closes when the game ends, or drops with the network: reconnect, slower each time.
-            listener.disconnected();
-            window.setTimeout(() => void connect(attempt + 1), Math.min(10_000, 1_000 * 2 ** attempt));
-        };
-        void connect(0);
+        const followed = new AbortController();
+        this.controller = followed;
+        void this.keepStreaming(gameId, listener, followed.signal);
     }
 
     unfollow(): void {
         this.controller?.abort();
         this.controller = null;
+        this.renew = () => undefined;
+    }
+
+    /** Back in the app: the stream held open before is taken as dead, and opened again at once. */
+    renew: () => void = () => undefined;
+
+    private async keepStreaming(gameId: string, listener: OnlineGameListener, ended: AbortSignal): Promise<void> {
+        let attempt = 0;
+        while (!ended.aborted) {
+            const link = new AbortController();
+            const drop = (): void => link.abort();
+            ended.addEventListener('abort', drop);
+            // Dropped on purpose: opened again without a wait, and without a word unless that fails.
+            let quietly = false;
+            let wake = (): void => undefined;
+            const reopen = (): void => {
+                quietly = true;
+                link.abort();
+                wake();
+            };
+            const guard = new SilenceGuard(SILENCE, reopen);
+            this.renew = reopen;
+            guard.heard();
+            try {
+                const response = await fetch(`${LICHESS}/api/board/game/stream/${gameId}`, { headers: this.headers(), signal: link.signal });
+                if (!response.ok) throw new Error(`HTTP ${response.status}`);
+                await readNdjson<Json>(response, (event) => {
+                    if (link.signal.aborted) return;
+                    if (event.type === 'gameFull') listener.full(toFull(event));
+                    else if (event.type === 'gameState') listener.state(toState(event));
+                    else if (event.type === 'chatLine' && event.room === 'player') listener.chat?.(event.username, event.text);
+                    else if (event.type === 'opponentGone') listener.opponentGone?.(event.gone, event.claimWinInSeconds ?? null);
+                }, link.signal, () => {
+                    attempt = 0;
+                    guard.heard();
+                });
+            } catch {
+                // Dropped with the network, or refused: opened again below.
+            }
+            guard.stop();
+            if (!ended.aborted && !quietly) {
+                // The stream closes when the game ends, or drops with the network: reconnect, slower each time.
+                listener.disconnected();
+                const pause = Math.min(10_000, 1_000 * 2 ** attempt++);
+                await new Promise<void>((resolve) => {
+                    wake = resolve;
+                    ended.addEventListener('abort', () => resolve(), { once: true });
+                    window.setTimeout(resolve, pause);
+                });
+            }
+            ended.removeEventListener('abort', drop);
+        }
     }
 
     async move(gameId: string, uci: Uci, offeringDraw = false): Promise<void> {
@@ -69,10 +113,10 @@ export class LichessBoard implements OnlineGameGateway, Seeker {
         await this.post(`/api/board/game/${gameId}/claim-victory`);
     }
 
-    /** The players' chat of the game so far (the stream brings the lines that follow). */
-    async chat(gameId: string): Promise<{ user: string; text: string }[]> {
+    /** The players' chat of the game so far (the stream brings the lines that follow); null when Lichess does not say. */
+    async chat(gameId: string): Promise<{ user: string; text: string }[] | null> {
         const response = await fetch(`${LICHESS}/api/board/game/${gameId}/chat`, { headers: this.headers() });
-        if (!response.ok) return [];
+        if (!response.ok) return null;
         const lines = (await response.json().catch(() => [])) as Json[];
         return Array.isArray(lines) ? lines.map((line) => ({ user: String(line.user ?? ''), text: String(line.text ?? '') })) : [];
     }
@@ -84,10 +128,15 @@ export class LichessBoard implements OnlineGameGateway, Seeker {
     /**
      * A public seek: Lichess keeps the request open until someone accepts, and the game then appears
      * on the account's event stream, which is listened to meanwhile.
+     *
+     * [known]: the games already under way when the player began to look (ongoingGames), the new one is the game
+     * not among them. Given again when the search is taken up after a while away: the game may have started.
      */
-    async seek(minutes: number, increment: number, rated: boolean, signal: AbortSignal): Promise<string> {
-        // The games already under way, known before the seek: the new one is the game not among them.
-        const started = this.nextGameStart(signal, null, await this.ongoingGames());
+    async seek(minutes: number, increment: number, rated: boolean, signal: AbortSignal, known: Set<string>): Promise<string> {
+        const already = [...((await this.ongoingGames()) ?? [])].find((id) => !known.has(id));
+        if (already) return already;
+        signal.throwIfAborted();
+        const started = this.nextGameStart(signal, null, known);
         const body = new URLSearchParams({ rated: String(rated), time: String(minutes), increment: String(increment), variant: 'standard', color: 'random' });
         const seek = fetch(`${LICHESS}/api/board/seek`, { method: 'POST', headers: this.headers(), body, signal }).then(async (response) => {
             if (!response.ok) {
@@ -110,6 +159,7 @@ export class LichessBoard implements OnlineGameGateway, Seeker {
         signal.addEventListener('abort', () => events.abort());
         return new Promise<string>((resolve, reject) => {
             (known ? Promise.resolve(known) : this.ongoingGames())
+                .then((ongoing) => ongoing ?? new Set<string>())
                 .then((ongoing) => fetch(`${LICHESS}/api/stream/event`, { headers: this.headers(), signal: events.signal }).then((response) => readNdjson<Json>(response, (event) => {
                     if (event.type === 'gameStart') {
                         const gameId = String(event.game.gameId ?? event.game.id);
@@ -128,11 +178,11 @@ export class LichessBoard implements OnlineGameGateway, Seeker {
         });
     }
 
-    /** The ids of the games under way on the account. */
-    private async ongoingGames(): Promise<Set<string>> {
+    /** The ids of the games under way on the account; null when Lichess does not say. */
+    async ongoingGames(): Promise<Set<string> | null> {
         const response = await fetch(`${LICHESS}/api/account/playing?nb=50`, { headers: this.headers() }).catch(() => null);
-        const answer = response?.ok ? ((await response.json().catch(() => ({}))) as Json) : {};
-        return new Set<string>((Array.isArray(answer.nowPlaying) ? answer.nowPlaying : []).map((game: Json) => String(game.gameId)));
+        const answer = response?.ok ? ((await response.json().catch(() => null)) as Json | null) : null;
+        return Array.isArray(answer?.nowPlaying) ? new Set<string>(answer.nowPlaying.map((game: Json) => String(game.gameId))) : null;
     }
 
     /**
@@ -176,12 +226,22 @@ export class LichessBoard implements OnlineGameGateway, Seeker {
         return done;
     }
 
+    /** Whether a challenge sent still waits for its answer; null when Lichess does not say. */
+    async isChallengePending(challengeId: string): Promise<boolean | null> {
+        const response = await fetch(`${LICHESS}/api/challenge`, { headers: this.headers() }).catch(() => null);
+        const answer = response?.ok ? ((await response.json().catch(() => null)) as Json | null) : null;
+        return Array.isArray(answer?.out) ? answer.out.some((challenge: Json) => challenge.id === challengeId) : null;
+    }
+
     async cancelChallenge(challengeId: string): Promise<void> {
         await this.post(`/api/challenge/${challengeId}/cancel`);
     }
 
     private async post(path: string, body?: URLSearchParams): Promise<void> {
-        const response = await fetch(LICHESS + path, { method: 'POST', headers: this.headers(), body: body ?? null });
+        const signal = typeof AbortSignal.timeout === 'function' ? AbortSignal.timeout(PATIENCE) : null;
+        const response = await fetch(LICHESS + path, { method: 'POST', headers: this.headers(), body: body ?? null, signal }).catch(() => {
+            throw new Error('Lichess ne répond pas : vérifie ta connexion.');
+        });
         if (!response.ok) {
             const error = (await response.json().catch(() => ({}))) as Json;
             throw new Error(typeof error.error === 'string' ? error.error : `Lichess a refusé (${response.status}).`);

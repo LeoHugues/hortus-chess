@@ -104,12 +104,26 @@ jour. Sur Android 12+, une fois qu’elle s’est mise à jour elle-même, les v
 question quand on la quitte, et elle l’annonce au démarrage suivant (« Hortus Chess est passé en version
 1.0.n »). Les échecs de recherche et d’installation vont dans le journal de diagnostic.
 
+## Revenir dans l’appli
+
+En arrière-plan, Android peut fermer le processus de la page (la WebView), l’endormir ou couper ses connexions.
+Au retour, la page ne doit ni rester figée, ni charger sans fin :
+
+- **processus fermé** : Hotwire Native (1.4 au moins ; la 1.3 gardait la WebView morte, d’où un chargement
+  éternel) en crée un autre et recharge la page ;
+- **processus qui ne répond plus** : `WebFragment.kt` le constate en quelques secondes (Android 10+) et le
+  ferme, ce qui ramène au cas précédent ;
+- **page qui ne vient pas** : après 20 secondes à l’écran, la page d’erreur et son bouton « Réessayer » ;
+- **page vivante** : elle se met à jour toute seule (`assets/chess/ui/freshness.ts`), comme quand une
+  notification arrive pendant que l’appli est ouverte (`MainActivity.tellNews`).
+
 ## Comprendre un plantage
 
 L’appli tient un journal (`CrashReport.kt`, dans ses fichiers privés) :
 
 - la pile d’un plantage Kotlin ;
-- la page fermée par Android en arrière-plan puis rechargée au retour ;
+- la page fermée par Android en arrière-plan puis remplacée, celle qui ne répondait plus, celle qui n’est
+  jamais venue ;
 - la façon dont l’appli s’est arrêtée la fois précédente, lue dans le registre d’Android 11+
   (`getHistoricalProcessExitReasons`) : plantage, plantage natif, appli figée (ANR), fermée faute de mémoire…
 

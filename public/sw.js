@@ -1,7 +1,7 @@
 /*
  * The service worker of the web app (docs/iphone.md): it shows the notifications the server pushes
- * (src/Notification/WebPushSender.php), and a tap opens the game. Nothing else: no cache, the pages always
- * come from the server. Plain JavaScript, at the root of the site so that it covers every page.
+ * (src/Notification/WebPushSender.php), tells the pages open that something is new, and a tap opens the game.
+ * Nothing else: no cache, the pages always come from the server. Plain JavaScript, at the root of the site so that it covers every page.
  */
 
 self.addEventListener('install', () => self.skipWaiting());
@@ -15,6 +15,7 @@ self.addEventListener('push', (event) => {
         notice = {};
     }
     // A push must always show something: Safari stops the notifications of a site that does not.
+    event.waitUntil(tellPages());
     event.waitUntil(self.registration.showNotification(notice.title || 'Hortus Chess', {
         body: notice.body || '',
         tag: notice.tag || undefined,
@@ -24,6 +25,12 @@ self.addEventListener('push', (event) => {
         data: { path: notice.path || '/' },
     }));
 });
+
+/** The app open on a page: it is brought up to date (assets/chess/ui/freshness.ts). */
+async function tellPages() {
+    const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    for (const client of windows) client.postMessage({ type: 'hortus:news' });
+}
 
 self.addEventListener('notificationclick', (event) => {
     event.notification.close();

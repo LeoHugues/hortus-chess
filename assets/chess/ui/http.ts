@@ -1,8 +1,14 @@
+import { tellIfLeft } from './news.ts';
+
 /**
  * Talking to the app's own server from the pages that play in the browser: JSON both ways, with the
  * CSRF token of the page (<meta name="csrf-token">), checked by the controllers.
  */
-export async function postJson<T = Record<string, unknown>>(url: string, body: unknown): Promise<T> {
+export function postJson<T = Record<string, unknown>>(url: string, body: unknown): Promise<T> {
+    return tellIfLeft(send<T>(url, body));
+}
+
+async function send<T>(url: string, body: unknown): Promise<T> {
     const response = await fetch(url, {
         method: 'POST',
         headers: {

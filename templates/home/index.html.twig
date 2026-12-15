@@ -4,6 +4,7 @@
 {# The home page: where one comes back each day. Say hello (Michel), show where one stands (level, streak),
    offer today's things in one swipe, bring what waits for the player (challenges, games in progress), then
    the last games. One action in clay, held above the tab bar: Jouer. #}
+{% block fresh %}live{% endblock %}
 {% block body %}
     {% set streak = streak(app.user) %}
     <header class="page-header">
@@ -23,7 +24,7 @@
         </div>
     </header>
 
-    <button class="coach coach-home" type="button" data-controller="michel" data-michel-name-value="{{ app.user.username }}" data-action="michel#next" aria-label="Un conseil de Michel">
+    <button class="coach coach-home" type="button" data-controller="michel" data-keep data-michel-name-value="{{ app.user.username }}" data-action="michel#next" aria-label="Un conseil de Michel">
         <span class="coach-face">{{ include('_ui/michel.html.twig', {mood: 'happy'}) }}</span>
         <span class="coach-bubble" aria-live="polite"><span class="coach-name">Michel · ton coach</span><span class="coach-text">Bonjour {{ app.user.username }} !</span></span>
     </button>
@@ -44,8 +45,9 @@
     {% if app.user.canPlayOnline %}
         {# Loaded at once, not lazily: the frames are display: contents (components.css), without a box to see.
            target="_top" on this frame: Turbo keeps only the content of the frame it loads, not its attributes;
-           without it, a game opened from here is looked for inside the frame (« Content missing »). #}
-        <turbo-frame id="home-online" src="{{ path('app_home_online') }}" target="_top"></turbo-frame>
+           without it, a game opened from here is looked for inside the frame (« Content missing »).
+           refresh="morph": asked for again when the page is refreshed, and updated in place. #}
+        <turbo-frame id="home-online" src="{{ path('app_home_online') }}" target="_top" refresh="morph"></turbo-frame>
     {% endif %}
 
     <section class="flex flex-col gap-3" aria-labelledby="today-title">

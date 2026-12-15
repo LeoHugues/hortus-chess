@@ -4,6 +4,7 @@ import type { Api } from 'chessground/api';
 import type { Key } from 'chessground/types';
 import { LichessData } from '../chess/infrastructure/LichessData.ts';
 import { formatClock } from '../chess/domain/Clock.ts';
+import { RETURN } from '../chess/ui/news.ts';
 
 /** Lichess TV: the featured game of a channel, live, with the players and their clocks. */
 export default class extends Controller<HTMLElement> {
@@ -26,20 +27,31 @@ export default class extends Controller<HTMLElement> {
 
     connect(): void {
         this.ground = Chessground(this.boardTarget, { viewOnly: true, coordinates: false, animation: { duration: 220 } });
-        this.controller = new AbortController();
-        this.statusTarget.textContent = 'Connexion à Lichess TV…';
-        new LichessData().tv(this.channelValue, (event) => this.onEvent(event), this.controller.signal)
-            .catch(() => {
-                if (!this.controller?.signal.aborted) this.statusTarget.textContent = 'Lichess TV ne répond pas.';
-            });
+        this.tune();
+        // Back in the app: the feed was cut meanwhile.
+        document.addEventListener(RETURN, this.tune);
         this.ticker = window.setInterval(() => this.renderClocks(), 250);
     }
 
     disconnect(): void {
+        document.removeEventListener(RETURN, this.tune);
         this.controller?.abort();
         window.clearInterval(this.ticker);
         this.ground?.destroy();
     }
+
+    /** The channel's feed, from its current position. */
+    private readonly tune = (): void => {
+        this.controller?.abort();
+        const controller = new AbortController();
+        this.controller = controller;
+        this.statusTarget.textContent = 'Connexion à Lichess TV…';
+        new LichessData().tv(this.channelValue, (event) => {
+            if (!controller.signal.aborted) this.onEvent(event);
+        }, controller.signal).catch(() => {
+            if (!controller.signal.aborted) this.statusTarget.textContent = 'Lichess TV ne répond pas.';
+        });
+    };
 
     private onEvent(event: Record<string, any>): void {
         if (!this.ground) return;

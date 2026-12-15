@@ -5,6 +5,7 @@ import android.app.Activity
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
+import android.webkit.RenderProcessGoneDetail
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
@@ -38,6 +39,13 @@ class AuthActivity : AppCompatActivity() {
                 override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
                     if (!request.isForMainFrame || !isServer(request.url)) return false
                     setResult(Activity.RESULT_OK, Intent().putExtra(EXTRA_RETURN, request.url.toString()))
+                    finish()
+                    return true
+                }
+
+                /** Closed by Android in the background: back to the app (unanswered, it would close it whole). */
+                override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
+                    CrashReport.note(this@AuthActivity, "Page de connexion fermée par Android")
                     finish()
                     return true
                 }

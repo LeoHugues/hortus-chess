@@ -18,11 +18,13 @@ export class StockfishEngine implements Engine {
     /** Null while asleep: started again by the next search. */
     private worker: Worker | null = null;
     private ready: Promise<void> = Promise.resolve();
+    private markReady: (() => void) | null = null;
     private pending: Pending | null = null;
     private queue: Promise<unknown> = Promise.resolve();
     private lastOptions = '';
     /** Put to sleep as soon as the search under way is over (the page went to the background meanwhile). */
     private sleepWhenIdle = false;
+    private terminated = false;
     private readonly onVisibility = () => this.visibilityChanged();
 
     constructor() {
@@ -34,8 +36,12 @@ export class StockfishEngine implements Engine {
         // One search at a time: a new one stops the previous (which then resolves with what it had).
         this.stop();
         const run = this.queue.then(async () => {
-            this.wake();
-            await this.ready;
+            // Put to sleep while it was starting (the page left at that moment): started again.
+            do {
+                if (!this.terminated) this.wake();
+                await this.ready;
+            } while (!this.worker && !this.terminated);
+            if (this.terminated) return { best: null, lines: [] };
             this.configure(options);
             return new Promise<SearchResult>((resolve) => {
                 this.pending = { resolve, lines: [], onUpdate, turnSign: fen.split(' ')[1] === 'b' ? -1 : 1 };
@@ -55,6 +61,7 @@ export class StockfishEngine implements Engine {
     }
 
     terminate(): void {
+        this.terminated = true;
         document.removeEventListener('visibilitychange', this.onVisibility);
         this.sleep();
     }
@@ -80,6 +87,7 @@ export class StockfishEngine implements Engine {
         this.lastOptions = '';
         worker.onmessage = (event: MessageEvent<string>) => this.onLine(String(event.data));
         this.ready = new Promise((resolve) => {
+            this.markReady = resolve;
             const onReady = (event: MessageEvent<string>) => {
                 if (event.data === 'readyok') {
                     worker.removeEventListener('message', onReady);
@@ -97,6 +105,9 @@ export class StockfishEngine implements Engine {
         this.sleepWhenIdle = false;
         this.worker?.terminate();
         this.worker = null;
+        // Never ready now: whoever waits for it must not wait forever.
+        this.markReady?.();
+        this.markReady = null;
         // A search cut short resolves with what it had found.
         const pending = this.pending;
         this.pending = null;
