@@ -198,7 +198,7 @@ final class PeopleTest extends WebTestCase
         self::assertSelectorExists($bots.' .family-times[data-speed="bullet"]:not([hidden]) input[value="2+1"][checked]');
         self::assertSelectorExists($bots.' .family-times[data-speed="blitz"][hidden]');
         // Each way of playing keeps its own; the cadences are no setting sent to the boards.
-        self::assertSelectorExists('form[action="/jouer/en-ligne/defi"] input[value="10+0"][checked]');
+        self::assertSelectorExists('form[action="/jouer/en-ligne/lancer"] input[value="10+0"][checked]');
         self::assertArrayNotHasKey('habits', Settings::of($this->player('demo')));
     }
 

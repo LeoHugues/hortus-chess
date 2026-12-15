@@ -10,7 +10,7 @@
  # them: the most urgent first. Then the challenges waiting for an answer, received and sent.
  #}
 {% block body %}
-    {{ include('_ui/header.html.twig', {title: 'Mes parties en cours', back: path('play_index') ~ '#en-ligne', subtitle: 'Sur Lichess, avec ton compte ' ~ app.user.lichessUsername}) }}
+    {{ include('_ui/header.html.twig', {title: 'Mes parties en cours', back: path('play_index'), subtitle: 'Sur Lichess, avec ton compte ' ~ app.user.lichessUsername}) }}
 
     {% set speeds = ['ultraBullet', 'bullet', 'blitz', 'rapid', 'classical', 'correspondence'] %}
     {% set my_turn = playing|filter(g => g.isMyTurn)|length %}
@@ -44,7 +44,7 @@
             {{ include('_ui/arch.html.twig', {piece: 'K', tone: 'clay', class: 'arch-lg mb-2'}) }}
             <h2 class="empty-title">Aucune partie en cours</h2>
             <p class="meta">Cherche un adversaire, en direct ou en différé, ou défie un joueur.</p>
-            <a class="btn btn-primary w-full" href="{{ path('online_seek') }}">Trouver un adversaire</a>
+            <a class="btn btn-primary w-full" href="{{ path('play_index') }}">Trouver un adversaire</a>
         </div>
     {% endif %}
 

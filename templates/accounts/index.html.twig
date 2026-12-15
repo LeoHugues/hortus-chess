@@ -13,7 +13,7 @@
         <p class="notice notice-sun">{{ icon('info', 20) }}<span>Les problèmes viennent de Lichess, et tes résultats y comptent pour ton classement : {{ app.user.canPlayOnline ? 'autorise Hortus Chess à les envoyer en reliant ton compte une nouvelle fois.' : 'relie d’abord ton compte Lichess.' }}</span></p>
     {% endif %}
     {# Where to come back once linked: the page that asked for it. #}
-    {% set back = {lichess: path('online_seek'), problemes: path('puzzle_index')}[need] ?? null %}
+    {% set back = {lichess: path('play_index'), problemes: path('puzzle_index')}[need] ?? null %}
 
     {% if sso.enabled %}
         <section class="sheet flex flex-col gap-4">

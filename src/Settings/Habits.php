@@ -20,6 +20,17 @@ final class Habits
     public const CLOCK_ONLINE = 'clock-online';
     public const CLOCK_AI = 'clock-ai';
 
+    /** The last bot played (Lichess's Stockfish: BotRoster::LICHESS, with its level) and the pieces taken. */
+    public const BOT = 'bot';
+    public const BOT_COLOR = 'bot-color';
+    public const AI_LEVEL = 'ai-level';
+
+    /** The last game asked for on Lichess (App\Play\OnlineSetup): against whom, rated or not, with which pieces. */
+    public const OPPONENT = 'opponent';
+    public const RATED_LEVEL = 'rated-level';
+    public const RATED_CHOSEN = 'rated-chosen';
+    public const COLOR = 'color';
+
     public static function get(User $user, string $habit): ?string
     {
         $value = $user->getSettings()[self::KEY][$habit] ?? null;

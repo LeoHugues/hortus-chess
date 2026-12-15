@@ -1,0 +1,118 @@
+<?php
+
+namespace App\Play;
+
+use App\Entity\User;
+use App\Enum\Speed;
+use App\Settings\Habits;
+
+/**
+ * What the « En ligne » tab of the « Jouer » page proposes on arrival: against whom, at which cadence, rated or
+ * not, with which pieces. It is the last game asked for (App\Settings\Habits): playing the same again is one tap.
+ */
+final readonly class OnlineSetup
+{
+    /** Against whom: a stranger of the player's level, a friend of Hortus, anyone by their Lichess name. */
+    public const LEVEL = 'niveau';
+    public const FRIEND = 'ami';
+    public const NAME = 'pseudo';
+
+    /** The cadences Lichess lets an application play, by kind of opponent: no bullet, and no blitz against a stranger. */
+    public const FAMILIES = [
+        self::LEVEL => [Speed::Rapid, Speed::Classical, Speed::Correspondence],
+        self::FRIEND => [Speed::Blitz, Speed::Rapid, Speed::Classical, Speed::Correspondence],
+        self::NAME => [Speed::Blitz, Speed::Rapid, Speed::Classical, Speed::Correspondence],
+    ];
+
+    private const USUAL_CLOCK = '10+0';
+
+    private function __construct(
+        public string $against,
+        /** The friend chosen: their Lichess name; empty when there is none to choose. */
+        public string $friend,
+        /** The Lichess name written. */
+        public string $name,
+        public string $clock,
+        /** Rated or not: a stranger and someone chosen each keep their own. */
+        public bool $ratedLevel,
+        public bool $ratedChosen,
+        public string $color,
+    ) {
+    }
+
+    /**
+     * @param list<User> $friends   the friends who linked Lichess
+     * @param string     $challenge the one to challenge, from their profile or the home page (a Lichess name)
+     */
+    public static function of(User $player, array $friends, string $challenge = ''): self
+    {
+        [$against, $who] = explode(':', Habits::get($player, Habits::OPPONENT) ?? self::LEVEL, 2) + [1 => ''];
+        if ('' !== $challenge) {
+            [$against, $who] = [self::FRIEND, $challenge];
+        }
+        $names = array_map(static fn (User $friend): string => (string) $friend->getLichessUsername(), $friends);
+        $friend = self::FRIEND === $against ? self::among($names, $who) : null;
+        if (self::FRIEND === $against && null === $friend) {
+            // No longer a friend, or never was: their Lichess name still does.
+            $against = '' !== $who ? self::NAME : self::LEVEL;
+        }
+        if (!isset(self::FAMILIES[$against])) {
+            $against = self::LEVEL;
+        }
+        $clock = TimeControl::fromOnline(Habits::get($player, Habits::CLOCK_ONLINE) ?? '');
+        $color = Habits::get($player, Habits::COLOR);
+
+        return new self(
+            against: $against,
+            friend: $friend ?? $names[0] ?? '',
+            name: self::NAME === $against ? $who : '',
+            clock: null !== $clock && self::allows($against, $clock) ? $clock->key() : self::USUAL_CLOCK,
+            ratedLevel: '0' !== Habits::get($player, Habits::RATED_LEVEL),
+            ratedChosen: '1' === Habits::get($player, Habits::RATED_CHOSEN),
+            color: \in_array($color, ['white', 'black'], true) ? $color : 'random',
+        );
+    }
+
+    /** Kept for the next time; to be flushed by the caller. */
+    public static function keep(User $player, string $against, string $who, TimeControl $clock, bool $rated, string $color): void
+    {
+        Habits::keep($player, Habits::OPPONENT, self::LEVEL === $against ? $against : $against.':'.$who);
+        Habits::keep($player, Habits::CLOCK_ONLINE, $clock->key());
+        Habits::keep($player, self::LEVEL === $against ? Habits::RATED_LEVEL : Habits::RATED_CHOSEN, $rated ? '1' : '0');
+        Habits::keep($player, Habits::COLOR, $color);
+    }
+
+    public static function allows(string $against, TimeControl $clock): bool
+    {
+        return \in_array($clock->speed(), self::FAMILIES[$against] ?? [], true);
+    }
+
+    /** @return array<string, list<string>> the families of cadences by kind of opponent, for the page */
+    public static function families(): array
+    {
+        return array_map(static fn (array $speeds): array => array_map(static fn (Speed $speed): string => $speed->value, $speeds), self::FAMILIES);
+    }
+
+    public function rated(): bool
+    {
+        return self::LEVEL === $this->against ? $this->ratedLevel : $this->ratedChosen;
+    }
+
+    /** What the button does, as the page names it (templates/play/_online.html.twig): « ami », « niveau-differe »… */
+    public function situation(): string
+    {
+        return $this->against.(TimeControl::fromOnline($this->clock)?->isCorrespondence() ? '-differe' : '');
+    }
+
+    /** @param list<string> $names */
+    private static function among(array $names, string $name): ?string
+    {
+        foreach ($names as $known) {
+            if (0 === strcasecmp($known, $name)) {
+                return $known;
+            }
+        }
+
+        return null;
+    }
+}

@@ -8,6 +8,7 @@ use App\Lichess\LichessException;
 use App\Notification\ChallengeNotifier;
 use App\Notification\Notifier;
 use App\Play\OnlineGameRecorder;
+use App\Play\OnlineSetup;
 use App\Play\PlannedMoves;
 use App\Player\People;
 use App\Repository\PlannedMoveRepository;
@@ -36,46 +37,127 @@ final class OnlineController extends AbstractController
     /** Where the pieces stand: the first field of a FEN. */
     private const POSITION = '#^[1-8pnbrqkPNBRQK/]{15,90}$#';
 
+    private const LICHESS_NAME = '/^[A-Za-z0-9_-]{2,30}$/';
+
+    /** Finding an opponent is the « En ligne » tab of the « Jouer » page: the old address leads there. */
     #[Route('', name: 'online_seek', methods: ['GET'])]
-    public function seek(#[CurrentUser] User $user): Response
+    public function seek(#[CurrentUser] User $user): RedirectResponse
+    {
+        return $user->canPlayOnline()
+            ? $this->redirectToRoute('play_index')
+            : $this->redirectToRoute('accounts_index', ['besoin' => 'lichess']);
+    }
+
+    /**
+     * The form of the « En ligne » tab: against whom, at which cadence, rated or not, with which pieces. Kept for
+     * the next time, then on to what it asks for: a search, or a challenge.
+     */
+    #[Route('/lancer', name: 'online_launch', methods: ['POST'])]
+    public function launch(#[CurrentUser] User $user, Request $request, LichessApi $lichess, ChallengeNotifier $notifier, People $people, EntityManagerInterface $em): RedirectResponse
+    {
+        $form = $request->request;
+        if (!$this->isCsrfTokenValid('challenge', $form->getString('_token'))) {
+            throw $this->createAccessDeniedException();
+        }
+        if (!$user->canPlayOnline()) {
+            return $this->redirectToRoute('accounts_index', ['besoin' => 'lichess']);
+        }
+        $against = $form->getString('contre', OnlineSetup::LEVEL);
+        $who = trim($form->getString(OnlineSetup::FRIEND === $against ? 'ami' : 'pseudo'));
+        $tc = TimeControl::fromOnline($form->getString('cadence')) ?? new TimeControl(10, 0);
+        $rated = $form->getBoolean('classee');
+        $color = \in_array($form->getString('couleur'), ['white', 'black'], true) ? $form->getString('couleur') : 'random';
+        if (!OnlineSetup::allows($against, $tc)) {
+            return $this->refuse('Lichess ne permet pas cette cadence contre cet adversaire.');
+        }
+        if (OnlineSetup::LEVEL !== $against) {
+            if (!preg_match(self::LICHESS_NAME, $who)) {
+                return $this->refuse('Ce nom Lichess n’est pas valide.');
+            }
+            if (0 === strcasecmp($who, (string) $user->getLichessUsername())) {
+                return $this->refuse('Tu ne peux pas te défier toi-même.');
+            }
+        }
+        OnlineSetup::keep($user, $against, $who, $tc, $rated, $color);
+        $em->flush();
+
+        try {
+            if (OnlineSetup::LEVEL === $against) {
+                return $this->search($user, $tc, $rated, $lichess);
+            }
+
+            return $this->challenge($user, $who, $tc, $rated, $color, $lichess, $notifier, $people);
+        } catch (LichessException $e) {
+            return $this->refuse($e->getMessage());
+        }
+    }
+
+    /**
+     * Looking for a stranger. With a clock, the waiting page does it from the browser: Lichess drops the search
+     * with the connection. In correspondence, Lichess keeps it in its lobby until someone joins: the player need
+     * not wait, the game then shows among theirs.
+     */
+    private function search(User $user, TimeControl $tc, bool $rated, LichessApi $lichess): RedirectResponse
+    {
+        if (!$tc->isCorrespondence()) {
+            return $this->redirectToRoute('online_search', array_filter(['cadence' => $tc->key(), 'classee' => $rated ? 1 : null]));
+        }
+        $lichess->seekCorrespondence($user, (int) $tc->days, $rated);
+        $this->addFlash('success', \sprintf('Ta recherche en différé (%s par coup) attend un adversaire sur Lichess : la partie apparaîtra ici dès qu’il l’acceptera.', $tc->label()));
+
+        return $this->redirectToRoute('online_games');
+    }
+
+    /**
+     * Challenging someone on Lichess: a friend, or any player by their Lichess name.
+     *
+     * A game with a clock is sent by the waiting page itself, from the browser, with a stream Lichess keeps
+     * open: a challenge sent from here would expire after 20 seconds, before a friend even saw it. A
+     * correspondence one waits as long as it takes: sent from here, and the player need not wait.
+     */
+    private function challenge(User $user, string $username, TimeControl $tc, bool $rated, string $color, LichessApi $lichess, ChallengeNotifier $notifier, People $people): RedirectResponse
+    {
+        if (!$tc->isCorrespondence()) {
+            return $this->redirectToRoute('online_challenge_wait', array_filter([
+                'adversaire' => $username,
+                'cadence' => $tc->key(),
+                'couleur' => $color,
+                'classee' => $rated ? 1 : null,
+            ]));
+        }
+        $challenge = $lichess->challenge($user, $username, $tc->minutes, $tc->increment, $rated, $color, $tc->days);
+        $id = (string) ($challenge['id'] ?? '');
+        $told = '' !== $id && $notifier->sent($user, $id);
+        $this->addFlash('success', \sprintf('Défi en différé envoyé à %s%s : la partie apparaîtra ici dès qu’il l’acceptera.', $people->person($username)->name, $told ? ', qui vient d’être prévenu' : ''));
+
+        return $this->redirectToRoute('online_games');
+    }
+
+    /** Back to the « Jouer » page, with the reason. */
+    private function refuse(string $reason): RedirectResponse
+    {
+        $this->addFlash('error', $reason);
+
+        return $this->redirectToRoute('play_index');
+    }
+
+    /** The waiting page of a search with a clock: it looks for as long as it stays open (assets/controllers/seek_controller.ts). */
+    #[Route('/recherche', name: 'online_search', methods: ['GET'])]
+    public function searchWait(#[CurrentUser] User $user, Request $request): Response
     {
         if (!$user->canPlayOnline()) {
             return $this->redirectToRoute('accounts_index', ['besoin' => 'lichess']);
         }
+        $tc = TimeControl::fromString($request->query->getString('cadence'));
+        if (null === $tc || !OnlineSetup::allows(OnlineSetup::LEVEL, $tc)) {
+            return $this->redirectToRoute('play_index');
+        }
 
-        return $this->render('online/seek.html.twig', [
+        return $this->render('online/search.html.twig', [
+            'time_control' => $tc,
+            'rated' => $request->query->getBoolean('classee'),
             'include_lichess_token' => true,
-            'seeks' => TimeControl::seeks(),
-            'correspondence' => TimeControl::correspondence(),
         ]);
-    }
-
-    /**
-     * A seek for a correspondence game: Lichess keeps it in its lobby until someone joins, the player
-     * need not wait on the page. The game then shows among their games.
-     */
-    #[Route('/differe', name: 'online_seek_correspondence', methods: ['POST'])]
-    public function seekCorrespondence(#[CurrentUser] User $user, Request $request, LichessApi $lichess): RedirectResponse
-    {
-        if (!$this->isCsrfTokenValid('challenge', $request->request->getString('_token'))) {
-            throw $this->createAccessDeniedException();
-        }
-        $tc = TimeControl::fromOnline($request->request->getString('cadence'));
-        if (null === $tc || !$tc->isCorrespondence()) {
-            $this->addFlash('error', 'Choisis le nombre de jours par coup.');
-
-            return $this->redirectToRoute('online_seek');
-        }
-        try {
-            $lichess->seekCorrespondence($user, (int) $tc->days, $request->request->getBoolean('rated'));
-        } catch (LichessException $e) {
-            $this->addFlash('error', $e->getMessage());
-
-            return $this->redirectToRoute('online_seek');
-        }
-        $this->addFlash('success', \sprintf('Ta recherche en différé (%s par coup) attend un adversaire sur Lichess : la partie apparaîtra ici dès qu’il l’acceptera.', $tc->label()));
-
-        return $this->redirectToRoute('online_games');
     }
 
     /** The games under way on Lichess, correspondence ones included: those where it is the player's turn first. */
@@ -166,60 +248,6 @@ final class OnlineController extends AbstractController
     }
 
     /**
-     * Challenging someone on Lichess: a friend, or any player by their Lichess name.
-     *
-     * A game with a clock is sent by the waiting page itself, from the browser, with a stream Lichess keeps
-     * open: a challenge sent from here would expire after 20 seconds, before a friend even saw it. A
-     * correspondence one waits as long as it takes: sent from here, and the player need not wait.
-     */
-    #[Route('/defi', name: 'online_challenge', methods: ['POST'])]
-    public function challenge(#[CurrentUser] User $user, Request $request, LichessApi $lichess, ChallengeNotifier $notifier, People $people, EntityManagerInterface $em): RedirectResponse
-    {
-        if (!$this->isCsrfTokenValid('challenge', $request->request->getString('_token'))) {
-            throw $this->createAccessDeniedException();
-        }
-        $username = trim($request->request->getString('other')) ?: trim($request->request->getString('username'));
-        $tc = TimeControl::fromOnline($request->request->getString('cadence')) ?? new TimeControl(10, 0);
-        $color = \in_array($request->request->getString('couleur'), ['white', 'black'], true) ? $request->request->getString('couleur') : 'random';
-        $rated = $request->request->getBoolean('rated');
-        if (!preg_match('/^[A-Za-z0-9_-]{2,30}$/', $username)) {
-            $this->addFlash('error', 'Ce nom Lichess n’est pas valide.');
-
-            return $this->redirectToRoute('play_index', ['_fragment' => 'en-ligne']);
-        }
-        if (0 === strcasecmp($username, (string) $user->getLichessUsername())) {
-            $this->addFlash('error', 'Tu ne peux pas te défier toi-même.');
-
-            return $this->redirectToRoute('play_index', ['_fragment' => 'en-ligne']);
-        }
-
-        Habits::keep($user, Habits::CLOCK_ONLINE, $tc->key());
-        $em->flush();
-
-        if (!$tc->isCorrespondence()) {
-            return $this->redirectToRoute('online_challenge_wait', array_filter([
-                'adversaire' => $username,
-                'cadence' => $tc->key(),
-                'couleur' => $color,
-                'classee' => $rated ? 1 : null,
-            ]));
-        }
-
-        try {
-            $challenge = $lichess->challenge($user, $username, $tc->minutes, $tc->increment, $rated, $color, $tc->days);
-        } catch (LichessException $e) {
-            $this->addFlash('error', $e->getMessage());
-
-            return $this->redirectToRoute('play_index', ['_fragment' => 'en-ligne']);
-        }
-        $id = (string) ($challenge['id'] ?? '');
-        $told = '' !== $id && $notifier->sent($user, $id);
-        $this->addFlash('success', \sprintf('Défi en différé envoyé à %s%s : la partie apparaîtra ici dès qu’il l’acceptera.', $people->person($username)->name, $told ? ', qui vient d’être prévenu' : ''));
-
-        return $this->redirectToRoute('online_games');
-    }
-
-    /**
      * The waiting page of a challenge with a clock: it sends the challenge to Lichess and keeps it alive while
      * it stays open (assets/controllers/challenge_wait_controller.ts), then opens the game once accepted.
      */
@@ -231,8 +259,8 @@ final class OnlineController extends AbstractController
         if (!$user->canPlayOnline()) {
             return $this->redirectToRoute('accounts_index', ['besoin' => 'lichess']);
         }
-        if (!preg_match('/^[A-Za-z0-9_-]{2,30}$/', $username) || null === $tc || $tc->isCorrespondence()) {
-            return $this->redirectToRoute('play_index', ['_fragment' => 'en-ligne']);
+        if (!preg_match(self::LICHESS_NAME, $username) || null === $tc || $tc->isCorrespondence()) {
+            return $this->redirectToRoute('play_index');
         }
         $color = $request->query->getString('couleur');
 
@@ -253,29 +281,6 @@ final class OnlineController extends AbstractController
         $this->readJson($request);
 
         return new JsonResponse(['told' => $notifier->sent($user, $id)]);
-    }
-
-    /** A game against Lichess's own Stockfish (levels 1 to 8): it starts at once. */
-    #[Route('/ordinateur', name: 'online_ai', methods: ['POST'])]
-    public function ai(#[CurrentUser] User $user, Request $request, LichessApi $lichess, EntityManagerInterface $em): RedirectResponse
-    {
-        if (!$this->isCsrfTokenValid('challenge', $request->request->getString('_token'))) {
-            throw $this->createAccessDeniedException();
-        }
-        $level = max(1, min(8, $request->request->getInt('level', 3)));
-        $tc = TimeControl::fromOnline($request->request->getString('cadence')) ?? new TimeControl(10, 0);
-        $color = \in_array($request->request->getString('couleur'), ['white', 'black'], true) ? $request->request->getString('couleur') : 'random';
-        Habits::keep($user, Habits::CLOCK_AI, $tc->key());
-        $em->flush();
-        try {
-            $game = $lichess->challengeAi($user, $level, $tc->minutes, $tc->increment, $color, $tc->days);
-        } catch (LichessException $e) {
-            $this->addFlash('error', $e->getMessage());
-
-            return $this->redirectToRoute('play_index');
-        }
-
-        return $this->redirectToRoute('online_game', ['id' => $game['id'] ?? '']);
     }
 
     #[Route('/defi/{id}/{answer}', name: 'online_challenge_answer', requirements: ['id' => '[A-Za-z0-9]{8}', 'answer' => 'accepter|refuser|annuler'], methods: ['POST'])]

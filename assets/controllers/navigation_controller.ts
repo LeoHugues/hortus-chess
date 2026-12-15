@@ -1,6 +1,5 @@
 import { Controller } from '@hotwired/stimulus';
-import { canGoBack } from '../chess/ui/history.ts';
-import { isNativeApp, nativeSupports, sendNative } from '../chess/ui/bridge.ts';
+import { goBack } from '../chess/ui/goBack.ts';
 
 /**
  * The « Retour » buttons of the pages (`a.back`): back to the page one came from, as Android's own back does,
@@ -17,15 +16,9 @@ export default class extends Controller {
     private readonly onClick = (event: MouseEvent): void => {
         const link = event.target instanceof Element ? event.target.closest<HTMLAnchorElement>('a.back') : null;
         if (!link || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey) return;
-        if (nativeSupports('navigation')) {
-            event.preventDefault();
-            event.stopPropagation();
-            sendNative('navigation', 'back', { fallback: link.href });
-        } else if (!isNativeApp() && canGoBack()) {
-            event.preventDefault();
-            event.stopPropagation();
-            history.back();
-        }
+        if (!goBack(link.href)) return;
+        event.preventDefault();
+        event.stopPropagation();
     };
 
     connect(): void {

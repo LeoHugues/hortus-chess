@@ -12,6 +12,8 @@ use App\Tests\Lichess\FakeLichess;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
+use Symfony\Component\DomCrawler\Crawler;
+use Symfony\Component\DomCrawler\Form;
 
 /** Challenging a friend, and what the friends are told: the challenges, their answers, the friend requests. */
 final class ChallengesTest extends WebTestCase
@@ -50,8 +52,10 @@ final class ChallengesTest extends WebTestCase
     {
         $this->signIn('demo');
         $crawler = $this->client->request('GET', '/jouer?defi=nadia');
-        self::assertSelectorExists('input[name="username"][value="Nadia"][checked]');
-        $form = $crawler->selectButton('Envoyer le défi')->form();
+        self::assertSelectorExists('input[name="contre"][value="ami"][checked]');
+        self::assertSelectorExists('input[name="ami"][value="Nadia"][checked]');
+        self::assertSelectorTextContains('form[action="/jouer/en-ligne/lancer"] button [data-situation="ami"]:not([hidden])', 'Défier nadia');
+        $form = $this->launch($crawler);
         $form['cadence']->select('10+5');
         $form['couleur']->select('white');
         FakeLichess::$posted = [];
@@ -85,8 +89,9 @@ final class ChallengesTest extends WebTestCase
     {
         $this->signIn('demo');
         $crawler = $this->client->request('GET', '/jouer');
-        $form = $crawler->selectButton('Envoyer le défi')->form();
-        $form['other'] = 'Nadia';
+        $form = $this->launch($crawler);
+        $form['contre']->select('pseudo');
+        $form['pseudo'] = 'Nadia';
         $form['cadence']->select('3j');
         $this->client->submit($form);
         self::assertResponseRedirects('/jouer/en-ligne/parties');
@@ -99,11 +104,12 @@ final class ChallengesTest extends WebTestCase
     {
         $this->signIn('demo');
         $crawler = $this->client->request('GET', '/jouer');
-        $form = $crawler->selectButton('Envoyer le défi')->form();
-        $form['other'] = 'demo_lichess';
+        $form = $this->launch($crawler);
+        $form['contre']->select('pseudo');
+        $form['pseudo'] = 'demo_lichess';
         FakeLichess::$posted = [];
         $this->client->submit($form);
-        self::assertResponseRedirects('/jouer#en-ligne');
+        self::assertResponseRedirects('/jouer');
         self::assertSame([], FakeLichess::$posted);
     }
 
@@ -173,7 +179,13 @@ final class ChallengesTest extends WebTestCase
     {
         $this->signIn('demo');
         $this->client->request('GET', '/joueur/nadia');
-        self::assertSelectorExists('a[href="/jouer?defi=Nadia#en-ligne"]');
+        self::assertSelectorExists('a[href="/jouer?defi=Nadia"]');
+    }
+
+    /** The form of the « En ligne » tab. */
+    private function launch(Crawler $page): Form
+    {
+        return $page->filter('form[action="/jouer/en-ligne/lancer"]')->form();
     }
 
     /** @return list<SentNotification> */

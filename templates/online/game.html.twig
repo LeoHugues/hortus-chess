@@ -204,7 +204,7 @@
                 <p class="muted -mt-1" data-online-game-target="resultText"></p>
                 {{ include('_ui/coach.html.twig', {class: 'coach-lg w-full text-left mt-1', attrs: 'data-online-game-target="coach"'}) }}
                 <a class="btn btn-primary btn-lg w-full mt-2" data-online-game-target="reviewLink" href="#" hidden>{{ icon('chart', 20) }} Analyser avec Michel</a>
-                <a class="btn btn-sheet w-full" href="{{ path('online_seek') }}">Nouvelle partie</a>
+                <a class="btn btn-sheet w-full" href="{{ path('play_index') }}">Nouvelle partie</a>
                 <a class="btn btn-ghost w-full" href="{{ path('app_home') }}">Retour à l’accueil</a>
                 <div class="end-tools" data-player-sheet-target="offered" hidden>
                     <a class="end-tool" href="https://lichess.org/report" target="_blank" rel="noopener" data-player-sheet-target="report">{{ icon('flag', 16) }} Signaler</a>

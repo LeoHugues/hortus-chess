@@ -1,0 +1,71 @@
+{# « Contre un bot » (index.html.twig): an opponent, then the colour and the cadence, right above the button that
+   starts, so that one can start at once with the one played last. Lichess's Stockfish is one of them, with a level
+   and its own cadences: components.css shows what goes with the opponent chosen (.bots-form). #}
+{% from '_ui/icons.html.twig' import icon %}
+{% set ids = bots|map(bot => bot.id)|merge(app.user.canPlayOnline ? ['lichess'] : []) %}
+{% set chosen_bot = last_bot.id in ids ? last_bot.id : ids|first %}
+<form class="bots-form flex flex-col gap-6" method="post" action="{{ path('play_bot_start') }}">
+    <input type="hidden" name="_token" value="{{ csrf_token('challenge') }}">
+    <fieldset class="flex flex-col gap-3">
+        <legend class="label mb-3">Ton adversaire</legend>
+        <div class="grid grid-cols-2 gap-3">
+            {% for bot in bots %}
+                {% set r = record[bot.id] %}
+                <label class="choice-card sheet sheet-tight flex flex-col gap-1.5 cursor-pointer">
+                    <input type="radio" name="bot" value="{{ bot.id }}" class="sr-only" {{ bot.id == chosen_bot ? 'checked' }} required>
+                    {{ include('_ui/arch.html.twig', {piece: bot.piece, tone: bot.tone, class: 'arch-card !h-[76px] mb-1.5'}) }}
+                    <span class="choice-check" aria-hidden="true">{{ icon('check', 14) }}</span>
+                    <span class="flex items-baseline justify-between gap-2 px-0.5">
+                        <span class="font-bold truncate">{{ bot.name }}</span>
+                        <span class="meta font-semibold num shrink-0">{{ bot.elo|fr_number }}</span>
+                    </span>
+                    <span class="meta px-0.5 leading-snug line-clamp-3">{{ bot.bio }}</span>
+                    {% if r.win + r.loss + r.draw > 0 %}
+                        <span class="meta num px-0.5 mt-auto pt-1" title="{{ r.win }} victoire{{ r.win > 1 ? 's' }}, {{ r.draw }} nulle{{ r.draw > 1 ? 's' }}, {{ r.loss }} défaite{{ r.loss > 1 ? 's' }}">
+                            <span class="text-[var(--color-sage-soft)] font-bold">{{ r.win }} V</span> · {{ r.draw }} N · <span class="text-[var(--color-coral)] font-bold">{{ r.loss }} D</span>
+                        </span>
+                    {% endif %}
+                </label>
+            {% endfor %}
+            {% if app.user.canPlayOnline %}
+                <label class="choice-card sheet sheet-tight flex flex-col gap-1.5 cursor-pointer">
+                    <input type="radio" name="bot" value="lichess" class="sr-only" {{ chosen_bot == 'lichess' ? 'checked' }} required>
+                    {{ include('_ui/arch.html.twig', {piece: 'Q', tone: 'teal', class: 'arch-card !h-[76px] mb-1.5'}) }}
+                    <span class="choice-check" aria-hidden="true">{{ icon('check', 14) }}</span>
+                    <span class="flex items-baseline justify-between gap-2 px-0.5">
+                        <span class="font-bold truncate">Stockfish</span>
+                        <span class="meta font-semibold shrink-0">Lichess</span>
+                    </span>
+                    <span class="meta px-0.5 leading-snug line-clamp-3">Le moteur de Lichess, du niveau 1 au niveau 8.</span>
+                </label>
+            {% endif %}
+        </div>
+    </fieldset>
+
+    <fieldset class="field for-lichess">
+        <legend class="label mb-3">Niveau de Stockfish</legend>
+        <div class="grid grid-cols-8 gap-1.5">
+            {% for level in 1..8 %}
+                <label class="pill !px-0 num"><input type="radio" name="niveau" value="{{ level }}" {{ level == last_bot.level ? 'checked' }}>{{ level }}</label>
+            {% endfor %}
+        </div>
+    </fieldset>
+
+    <fieldset class="field">
+        <legend class="label mb-3">Tes pièces</legend>
+        <div class="pills">
+            {% for value, label in {white: 'Blancs', random: 'Au hasard', black: 'Noirs'} %}
+                <label class="pill"><input type="radio" name="couleur" value="{{ value }}" {{ value == last_bot.color ? 'checked' }}>{{ label }}</label>
+            {% endfor %}
+        </div>
+    </fieldset>
+
+    <div class="for-bots">{{ include('_ui/time_picker.html.twig', {times: presets, chosen: clocks.bot, clockless: true}) }}</div>
+    {% if app.user.canPlayOnline %}
+        <div class="for-lichess">{{ include('_ui/time_picker.html.twig', {times: times, chosen: clocks.ai, name: 'cadence_lichess'}) }}</div>
+    {% endif %}
+
+    <div class="bottom-cta">
+        <button class="btn btn-primary btn-lg w-full" type="submit">{{ icon('swords', 22) }} Jouer</button>
+    </div>
+</form>

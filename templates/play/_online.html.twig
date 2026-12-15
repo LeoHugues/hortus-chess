@@ -1,0 +1,98 @@
+{#
+ # « En ligne » (index.html.twig): three decisions in their order, against whom, at which cadence, and the options,
+ # in a sheet; then one button that says what it does (assets/controllers/launch_controller.ts). All of it is already set
+ # as the last game asked for (App\Play\OnlineSetup): playing the same again is one tap.
+ #
+ # The cadences offered follow the opponent: Lichess does not let an app play them all against anyone.
+ #}
+{% from '_ui/icons.html.twig' import icon %}
+{% set kinds = {niveau: ['target', 'Mon niveau'], ami: ['friends', 'Un ami'], pseudo: ['search', 'Un pseudo']} %}
+{# What the button says, and the line above it, by situation: who, and whether the game is in correspondence. #}
+{% set who %}<span data-launch-target="who">{{ setup.against == 'ami' ? setup_friend.username|default('un joueur') : (setup.name ?: 'un joueur') }}</span>{% endset %}
+{% set says = {
+    'niveau': ['Chercher un adversaire', 'Un joueur de ton niveau, sur Lichess. La partie s’ouvre dès qu’il est trouvé.'],
+    'niveau-differe': ['Chercher un adversaire', 'Ta recherche attend sur Lichess : pas besoin de rester ici.'],
+    'ami': ['Défier ' ~ who, 'Ton ami reçoit une notification. Le défi tient tant que tu attends.'],
+    'ami-differe': ['Défier ' ~ who, 'Ton ami reçoit une notification, et répond quand il a le temps.'],
+    'pseudo': ['Défier ' ~ who, 'Le défi tient tant que tu attends.'],
+    'pseudo-differe': ['Défier ' ~ who, 'Le défi attend sur Lichess : pas besoin de rester ici.'],
+} %}
+<form class="launch flex flex-col gap-4" method="post" action="{{ path('online_launch') }}"
+      data-controller="launch" data-action="change->launch#sync input->launch#sync"
+      data-launch-families-value="{{ families|json_encode }}"
+      data-launch-rated-value="{{ {niveau: setup.ratedLevel, ami: setup.ratedChosen, pseudo: setup.ratedChosen}|json_encode }}">
+    <input type="hidden" name="_token" value="{{ csrf_token('challenge') }}">
+
+    <fieldset class="flex flex-col gap-3 min-w-0">
+        <legend class="label mb-2">Contre qui</legend>
+        <div class="families">
+            {% for kind, look in kinds %}
+                <label class="family family-choice"><input class="sr-only" type="radio" name="contre" value="{{ kind }}" data-launch-target="against" {{ setup.against == kind ? 'checked' }}>{{ icon(look[0], 24) }}<span>{{ look[1] }}</span></label>
+            {% endfor %}
+        </div>
+
+        <div data-launch-target="panel" data-kind="ami" {{ setup.against != 'ami' ? 'hidden' }}>
+            {% if friends %}
+                <div class="scroller friend-picks">
+                    {% for friend in friends %}
+                        <label class="friend-pick">
+                            <input class="sr-only" type="radio" name="ami" value="{{ friend.lichessUsername }}" data-name="{{ friend.username }}" data-launch-target="friend" {{ friend.lichessUsername == setup.friend ? 'checked' }}>
+                            {{ include('_ui/avatar.html.twig', {user: friend, size: 'md'}) }}
+                            <span class="friend-pick-name">{{ friend.username }}</span>
+                        </label>
+                    {% endfor %}
+                    {% for friend in friends_offline %}
+                        <span class="friend-pick is-off" title="{{ friend.username }} n’a pas encore relié Lichess">
+                            {{ include('_ui/avatar.html.twig', {user: friend, size: 'md'}) }}
+                            <span class="friend-pick-name">{{ friend.username }}</span>
+                            <span class="friend-pick-why">sans Lichess</span>
+                        </span>
+                    {% endfor %}
+                </div>
+            {% else %}
+                <p class="meta text-pretty">Aucun de tes amis n’a encore relié Lichess. <a class="link" href="{{ path('friends_index') }}">Voir mes amis</a></p>
+            {% endif %}
+        </div>
+
+        <div data-launch-target="panel" data-kind="pseudo" {{ setup.against != 'pseudo' ? 'hidden' }}>
+            <input class="input" type="text" name="pseudo" value="{{ setup.name }}" data-launch-target="name" placeholder="Son pseudo sur Lichess" aria-label="Son pseudo sur Lichess" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" maxlength="30" enterkeyhint="go">
+        </div>
+    </fieldset>
+
+    {{ include('_ui/time_picker.html.twig', {times: times, chosen: setup.clock, only: families[setup.against]}) }}
+
+    <div data-controller="dialog">
+        <button class="sheet fold" type="button" data-action="dialog#open" aria-haspopup="dialog">
+            <span class="font-bold">Options</span><span class="meta fold-value" data-launch-target="options"></span><span class="chevron">{{ icon('chevron', 18) }}</span>
+        </button>
+        <dialog class="sheet-dialog" data-dialog-target="dialog" data-action="click->dialog#backdrop" aria-label="Options de la partie">
+            <div class="dialog-handle"></div>
+            <div class="flex flex-col gap-4">
+                <h2 class="section-title">Options</h2>
+                <label class="switch-row !py-0">
+                    <span class="flex flex-col"><span class="font-bold">Partie classée</span><span class="meta">Ton classement Lichess bouge selon le résultat</span></span>
+                    <input class="switch" type="checkbox" name="classee" value="1" data-launch-target="rated" {{ setup.rated ? 'checked' }}>
+                </label>
+                <fieldset class="field" data-launch-target="colors" {{ setup.against == 'niveau' ? 'hidden' }}>
+                    <legend class="label mb-2">Tes pièces</legend>
+                    <div class="pills">
+                        {% for value, label in {white: 'Blancs', random: 'Au hasard', black: 'Noirs'} %}
+                            <label class="pill"><input type="radio" name="couleur" value="{{ value }}" data-launch-target="color" {{ value == setup.color ? 'checked' }}>{{ label }}</label>
+                        {% endfor %}
+                    </div>
+                </fieldset>
+                <button class="btn btn-sheet w-full" type="button" data-action="dialog#close">C’est bon</button>
+            </div>
+        </dialog>
+    </div>
+
+    <p class="launch-hint meta" aria-live="polite">
+        {% for situation, words in says %}<span data-launch-target="say" data-situation="{{ situation }}" {{ situation != setup.situation ? 'hidden' }}>{{ words[1] }}</span>{% endfor %}
+    </p>
+    <div class="bottom-cta !mt-0">
+        <button class="btn btn-primary btn-lg w-full" type="submit">
+            {{ icon('swords', 22) }}
+            {% for situation, words in says %}<span class="truncate" data-launch-target="say" data-situation="{{ situation }}" {{ situation != setup.situation ? 'hidden' }}>{{ words[0]|raw }}</span>{% endfor %}
+        </button>
+    </div>
+</form>

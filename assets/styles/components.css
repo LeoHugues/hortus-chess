@@ -450,7 +450,33 @@
   .family { min-width: 0; height: 60px; padding: 8px 2px 0; border: 1.5px solid var(--color-line); border-radius: var(--radius-control); background: transparent; display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 12px; font-weight: 600; line-height: 16px; color: var(--color-muted); transition: var(--press), border-color var(--dur-fast) ease; }
   .family:active { transform: scale(.95); transition-duration: var(--dur-press); }
   .family.is-active { background: var(--color-raised); border-color: var(--color-text); color: var(--color-text); font-weight: 700; }
+  .family[hidden] { display: none; }
+  /* The same cells as a choice of one (against whom one plays: templates/play/_online.html.twig). */
+  .family-choice { position: relative; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+  .family-choice:has(input:checked) { background: var(--color-raised); border-color: var(--color-text); color: var(--color-text); font-weight: 700; }
+  .family-choice:has(input:focus-visible) { outline: 2px solid var(--color-text); outline-offset: 2px; }
+  .friend-picks { gap: 4px; padding-block: 6px; margin-bottom: 0; }
+  .friend-pick { position: relative; width: 72px; display: flex; flex-direction: column; align-items: center; gap: 6px; padding-block: 4px; font-size: 12px; font-weight: 600; line-height: 16px; color: var(--color-muted); cursor: pointer; transition: var(--press); -webkit-tap-highlight-color: transparent; }
+  .friend-pick:active { transform: scale(.95); transition-duration: var(--dur-press); }
+  .friend-pick .avatar { transition: box-shadow var(--dur-fast) ease; }
+  .friend-pick:has(input:checked) { color: var(--color-text); font-weight: 700; }
+  .friend-pick:has(input:checked) .avatar { box-shadow: 0 0 0 2px var(--color-ground), 0 0 0 4px var(--color-text); }
+  .friend-pick:has(input:focus-visible) { outline: 2px solid var(--color-text); outline-offset: 2px; border-radius: var(--radius-control); }
+  .friend-pick-name { max-width: 100%; padding-inline: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .friend-pick.is-off { cursor: default; }
+  .friend-pick.is-off:active { transform: none; }
+  .friend-pick.is-off .avatar { filter: grayscale(.9) brightness(.7); opacity: .6; }
+  .friend-pick-why { margin-top: -6px; font-size: 11px; line-height: 14px; white-space: nowrap; }
+  /* What is seldom changed, in a sheet; its value said on the line (templates/play/_online.html.twig). */
+  .fold { width: 100%; display: flex; align-items: center; gap: 12px; min-height: 52px; padding-block: 0; text-align: left; }
+  .fold-value { flex: 1; min-width: 0; text-align: right; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  /* As tall as the screen leaves it: the button stays at the bottom, whatever is chosen above (the header and the
+     tabs, 148 px; the foot of the page, 120 px). */
+  .launch { min-height: calc(100dvh - var(--safe-top) - var(--safe-bottom) - 268px); }
+  .launch-hint { margin-top: auto; min-height: 36px; display: flex; align-items: flex-end; justify-content: center; text-align: center; text-wrap: balance; line-height: 18px; }
   .family-times { min-height: 40px; align-items: center; }
+  /* Four times on a line, on a phone. */
+  .family-times .pill { padding-inline: 11px; min-width: 72px; }
   .family-times:has(> p) { display: flex; }
   .family-times[hidden] { display: none; }
 
@@ -489,6 +515,8 @@
   .choice-card:has(input:focus-visible) { outline: 2px solid var(--color-text); outline-offset: 4px; }
   .choice-check { position: absolute; top: 10px; right: 10px; width: 24px; height: 24px; border-radius: 12px; background: var(--color-clay); color: var(--color-ink); display: grid; place-items: center; box-shadow: 0 0 0 3px var(--color-sheet); transform: scale(0); opacity: 0; transition: transform var(--dur-base) var(--ease-spring), opacity var(--dur-fast) ease; }
   .choice-card:has(input:checked) .choice-check { transform: none; opacity: 1; }
+  /* What goes with the opponent: Lichess's Stockfish has levels, and cadences of its own (templates/play/_bots.html.twig). */
+  .bots-form:has(input[value="lichess"]:checked) .for-bots, .bots-form:not(:has(input[value="lichess"]:checked)) .for-lichess { display: none; }
   @keyframes hop { 40% { transform: translateY(-8px); } }
 
   turbo-frame { display: contents; }

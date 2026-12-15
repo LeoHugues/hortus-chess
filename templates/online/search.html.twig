@@ -1,0 +1,37 @@
+{% extends 'base.html.twig' %}
+{% from '_ui/icons.html.twig' import icon %}
+
+{% block title %}Recherche · Hortus Chess{% endblock %}
+
+{# The screen stays on: Lichess looks for as long as this page is open. #}
+{% block keep_awake %}true{% endblock %}
+
+{#
+ # Looking for a stranger, with a clock (OnlineController::searchWait): the page asks Lichess as soon as it opens
+ # and waits (assets/controllers/seek_controller.ts), then opens the game. Leaving it gives the search up.
+ #}
+{% block body %}
+    {{ include('_ui/header.html.twig', {title: 'Recherche', back: path('play_index')}) }}
+
+    <div class="sheet flex flex-col items-center gap-4 text-center py-8 seek-waiting"
+         data-controller="seek"
+         data-seek-minutes-value="{{ time_control.minutes }}"
+         data-seek-increment-value="{{ time_control.increment }}"
+         data-seek-rated-value="{{ rated ? 'true' : 'false' }}"
+         data-seek-game-url-value="{{ path('online_game', {id: 'GAMEIDXX'})|replace({GAMEIDXX: '__ID__'}) }}"
+         data-seek-back-url-value="{{ path('play_index') }}">
+        {{ include('_ui/arch.html.twig', {piece: 'N', tone: 'sun', class: 'arch-lg'}) }}
+        <div class="flex flex-col gap-1">
+            <p class="section-title justify-center" role="status" data-seek-target="status">Recherche d’un adversaire…</p>
+            <p class="meta num">
+                {{ include('_ui/cadence.html.twig', {speed: time_control.speed.value, size: 14, label: false}) }}
+                {{ time_control.label }} · {{ rated ? 'classée' : 'amicale' }}
+            </p>
+        </div>
+        <p class="meta text-pretty" data-seek-target="hint">Garde cette page ouverte : la recherche dure tant que tu attends.</p>
+        <div class="flex flex-wrap justify-center gap-2">
+            <button class="btn btn-sheet btn-sm" type="button" data-seek-target="retry" data-action="seek#retry" hidden>{{ icon('refresh', 16) }} Réessayer</button>
+            <button class="btn btn-ghost btn-sm" type="button" data-seek-target="cancel" data-action="seek#cancel">Annuler</button>
+        </div>
+    </div>
+{% endblock %}

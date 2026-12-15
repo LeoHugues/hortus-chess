@@ -36,7 +36,7 @@
             <div class="flex items-center gap-2 mt-1">
                 <span class="tag tag-sage">Ami</span>
                 {% if player.lichessUsername and app.user.canPlayOnline %}
-                    <a class="btn btn-primary btn-sm" href="{{ path('play_index', {defi: player.lichessUsername}) }}#en-ligne">{{ icon('swords', 18) }} Défier</a>
+                    <a class="btn btn-primary btn-sm" href="{{ path('play_index', {defi: player.lichessUsername}) }}">{{ icon('swords', 18) }} Défier</a>
                 {% endif %}
             </div>
         {% endif %}

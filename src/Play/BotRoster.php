@@ -5,6 +5,9 @@ namespace App\Play;
 /** The bots one can play, from the weakest to the strongest. */
 final class BotRoster
 {
+    /** Lichess's own Stockfish, chosen among the bots but played online (PlayController::start). */
+    public const LICHESS = 'lichess';
+
     /** @return list<Bot> */
     public static function all(): array
     {
