@@ -22,11 +22,29 @@ final readonly class LichessApi
     /**
      * The player's public profile: ratings by speed, counts.
      *
+     * @param User|null $viewer whose account asks: Lichess then says whether they blocked them (« blocking »)
+     *
      * @return array<string, mixed>|null null when the account does not exist or Lichess cannot be reached
      */
-    public function user(string $username): ?array
+    public function user(string $username, ?User $viewer = null): ?array
     {
-        return $this->getJson('/api/user/'.rawurlencode($username));
+        return $this->getJson('/api/user/'.rawurlencode($username), $viewer?->getLichessToken());
+    }
+
+    /**
+     * What two accounts scored against each other.
+     *
+     * @return array<string, mixed>|null « users » (the points of each, by id) and « nbGames »
+     */
+    public function crosstable(string $one, string $other): ?array
+    {
+        return $this->getJson('/api/crosstable/'.rawurlencode($one).'/'.rawurlencode($other));
+    }
+
+    /** Blocks an account on Lichess, or no longer (the scope follow:write). */
+    public function block(User $player, string $username, bool $block = true): void
+    {
+        $this->post('/api/rel/'.($block ? 'block' : 'unblock').'/'.rawurlencode($username), $player);
     }
 
     /**

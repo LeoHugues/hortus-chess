@@ -13,7 +13,7 @@ import { NEWS, RETURN, tellIfLeft } from '../chess/ui/news.ts';
 import { dismissNotices } from '../chess/ui/phoneNotices.ts';
 import { celebrate, type Reward } from '../chess/ui/Celebration.ts';
 import { toast } from '../chess/ui/Toast.ts';
-import { face, nameLink, whoIs, type Person } from '../chess/ui/whoIs.ts';
+import { face, whoIs, type Person } from '../chess/ui/whoIs.ts';
 import { renderCaptured } from '../chess/ui/Captured.ts';
 import { boardPill } from '../chess/ui/BoardPill.ts';
 import { renderClocks, renderTurn, type StripSide } from '../chess/ui/PlayerStrips.ts';
@@ -500,6 +500,10 @@ export default class extends Controller<HTMLElement> {
         if (this.isCorrespondence && this.planUrlValue) void this.loadPlan();
         this.chess = new Chess(game.initialFen);
         this.renderPlayers();
+        // The opponent's sheet (player_sheet_controller.ts): for someone, not for Lichess's Stockfish.
+        const them = game[opposite(this.color)];
+        this.element.dataset.playerSheetSpeedValue = game.speed;
+        this.element.dataset.playerSheetNameValue = them.aiLevel === null ? them.name : '';
         void this.meetOpponent(game);
         this.onState(game.state);
     }
@@ -1051,17 +1055,23 @@ export default class extends Controller<HTMLElement> {
         if (!this.finished) this.renderTurn(this.turn());
     }
 
-    /**
-     * A name and a face. The opponent's lead to them, except while a clock runs: a slip of the thumb beside
-     * the board would leave the game.
-     */
+    /** A name and a face. The opponent's open their sheet, over the board: the game is never left. */
     private renderPerson(color: Color, name: HTMLElement, portrait: HTMLElement): void {
         this.faces ??= { theirs: [...this.portraitTopTarget.childNodes], mine: [...this.portraitBottomTarget.childNodes] };
-        const { title, name: lichessName } = this.game![color];
+        const { title, name: lichessName, aiLevel } = this.game![color];
         const them = color !== this.color ? this.opponent : null;
-        const linked = this.finished || this.isCorrespondence;
-        name.replaceChildren(...(title ? [`${title} `] : []), them && linked ? nameLink(them) : (them?.name ?? (color === this.color ? this.pseudoValue : lichessName)));
-        portrait.replaceChildren(...(them ? [face(them, linked)] : color === this.color ? this.faces.mine : this.faces.theirs));
+        const shown = `${title ? `${title} ` : ''}${them?.name ?? (color === this.color ? this.pseudoValue : lichessName)}`;
+        if (color === this.color || aiLevel !== null) name.textContent = shown;
+        else {
+            const button = document.createElement('button');
+            button.type = 'button';
+            button.className = 'name-button';
+            button.dataset.action = 'player-sheet#open';
+            button.setAttribute('aria-haspopup', 'dialog');
+            button.textContent = shown;
+            name.replaceChildren(button);
+        }
+        portrait.replaceChildren(...(them ? [face(them)] : color === this.color ? this.faces.mine : this.faces.theirs));
     }
 
     /** The strip of the player to move is lit; "À toi" when it is the player's own turn. */

@@ -241,6 +241,27 @@ body.is-screen {
 .option-confirm { display: flex; flex-direction: column; gap: 8px; }
 .option-confirm > .grid { margin-top: 12px; }
 
+/* The opponent's name opens their sheet: the whole of their side of the strip answers. */
+.player-strip .who { position: relative; }
+.name-button { max-width: 100%; padding: 0; border: 0; background: none; color: inherit; font: inherit; overflow: hidden; text-overflow: ellipsis; vertical-align: bottom; }
+.name-button::before { content: ""; position: absolute; inset: -4px 0; }
+.who:has(.name-button) { transition: opacity .12s ease; }
+.who:has(.name-button:active) { opacity: .65; }
+#player-sheet { display: block; }
+.sheet-waiting { min-height: 300px; display: grid; place-items: center; }
+.sheet-alert { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-radius: 14px; background: var(--color-coral-tint); color: var(--color-coral); font-size: 14px; font-weight: 700; line-height: 1.35; }
+.sheet-alert > svg { flex: none; }
+.sheet-ratings { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 18px; padding: 14px 16px; border-radius: 18px; background: var(--color-sheet-2); }
+.sheet-rating-main { display: grid; grid-template-columns: auto auto; align-items: center; justify-content: start; column-gap: 12px; }
+.sheet-rating-main > svg { grid-row: span 2; }
+.sheet-rating-main > strong { font-size: 30px; line-height: 1; font-weight: 800; letter-spacing: -.02em; }
+.sheet-rating-others { flex: 1; min-width: 120px; display: flex; flex-wrap: wrap; gap: 8px 14px; }
+.sheet-rating-others > li { display: inline-flex; align-items: center; gap: 5px; font-size: 14px; font-weight: 700; color: var(--color-soft); }
+/* At the end of a game: there if needed, never in the way. */
+.end-tools { display: flex; justify-content: center; gap: 8px; margin: -6px 0 -10px; }
+.end-tools[hidden] { display: none; }
+.end-tool { min-height: 44px; padding: 0 12px; border: 0; background: none; display: inline-flex; align-items: center; gap: 6px; font-size: var(--text-meta); font-weight: 600; color: var(--color-muted); }
+
 /* The moves, in a strip that follows the game */
 .move-strip { display: flex; align-items: center; gap: 4px; padding: 0 12px; height: 44px; flex: none; }
 .move-strip .moves { flex: 1; padding: 0 4px; mask-image: linear-gradient(90deg, transparent, #000 14px, #000 calc(100% - 14px), transparent); }

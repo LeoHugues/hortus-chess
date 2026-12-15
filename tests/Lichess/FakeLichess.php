@@ -55,6 +55,16 @@ final class FakeLichess
         'challenger' => ['id' => 'margot', 'name' => 'Margot', 'rating' => 1620], 'destUser' => ['id' => 'demo_lichess', 'name' => 'demo_lichess', 'rating' => 1500],
     ];
 
+    /** A player met online, as /api/user gives them. */
+    public const MARGOT_L = [
+        'id' => 'margot_l', 'username' => 'Margot_L', 'title' => 'WFM', 'createdAt' => 1577836800000, 'profile' => ['flag' => 'FR'],
+        'perfs' => [
+            'blitz' => ['games' => 1890, 'rating' => 1555], 'rapid' => ['games' => 640, 'rating' => 1620],
+            'classical' => ['games' => 4, 'rating' => 1490, 'prov' => true], 'bullet' => ['games' => 0, 'rating' => 1500], 'puzzle' => ['games' => 900, 'rating' => 1900],
+        ],
+        'count' => ['all' => 2775, 'win' => 1402, 'loss' => 1201, 'draw' => 172],
+    ];
+
     /** @param array<string, mixed> $options */
     public function __invoke(string $method, string $url, array $options = []): MockResponse
     {
@@ -97,6 +107,9 @@ final class FakeLichess
             ]),
             '/api/puzzle/activity' === $path => new MockResponse(json_encode(['date' => 1765600000000, 'win' => true, 'puzzle' => ['id' => 'jmoKJ', 'fen' => '3k4/7R/3K3P/p4P2/P7/2P1p3/8/7r b - - 1 1', 'lastMove' => 'e6d6', 'plays' => 2058, 'rating' => 1816, 'solution' => ['h1d1'], 'themes' => ['endgame', 'rookEndgame']]])."\n"),
             '/api/account' === $path => new JsonMockResponse(['id' => 'demo_lichess', 'username' => 'demo_lichess', 'perfs' => ['puzzle' => ['games' => 40, 'rating' => 1500, 'rd' => 80, 'prog' => 12, 'prov' => false]]]),
+            '/api/user/Margot_L' === $path => new JsonMockResponse(self::MARGOT_L),
+            '/api/user/Tricheur99' === $path => new JsonMockResponse(['id' => 'tricheur99', 'username' => 'Tricheur99', 'tosViolation' => true, 'blocking' => true, 'profile' => ['flag' => '_lichess']]),
+            (bool) preg_match('#^/api/crosstable/[\w-]+/[\w-]+$#', $path) => new JsonMockResponse(['users' => ['demo_lichess' => 3.5, 'margot_l' => 2.5], 'nbGames' => 6]),
             (bool) preg_match('#^/api/user/[\w-]+/rating-history$#', $path) => new JsonMockResponse([['name' => 'Puzzles', 'points' => [[2026, 10, 1, 1450], [2026, 11, 1, 1500]]]]),
             default => new MockResponse('{}', ['http_code' => 404]),
         };

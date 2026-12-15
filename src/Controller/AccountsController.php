@@ -62,7 +62,7 @@ final class AccountsController extends AbstractController
     }
 
     #[Route('/lichess/connexion', name: 'accounts_lichess_connect', methods: ['POST'])]
-    public function lichessConnect(Request $request, LichessOAuth $oauth): RedirectResponse
+    public function lichessConnect(#[CurrentUser] User $user, Request $request, LichessOAuth $oauth): RedirectResponse
     {
         if (!$this->isCsrfTokenValid('accounts', $request->request->getString('_token'))) {
             throw $this->createAccessDeniedException();
@@ -72,7 +72,10 @@ final class AccountsController extends AbstractController
         $back = $request->request->getString('back');
         $request->getSession()->set(self::BACK_KEY, preg_match('#^/(?![/\\\\])#', $back) ? $back : null);
 
-        return $this->redirect($oauth->authorizationUrl($request->getSession(), $this->callbackUrl()));
+        // The right this page needs, and those given before: linking again must not take them away.
+        $extra = array_filter(LichessOAuth::EXTRA_SCOPES, static fn (string $scope): bool => $user->hasLichessScope($scope) || $scope === $request->request->getString('droit'));
+
+        return $this->redirect($oauth->authorizationUrl($request->getSession(), $this->callbackUrl(), array_values($extra)));
     }
 
     #[Route('/lichess/retour', name: 'accounts_lichess_callback', methods: ['GET'])]
@@ -97,7 +100,7 @@ final class AccountsController extends AbstractController
         if ($user->getLichessUsername() && 0 !== strcasecmp($user->getLichessUsername(), $account['username'])) {
             $user->setGamesImportedAt(null);
         }
-        $user->linkLichess($account['username'], $account['token'], LichessOAuth::SCOPES);
+        $user->linkLichess($account['username'], $account['token'], $account['scopes']);
         $em->flush();
         $this->addFlash('success', \sprintf('Compte Lichess « %s » relié.', $account['username']));
         $back = $request->getSession()->remove(self::BACK_KEY);

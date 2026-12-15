@@ -7,7 +7,8 @@
 
 {% block main %}
     <main class="screen"
-          data-controller="online-game game-options"
+          data-controller="online-game game-options player-sheet"
+          data-player-sheet-game-value="{{ game_id }}"
           data-online-game-game-id-value="{{ game_id }}"
           data-online-game-username-value="{{ app.user.lichessUsername }}"
           data-online-game-pseudo-value="{{ app.user.username }}"
@@ -142,10 +143,21 @@
                 {{ game.option('board', 'Étudier cette position', 'data-action="game-options#close online-game#openStudy" data-online-game-target="studyHere" hidden') }}
                 {{ game.option('branch', 'Coups prévus', 'data-action="game-options#close online-game#openPlan" data-online-game-target="planOption" hidden', 'Tes réponses d’avance, même appli fermée') }}
                 {{ game.option('link', 'Voir sur Lichess', '', 'lichess.org/' ~ game_id, '', 'https://lichess.org/' ~ game_id) }}
+                {{ game.option('flag', 'Signaler l’adversaire', 'data-player-sheet-target="report offered" hidden', 'Sur lichess.org, où il faut être connecté', '', 'https://lichess.org/report') }}
+                {{ game.option('block', 'Bloquer l’adversaire', 'data-action="game-options#close player-sheet#block" data-player-sheet-target="offered" hidden') }}
                 {{ game.option('close', 'Annuler la partie', 'data-action="game-options#close online-game#abort" data-online-game-target="abort" hidden', 'Personne ne perd : elle vient de commencer', 'danger') }}
                 {{ game.option('flag', 'Abandonner', 'data-action="game-options#ask" data-online-game-target="resign"', '', 'danger') }}
             </div>
             {{ game.confirm('online-game#resign', 'Ton adversaire gagne la partie.') }}
+        </dialog>
+
+        {# The opponent, a tap on their name away: drawn by the server (online/_player_sheet.html.twig). #}
+        <dialog class="sheet-dialog player-sheet" data-player-sheet-target="sheet" data-action="click->player-sheet#backdrop" aria-label="Ton adversaire">
+            <div class="dialog-handle"></div>
+            <turbo-frame id="player-sheet" data-player-sheet-target="frame" data-action="turbo:fetch-request-error->player-sheet#fail turbo:frame-missing->player-sheet#fail">
+                <div class="sheet-waiting" role="status"><span class="thinking"><i></i><i></i><i></i></span><span class="sr-only">Sa fiche arrive</span></div>
+            </turbo-frame>
+            <p class="muted text-center py-6" data-player-sheet-target="failed" hidden>Sa fiche n’a pas pu être lue. Vérifie ta connexion et rouvre-la.</p>
         </dialog>
 
         {# The moves planned ahead, as a tree of lines (chess/ui/PlanSheet.ts). #}
@@ -194,6 +206,10 @@
                 <a class="btn btn-primary btn-lg w-full mt-2" data-online-game-target="reviewLink" href="#" hidden>{{ icon('chart', 20) }} Analyser avec Michel</a>
                 <a class="btn btn-sheet w-full" href="{{ path('online_seek') }}">Nouvelle partie</a>
                 <a class="btn btn-ghost w-full" href="{{ path('app_home') }}">Retour à l’accueil</a>
+                <div class="end-tools" data-player-sheet-target="offered" hidden>
+                    <a class="end-tool" href="https://lichess.org/report" target="_blank" rel="noopener" data-player-sheet-target="report">{{ icon('flag', 16) }} Signaler</a>
+                    <button class="end-tool" type="button" data-action="player-sheet#block">{{ icon('block', 16) }} Bloquer</button>
+                </div>
             </div>
         </dialog>
     </main>

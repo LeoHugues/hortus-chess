@@ -18,6 +18,9 @@ final readonly class LichessOAuth
      */
     public const SCOPES = ['board:play', 'challenge:read', 'challenge:write', 'puzzle:read', 'puzzle:write', 'follow:read'];
 
+    /** What is asked only once it is needed, on top of SCOPES: blocking a player. */
+    public const EXTRA_SCOPES = ['follow:write'];
+
     private const SESSION_KEY = 'lichess_oauth';
 
     public function __construct(
@@ -30,17 +33,19 @@ final readonly class LichessOAuth
     ) {
     }
 
-    public function authorizationUrl(SessionInterface $session, string $redirectUri): string
+    /** @param list<string> $extra what to ask beyond SCOPES (among EXTRA_SCOPES, the rest is ignored) */
+    public function authorizationUrl(SessionInterface $session, string $redirectUri, array $extra = []): string
     {
+        $scopes = [...self::SCOPES, ...array_values(array_intersect(self::EXTRA_SCOPES, $extra))];
         $verifier = self::base64Url(random_bytes(48));
         $state = self::base64Url(random_bytes(16));
-        $session->set(self::SESSION_KEY, ['verifier' => $verifier, 'state' => $state]);
+        $session->set(self::SESSION_KEY, ['verifier' => $verifier, 'state' => $state, 'scopes' => $scopes]);
 
         return $this->lichessUrl.'/oauth?'.http_build_query([
             'response_type' => 'code',
             'client_id' => $this->clientId,
             'redirect_uri' => $redirectUri,
-            'scope' => implode(' ', self::SCOPES),
+            'scope' => implode(' ', $scopes),
             'code_challenge_method' => 'S256',
             'code_challenge' => self::base64Url(hash('sha256', $verifier, true)),
             'state' => $state,
@@ -48,7 +53,7 @@ final readonly class LichessOAuth
     }
 
     /**
-     * @return array{token: string, username: string}
+     * @return array{token: string, username: string, scopes: list<string>} scopes: what the token may do
      *
      * @throws LichessException when the answer is not the one expected (refused, expired, tampered with)
      */
@@ -74,7 +79,7 @@ final readonly class LichessOAuth
             throw new LichessException('Lichess n’a pas donné le compte.');
         }
 
-        return ['token' => $token, 'username' => (string) $account['username']];
+        return ['token' => $token, 'username' => (string) $account['username'], 'scopes' => $pending['scopes'] ?? self::SCOPES];
     }
 
     /** Gives the token back to Lichess, so that it no longer works anywhere. */

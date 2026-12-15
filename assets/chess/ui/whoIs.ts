@@ -31,30 +31,10 @@ export function whoIs(lichessName: string): Promise<Person | null> {
     return answer;
 }
 
-/** The face of someone, leading to their page unless [linked] is false. */
-export function face(person: Person, linked = true): HTMLElement {
-    const element = linked ? link(person, 'player-face') : document.createElement('span');
+/** The face of someone, beside their name (which says the same to a screen reader). */
+export function face(person: Person): HTMLElement {
+    const element = document.createElement('span');
     element.innerHTML = person.avatar;
-    // The name beside says the same to a screen reader, and to the keyboard.
     element.setAttribute('aria-hidden', 'true');
-    if (linked) element.tabIndex = -1;
-    return element;
-}
-
-/** The name of someone, leading to their page. */
-export function nameLink(person: Person): HTMLAnchorElement {
-    const element = link(person, 'player-link');
-    element.textContent = person.name;
-    return element;
-}
-
-function link(person: Person, className: string): HTMLAnchorElement {
-    const element = document.createElement('a');
-    element.className = className;
-    element.href = person.url;
-    if (person.outside) {
-        element.target = '_blank';
-        element.rel = 'noopener';
-    }
     return element;
 }
