@@ -4,6 +4,7 @@ namespace App\Controller;
 
 use App\Entity\User;
 use App\Form\ProfileType;
+use App\Invitation\Invitations;
 use App\Progress\Badge;
 use App\Progress\Level;
 use App\Repository\EarnedBadgeRepository;
@@ -14,6 +15,7 @@ use App\Repository\UserRepository;
 use App\Repository\XpEntryRepository;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
+use Symfony\Component\Form\FormError;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
@@ -27,13 +29,14 @@ final class ProfileController extends AbstractController
         private readonly XpEntryRepository $xp,
         private readonly LessonProgressRepository $lessons,
         private readonly FriendshipRepository $friendships,
+        private readonly Invitations $rules,
     ) {
     }
 
     #[Route('/profil', name: 'profile_me', methods: ['GET'])]
     public function me(#[CurrentUser] User $user): Response
     {
-        return $this->render('profile/show.html.twig', $this->profile($user, $user) + ['mine' => true]);
+        return $this->render('profile/show.html.twig', $this->profile($user, $user) + ['mine' => true, 'admin' => $this->rules->isAdmin($user)]);
     }
 
     #[Route('/joueur/{username}', name: 'profile_show', methods: ['GET'])]
@@ -53,8 +56,13 @@ final class ProfileController extends AbstractController
     #[Route('/profil/modifier', name: 'profile_edit', methods: ['GET', 'POST'])]
     public function edit(#[CurrentUser] User $user, Request $request, EntityManagerInterface $em): Response
     {
+        $admin = $this->rules->isAdmin($user);
         $form = $this->createForm(ProfileType::class, $user);
         $form->handleRequest($request);
+        // The admins are known by their pseudo: no one else takes one, nor a variant of it.
+        if ($form->isSubmitted() && !$admin && $this->rules->isAdmin($user)) {
+            $form->get('username')->addError(new FormError('Ce pseudo est déjà pris.'));
+        }
         if ($form->isSubmitted() && $form->isValid()) {
             $em->flush();
             $this->addFlash('success', 'Profil mis à jour.');

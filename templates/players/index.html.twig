@@ -1,0 +1,27 @@
+{% extends 'base.html.twig' %}
+{% from '_ui/icons.html.twig' import icon %}
+
+{% block title %}Joueurs · Hortus Chess{% endblock %}
+
+{% block body %}
+    {{ include('_ui/header.html.twig', {title: 'Joueurs', back: path('profile_me')}) }}
+
+    {% if not answers %}
+        <p class="notice notice-sun">{{ icon('info', 20) }}<span>{{ sso.name }} ne répond pas : impossible de dire qui a sa clé d’accès.</span></p>
+    {% endif %}
+
+    <div class="sheet sheet-list">
+        {% for entry in entries %}
+            {% set player = entry.player %}
+            <a class="row" href="{{ path('players_show', {id: player.id}) }}">
+                {{ include('_ui/avatar.html.twig', {user: player, size: 'sm'}) }}
+                <span class="row-main">
+                    <span class="row-title">{{ player.username }}</span>
+                    <span class="meta">Inscrit {{ player.createdAt|ago }} · {{ player.lastActiveOn ? 'actif le ' ~ player.lastActiveOn|date('d/m') : 'jamais joué' }}</span>
+                </span>
+                {{ include('players/_status.html.twig', {status: entry.status, invitation: entry.invitation}) }}
+                <span class="chevron">{{ icon('chevron', 18) }}</span>
+            </a>
+        {% endfor %}
+    </div>
+{% endblock %}

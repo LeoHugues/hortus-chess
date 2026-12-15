@@ -8,6 +8,9 @@ use Doctrine\ORM\Mapping as ORM;
 /**
  * A link a player gives a friend to join: one use, a week to use it, revocable. The friend's account
  * (here and at the identity provider) is made from it, and it remembers who invited whom.
+ *
+ * The link is used once the friend has their passkey, not before: from their form to their passkey it is
+ * "pending" (a guest, not used yet), and opening it again, in any browser, takes them back to that step.
  */
 #[ORM\Entity(repositoryClass: InvitationRepository::class)]
 class Invitation
@@ -42,7 +45,7 @@ class Invitation
     #[ORM\Column(nullable: true)]
     private ?\DateTimeImmutable $revokedAt = null;
 
-    /** The player who joined with it. */
+    /** The player who joined with it, or is joining (pending: no passkey yet). */
     #[ORM\OneToOne]
     #[ORM\JoinColumn(unique: true, nullable: true, onDelete: 'SET NULL')]
     private ?User $guest = null;
@@ -127,7 +130,13 @@ class Invitation
         return ($now ?? new \DateTimeImmutable()) >= $this->expiresAt;
     }
 
-    /** Still waiting for a friend: neither used, nor revoked, nor out of date. */
+    /** The friend has filled the form in, but has no passkey yet: they cannot sign in, and are not a player yet. */
+    public function isPending(): bool
+    {
+        return null !== $this->guest && !$this->isUsed();
+    }
+
+    /** Still waiting for a friend (or for their passkey): neither used, nor revoked, nor out of date. */
     public function isOpen(?\DateTimeImmutable $now = null): bool
     {
         return !$this->isUsed() && !$this->isRevoked() && !$this->isExpired($now);
@@ -138,12 +147,20 @@ class Invitation
         $this->revokedAt ??= new \DateTimeImmutable();
     }
 
-    public function useFor(User $guest): void
+    public function reserveFor(User $guest): void
     {
-        if (!$this->isOpen()) {
+        if (!$this->isOpen() || $this->guest) {
             throw new \LogicException('This invitation is no longer open.');
         }
         $this->guest = $guest;
-        $this->usedAt = new \DateTimeImmutable();
+    }
+
+    /** The friend starts over: the link is as new. */
+    public function release(): void
+    {
+        if ($this->isUsed()) {
+            throw new \LogicException('This invitation has been used.');
+        }
+        $this->guest = null;
     }
 }

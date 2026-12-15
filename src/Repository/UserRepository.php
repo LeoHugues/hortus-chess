@@ -34,6 +34,15 @@ class UserRepository extends ServiceEntityRepository implements PasswordUpgrader
             ->getQuery()->getOneOrNullResult();
     }
 
+    /** Leaves out those still joining (Invitation::isPending): not players until they have a passkey. */
+    private const JOINED = 'u.id NOT IN (SELECT IDENTITY(i.guest) FROM App\Entity\Invitation i WHERE i.guest IS NOT NULL AND i.usedAt IS NULL)';
+
+    /** @return list<User> every player who has joined for good */
+    public function joined(): array
+    {
+        return $this->createQueryBuilder('u')->where(self::JOINED)->getQuery()->getResult();
+    }
+
     /** The player who linked this Lichess account (its name or its id, Lichess's name in lower case). */
     public function findOneByLichessUsername(string $lichessName): ?User
     {
@@ -76,6 +85,7 @@ class UserRepository extends ServiceEntityRepository implements PasswordUpgrader
         return $this->createQueryBuilder('u')
             ->where('LOWER(u.username) LIKE :contains')
             ->andWhere('u != :me')
+            ->andWhere(self::JOINED)
             ->setParameter('contains', '%'.addcslashes($query, '%_').'%')
             ->setParameter('me', $except)
             ->orderBy('LENGTH(u.username)', 'ASC')

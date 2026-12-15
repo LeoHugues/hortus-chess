@@ -3,6 +3,8 @@
 namespace App\Controller;
 
 use App\Entity\User;
+use App\Invitation\Invitations;
+use App\Repository\InvitationRepository;
 use App\Repository\UserRepository;
 use App\Sso\AppHandoff;
 use App\Sso\SsoClient;
@@ -31,8 +33,12 @@ final class SsoController extends AbstractController
     /** In the browser's session: the state of the app's sign-in that this one is done for. */
     private const APP_STATE = 'sso_app_state';
 
-    public function __construct(private readonly SsoClient $sso, private readonly AppHandoff $handoff)
-    {
+    public function __construct(
+        private readonly SsoClient $sso,
+        private readonly AppHandoff $handoff,
+        private readonly Invitations $rules,
+        private readonly InvitationRepository $invitations,
+    ) {
     }
 
     #[Route('/connexion/sso', name: 'sso_login', methods: ['GET'])]
@@ -210,6 +216,17 @@ final class SsoController extends AbstractController
             $this->addFlash('error', \sprintf('Ce compte %s n’a pas de joueur ici : pour nous rejoindre, il faut le lien d’invitation d’un ami.', $this->sso->name()));
 
             return $this->redirectToRoute('app_login');
+        }
+        // Adding the passkey starts with a one-time link, which leaves the browser signed in at Pocket ID: this
+        // sign-in would work once, then never again without a passkey. So the passkey first.
+        $invitation = $this->invitations->ofGuest($user);
+        if ($invitation?->isPending()) {
+            $this->rules->settle($invitation);
+            if ($invitation->isPending()) {
+                $this->addFlash('error', 'Encore une étape avant de jouer : crée ta clé d’accès, sans elle tu ne pourrais plus te connecter.');
+
+                return $this->redirectToRoute('invitation_show', ['code' => $invitation->getCode()]);
+            }
         }
         // Remembered like a sign-in with the password (remember_me in security.yaml): the session alone
         // would not outlive the app being closed, nor the server's clean-up of idle sessions.

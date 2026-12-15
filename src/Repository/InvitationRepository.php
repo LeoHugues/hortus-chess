@@ -5,6 +5,7 @@ namespace App\Repository;
 use App\Entity\Invitation;
 use App\Entity\User;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
+use Doctrine\DBAL\Types\Types;
 use Doctrine\Persistence\ManagerRegistry;
 
 /** @extends ServiceEntityRepository<Invitation> */
@@ -38,6 +39,29 @@ class InvitationRepository extends ServiceEntityRepository
             ->where('i.inviter = :inviter')->andWhere('i.usedAt IS NULL')->andWhere('i.revokedAt IS NULL')->andWhere('i.expiresAt > :now')
             ->setParameter('inviter', $inviter)->setParameter('now', new \DateTimeImmutable())
             ->getQuery()->getSingleScalarResult();
+    }
+
+    /** @return list<Invitation> those whose friend has no passkey yet (Invitation::isPending) */
+    public function pending(?User $inviter = null): array
+    {
+        $query = $this->createQueryBuilder('i')->where('i.guest IS NOT NULL')->andWhere('i.usedAt IS NULL');
+        if ($inviter) {
+            $query->andWhere('i.inviter = :inviter')->setParameter('inviter', $inviter);
+        }
+
+        return $query->getQuery()->getResult();
+    }
+
+    /** Marks it used, once: whether it was this call that did. */
+    public function markUsed(Invitation $invitation): bool
+    {
+        $marked = $this->createQueryBuilder('i')->update()->set('i.usedAt', ':now')
+            ->where('i = :invitation')->andWhere('i.usedAt IS NULL')
+            ->setParameter('now', new \DateTimeImmutable(), Types::DATETIME_IMMUTABLE)->setParameter('invitation', $invitation)
+            ->getQuery()->execute();
+        $this->getEntityManager()->refresh($invitation);
+
+        return 1 === $marked;
     }
 
     /** The invitation a player joined with, if any. */

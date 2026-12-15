@@ -1,0 +1,6 @@
+{# Whether a player can sign in (PlayersController::status). Parameters: status, invitation (theirs, or null). #}
+{% if invitation and invitation.pending %}<span class="tag tag-sun">En cours</span>
+{% elseif status == 'no_passkey' %}<span class="tag tag-coral">Sans clé</span>
+{% elseif status == 'missing' %}<span class="tag tag-coral">Abandonné</span>
+{% elseif status == 'unlinked' %}<span class="tag">Non relié</span>
+{% endif %}

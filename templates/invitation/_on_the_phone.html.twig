@@ -1,0 +1,14 @@
+{# The sign-up is for the phone: the passkey stays where it is made, and the app is there. On a computer, how to
+   go on from the phone (the link takes the friend back to the same step). Parameter: url (the invitation's link). #}
+{% from '_ui/icons.html.twig' import icon %}
+{% if is_phone() %}
+    <p class="notice">{{ icon('info', 20) }}<span>Inscris-toi sur le téléphone avec lequel tu joueras : ta clé d’accès y reste. La connexion depuis un ordinateur n’est pas prévue.</span></p>
+{% else %}
+    <div class="notice notice-sun">
+        {{ icon('info', 20) }}
+        <span class="flex flex-col items-start gap-3">
+            <span><strong>Continue sur ton téléphone.</strong> Hortus Chess s’y joue, et ta clé d’accès reste là où tu la crées : faite sur cet ordinateur, elle ne te connecterait pas sur ton téléphone.</span>
+            <button class="btn btn-sheet btn-sm" type="button" data-controller="clipboard" data-clipboard-text-value="{{ url }}" data-clipboard-done-value="Lien copié." data-action="clipboard#copy">{{ icon('copy', 16) }} Copier le lien</button>
+        </span>
+    </div>
+{% endif %}

@@ -2,8 +2,10 @@
 
 namespace App\Tests\Functional;
 
+use App\Entity\Invitation;
 use App\Entity\User;
 use App\Repository\UserRepository;
+use App\Sso\PocketId;
 use App\Sso\SsoClient;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
@@ -64,6 +66,31 @@ final class SsoTest extends WebTestCase
         $this->client->followRedirect();
         self::assertResponseIsSuccessful();
         self::assertSame($count, $this->users()->count());
+    }
+
+    /** The one-time link to add the passkey signs the browser in at Pocket ID: not enough to come in. */
+    public function testAPlayerWithoutAPasskeyIsSentBackToMakeIt(): void
+    {
+        $pocketId = new FakePocketId();
+        $pocketId->accounts[$this->account['sub']] = false;
+        self::getContainer()->set(PocketId::class, $pocketId->client());
+        $this->invited();
+        $em = self::getContainer()->get(EntityManagerInterface::class);
+        $players = $em->getRepository(User::class);
+        $invitation = new Invitation($players->findOneByUsername('demo'));
+        $invitation->reserveFor($players->findOneBy(['ssoSubject' => $this->account['sub']]));
+        $em->persist($invitation);
+        $em->flush();
+
+        $this->signInThroughTheProvider();
+        self::assertResponseRedirects('/invitation/'.$invitation->getCode());
+        $this->client->followRedirect();
+        self::assertSelectorTextContains('h1', 'Presque fini');
+
+        $pocketId->accounts[$this->account['sub']] = true;
+        $this->signInThroughTheProvider();
+        self::assertResponseRedirects('/');
+        self::assertTrue($em->find(Invitation::class, $invitation->getId())->isUsed());
     }
 
     public function testTheSignInOutlivesTheSession(): void

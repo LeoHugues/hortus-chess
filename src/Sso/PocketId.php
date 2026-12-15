@@ -73,7 +73,7 @@ class PocketId
         }
     }
 
-    /** A link that signs the account in once, onto its settings, where its passkey is added. */
+    /** A link that signs the account in once, onto the page where its passkey is added (and nothing else). */
     public function loginLink(string $userId): string
     {
         $answer = $this->call('POST', '/users/'.rawurlencode($userId).'/one-time-access-token', ['ttl' => self::LINK_TTL]);
@@ -81,19 +81,31 @@ class PocketId
             throw new PocketIdException('Pocket ID n’a pas donné de lien de connexion.');
         }
 
-        return rtrim($this->issuer, '/').'/lc/'.rawurlencode($answer['token']).'?redirect='.rawurlencode('/settings/account');
+        return rtrim($this->issuer, '/').'/lc/'.rawurlencode($answer['token']).'?redirect='.rawurlencode('/signup/add-passkey');
     }
 
-    /** Whether the account has a passkey yet (null when Pocket ID does not answer). */
-    public function hasPasskey(string $userId): ?bool
+    /** Whether the account is still there, with a passkey or not (null when Pocket ID does not tell). */
+    public function account(string $userId): ?PocketIdAccount
     {
         try {
             $answer = $this->call('GET', '/users/'.rawurlencode($userId).'/webauthn-credentials');
-        } catch (PocketIdException) {
-            return null;
+        } catch (PocketIdException $e) {
+            return $e->unknownUser ? PocketIdAccount::Missing : null;
         }
 
-        return [] !== ($answer['data'] ?? $answer);
+        return [] !== ($answer['data'] ?? $answer) ? PocketIdAccount::Ready : PocketIdAccount::NoPasskey;
+    }
+
+    /** Deletes the account; already gone there is fine. */
+    public function deleteUser(string $userId): void
+    {
+        try {
+            $this->call('DELETE', '/users/'.rawurlencode($userId));
+        } catch (PocketIdException $e) {
+            if (!$e->unknownUser) {
+                throw $e;
+            }
+        }
     }
 
     /** The pseudo as Pocket ID takes a username: ASCII letters, digits and . _ - @, starting and ending with a letter or digit. */
@@ -133,7 +145,8 @@ class PocketId
             throw new PocketIdException('Pocket ID refuse la clé d’API du serveur : vérifie POCKET_ID_API_KEY et ses droits.');
         }
         if ($status >= 300) {
-            throw new PocketIdException(\sprintf('Pocket ID a répondu %d%s.', $status, \is_string($answer['error'] ?? null) ? ' : '.$answer['error'] : ''));
+            $error = \is_string($answer['error'] ?? null) ? $answer['error'] : '';
+            throw new PocketIdException(\sprintf('Pocket ID a répondu %d%s.', $status, '' !== $error ? ' : '.$error : ''), unknownUser: 404 === $status && 'user not found' === strtolower($error));
         }
 
         return $answer;

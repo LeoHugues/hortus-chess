@@ -2,7 +2,7 @@
 {% from '_ui/icons.html.twig' import icon %}
 
 {# An invitation link, by its state: open (the welcome and the form), joined (the next steps, for the browser
-   that joined), used, closed (revoked or out of date), unknown, or opened by a player already signed in. #}
+   that is joining: the passkey, and only then the app), used, closed (revoked or out of date), unknown, or opened by a player already signed in. #}
 {% set inviter = invitation ? invitation.inviter : null %}
 
 {% block title %}{{ inviter ? inviter.username ~ ' t’invite · ' }}Hortus Chess{% endblock %}
@@ -28,6 +28,10 @@
             <p class="notice notice-sun">{{ icon('info', 20) }}<span>Les invitations ne sont pas encore tout à fait prêtes : réessaie un peu plus tard, ou préviens {{ inviter.username }}.</span></p>
         {% endif %}
 
+        <div data-controller="passkey-support">
+        {{ include('invitation/_other_browser.html.twig', {url: url('invitation_show', {code: invitation.code})}) }}
+        <div class="flex flex-col gap-6" data-passkey-support-target="supported">
+        {{ include('invitation/_on_the_phone.html.twig', {url: url('invitation_show', {code: invitation.code})}) }}
         {{ form_start(form, {attr: {class: 'flex flex-col gap-6', novalidate: 'novalidate'}}) }}
             {% if form.vars.errors|length %}<p class="notice notice-coral" role="alert">{{ form.vars.errors|first.message }}</p>{% endif %}
             <section class="sheet flex flex-col gap-4">
@@ -48,16 +52,21 @@
 
             <button class="btn btn-primary btn-lg w-full" type="submit" {{ ready ? '' : 'disabled' }}>Créer mon joueur</button>
         {{ form_end(form) }}
+        </div>
+        </div>
 
     {% elseif state == 'joined' %}
         <section class="welcome-hero">
             {{ include('_ui/avatar.html.twig', {user: guest, size: 'lg'}) }}
             <div class="flex flex-col items-center gap-3">
-                <h1 class="page-title">Bienvenue, {{ guest.username }} !</h1>
-                <p class="welcome-lead">Ton joueur est prêt, et tu es déjà l’ami de tout le monde. Encore deux étapes.</p>
+                <h1 class="page-title">{{ passkey ? 'Bienvenue, ' ~ guest.username ~ ' !' : 'Presque fini, ' ~ guest.username }}</h1>
+                <p class="welcome-lead">{{ passkey ? 'Ton joueur est prêt, et tu es déjà l’ami de tout le monde. Plus qu’à installer l’appli.' : 'Plus qu’une étape pour que ton joueur soit prêt : ta clé d’accès.' }}</p>
             </div>
         </section>
 
+        <div class="flex flex-col gap-6" data-controller="passkey-support">
+        {% if not passkey %}{{ include('invitation/_other_browser.html.twig', {url: url('invitation_show', {code: invitation.code})}) }}{% endif %}
+        {% if not passkey %}<div data-passkey-support-target="supported">{{ include('invitation/_on_the_phone.html.twig', {url: url('invitation_show', {code: invitation.code})}) }}</div>{% endif %}
         <div class="sheet steps" data-controller="passkey" data-passkey-status-url-value="{{ path('invitation_passkey_status', {code: invitation.code}) }}">
             <div class="step is-done"><span class="step-num">{{ icon('check', 18) }}</span><span class="step-body"><span class="step-title">Ton joueur</span><span class="meta">{{ guest.username }}, invité par {{ inviter.username }}.</span></span></div>
             {% if passkey %}
@@ -67,8 +76,8 @@
                     <span class="step-num">2</span>
                     <span class="step-body">
                         <span class="step-title">Ta clé d’accès</span>
-                        <span class="meta">Une page {{ sso.name }} s’ouvre, déjà connectée à ton compte : ajoute ta clé d’accès et valide avec ton empreinte, ton visage ou ton code. Dès que c’est fait, elle se referme et tu reviens ici.</span>
-                        <a class="btn btn-primary" href="{{ path('invitation_passkey', {code: invitation.code}) }}" target="_blank" data-turbo="false" data-action="passkey#open">{{ icon('lock', 18) }} Créer ma clé d’accès</a>
+                        <span class="meta">C’est elle qui te connecte, à la place d’un mot de passe : sans elle, tu ne pourras pas jouer. Sur la page {{ sso.name }} qui s’ouvre, touche <strong>« Ajouter une clé d’accès »</strong> et valide avec ton empreinte, ton visage ou ton code. Elle se referme toute seule.</span>
+                        <a class="btn btn-primary" data-passkey-support-target="supported" href="{{ path('invitation_passkey', {code: invitation.code}) }}" target="_blank" data-turbo="false" data-action="passkey#open">{{ icon('lock', 18) }} Créer ma clé d’accès</a>
                         {% if passkey is null %}<span class="meta">Déjà fait ? Cette page le verra dès que {{ sso.name }} répondra.</span>{% endif %}
                     </span>
                 </div>
@@ -77,15 +86,24 @@
                 <span class="step-num">3</span>
                 <span class="step-body">
                     <span class="step-title">L’appli</span>
-                    <span class="meta">Installe-la, puis touche « Se connecter avec {{ sso.name }} » : ta clé d’accès fait le reste.</span>
+                    <span class="meta">{{ passkey ? 'Installe-la, puis touche' : 'Une fois ta clé créée, tu l’installes ici et tu touches' }} « Se connecter avec {{ sso.name }} » : ta clé d’accès fait le reste.</span>
                 </span>
             </div>
         </div>
+        </div>
 
-        <section class="flex flex-col gap-3">
-            {{ include('_ui/install_app.html.twig', {primary: passkey}) }}
-            <p class="meta text-center text-pretty">{{ is_iphone() ? 'Ou joue dans Safari' : 'Sur ordinateur, tu joues dans le navigateur' }} : <a class="link" href="{{ path('sso_login') }}" data-turbo="false">connecte-toi ici</a>.</p>
-        </section>
+        {% if passkey %}
+            <section class="flex flex-col gap-3">
+                {{ include('_ui/install_app.html.twig', {primary: true}) }}
+                <p class="meta text-center text-pretty">{{ is_iphone() ? 'Ou joue dans Safari' : 'Ou joue dans ce navigateur' }} : <a class="link" href="{{ path('sso_login') }}" data-turbo="false">connecte-toi ici</a>. Hortus Chess se joue sur ton téléphone : c’est lui qui garde ta clé d’accès, un ordinateur ne l’a pas.</p>
+            </section>
+        {% else %}
+            <form method="post" action="{{ path('invitation_restart', {code: invitation.code}) }}" class="flex flex-col items-center gap-2">
+                <input type="hidden" name="_token" value="{{ csrf_token('invitation_restart') }}">
+                <p class="meta text-center text-pretty">Pas le temps maintenant ? Rouvre le lien de {{ inviter.username }} quand tu veux, jusqu’au {{ invitation.expiresAt|date('d/m') }} : tu reprendras ici.</p>
+                <button class="btn btn-ghost btn-sm" type="submit">{{ icon('undo', 18) }} Recommencer à zéro</button>
+            </form>
+        {% endif %}
 
     {% else %}
         <section class="welcome-hero">

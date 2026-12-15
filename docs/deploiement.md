@@ -126,6 +126,20 @@ pas renvoyer ailleurs après la clé : sa page s'ouvre donc dans une fenêtre qu
 qu'elle referme dès que la clé existe, ce qui ramène l'ami sur Hortus Chess. Il installe ensuite
 l'appli et se connecte avec « The Sweet Spot ». Il est d'emblée l'ami de tous.
 
+Un compte sans clé d'accès ne sert à rien, et Pocket ID ne sait pas créer les deux d'un coup. Le joueur ne compte
+donc qu'une fois sa clé créée (`src/Invitation/Invitations.php`) :
+
+- jusque-là, il n'est l'ami de personne, ne peut pas se connecter, et l'appli ne lui est pas proposée ;
+- le **même lien** le ramène à l'étape de la clé, dans n'importe quel navigateur, ou le laisse recommencer à zéro ;
+- dans le navigateur intégré d'une messagerie, qui ne sait pas créer de clé, la page demande d'ouvrir le lien
+  dans Chrome ou Safari ; sur un ordinateur, de continuer sur le téléphone, où la clé doit être ;
+- lien annulé ou expiré sans clé : le joueur et son compte Pocket ID sont effacés (la veille des notifications s'en
+  charge à chaque démarrage, soit toutes les heures). Rien n'est effacé tant que Pocket ID ne répond pas.
+
+**Profil → Joueurs** (`/admin/joueurs`, réservé aux `ADMIN_USERNAMES`) montre tous les joueurs, ceux qui ne peuvent
+plus se connecter en premier (« Sans clé », ou « Abandonné » si leur compte Pocket ID a été supprimé), et permet de
+les supprimer, avec leur compte Pocket ID si on le demande.
+
 1. **Pocket ID** → *Administration* → *User Groups* → *Add Group* : `Hortus Chess`. Y ajouter les joueurs qui
    se connectent déjà avec The Sweet Spot. Noter l'**identifiant du groupe** : la longue suite de caractères à la fin de l'adresse de sa page
    (pas son nom, `hortus_chess` par exemple, que l'API ignorerait sans rien dire).
@@ -138,7 +152,7 @@ l'appli et se connecte avec « The Sweet Spot ». Il est d'emblée l'ami de tous
    être reprise dans l'application sous la forme `X={{environment.X}}`) :
    - `POCKET_ID_API_KEY=<la clé>` : un secret, ni dans le dépôt, ni dans un fichier versionné ;
    - `POCKET_ID_GROUP_ID=<l'identifiant du groupe>` ;
-   - `ADMIN_USERNAMES=<ton pseudo>` : les joueurs sans limite de liens (pseudos séparés par des virgules).
+   - `ADMIN_USERNAMES=<ton pseudo>` : les joueurs sans limite de liens, qui gèrent aussi les comptes (pseudos séparés par des virgules).
 
    Puis redéployer.
 
