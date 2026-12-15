@@ -3,7 +3,8 @@
  # in a sheet; then one button that says what it does (assets/controllers/launch_controller.ts). All of it is already set
  # as the last game asked for (App\Play\OnlineSetup): playing the same again is one tap.
  #
- # The cadences offered follow the opponent: Lichess does not let an app play them all against anyone.
+ # The cadences offered follow the opponent: Lichess does not let an app play them all against anyone. The bullet and
+ # the blitz against a stranger are played on its own site, where the button then leads.
  #}
 {% from '_ui/icons.html.twig' import icon %}
 {% set kinds = {niveau: ['target', 'Mon niveau'], ami: ['friends', 'Un ami'], pseudo: ['search', 'Un pseudo']} %}
@@ -12,6 +13,8 @@
 {% set says = {
     'niveau': ['Chercher un adversaire', 'Un joueur de ton niveau, sur Lichess. La partie s’ouvre dès qu’il est trouvé.'],
     'niveau-differe': ['Chercher un adversaire', 'Ta recherche attend sur Lichess : pas besoin de rester ici.'],
+    'niveau-ailleurs': ['Jouer sur Lichess', 'Contre un inconnu, cette cadence se joue sur le site de Lichess.'],
+    'amis': ['Appeler mes amis', 'Tes amis sont prévenus, et le premier qui accepte joue.'],
     'ami': ['Défier ' ~ who, 'Ton ami reçoit une notification. Le défi tient tant que tu attends.'],
     'ami-differe': ['Défier ' ~ who, 'Ton ami reçoit une notification, et répond quand il a le temps.'],
     'pseudo': ['Défier ' ~ who, 'Le défi tient tant que tu attends.'],
@@ -20,20 +23,28 @@
 <form class="launch flex flex-col gap-4" method="post" action="{{ path('online_launch') }}"
       data-controller="launch" data-action="change->launch#sync input->launch#sync"
       data-launch-families-value="{{ families|json_encode }}"
-      data-launch-rated-value="{{ {niveau: setup.ratedLevel, ami: setup.ratedChosen, pseudo: setup.ratedChosen}|json_encode }}">
+      data-launch-rated-value="{{ {niveau: setup.ratedLevel, ami: setup.ratedChosen, amis: setup.ratedChosen, pseudo: setup.ratedChosen}|json_encode }}">
     <input type="hidden" name="_token" value="{{ csrf_token('challenge') }}">
 
     <fieldset class="flex flex-col gap-3 min-w-0">
         <legend class="label mb-2">Contre qui</legend>
         <div class="families">
             {% for kind, look in kinds %}
-                <label class="family family-choice"><input class="sr-only" type="radio" name="contre" value="{{ kind }}" data-launch-target="against" {{ setup.against == kind ? 'checked' }}>{{ icon(look[0], 24) }}<span>{{ look[1] }}</span></label>
+                <label class="family family-choice"><input class="sr-only" type="radio" name="contre" value="{{ kind }}" data-launch-target="against" {{ setup.kind == kind ? 'checked' }}>{{ icon(look[0], 24) }}<span>{{ look[1] }}</span></label>
             {% endfor %}
         </div>
 
-        <div data-launch-target="panel" data-kind="ami" {{ setup.against != 'ami' ? 'hidden' }}>
+        <div data-launch-target="panel" data-kind="ami" {{ setup.kind != 'ami' ? 'hidden' }}>
             {% if friends %}
                 <div class="scroller friend-picks">
+                    {# Whoever comes first: worth it from two friends on. #}
+                    {% if friends|length > 1 %}
+                        <label class="friend-pick">
+                            <input class="sr-only" type="radio" name="ami" value="*" data-name="tes amis" data-launch-target="friend" {{ setup.against == 'amis' ? 'checked' }}>
+                            <span class="avatar avatar-md friend-pick-all" aria-hidden="true">{{ icon('friends', 22) }}</span>
+                            <span class="friend-pick-name">Tous</span>
+                        </label>
+                    {% endif %}
                     {% for friend in friends %}
                         <label class="friend-pick">
                             <input class="sr-only" type="radio" name="ami" value="{{ friend.lichessUsername }}" data-name="{{ friend.username }}" data-launch-target="friend" {{ friend.lichessUsername == setup.friend ? 'checked' }}>
@@ -61,7 +72,7 @@
 
     {{ include('_ui/time_picker.html.twig', {times: times, chosen: setup.clock, only: families[setup.against]}) }}
 
-    <div data-controller="dialog">
+    <div data-controller="dialog" data-launch-target="here">
         <button class="sheet fold" type="button" data-action="dialog#open" aria-haspopup="dialog">
             <span class="font-bold">Options</span><span class="meta fold-value" data-launch-target="options"></span><span class="chevron">{{ icon('chevron', 18) }}</span>
         </button>
@@ -87,12 +98,14 @@
     </div>
 
     <p class="launch-hint meta" aria-live="polite">
-        {% for situation, words in says %}<span data-launch-target="say" data-situation="{{ situation }}" {{ situation != setup.situation ? 'hidden' }}>{{ words[1] }}</span>{% endfor %}
+        {% for situation, words in says %}<span data-launch-target="say" data-situation="{{ situation }}" {{ situation != setup.situation ? 'hidden' }}>{{ words[1] }}{% if situation == 'niveau-ailleurs' and friends %} <button class="link" type="button" data-action="launch#withFriends">En blitz, joue plutôt ici avec un ami</button>{% endif %}</span>{% endfor %}
     </p>
     <div class="bottom-cta !mt-0">
-        <button class="btn btn-primary btn-lg w-full" type="submit">
+        <button class="btn btn-primary btn-lg w-full" type="submit" data-launch-target="here">
             {{ icon('swords', 22) }}
-            {% for situation, words in says %}<span class="truncate" data-launch-target="say" data-situation="{{ situation }}" {{ situation != setup.situation ? 'hidden' }}>{{ words[0]|raw }}</span>{% endfor %}
+            {% for situation, words in says|filter((words, situation) => situation != 'niveau-ailleurs') %}<span class="truncate" data-launch-target="say" data-situation="{{ situation }}" {{ situation != setup.situation ? 'hidden' }}>{{ words[0]|raw }}</span>{% endfor %}
         </button>
+        {# Lichess searches as soon as this address opens; the cadence is set with the choice (launch_controller.ts). #}
+        <a class="btn btn-primary btn-lg w-full" href="https://lichess.org/" target="_blank" rel="noopener" data-launch-target="elsewhere" hidden>{{ says['niveau-ailleurs'][0] }} {{ icon('outside', 20) }}</a>
     </div>
 </form>

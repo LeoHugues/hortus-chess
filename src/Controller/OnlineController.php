@@ -7,6 +7,7 @@ use App\Lichess\LichessApi;
 use App\Lichess\LichessException;
 use App\Notification\ChallengeNotifier;
 use App\Notification\Notifier;
+use App\Play\GameCalls;
 use App\Play\OnlineGameRecorder;
 use App\Play\OnlineSetup;
 use App\Play\PlannedMoves;
@@ -50,10 +51,10 @@ final class OnlineController extends AbstractController
 
     /**
      * The form of the « En ligne » tab: against whom, at which cadence, rated or not, with which pieces. Kept for
-     * the next time, then on to what it asks for: a search, or a challenge.
+     * the next time, then on to what it asks for: a search, a challenge, or a call to one's friends.
      */
     #[Route('/lancer', name: 'online_launch', methods: ['POST'])]
-    public function launch(#[CurrentUser] User $user, Request $request, LichessApi $lichess, ChallengeNotifier $notifier, People $people, EntityManagerInterface $em): RedirectResponse
+    public function launch(#[CurrentUser] User $user, Request $request, LichessApi $lichess, ChallengeNotifier $notifier, GameCalls $calls, People $people, EntityManagerInterface $em): RedirectResponse
     {
         $form = $request->request;
         if (!$this->isCsrfTokenValid('challenge', $form->getString('_token'))) {
@@ -64,13 +65,19 @@ final class OnlineController extends AbstractController
         }
         $against = $form->getString('contre', OnlineSetup::LEVEL);
         $who = trim($form->getString(OnlineSetup::FRIEND === $against ? 'ami' : 'pseudo'));
+        if (OnlineSetup::FRIEND === $against && OnlineSetup::ANYONE === $who) {
+            $against = OnlineSetup::FRIENDS;
+        }
         $tc = TimeControl::fromOnline($form->getString('cadence')) ?? new TimeControl(10, 0);
         $rated = $form->getBoolean('classee');
         $color = \in_array($form->getString('couleur'), ['white', 'black'], true) ? $form->getString('couleur') : 'random';
         if (!OnlineSetup::allows($against, $tc)) {
             return $this->refuse('Lichess ne permet pas cette cadence contre cet adversaire.');
         }
-        if (OnlineSetup::LEVEL !== $against) {
+        if (OnlineSetup::FRIENDS === $against && [] === $calls->friends($user)) {
+            return $this->refuse('Aucun de tes amis n’a encore relié Lichess.');
+        }
+        if (\in_array($against, [OnlineSetup::FRIEND, OnlineSetup::NAME], true)) {
             if (!preg_match(self::LICHESS_NAME, $who)) {
                 return $this->refuse('Ce nom Lichess n’est pas valide.');
             }
@@ -81,6 +88,9 @@ final class OnlineController extends AbstractController
         OnlineSetup::keep($user, $against, $who, $tc, $rated, $color);
         $em->flush();
 
+        if (OnlineSetup::FRIENDS === $against) {
+            return $this->redirectToRoute('online_call', ['id' => $calls->open($user, $tc, $rated, $color)->getId()]);
+        }
         try {
             if (OnlineSetup::LEVEL === $against) {
                 return $this->search($user, $tc, $rated, $lichess);

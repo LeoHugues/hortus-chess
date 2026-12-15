@@ -30,13 +30,15 @@ final readonly class TimeControl
     }
 
     /**
-     * The clocks of a game on Lichess. Which ones it lets an app play depends on the opponent: App\Play\OnlineSetup.
+     * The clocks of a game on Lichess. Which ones it lets an app play depends on the opponent, the bullet never
+     * (lichess.org is proposed instead): App\Play\OnlineSetup.
      *
      * @return list<self>
      */
     public static function online(): array
     {
         return [
+            new self(1, 0), new self(2, 1),
             new self(3, 0), new self(3, 2), new self(5, 0), new self(5, 3),
             new self(10, 0), new self(10, 5), new self(15, 10), new self(20, 0), new self(25, 10),
             new self(30, 0), new self(30, 20), new self(45, 45), new self(60, 30), new self(90, 30),

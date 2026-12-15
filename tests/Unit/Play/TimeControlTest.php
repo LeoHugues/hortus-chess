@@ -40,7 +40,7 @@ final class TimeControlTest extends TestCase
     public function testTheClocksOfAGameOnLichess(): void
     {
         foreach (TimeControl::online() as $tc) {
-            self::assertContains($tc->speed(), [Speed::Blitz, Speed::Rapid, Speed::Classical], $tc->key());
+            self::assertContains($tc->speed(), [Speed::Bullet, Speed::Blitz, Speed::Rapid, Speed::Classical], $tc->key());
         }
         self::assertSame(TimeControl::CORRESPONDENCE_DAYS, array_map(fn (TimeControl $tc) => $tc->days, TimeControl::correspondence()));
     }

@@ -1,0 +1,85 @@
+{% extends 'base.html.twig' %}
+{% from '_ui/icons.html.twig' import icon %}
+
+{% block title %}{{ mine ? 'Appel' : call.player.username ~ ' cherche une partie' }} · Hortus Chess{% endblock %}
+
+{# The screen stays on: a friend may answer any moment. #}
+{% block keep_awake %}true{% endblock %}
+
+{#
+ # A call to one's friends (CallController): the player waits here, and leaving gives it up; a friend answers here,
+ # and the first one plays. The page asks what becomes of it (assets/controllers/call_controller.ts) and shows
+ # the part of its state: waiting (open), a friend took it (starting), nobody did (over).
+ #}
+{% block body %}
+    {% set player = call.player %}
+    {% set clock = call.clock %}
+    {% set taker = call.takenBy.username|default('') %}
+    {% set left = call.secondsLeft %}
+    {# « playing », for one who does not play it: taken by someone else. #}
+    {% set late = not mine and state.value in ['starting', 'playing'] %}
+    {{ include('_ui/header.html.twig', {title: mine ? 'Appel' : 'Partie proposée', back: path(mine ? 'play_index' : 'app_home')}) }}
+
+    <div class="sheet flex flex-col items-center gap-4 text-center py-8"
+         data-controller="call"
+         data-call-state-value="{{ state.value }}"
+         data-call-mine-value="{{ mine ? 'true' : 'false' }}"
+         data-call-seconds-value="{{ left }}"
+         data-call-state-url-value="{{ path('online_call_state', {id: call.id}) }}"
+         data-call-withdraw-url-value="{{ mine ? path('online_call_withdraw', {id: call.id}) }}"
+         data-call-back-url-value="{{ path(mine ? 'play_index' : 'app_home') }}">
+        {% if mine %}
+            {{ include('_ui/arch.html.twig', {piece: 'N', tone: 'sun', class: 'arch-lg'}) }}
+        {% else %}
+            {{ include('_ui/avatar.html.twig', {user: player, size: 'lg'}) }}
+        {% endif %}
+        <div class="flex flex-col gap-1">
+            <p class="section-title justify-center">{{ mine ? clock.label ~ ', qui vient ?' : player.username ~ ' cherche une partie' }}</p>
+            <p class="meta num">
+                {{ include('_ui/cadence.html.twig', {speed: call.speed.value, size: 14, label: false}) }}
+                {{ call.speed.label }} {{ clock.label }} · {{ call.rated ? 'classée' : 'amicale' }} · {{ {white: 'tu as les blancs', black: 'tu as les noirs'}[mine ? call.color : call.colorLeft] ?? 'couleurs au hasard' }}
+            </p>
+        </div>
+
+        <div class="call-part" data-call-target="part" data-state="open" {{ state.value != 'open' ? 'hidden' }}>
+            <p class="call-left num" role="timer"><span class="sr-only">Temps restant : </span><span data-call-target="left">{{ left // 60 }}:{{ '%02d'|format(left % 60) }}</span></p>
+            {% if mine %}
+                <p class="meta text-pretty">Tes amis sont prévenus : la partie s’ouvre dès que l’un d’eux accepte. Quitter cette page retire ton appel.</p>
+                <button class="btn btn-ghost btn-sm" type="button" data-action="call#cancel">Retirer mon appel</button>
+            {% else %}
+                <p class="meta text-pretty">Le premier qui accepte joue, tout de suite.</p>
+                <form class="w-full" data-turbo-action="replace" method="post" action="{{ path('online_call_take', {id: call.id}) }}">
+                    <input type="hidden" name="_token" value="{{ csrf_token('challenge') }}">
+                    <button class="btn btn-primary btn-lg w-full">{{ icon('swords', 22) }} J’y vais</button>
+                </form>
+            {% endif %}
+        </div>
+
+        <div class="call-part" data-call-target="part" data-state="{{ mine ? 'starting' : 'taken' }}" {{ (mine ? state.value != 'starting' : not late) ? 'hidden' }} aria-live="polite">
+            {% if mine %}
+                <p><span data-call-target="taker">{{ taker }}</span> arrive, la partie commence…</p>
+            {% else %}
+                <p>Trop tard : <span data-call-target="taker">{{ taker }}</span> a pris la partie.</p>
+                <a class="btn btn-sheet btn-sm" href="{{ path('play_index') }}">Lancer une autre partie</a>
+            {% endif %}
+        </div>
+
+        <div class="call-part" data-call-target="part" data-state="over" {{ state.value != 'over' ? 'hidden' }} aria-live="polite">
+            {% if mine %}
+                <p class="text-pretty">Personne n’était disponible cette fois.</p>
+                <form class="w-full" data-turbo-action="replace" method="post" action="{{ path('online_launch') }}">
+                    <input type="hidden" name="_token" value="{{ csrf_token('challenge') }}">
+                    <input type="hidden" name="contre" value="amis">
+                    <input type="hidden" name="cadence" value="{{ clock.key }}">
+                    <input type="hidden" name="couleur" value="{{ call.color }}">
+                    {% if call.rated %}<input type="hidden" name="classee" value="1">{% endif %}
+                    <button class="btn btn-primary w-full">{{ icon('refresh', 18) }} Appeler de nouveau</button>
+                </form>
+                <a class="btn btn-ghost btn-sm" href="{{ path('play_index') }}">Jouer autrement</a>
+            {% else %}
+                <p class="text-pretty">Cet appel est terminé.</p>
+                <a class="btn btn-sheet btn-sm" href="{{ path('play_index', player.canPlayOnline ? {defi: player.lichessUsername} : {}) }}">Défier {{ player.username }}</a>
+            {% endif %}
+        </div>
+    </div>
+{% endblock %}

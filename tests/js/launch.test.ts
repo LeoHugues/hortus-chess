@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { closestFamily, situationOf } from '../../assets/chess/domain/Launch.ts';
+import { closestFamily, poolUrl, situationOf } from '../../assets/chess/domain/Launch.ts';
 
 const ALL = ['bullet', 'blitz', 'rapid', 'classical', 'correspondence'];
 
@@ -15,5 +15,13 @@ describe('starting a game online', () => {
     it('names what the button does after the opponent and the cadence', () => {
         expect(situationOf('ami', 'blitz')).toBe('ami');
         expect(situationOf('niveau', 'correspondence')).toBe('niveau-differe');
+        expect(situationOf('amis', 'blitz')).toBe('amis');
+    });
+
+    it('sends the bullet and the blitz against a stranger to Lichess', () => {
+        expect(situationOf('niveau', 'blitz')).toBe('niveau-ailleurs');
+        expect(situationOf('niveau', 'bullet')).toBe('niveau-ailleurs');
+        expect(situationOf('niveau', 'rapid')).toBe('niveau');
+        expect(poolUrl('3+2')).toBe('https://lichess.org/#pool/3+2');
     });
 });
