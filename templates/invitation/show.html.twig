@@ -42,7 +42,7 @@
                         <div class="field-error">{{ form_errors(field) }}</div>
                     </div>
                 {% endfor %}
-                <p class="meta">Ton pseudo est celui que tes amis verront. Ton adresse sert à ton compte {{ sso.name }}, avec lequel tu te connectes : rien d’autre.</p>
+                <p class="meta">Ton pseudo est celui que tes amis verront. Ton adresse sert à ton compte {{ sso.name }}, le service qui garde ta clé d’accès : rien d’autre.</p>
             </section>
 
             <section class="flex flex-col gap-3">
@@ -76,7 +76,9 @@
                     <span class="step-num">2</span>
                     <span class="step-body">
                         <span class="step-title">Ta clé d’accès</span>
-                        <span class="meta">C’est elle qui te connecte, à la place d’un mot de passe : sans elle, tu ne pourras pas jouer. Sur la page {{ sso.name }} qui s’ouvre, touche <strong>« Ajouter une clé d’accès »</strong> et valide avec ton empreinte, ton visage ou ton code. Elle se referme toute seule.</span>
+                        <span class="meta">C’est elle qui te connecte, à la place d’un mot de passe : sans elle, tu ne pourras pas jouer. Une page {{ sso.name }}, le service qui garde ta clé, va s’ouvrir :</span>
+                        {{ include('invitation/_passkey_preview.html.twig') }}
+                        <span class="meta">Touche <strong>« Ajouter une clé d’accès »</strong>, puis valide avec ton empreinte, ton visage ou ton code. La page se referme toute seule.</span>
                         <a class="btn btn-primary" data-passkey-support-target="supported" href="{{ path('invitation_passkey', {code: invitation.code}) }}" target="_blank" data-turbo="false" data-action="passkey#open">{{ icon('lock', 18) }} Créer ma clé d’accès</a>
                         {% if passkey is null %}<span class="meta">Déjà fait ? Cette page le verra dès que {{ sso.name }} répondra.</span>{% endif %}
                     </span>
@@ -86,7 +88,7 @@
                 <span class="step-num">3</span>
                 <span class="step-body">
                     <span class="step-title">L’appli</span>
-                    <span class="meta">{{ passkey ? 'Installe-la, puis touche' : 'Une fois ta clé créée, tu l’installes ici et tu touches' }} « Se connecter avec {{ sso.name }} » : ta clé d’accès fait le reste.</span>
+                    <span class="meta">{{ passkey ? 'Installe-la, puis touche' : 'Une fois ta clé créée, tu l’installes ici et tu touches' }} « Se connecter avec ma clé d’accès ».</span>
                 </span>
             </div>
         </div>

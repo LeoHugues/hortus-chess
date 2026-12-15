@@ -7,9 +7,9 @@
 {% macro sign_in(class) %}
     {% from '_ui/icons.html.twig' import icon %}
     {% if sso.enabled and ux_is_native() %}
-        <a class="{{ class }}" href="{{ path('sso_app_prepare') }}">{{ icon('user', 20) }} Se connecter avec {{ sso.name }}</a>
+        <a class="{{ class }}" href="{{ path('sso_app_prepare') }}">Se connecter avec ma clé d’accès</a>
     {% elseif sso.enabled %}
-        <a class="{{ class }}" href="{{ path('sso_login') }}" data-turbo="false">{{ icon('user', 20) }} Se connecter avec {{ sso.name }}</a>
+        <a class="{{ class }}" href="{{ path('sso_login') }}" data-turbo="false">Se connecter avec ma clé d’accès</a>
     {% else %}
         <a class="{{ class }}" href="{{ path('app_login') }}">{{ icon('user', 20) }} Se connecter</a>
     {% endif %}
@@ -23,7 +23,7 @@
             <p class="welcome-lead">On joue nos parties sur Lichess, on s’entraîne ici, et Michel, notre coach, nous aide à progresser.</p>
         </div>
         {% if ux_is_native() %}
-            {{ _self.sign_in('btn btn-primary btn-lg w-full') }}
+            {{ _self.sign_in('btn btn-primary btn-lg w-full px-4 text-[17px]') }}
         {% endif %}
     </section>
 
@@ -64,7 +64,7 @@
 
         <section class="flex flex-col items-center gap-3 pb-6">
             <p class="muted">Déjà parmi nous ?</p>
-            {{ _self.sign_in('btn btn-sheet btn-lg w-full') }}
+            {{ _self.sign_in('btn btn-sheet btn-lg w-full px-4 text-[17px]') }}
         </section>
     {% endif %}
 {% endblock %}

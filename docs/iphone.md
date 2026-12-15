@@ -52,7 +52,7 @@ ordinateurs en profitent aussi : Chrome, Firefox et Edge reçoivent les mêmes n
 ## À savoir
 
 - **Deux connexions** : sur iPhone, l’appli installée n’a pas les cookies de Safari. On s’y connecte une
-  fois, avec « Se connecter avec The Sweet Spot » ; la session tient ensuite un an (`remember_me`). Pocket ID
+  fois, avec « Se connecter avec ma clé d’accès » ; la session tient ensuite un an (`remember_me`). Pocket ID
   est sur un autre domaine : iOS l’ouvre dans une feuille par-dessus l’appli. Si, sur un iPhone, le retour
   après la passkey laissait l’appli déconnectée, il faudrait un passage de relais comme sur Android
   (`src/Sso/AppHandoff.php`), avec un code à recopier à la place du lien `hortuschess://`.
