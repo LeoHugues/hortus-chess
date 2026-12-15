@@ -7,6 +7,7 @@ use App\Learn\LessonCatalog;
 use App\Lichess\LichessApi;
 use App\Lichess\LichessPuzzles;
 use App\Play\BotRoster;
+use App\Player\People;
 use App\Repository\GameRepository;
 use App\Repository\MistakeRepository;
 use App\Repository\XpEntryRepository;
@@ -26,6 +27,7 @@ final class HomeController extends AbstractController
         LichessPuzzles $puzzles,
         XpEntryRepository $xp,
         LessonCatalog $catalog,
+        People $people,
     ): Response {
         if (!$user) {
             return $this->render('home/portal.html.twig');
@@ -36,6 +38,8 @@ final class HomeController extends AbstractController
         $today = new \DateTimeImmutable('today');
         $ratings = $games->latestRatings($user);
         $daily = $puzzles->daily();
+        $recent = $games->findRecent($user, 6);
+        $people->knowOpponents($recent);
 
         return $this->render('home/index.html.twig', [
             'today' => $today,
@@ -44,22 +48,25 @@ final class HomeController extends AbstractController
             'mistakes' => $mistakes->countPending($user),
             'daily' => $daily,
             'daily_solved' => $daily && $xp->countFor($user, ['daily_puzzle'], $today) > 0,
-            'recent' => $games->findRecent($user, 6),
+            'recent' => $recent,
         ]);
     }
 
     /** The live part of the home page (games in progress on Lichess, challenges received), loaded apart. */
     #[Route('/accueil/en-ligne', name: 'app_home_online')]
-    public function online(#[CurrentUser] User $user, LichessApi $lichess): Response
+    public function online(#[CurrentUser] User $user, LichessApi $lichess, People $people): Response
     {
         // The games where it is the player's turn first: lit, they lead; the others wait, dimmed.
         $playing = $lichess->playing($user);
         usort($playing, static fn (array $a, array $b): int => (int) ($b['isMyTurn'] ?? false) <=> (int) ($a['isMyTurn'] ?? false));
 
+        $challenges = $lichess->challenges($user)['in'];
+        $people->knowSides([...array_column($playing, 'opponent'), ...array_column($challenges, 'challenger')]);
+
         return $this->render('home/_online.html.twig', [
             'playing' => $playing,
             'my_turn' => \count(array_filter($playing, static fn (array $game): bool => (bool) ($game['isMyTurn'] ?? false))),
-            'challenges' => $lichess->challenges($user)['in'],
+            'challenges' => $challenges,
         ]);
     }
 }

@@ -53,7 +53,7 @@ class GameRepository extends ServiceEntityRepository
      *
      * @return array{win: int, loss: int, draw: int}
      */
-    public function record(User $player, ?string $opponent = null, ?Speed $speed = null): array
+    public function record(User $player, ?string $opponent = null, ?Speed $speed = null, ?GameSource $source = null): array
     {
         $qb = $this->createQueryBuilder('g')
             ->select('g.result AS result, COUNT(g.id) AS n')
@@ -64,6 +64,9 @@ class GameRepository extends ServiceEntityRepository
         }
         if (null !== $speed) {
             $qb->andWhere('g.speed = :speed')->setParameter('speed', $speed);
+        }
+        if (null !== $source) {
+            $qb->andWhere('g.source = :source')->setParameter('source', $source);
         }
         $record = ['win' => 0, 'loss' => 0, 'draw' => 0];
         foreach ($qb->getQuery()->getArrayResult() as $row) {
@@ -77,19 +80,42 @@ class GameRepository extends ServiceEntityRepository
     }
 
     /**
-     * The latest rating the player had at each speed, from their imported games.
+     * The player's games against another player of Hortus, on both sites: the games name the opponent as the
+     * site does, not by their pseudo here.
+     *
+     * @return array{win: int, loss: int, draw: int}
+     */
+    public function recordAgainst(User $player, User $opponent): array
+    {
+        $total = ['win' => 0, 'loss' => 0, 'draw' => 0];
+        foreach ([[GameSource::Lichess, $opponent->getLichessUsername()], [GameSource::ChessCom, $opponent->getChesscomUsername()]] as [$source, $name]) {
+            if (null !== $name && '' !== $name) {
+                foreach ($this->record($player, $name, source: $source) as $result => $count) {
+                    $total[$result] += $count;
+                }
+            }
+        }
+
+        return $total;
+    }
+
+    /**
+     * The latest rating the player had at each speed, from their imported games: those of one site (each has
+     * its own scale), or of both together.
      *
      * @return array<string, int> speed value => rating
      */
-    public function latestRatings(User $player): array
+    public function latestRatings(User $player, ?GameSource $source = null): array
     {
         $ratings = [];
-        $games = $this->createQueryBuilder('g')
+        $qb = $this->createQueryBuilder('g')
             ->where('g.player = :player')->andWhere('g.playerRating IS NOT NULL')->andWhere('g.rated = true')
             ->setParameter('player', $player)
-            ->orderBy('g.playedAt', 'DESC')->setMaxResults(400)
-            ->getQuery()->getResult();
-        foreach ($games as $game) {
+            ->orderBy('g.playedAt', 'DESC')->setMaxResults(400);
+        if (null !== $source) {
+            $qb->andWhere('g.source = :source')->setParameter('source', $source);
+        }
+        foreach ($qb->getQuery()->getResult() as $game) {
             $ratings[$game->getSpeed()->value] ??= $game->getPlayerRating();
         }
 
@@ -114,13 +140,17 @@ class GameRepository extends ServiceEntityRepository
     }
 
     /** @return list<Game> games played but not reviewed yet, newest first */
-    public function findUnreviewed(User $player, int $limit = 10): array
+    public function findUnreviewed(User $player, int $limit = 10, ?GameSource $source = null): array
     {
-        return $this->createQueryBuilder('g')
+        $qb = $this->createQueryBuilder('g')
             ->where('g.player = :player')->andWhere('g.analysis IS NULL')
             ->setParameter('player', $player)
-            ->orderBy('g.playedAt', 'DESC')->setMaxResults($limit)
-            ->getQuery()->getResult();
+            ->orderBy('g.playedAt', 'DESC')->setMaxResults($limit);
+        if (null !== $source) {
+            $qb->andWhere('g.source = :source')->setParameter('source', $source);
+        }
+
+        return $qb->getQuery()->getResult();
     }
 
     /** @return array<string, int> the openings played the most, name => count */

@@ -3,9 +3,12 @@
 namespace App\Controller;
 
 use App\Entity\User;
+use App\Enum\GameSource;
+use App\Settings\Habits;
 use App\Settings\Settings;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
+use Symfony\Component\HttpFoundation\RedirectResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
@@ -28,7 +31,8 @@ final class SettingsController extends AbstractController
                     $input[$key] = isset($input[$key]);
                 }
             }
-            $user->setSettings(Settings::applyChange(Settings::of($user), $input));
+            // What the form does not know (the last choices, src/Settings/Habits.php) stays.
+            $user->setSettings(Settings::applyChange(Settings::of($user), $input) + $user->getSettings());
             $em->flush();
 
             return $this->redirectToRoute('settings_index', status: Response::HTTP_SEE_OTHER);
@@ -40,5 +44,23 @@ final class SettingsController extends AbstractController
             'pieces' => Settings::PIECES,
             'tables' => Settings::TABLES,
         ]);
+    }
+
+    /** The site whose figures to show (templates/_ui/platform_picker.html.twig): kept, then back to the page. */
+    #[Route('/reglages/plateforme', name: 'settings_platform', methods: ['POST'])]
+    public function platform(#[CurrentUser] User $user, Request $request, EntityManagerInterface $em): RedirectResponse
+    {
+        if (!$this->isCsrfTokenValid('platform', $request->request->getString('_token'))) {
+            throw $this->createAccessDeniedException();
+        }
+        $platform = GameSource::tryFrom($request->request->getString('plateforme'));
+        if (null !== $platform && GameSource::Bot !== $platform) {
+            Habits::keepPlatform($user, $platform);
+            $em->flush();
+        }
+        $back = $request->request->getString('back');
+
+        // A path of ours only: neither « //site » nor « /\site ».
+        return $this->redirect(preg_match('#^/(?![/\\\\])#', $back) ? $back : $this->generateUrl('profile_me'), Response::HTTP_SEE_OTHER);
     }
 }

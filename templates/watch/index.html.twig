@@ -1,5 +1,6 @@
 {% extends 'base.html.twig' %}
 {% from '_ui/icons.html.twig' import icon %}
+{% import '_ui/player.html.twig' as player %}
 
 {% block fresh %}return{% endblock %}
 {% block title %}Regarder · Hortus Chess{% endblock %}
@@ -38,20 +39,22 @@
         {% if friend_games %}
             <div class="sheet sheet-list">
                 {% for game in friend_games %}
-                    <a class="row" href="{{ path('games_show', {id: game.id}) }}">
-                        {{ include('_ui/avatar.html.twig', {user: game.player, size: 'sm'}) }}
-                        <span class="row-main">
+                    {% set friend = person(game.player) %}
+                    <div class="row covered">
+                        {{ player.avatar(friend, 'sm') }}
+                        <div class="row-main">
                             <span class="row-head">
-                                <span class="row-title">{{ game.player.username }} <span class="muted font-medium">contre</span> {{ game.opponent }}</span>
+                                <span class="row-title">{{ player.name(friend) }} <span class="muted font-medium">contre</span> {{ player.name(opponent_of(game)) }}</span>
                                 <span class="row-when">{{ game.playedAt|ago }}</span>
                             </span>
-                            <span class="meta row-meta">
+                            <a class="meta row-meta cover" href="{{ path('games_show', {id: game.id}) }}">
+                                <span class="sr-only">La partie : </span>
                                 <span class="result-word" data-result="{{ game.result.value }}">{{ game.result.label }}</span>
                                 <span aria-hidden="true">·</span> {{ include('_ui/cadence.html.twig', {speed: game.speed.value, size: 14, label: false}) }}&nbsp;{{ game.timeControl|time_control }}
-                            </span>
-                        </span>
+                            </a>
+                        </div>
                         <span class="chevron">{{ icon('chevron', 18) }}</span>
-                    </a>
+                    </div>
                 {% endfor %}
             </div>
         {% else %}

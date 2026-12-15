@@ -9,6 +9,7 @@
           data-controller="online-game"
           data-online-game-game-id-value="{{ game_id }}"
           data-online-game-username-value="{{ app.user.lichessUsername }}"
+          data-online-game-pseudo-value="{{ app.user.username }}"
           data-online-game-finished-url-value="{{ path('online_finished', {id: game_id}) }}"
           data-online-game-plan-url-value="{{ path('online_planned', {id: game_id}) }}"
           data-online-game-seen-url-value="{{ path('online_seen', {id: game_id}) }}"
@@ -29,7 +30,7 @@
             <div class="board-stage has-strips">
                 <div class="player-strip" data-online-game-target="stripTop">
                     <div class="who">
-                        <span class="player-portrait"><span class="avatar avatar-sm !w-9 !h-9 bg-[var(--color-line)] text-[var(--color-soft)]">{{ icon('user', 18) }}</span></span>
+                        <span class="player-portrait" data-online-game-target="portraitTop"><span class="avatar avatar-sm !w-9 !h-9 bg-[var(--color-line)] text-[var(--color-soft)]">{{ icon('user', 18) }}</span></span>
                         <span class="who-text">
                             <span class="player-name"><span data-online-game-target="nameTop">…</span><span class="player-rating" data-online-game-target="ratingTop"></span></span>
                             <span class="captured" data-online-game-target="capturedTop"></span>
@@ -42,9 +43,9 @@
                 </div>
                 <div class="player-strip" data-online-game-target="stripBottom">
                     <div class="who">
-                        <span class="player-portrait">{{ include('_ui/avatar.html.twig', {user: app.user, size: 'sm', class: '!w-9 !h-9'}) }}</span>
+                        <span class="player-portrait" data-online-game-target="portraitBottom">{{ include('_ui/avatar.html.twig', {user: app.user, size: 'sm', class: '!w-9 !h-9'}) }}</span>
                         <span class="who-text">
-                            <span class="player-name"><span data-online-game-target="nameBottom">{{ app.user.lichessUsername }}</span><span class="player-rating" data-online-game-target="ratingBottom"></span></span>
+                            <span class="player-name"><span data-online-game-target="nameBottom">{{ app.user.username }}</span><span class="player-rating" data-online-game-target="ratingBottom"></span></span>
                             <span class="captured" data-online-game-target="capturedBottom"></span>
                         </span>
                     </div>

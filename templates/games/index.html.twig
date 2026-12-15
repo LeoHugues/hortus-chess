@@ -15,20 +15,23 @@
     {% endset %}
     {{ include('_ui/header.html.twig', {title: 'Mes parties', back: path('app_home'), subtitle: total ~ ' partie' ~ (total > 1 ? 's'), actions: import_button}) }}
 
-    {% set filters = {source: source ? source.value, cadence: speed ? speed.value, resultat: result ? result.value}|filter(v => v) %}
+    {# Both sites linked: their shared button, the choice kept apart from the address. One: all the games, or
+       those of the site or of the bots alone. #}
+    {% set both = platforms|length > 1 %}
+    {% set filters = {source: source and (not both or source.value == 'bot') ? source.value, cadence: speed ? speed.value, resultat: result ? result.value}|filter(v => v) %}
+    {% set elsewhere = filters|filter((v, k) => k != 'source') %}
     <div class="flex flex-col gap-3" aria-label="Filtres">
-        <div class="pills pills-scroll">
-            <a class="pill shrink-0 {{ not source ? 'is-active' }}" href="{{ path('games_index', filters|filter((v, k) => k != 'source')) }}">Toutes</a>
-            {% for s in enum('App\\Enum\\GameSource').cases() %}
-                <a class="pill shrink-0 {{ source == s ? 'is-active' }}" href="{{ path('games_index', filters|merge({source: s.value})) }}">{{ s.value == 'bot' ? 'Bots' : s.label }}</a>
-            {% endfor %}
-        </div>
-        <div class="pills pills-scroll">
-            <a class="pill shrink-0 {{ not speed ? 'is-active' }}" href="{{ path('games_index', filters|filter((v, k) => k != 'cadence')) }}">Toutes cadences</a>
-            {% for s in enum('App\\Enum\\Speed').cases()|filter(s => s.value != 'ultraBullet') %}
-                <a class="pill shrink-0 {{ speed == s ? 'is-active' }}" href="{{ path('games_index', filters|merge({cadence: s.value})) }}">{{ include('_ui/cadence.html.twig', {speed: s.value, size: 16, label: false}) }}{{ s.label }}</a>
-            {% endfor %}
-        </div>
+        {% if both %}
+            {{ include('_ui/platform_picker.html.twig', {platforms: platforms, platform: source, back: path('games_index', elsewhere), bots: path('games_index', elsewhere|merge({source: 'bot'}))}) }}
+        {% else %}
+            <div class="pills">
+                <a class="pill {{ not source ? 'is-active' }}" href="{{ path('games_index', elsewhere) }}">Toutes</a>
+                {% for s in [platforms|first, enum('App\\Enum\\GameSource').Bot]|filter(s => s) %}
+                    <a class="pill {{ source == s ? 'is-active' }}" href="{{ path('games_index', elsewhere|merge({source: s.value})) }}">{{ s.value == 'bot' ? 'Bots' : s.label }}</a>
+                {% endfor %}
+            </div>
+        {% endif %}
+        {{ include('_ui/time_picker.html.twig', {route: 'games_index', params: filters, active: speed}) }}
         <div class="segmented">
             {% for value, label in {'': 'Tout', win: 'Victoires', draw: 'Nulles', loss: 'Défaites'} %}
                 <a class="{{ (result ? result.value : '') == value ? 'is-active' }}" href="{{ path('games_index', value ? filters|merge({resultat: value}) : filters|filter((v, k) => k != 'resultat')) }}">{{ label }}</a>
@@ -52,7 +55,7 @@
         </div>
     {% endif %}
 
-    {% if unreviewed|length and not result and not source %}
+    {% if unreviewed|length and not result and not speed and (both or not source) %}
         <a class="sheet flex items-center gap-4" href="{{ path('games_show', {id: (unreviewed|first).id, revoir: 1}) }}">
             <span class="arch arch-sm arch-icon tone-clay">{{ icon('chart', 22) }}</span>
             <span class="row-main"><span class="row-title">{{ unreviewed|length }} partie{{ unreviewed|length > 1 ? 's' }} à analyser</span><span class="meta">Le moteur trouve tes erreurs, à revoir ensuite</span></span>

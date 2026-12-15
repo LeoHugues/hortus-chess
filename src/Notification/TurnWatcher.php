@@ -5,6 +5,7 @@ namespace App\Notification;
 use App\Entity\User;
 use App\Lichess\LichessApi;
 use App\Play\PlannedMoves;
+use App\Player\People;
 use App\Repository\PlannedMoveRepository;
 use App\Repository\PushDeviceRepository;
 use App\Repository\SentNotificationRepository;
@@ -41,6 +42,7 @@ class TurnWatcher
         private readonly PlannedMoves $plannedMoves,
         private readonly PlannedMoveRepository $planned,
         private readonly SentNotificationRepository $sent,
+        private readonly People $people,
     ) {
     }
 
@@ -58,6 +60,7 @@ class TurnWatcher
         }
         // Fresh entities next round: the players may have unlinked Lichess or changed token meanwhile.
         $this->entityManager->clear();
+        $this->people->reset();
 
         return $count;
     }
@@ -79,7 +82,7 @@ class TurnWatcher
             if (!\in_array($game['speed'] ?? null, self::SPEEDS, true) || $this->sent->wasSeen($player, (string) $game['gameId'], (string) ($game['fen'] ?? ''))) {
                 continue;
             }
-            if ($this->notifier->notify($player, self::key($game), self::notice($game))) {
+            if ($this->notifier->notify($player, self::key($game), self::notice($game, $this->people->ofLichess($game['opponent'] ?? [], 'ton adversaire')->name))) {
                 ++$count;
             }
         }
@@ -98,10 +101,12 @@ class TurnWatcher
         return 'turn:'.$game['gameId'].':'.substr(md5((string) ($game['fen'] ?? '').'|'.($game['lastMove'] ?? '')), 0, 12);
     }
 
-    /** @param array<string, mixed> $game a game of Lichess's /api/account/playing */
-    public static function notice(array $game): Notice
+    /**
+     * @param array<string, mixed> $game     a game of Lichess's /api/account/playing
+     * @param string               $opponent the opponent, by the name the player knows them by here
+     */
+    public static function notice(array $game, string $opponent): Notice
     {
-        $opponent = self::opponent($game['opponent'] ?? []);
         $left = isset($game['secondsLeft']) ? ' Il te reste '.self::duration((int) $game['secondsLeft']).'.' : '';
         $body = ($game['hasMoved'] ?? true) && !empty($game['lastMove'])
             ? $opponent.' a joué.'.$left
@@ -114,16 +119,6 @@ class TurnWatcher
             channel: 'turn',
             tag: 'game-'.$game['gameId'],
         );
-    }
-
-    /** @param array<string, mixed> $opponent */
-    private static function opponent(array $opponent): string
-    {
-        if (isset($opponent['ai'])) {
-            return 'Stockfish niveau '.$opponent['ai'];
-        }
-
-        return (string) ($opponent['username'] ?? 'ton adversaire');
     }
 
     /** « 2 j », « 5 h », « 12 min ». */

@@ -1,0 +1,61 @@
+{#
+ # The cadence, in two touches: the family first (Bullet, Blitz, Rapide, Classique, Différé, each with its
+ # sign), then only the times of that family (assets/controllers/time_picker_controller.ts).
+ #
+ #   {{ include('_ui/time_picker.html.twig', {times: presets, chosen: '10+0'}) }}
+ # times: the App\Play\TimeControl offered; the families are theirs. chosen: the key selected on arrival (the
+ # last one played, App\Settings\Habits). clockless: true to offer « Sans pendule » first (its value is empty).
+ # The field sent is « cadence ».
+ #
+ # As a filter, the families alone, each a link; the one chosen is a tap away from being taken off:
+ #   {{ include('_ui/time_picker.html.twig', {route: 'games_index', params: filters, active: speed}) }}
+ #}
+{% set speeds = enum('App\\Enum\\Speed').cases()|filter(s => s.value != 'ultraBullet') %}
+{% if route is defined %}
+    <nav class="families" aria-label="Cadence">
+        {% for s in speeds %}
+            {% set on = active == s %}
+            <a class="family {{ on ? 'is-active' }}" href="{{ path(route, on ? params|filter((v, k) => k != 'cadence') : params|merge({cadence: s.value})) }}" {% if on %}aria-current="true" title="Retirer ce filtre"{% endif %}>
+                {{ include('_ui/cadence.html.twig', {speed: s.value, size: 24, label: false}) }}<span aria-hidden="true">{{ s.label }}</span>
+            </a>
+        {% endfor %}
+    </nav>
+{% else %}
+    {% set free = clockless|default(false) %}
+    {% set usual = {bullet: '1+0', blitz: '5+0', rapid: '10+0', classical: '30+0', correspondence: '3j'} %}
+    {% set keys = times|map(t => t.key) %}
+    {% set chosen = chosen in keys or (free and chosen == '') ? chosen : (free ? '' : ('10+0' in keys ? '10+0' : keys|first)) %}
+    {% set current = (times|filter(t => t.key == chosen)|first).speed.value|default('none') %}
+    <fieldset class="time-picker" data-controller="time-picker">
+        <legend class="label mb-2">Cadence</legend>
+        <div class="families">
+            {% if free %}
+                <button type="button" class="family {{ current == 'none' ? 'is-active' }}" data-time-picker-target="family" data-speed="none" data-action="time-picker#choose" aria-pressed="{{ current == 'none' ? 'true' : 'false' }}" aria-label="Sans pendule">
+                    <svg class="cadence-mark" width="24" height="24" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round" aria-hidden="true"><path d="M24 24c-4-6-8-9-12.5-9a9 9 0 0 0 0 18C16 33 20 30 24 24s8-9 12.5-9a9 9 0 0 1 0 18C32 33 28 30 24 24z"/></svg><span>Libre</span>
+                </button>
+            {% endif %}
+            {% for s in speeds|filter(s => times|filter(t => t.speed == s)|length > 0) %}
+                <button type="button" class="family {{ current == s.value ? 'is-active' }}" data-time-picker-target="family" data-speed="{{ s.value }}" data-action="time-picker#choose" aria-pressed="{{ current == s.value ? 'true' : 'false' }}">
+                    {{ include('_ui/cadence.html.twig', {speed: s.value, size: 24, label: false})|replace({'role="img"': 'aria-hidden="true"'})|raw }}<span>{{ s.label }}</span>
+                </button>
+            {% endfor %}
+        </div>
+        {% if free %}
+            <div class="family-times" data-time-picker-target="times" data-speed="none" {{ current != 'none' ? 'hidden' }}>
+                <input class="sr-only" type="radio" name="cadence" value="" data-usual tabindex="-1" aria-label="Sans pendule" {{ chosen == '' ? 'checked' }}>
+                <p class="meta">Sans pendule : prends tout ton temps.</p>
+            </div>
+        {% endif %}
+        {% for s in speeds %}
+            {% set group = times|filter(t => t.speed == s) %}
+            {% if group|length %}
+                <div class="family-times pills" data-time-picker-target="times" data-speed="{{ s.value }}" {{ current != s.value ? 'hidden' }}>
+                    {% for t in group %}
+                        <label class="pill num"><input type="radio" name="cadence" value="{{ t.key }}" {{ t.key == usual[s.value] ? 'data-usual' }} {{ t.key == chosen ? 'checked' }}>{{ t.label }}</label>
+                    {% endfor %}
+                    {% if s.value == 'correspondence' %}<span class="meta self-center">par coup</span>{% endif %}
+                </div>
+            {% endif %}
+        {% endfor %}
+    </fieldset>
+{% endif %}

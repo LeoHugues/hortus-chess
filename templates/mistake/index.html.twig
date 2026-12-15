@@ -1,5 +1,6 @@
 {% extends 'base.html.twig' %}
 {% from '_ui/icons.html.twig' import icon %}
+{% import '_ui/player.html.twig' as player %}
 
 {% block fresh %}return{% endblock %}
 {% block title %}Mes erreurs · Hortus Chess{% endblock %}
@@ -19,7 +20,7 @@
                     <div class="board-thumb">{{ include('_ui/mini_board.html.twig', {fen: mistake.fen, orientation: mistake.game.color}) }}</div>
                     <span class="row-main">
                         <span class="flex items-center gap-2 min-w-0"><span class="row-title">{{ mistake.moveLabel|french_san }}</span><span class="tag {{ mistake.severity == 'blunder' ? 'tag-coral' : 'tag-clay' }}">{{ mistake.severity == 'blunder' ? 'Gaffe' : 'Erreur' }}</span></span>
-                        <span class="meta truncate">Contre {{ mistake.game.opponent }} · {{ mistake.game.playedAt|ago }}</span>
+                        <span class="meta truncate">Contre {{ opponent_of(mistake.game).name }} · {{ mistake.game.playedAt|ago }}</span>
                         {% if mistake.tries %}<span class="meta num">{{ mistake.streak }}/2 réussi{{ mistake.streak > 1 ? 's' }} · {{ mistake.tries }} essai{{ mistake.tries > 1 ? 's' }}</span>{% endif %}
                     </span>
                     <span class="chevron">{{ icon('chevron', 18) }}</span>
@@ -38,14 +39,15 @@
             <h2 class="section-title">Parties à analyser</h2>
             <div class="sheet sheet-list">
                 {% for game in unreviewed %}
-                    <a class="row" href="{{ path('games_show', {id: game.id, revoir: 1}) }}">
-                        {{ include('_ui/initials.html.twig', {name: game.opponent, size: 'sm'}) }}
-                        <span class="row-main">
-                            <span class="row-head"><span class="row-title">Contre {{ game.opponent }}</span><span class="row-when">{{ game.playedAt|ago }}</span></span>
-                            <span class="meta row-meta"><span class="result-word" data-result="{{ game.result.value }}">{{ game.result.label }}</span> · {{ include('_ui/cadence.html.twig', {speed: game.speed.value, size: 14, label: false}) }}&nbsp;{{ game.timeControl|time_control }}</span>
-                        </span>
+                    {% set opponent = opponent_of(game) %}
+                    <div class="row covered">
+                        {{ player.avatar(opponent, 'sm') }}
+                        <div class="row-main">
+                            <span class="row-head"><span class="row-title">Contre {{ player.name(opponent) }}</span><span class="row-when">{{ game.playedAt|ago }}</span></span>
+                            <a class="meta row-meta cover" href="{{ path('games_show', {id: game.id, revoir: 1}) }}"><span class="sr-only">Analyser la partie contre {{ opponent.name }} : </span><span class="result-word" data-result="{{ game.result.value }}">{{ game.result.label }}</span> · {{ include('_ui/cadence.html.twig', {speed: game.speed.value, size: 14, label: false}) }}&nbsp;{{ game.timeControl|time_control }}</a>
+                        </div>
                         <span class="chevron">{{ icon('chevron', 18) }}</span>
-                    </a>
+                    </div>
                 {% endfor %}
             </div>
         </section>

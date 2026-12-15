@@ -8,9 +8,11 @@ use App\Enum\GameResult;
 use App\Enum\GameSource;
 use App\Enum\Speed;
 use App\Play\BotRoster;
+use App\Player\People;
 use App\Repository\FriendshipRepository;
 use App\Repository\GameRepository;
 use App\Review\ReviewRecorder;
+use App\Settings\Habits;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
@@ -31,24 +33,31 @@ final class GamesController extends AbstractController
     }
 
     #[Route('', name: 'games_index', methods: ['GET'])]
-    public function index(#[CurrentUser] User $user, Request $request, GameRepository $games): Response
+    public function index(#[CurrentUser] User $user, Request $request, GameRepository $games, People $people): Response
     {
         $source = GameSource::tryFrom($request->query->getString('source'));
+        // Both sites linked: one at a time, the one looked at last (_ui/platform_picker.html.twig).
+        $platforms = Habits::platforms($user);
+        if (null === $source && \count($platforms) > 1) {
+            $source = Habits::platform($user, $user);
+        }
         $speed = Speed::tryFrom($request->query->getString('cadence'));
         $result = GameResult::tryFrom($request->query->getString('resultat'));
         $page = max(1, $request->query->getInt('page', 1));
         $list = $games->findRecent($user, self::PER_PAGE + 1, ($page - 1) * self::PER_PAGE, $source, $speed, $result);
+        $people->knowOpponents($list);
 
         return $this->render('games/index.html.twig', [
             'games' => \array_slice($list, 0, self::PER_PAGE),
             'has_more' => \count($list) > self::PER_PAGE,
             'page' => $page,
+            'platforms' => $platforms,
             'source' => $source,
             'speed' => $speed,
             'result' => $result,
-            'record' => $games->record($user, null, $speed),
+            'record' => $games->record($user, null, $speed, $source),
             'total' => $games->countFor($user),
-            'unreviewed' => $games->findUnreviewed($user, 50),
+            'unreviewed' => $games->findUnreviewed($user, 50, $source),
         ]);
     }
 

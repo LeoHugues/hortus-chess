@@ -12,6 +12,7 @@ import { NEWS, RETURN, tellIfLeft } from '../chess/ui/news.ts';
 import { dismissNotices } from '../chess/ui/phoneNotices.ts';
 import { celebrate, type Reward } from '../chess/ui/Celebration.ts';
 import { toast } from '../chess/ui/Toast.ts';
+import { face, nameLink, whoIs, type Person } from '../chess/ui/whoIs.ts';
 import { renderCaptured } from '../chess/ui/Captured.ts';
 import { boardPill } from '../chess/ui/BoardPill.ts';
 import { Coach } from '../chess/ui/Coach.ts';
@@ -62,8 +63,8 @@ const PIECE_LETTER: Record<string, string> = { k: 'R', q: 'D', r: 'T', b: 'F', n
 
 export default class extends Controller<HTMLElement> {
     static targets = ['board', 'frame', 'moves', 'status', 'clockTop', 'clockBottom', 'nameTop', 'nameBottom', 'ratingTop', 'ratingBottom', 'capturedTop', 'capturedBottom', 'stripTop', 'stripBottom', 'turnChip', 'live', 'drawOffer', 'takebackOffer', 'abort', 'resign', 'drawButton', 'takebackButton', 'claim', 'result', 'resultTitle', 'resultText', 'reviewLink', 'coach', 'cadence',
-        'confirm', 'confirmText', 'backToGame', 'gameDock', 'studyDock', 'backButton', 'forwardButton', 'chatButton', 'chatDot', 'chat', 'chatLines', 'chatInput', 'chatEmpty', 'plan', 'planText', 'studyPlan'];
-    static values = { gameId: String, username: String, finishedUrl: String, planUrl: String, seenUrl: String };
+        'confirm', 'confirmText', 'backToGame', 'gameDock', 'studyDock', 'backButton', 'forwardButton', 'chatButton', 'chatDot', 'chat', 'chatLines', 'chatInput', 'chatEmpty', 'plan', 'planText', 'studyPlan', 'portraitTop', 'portraitBottom'];
+    static values = { gameId: String, username: String, pseudo: String, finishedUrl: String, planUrl: String, seenUrl: String };
 
     declare readonly hasCadenceTarget: boolean;
     declare readonly cadenceTarget: HTMLElement;
@@ -84,6 +85,8 @@ export default class extends Controller<HTMLElement> {
     declare readonly clockBottomTarget: HTMLElement;
     declare readonly nameTopTarget: HTMLElement;
     declare readonly nameBottomTarget: HTMLElement;
+    declare readonly portraitTopTarget: HTMLElement;
+    declare readonly portraitBottomTarget: HTMLElement;
     declare readonly ratingTopTarget: HTMLElement;
     declare readonly ratingBottomTarget: HTMLElement;
     declare readonly drawOfferTarget: HTMLElement;
@@ -115,6 +118,7 @@ export default class extends Controller<HTMLElement> {
     declare readonly seenUrlValue: string;
     declare readonly gameIdValue: string;
     declare readonly usernameValue: string;
+    declare readonly pseudoValue: string;
     declare readonly finishedUrlValue: string;
 
     private lichess!: LichessBoard;
@@ -141,6 +145,10 @@ export default class extends Controller<HTMLElement> {
      * (what follows the game's moves), the ply shown, and the ply it was opened on.
      */
     private study: { moves: Uci[]; cursor: number; from: number } | null = null;
+    /** The opponent as the app knows them (chess/ui/whoIs.ts), once the server has said. */
+    private opponent: Person | null = null;
+    /** The two faces of the page as it came, the opponent's a nameless one. */
+    private faces: { mine: ChildNode[]; theirs: ChildNode[] } | null = null;
     private chatLoaded = false;
     /** The lines that come while the chat so far is being fetched. */
     private chatMeanwhile: { user: string; text: string }[] | null = null;
@@ -420,7 +428,19 @@ export default class extends Controller<HTMLElement> {
         if (this.isCorrespondence && this.planUrlValue) void this.loadPlan();
         this.chess = new Chess(game.initialFen);
         this.renderPlayers();
+        void this.meetOpponent(game);
         this.onState(game.state);
+    }
+
+    /** Lichess gives the opponent's name there: who they are here, their face. */
+    private async meetOpponent(game: OnlineGameFull): Promise<void> {
+        const them = game[opposite(this.color)];
+        if (them.aiLevel !== null) return;
+        const person = await whoIs(them.name);
+        if (!person || this.game !== game || !this.element.isConnected) return;
+        this.opponent = person;
+        this.renderPlayers();
+        this.chatLinesTarget.querySelectorAll('.chat-name').forEach((name) => (name.textContent = person.name));
     }
 
     /** The stream opened again (back in the app, the network back): what was missed, the board left as it is. */
@@ -496,7 +516,7 @@ export default class extends Controller<HTMLElement> {
         if (!mine && user !== 'lichess' && !this.chatTarget.open) {
             this.chatDotTarget.hidden = false;
             feedback().play('notify');
-            boardPill(this.frameTarget, `${user} : ${text.length > 40 ? `${text.slice(0, 40)}…` : text}`, null, 2600);
+            boardPill(this.frameTarget, `${this.opponent?.name ?? user} : ${text.length > 40 ? `${text.slice(0, 40)}…` : text}`, null, 2600);
         }
     }
 
@@ -550,10 +570,11 @@ export default class extends Controller<HTMLElement> {
         const title = state.winner === null ? (state.status === 'aborted' || state.status === 'noStart' ? 'Partie annulée' : 'Nulle') : state.winner === this.color ? 'Victoire !' : 'Défaite';
         this.statusTarget.textContent = `${title} · ${how}`;
         this.resultTitleTarget.textContent = title;
-        this.resultTextTarget.textContent = how.charAt(0).toUpperCase() + how.slice(1);
+        this.resultTextTarget.textContent = `Contre ${this.opponent?.name ?? this.game?.[opposite(this.color)].name ?? 'ton adversaire'} · ${how}`;
         this.study = null;
         this.showLive();
         this.board?.setMovable('none');
+        this.renderPlayers();
         this.showOffer(this.drawOfferTarget, false);
         this.showOffer(this.takebackOfferTarget, false);
         this.claimTarget.hidden = true;
@@ -807,8 +828,8 @@ export default class extends Controller<HTMLElement> {
         const bottom = this.board.orientation;
         const top = opposite(bottom);
         const player = (color: Color) => this.game![color];
-        this.nameTopTarget.textContent = [player(top).title, player(top).name].filter(Boolean).join(' ');
-        this.nameBottomTarget.textContent = [player(bottom).title, player(bottom).name].filter(Boolean).join(' ');
+        this.renderPerson(top, this.nameTopTarget, this.portraitTopTarget);
+        this.renderPerson(bottom, this.nameBottomTarget, this.portraitBottomTarget);
         this.ratingTopTarget.textContent = player(top).rating?.toString() ?? '';
         this.ratingBottomTarget.textContent = player(bottom).rating?.toString() ?? '';
         // The taken pieces follow the colours around the board.
@@ -818,6 +839,19 @@ export default class extends Controller<HTMLElement> {
         delete this.capturedBottomTarget.dataset.key;
         renderCaptured(this.element, this.board.chess.fen());
         if (!this.finished) this.renderTurn(this.turn());
+    }
+
+    /**
+     * A name and a face. The opponent's lead to them, except while a clock runs: a slip of the thumb beside
+     * the board would leave the game.
+     */
+    private renderPerson(color: Color, name: HTMLElement, portrait: HTMLElement): void {
+        this.faces ??= { theirs: [...this.portraitTopTarget.childNodes], mine: [...this.portraitBottomTarget.childNodes] };
+        const { title, name: lichessName } = this.game![color];
+        const them = color !== this.color ? this.opponent : null;
+        const linked = this.finished || this.isCorrespondence;
+        name.replaceChildren(...(title ? [`${title} `] : []), them && linked ? nameLink(them) : (them?.name ?? (color === this.color ? this.pseudoValue : lichessName)));
+        portrait.replaceChildren(...(them ? [face(them, linked)] : color === this.color ? this.faces.mine : this.faces.theirs));
     }
 
     /** The strip of the player to move is lit; "À toi" when it is the player's own turn. */
@@ -844,7 +878,7 @@ export default class extends Controller<HTMLElement> {
         if (!mine && user !== 'lichess') {
             const name = document.createElement('span');
             name.className = 'chat-name';
-            name.textContent = user;
+            name.textContent = this.opponent?.name ?? user;
             line.append(name);
         }
         const body = document.createElement('span');

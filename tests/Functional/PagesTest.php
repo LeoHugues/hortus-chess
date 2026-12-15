@@ -201,7 +201,7 @@ final class PagesTest extends WebTestCase
     {
         $this->signIn();
         $this->client->request('GET', '/jouer/en-ligne/parties');
-        self::assertSelectorTextContains('a[href="/jouer/en-ligne/partie/corresp1"]', 'À toi de jouer · 2 j 4 h pour jouer');
+        self::assertSelectorTextContains('a[href="/jouer/en-ligne/partie/corresp1"]', '2 j 4 h pour jouer');
         self::assertSelectorTextContains('main', 'Défis envoyés');
         self::assertSelectorTextContains('main', '3 j par coup');
     }
@@ -217,8 +217,8 @@ final class PagesTest extends WebTestCase
         self::assertSelectorExists('turbo-frame#home-online[target="_top"]');
         $this->client->request('GET', '/accueil/en-ligne');
         self::assertSelectorTextContains('#playing-title', 'Parties en cours');
-        self::assertSelectorExists('a.mini-board.is-your-turn[href="/jouer/en-ligne/partie/corresp1"]');
-        self::assertSelectorNotExists('a.mini-board.is-waiting');
+        self::assertSelectorExists('.mini-board.is-your-turn a[href="/jouer/en-ligne/partie/corresp1"]');
+        self::assertSelectorNotExists('.mini-board.is-waiting');
     }
 
     /** The pages that show what changes elsewhere ask to be refreshed on return; the boards being played never do. */

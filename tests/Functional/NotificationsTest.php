@@ -11,6 +11,7 @@ use App\Notification\Notifier;
 use App\Notification\PushSender;
 use App\Notification\TurnWatcher;
 use App\Play\PlannedMoves;
+use App\Player\People;
 use App\Repository\PlannedMoveRepository;
 use App\Repository\PushDeviceRepository;
 use App\Repository\SentNotificationRepository;
@@ -216,7 +217,7 @@ final class NotificationsTest extends WebTestCase
         $planned = $container->get(PlannedMoveRepository::class);
 
         $sent = [];
-        $plannedMoves = new PlannedMoves($container->get(LichessApi::class), $planned, $this->push($sent), $em);
+        $plannedMoves = new PlannedMoves($container->get(LichessApi::class), $planned, $this->push($sent), $em, $container->get(People::class));
         // Nf3 after ...e5 (this very position), a move for a position the game never reached, and one further on.
         $plannedMoves->replace($demo, 'corresp1', [
             ['ply' => 2, 'position' => 'rnbqkbnr/pppp1ppp/8/4p3/2B1P3/8/PPPP1PPP/RNBQK1NR', 'uci' => 'd1h5', 'label' => 'Dh5 si Fc4'],
@@ -320,7 +321,7 @@ final class NotificationsTest extends WebTestCase
 
     public function testTheWordsOfAnUnusualGame(): void
     {
-        $start = TurnWatcher::notice(['gameId' => 'abcdefgh', 'hasMoved' => false, 'opponent' => ['ai' => 3], 'secondsLeft' => 600]);
+        $start = TurnWatcher::notice(['gameId' => 'abcdefgh', 'hasMoved' => false, 'secondsLeft' => 600], self::getContainer()->get(People::class)->ofLichess(['ai' => 3])->name);
         self::assertSame('Ta partie contre Stockfish niveau 3 commence. Il te reste 10 min.', $start->body);
         self::assertSame('5 h', TurnWatcher::duration(5 * 3600 + 59));
         self::assertNotSame(TurnWatcher::key(FakeLichess::PLAYING), TurnWatcher::key(['lastMove' => 'g1f3'] + FakeLichess::PLAYING));
@@ -389,6 +390,7 @@ final class NotificationsTest extends WebTestCase
             $plannedMoves,
             $container->get(PlannedMoveRepository::class),
             $container->get(SentNotificationRepository::class),
+            $container->get(People::class),
         );
     }
 

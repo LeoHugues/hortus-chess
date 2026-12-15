@@ -8,6 +8,8 @@ use App\Play\BotRoster;
 use App\Play\TimeControl;
 use App\Repository\FriendshipRepository;
 use App\Repository\GameRepository;
+use App\Settings\Habits;
+use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
@@ -36,6 +38,12 @@ final class PlayController extends AbstractController
             'presets' => TimeControl::presets(),
             'online' => TimeControl::online(),
             'correspondence' => TimeControl::correspondence(),
+            // The cadence played last, each way of playing having its own.
+            'clocks' => [
+                'bot' => Habits::get($user, Habits::CLOCK_BOT) ?? '',
+                'online' => Habits::get($user, Habits::CLOCK_ONLINE) ?? '10+0',
+                'ai' => Habits::get($user, Habits::CLOCK_AI) ?? '10+0',
+            ],
             'friends' => $online,
             'friends_offline' => \count($friends) - \count($online),
             // The friend to challenge, from their profile (« Défier »).
@@ -45,14 +53,17 @@ final class PlayController extends AbstractController
 
     /** The form of the "Jouer" page: a bot, a colour, a cadence. */
     #[Route('/bot', name: 'play_bot_start', methods: ['GET'])]
-    public function start(Request $request): Response
+    public function start(#[CurrentUser] User $user, Request $request, EntityManagerInterface $em): Response
     {
         $bot = BotRoster::find($request->query->getString('bot')) ?? throw $this->createNotFoundException();
+        $cadence = TimeControl::fromString($request->query->getString('cadence'))?->key();
+        Habits::keep($user, Habits::CLOCK_BOT, $cadence ?? '');
+        $em->flush();
 
         return $this->redirectToRoute('play_bot', array_filter([
             'id' => $bot->id,
             'couleur' => $request->query->getString('couleur', 'random'),
-            'cadence' => TimeControl::fromString($request->query->getString('cadence'))?->key(),
+            'cadence' => $cadence,
         ]));
     }
 

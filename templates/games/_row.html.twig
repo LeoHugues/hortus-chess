@@ -1,31 +1,33 @@
 {# One game in a list, read from left to right: the cadence first (its glyph alone, the time in its tooltip; a robot for a game against a bot), the
    opponent and their rating, the result in words and colour, then on the right the review: the accuracy
-   once done, otherwise a button that starts it. The whole row opens the game. #}
+   once done, otherwise a button that starts it. The opponent's face and name lead to them, the rest of the
+   row to the game. #}
 {% from '_ui/icons.html.twig' import icon %}
+{% import '_ui/player.html.twig' as player %}
+{% set opponent = opponent_of(game) %}
 {% set own = app.user and game.player.id == app.user.id %}
-<div class="row game-row">
+<div class="row covered game-row">
     {% set bot = game.source.value == 'bot' %}
     <span class="game-row-cadence" title="{{ bot ? 'Contre un bot' : game.speed.label ~ ' · ' ~ game.timeControl|time_control }}">
         {{ include('_ui/cadence.html.twig', {speed: bot ? 'bot' : game.speed.value, size: 30, label: false}) }}
     </span>
-    {{ include('_ui/initials.html.twig', {name: game.opponent, size: 'sm'}) }}
-    <a class="row-main game-row-link" href="{{ path('games_show', {id: game.id}) }}">
-        <span class="row-head">
-            <span class="row-title">{{ game.opponent }}{% if game.opponentRating %} <span class="player-rating num">{{ game.opponentRating }}</span>{% endif %}</span>
-        </span>
-        <span class="meta row-meta">
+    {{ player.avatar(opponent, 'sm') }}
+    <div class="row-main">
+        <span class="row-title">{{ player.name(opponent, game.opponentRating) }}</span>
+        <a class="meta row-meta cover" href="{{ path('games_show', {id: game.id}) }}">
+            <span class="sr-only">Partie contre {{ opponent.name }} : </span>
             <span class="result-word" data-result="{{ game.result.value }}">{{ game.result.label }}</span>
             <span aria-hidden="true">·</span> {{ game.termination|termination }}
             <span aria-hidden="true">·</span> {{ game.playedAt|ago }}
             {%- if game.source.value != 'bot' %} <span aria-hidden="true">·</span> {{ game.source.label }}{% endif %}
-        </span>
-    </a>
+        </a>
+    </div>
     {% if game.accuracy is not null %}
         {% set accuracy = game.accuracy|round %}
         <a class="game-row-review is-done {{ accuracy >= 80 ? 'tone-sage' : (accuracy >= 60 ? 'tone-sun' : 'tone-coral') }}" href="{{ path('games_show', {id: game.id}) }}" aria-label="Revoir l’analyse : {{ accuracy }} % de précision">
             <strong class="num">{{ accuracy }}</strong><small>%</small>
         </a>
     {% else %}
-        <a class="game-row-review" href="{{ path('games_show', own ? {id: game.id, revoir: 1} : {id: game.id}) }}" aria-label="Analyser la partie contre {{ game.opponent }}" title="Analyser">{{ icon('chart', 20) }}</a>
+        <a class="game-row-review" href="{{ path('games_show', own ? {id: game.id, revoir: 1} : {id: game.id}) }}" aria-label="Analyser la partie contre {{ opponent.name }}" title="Analyser">{{ icon('chart', 20) }}</a>
     {% endif %}
 </div>

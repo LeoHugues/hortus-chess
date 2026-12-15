@@ -3,6 +3,7 @@
 namespace App\Controller;
 
 use App\Entity\User;
+use App\Player\People;
 use App\Repository\FriendshipRepository;
 use App\Repository\GameRepository;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
@@ -27,7 +28,7 @@ final class WatchController extends AbstractController
     ];
 
     #[Route('', name: 'watch_index', methods: ['GET'])]
-    public function index(#[CurrentUser] User $user, FriendshipRepository $friendships, GameRepository $games): Response
+    public function index(#[CurrentUser] User $user, FriendshipRepository $friendships, GameRepository $games, People $people): Response
     {
         $friendGames = [];
         foreach ($friendships->friendsOf($user) as $friend) {
@@ -36,10 +37,12 @@ final class WatchController extends AbstractController
             }
         }
         usort($friendGames, fn ($a, $b) => $b->getPlayedAt() <=> $a->getPlayedAt());
+        $friendGames = \array_slice($friendGames, 0, 10);
+        $people->knowOpponents($friendGames);
 
         return $this->render('watch/index.html.twig', [
             'channels' => self::CHANNELS,
-            'friend_games' => \array_slice($friendGames, 0, 10),
+            'friend_games' => $friendGames,
         ]);
     }
 

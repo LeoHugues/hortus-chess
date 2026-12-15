@@ -8,6 +8,7 @@ use App\Lichess\LichessApi;
 use App\Lichess\LichessException;
 use App\Notification\Notice;
 use App\Notification\PushSender;
+use App\Player\People;
 use App\Repository\PlannedMoveRepository;
 use Doctrine\ORM\EntityManagerInterface;
 
@@ -27,6 +28,7 @@ class PlannedMoves
         private readonly PlannedMoveRepository $planned,
         private readonly PushSender $push,
         private readonly EntityManagerInterface $entityManager,
+        private readonly People $people,
     ) {
     }
 
@@ -81,7 +83,7 @@ class PlannedMoves
                     $played[] = $id;
                     $this->push->send($player, new Notice(
                         title: 'Coup prévu joué',
-                        body: \sprintf('Contre %s : %s, comme tu l’avais prévu.', self::opponent($game), $due[0]->getLabel()),
+                        body: \sprintf('Contre %s : %s, comme tu l’avais prévu.', $this->people->ofLichess($game['opponent'] ?? [], 'ton adversaire')->name, $due[0]->getLabel()),
                         path: '/jouer/en-ligne/partie/'.$id,
                         channel: 'turn',
                         tag: 'game-'.$id,
@@ -99,13 +101,5 @@ class PlannedMoves
         }
 
         return $played;
-    }
-
-    /** @param array<string, mixed> $game */
-    private static function opponent(array $game): string
-    {
-        $opponent = $game['opponent'] ?? [];
-
-        return isset($opponent['ai']) ? 'Stockfish niveau '.$opponent['ai'] : (string) ($opponent['username'] ?? 'ton adversaire');
     }
 }

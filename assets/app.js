@@ -19,7 +19,7 @@ document.addEventListener('click', (event) => {
     if (!target || target.closest('[disabled], .cg-wrap, [data-haptic="none"]')) return;
     if (target.matches('label') && target.querySelector('input')) return; // the input inside answers
     const cue = target.matches('input[type=checkbox]') ? 'toggle'
-        : target.matches('input[type=radio], .tabbar a, .segmented > *, .pill, [role=tab], .panel-tabs button') ? 'select'
+        : target.matches('input[type=radio], .tabbar a, .segmented > *, .pill, .family, .platform, [role=tab], .panel-tabs button') ? 'select'
         : target.dataset.haptic || 'tick';
     feedback().play(cue);
 }, true);
