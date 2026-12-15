@@ -299,7 +299,7 @@ Points techniques, vérifiés :
 
 - La page et l'onglet s'appellent **Entraînement** ; la section principale, **Problèmes**. Les adresses ne
   changent pas.
-- Le bouton devient **Résoudre des problèmes**, fixé au-dessus de la barre d'onglets comme « Jouer » sur
+- Le bouton devient **Résoudre** (pas plus long), fixé au-dessus de la barre d'onglets comme « Jouer » sur
   l'accueil.
 - **Difficulté** : les cinq pastilles deviennent un réglage sur une ligne. Lichess choisit des problèmes par
   rapport au classement du joueur (− 600, − 300, 0, + 300, + 600) : montrer le niveau visé (« autour de
