@@ -190,8 +190,10 @@ final class PeopleTest extends WebTestCase
         $this->client->request('GET', '/profil');
         self::assertSelectorNotExists('.platforms');
         $this->client->request('GET', '/parties');
-        self::assertSelectorNotExists('.platforms');
-        self::assertSelectorTextContains('.pill.is-active', 'Toutes');
+        // Their site first, the games against the bots beside it.
+        self::assertSelectorCount(1, 'button.platform');
+        self::assertSelectorTextContains('.platform.is-active', 'Lichess');
+        self::assertSelectorExists('a.platform[href="/parties?source=bot"]');
     }
 
     public function testTheSiteIsNotChangedFromElsewhere(): void
@@ -225,11 +227,15 @@ final class PeopleTest extends WebTestCase
         self::assertArrayNotHasKey('habits', Settings::of($this->player('demo')));
     }
 
-    public function testAFamilyIsAFilterATapTakesOff(): void
+    public function testEachFilterIsATapAwayFromBeingTakenOff(): void
     {
-        $this->client->request('GET', '/parties?cadence=classical');
-        self::assertSelectorExists('.family.is-active[href="/parties"]');
-        self::assertSelectorExists('.family[href="/parties?cadence=blitz"]');
+        $crawler = $this->client->request('GET', '/parties?source=bot&cadence=rapid&resultat=win');
+        self::assertSame(['/parties?source=bot&resultat=win', '/parties?source=bot&cadence=rapid'], $crawler->filter('.filter-chip')->each(static fn ($chip) => $chip->attr('href')));
+        // The sheet opens on what is chosen, and keeps to the bots.
+        $form = $crawler->selectButton('Voir les parties')->form();
+        self::assertSame(['source' => 'bot', 'cadence' => 'rapid', 'resultat' => 'win'], $form->getValues());
+        $this->client->request('GET', '/parties?cadence=&resultat=');
+        self::assertSelectorNotExists('.filter-chip');
     }
 
     private function bothSites(bool $both): void

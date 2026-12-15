@@ -93,14 +93,14 @@ export function keepPagesFresh(): void {
  * even with a form begun.
  */
 export async function refreshPage(asked = false): Promise<boolean> {
-    if (!document.body.dataset.fresh || document.visibilityState === 'hidden' || (!asked && isBusy())) return false;
+    if (!document.body.dataset.fresh || document.visibilityState === 'hidden' || (!asked && (isBusy() || shownAddress() === ''))) return false;
     giveUp();
     const request = new AbortController();
     running = request;
     lastFresh = Date.now();
     const address = pageAddress();
     try {
-        const response = await fetch(address, {
+        const response = await fetch(shownAddress() || address, {
             headers: { Accept: 'text/html, application/xhtml+xml' },
             credentials: 'same-origin',
             signal: withPatience(request.signal),
@@ -150,6 +150,14 @@ function giveUp(): void {
 
 function pageAddress(): string {
     return window.location.pathname + window.location.search;
+}
+
+/**
+ * A list that went on as it was read (templates/games/_page.html.twig) says at which address it is whole: the page's
+ * own would cut it under the player. Empty when it is too long to be read again.
+ */
+function shownAddress(): string | null {
+    return document.querySelector<HTMLElement>('[data-refresh-address]')?.dataset.refreshAddress ?? null;
 }
 
 /** The player is in the middle of something: a page loading, a form sent or being filled, a sheet open. */

@@ -13,70 +13,88 @@
             </form>
         {% endif %}
     {% endset %}
-    {{ include('_ui/header.html.twig', {title: 'Mes parties', back: path('app_home'), subtitle: total ~ ' partie' ~ (total > 1 ? 's'), actions: import_button}) }}
+    {% set total = record.win + record.loss + record.draw %}
+    {{ include('_ui/header.html.twig', {title: 'Mes parties', back: path('app_home'), subtitle: total|fr_number ~ ' partie' ~ (total > 1 ? 's') ~ (source.value == 'bot' ? ' contre les bots' : ' sur ' ~ source.label), actions: import_button}) }}
 
-    {# Both sites linked: their shared button, the choice kept apart from the address. One: all the games, or
-       those of the site or of the bots alone. #}
-    {% set both = platforms|length > 1 %}
-    {% set filters = {source: source and (not both or source.value == 'bot') ? source.value, cadence: speed ? speed.value, resultat: result ? result.value}|filter(v => v) %}
     {% set elsewhere = filters|filter((v, k) => k != 'source') %}
-    <div class="flex flex-col gap-3" aria-label="Filtres">
-        {% if both %}
-            {{ include('_ui/platform_picker.html.twig', {platforms: platforms, platform: source, back: path('games_index', elsewhere), bots: path('games_index', elsewhere|merge({source: 'bot'}))}) }}
-        {% else %}
-            <div class="pills">
-                <a class="pill {{ not source ? 'is-active' }}" href="{{ path('games_index', elsewhere) }}">Toutes</a>
-                {% for s in [platforms|first, enum('App\\Enum\\GameSource').Bot]|filter(s => s) %}
-                    <a class="pill {{ source == s ? 'is-active' }}" href="{{ path('games_index', elsewhere|merge({source: s.value})) }}">{{ s.value == 'bot' ? 'Bots' : s.label }}</a>
+    {% set others = {} %}
+    {% for other in sources|filter(s => s not in platforms) %}{% set others = others|merge({(other.value): path('games_index', elsewhere|merge({source: other.value}))}) %}{% endfor %}
+    <div class="flex flex-col gap-3" data-controller="dialog">
+        <div class="filter-bar">
+            {{ include('_ui/platform_picker.html.twig', {platforms: platforms, platform: source, back: path('games_index', elsewhere), others: others}) }}
+            <button class="btn btn-sheet btn-sm filter-open" type="button" data-action="dialog#open" aria-haspopup="dialog">{{ icon('filter', 18) }} Filtrer</button>
+        </div>
+        {% if elsewhere %}
+            {# What the list is cut down to: each is a tap away from being taken off. #}
+            <div class="pills" aria-label="Filtres actifs">
+                {% for key, label in {cadence: speed ? speed.label, resultat: result ? {win: 'Victoires', draw: 'Nulles', loss: 'Défaites'}[result.value]}|filter(v => v) %}
+                    <a class="filter-chip" href="{{ path('games_index', filters|filter((v, k) => k != key)) }}" data-turbo-action="replace" aria-label="{{ label }} : retirer ce filtre">
+                        {% if key == 'cadence' %}{{ include('_ui/cadence.html.twig', {speed: speed.value, size: 18, label: false}) }}{% else %}<span class="result-dot" data-result="{{ result.value }}"></span>{% endif %}{{ label }} {{ icon('close', 16) }}
+                    </a>
                 {% endfor %}
             </div>
         {% endif %}
-        {{ include('_ui/time_picker.html.twig', {route: 'games_index', params: filters, active: speed}) }}
-        <div class="segmented">
-            {% for value, label in {'': 'Tout', win: 'Victoires', draw: 'Nulles', loss: 'Défaites'} %}
-                <a class="{{ (result ? result.value : '') == value ? 'is-active' }}" href="{{ path('games_index', value ? filters|merge({resultat: value}) : filters|filter((v, k) => k != 'resultat')) }}">{{ label }}</a>
-            {% endfor %}
-        </div>
+
+        <dialog class="sheet-dialog" data-dialog-target="dialog" data-action="click->dialog#backdrop close->dialog#reset" aria-label="Filtrer les parties">
+            <div class="dialog-handle"></div>
+            <form class="flex flex-col gap-5" method="get" action="{{ path('games_index') }}" data-turbo-action="replace" data-action="submit->dialog#close">
+                <h2 class="section-title">Filtrer</h2>
+                {% if filters.source is defined %}<input type="hidden" name="source" value="{{ filters.source }}">{% endif %}
+                <fieldset class="field">
+                    <legend class="label mb-2">Cadence</legend>
+                    <div class="families families-grid">
+                        <label class="family family-choice"><input class="sr-only" type="radio" name="cadence" value="" {{ not speed ? 'checked' }}><span class="family-all" aria-hidden="true">{{ icon('list', 22) }}</span><span>Toutes</span></label>
+                        {% for s in enum('App\\Enum\\Speed').cases()|filter(s => s.value != 'ultraBullet') %}
+                            <label class="family family-choice"><input class="sr-only" type="radio" name="cadence" value="{{ s.value }}" {{ speed == s ? 'checked' }}>{{ include('_ui/cadence.html.twig', {speed: s.value, size: 24, label: false})|replace({'role="img"': 'aria-hidden="true"'})|raw }}<span>{{ s.label }}</span></label>
+                        {% endfor %}
+                    </div>
+                </fieldset>
+                <fieldset class="field">
+                    <legend class="label mb-2">Résultat</legend>
+                    <div class="pills pills-tight">
+                        {% for value, label in {'': 'Tous', win: 'Victoires', draw: 'Nulles', loss: 'Défaites'} %}
+                            <label class="pill"><input type="radio" name="resultat" value="{{ value }}" {{ (result ? result.value : '') == value ? 'checked' }}>{{ label }}</label>
+                        {% endfor %}
+                    </div>
+                </fieldset>
+                <button class="btn btn-primary btn-lg w-full">Voir les parties</button>
+            </form>
+        </dialog>
     </div>
 
-    {% if record.win + record.loss + record.draw > 0 %}
-        {% set n = record.win + record.loss + record.draw %}
-        <div class="sheet flex flex-col gap-3">
-            <div class="record-bar" aria-hidden="true">
-                {% if record.win %}<span style="flex: {{ record.win }}" class="bg-[var(--color-sage)]"></span>{% endif %}
-                {% if record.draw %}<span style="flex: {{ record.draw }}" class="bg-[var(--color-faint)]"></span>{% endif %}
-                {% if record.loss %}<span style="flex: {{ record.loss }}" class="bg-[var(--color-coral)]"></span>{% endif %}
-            </div>
-            <p class="meta num flex flex-wrap gap-x-3">
-                <span><strong class="text-[var(--color-sage-soft)]">{{ record.win }}</strong> victoire{{ record.win > 1 ? 's' }}</span>
-                <span><strong class="text-[var(--color-soft)]">{{ record.draw }}</strong> nulle{{ record.draw > 1 ? 's' }}</span>
-                <span><strong class="text-[var(--color-coral)]">{{ record.loss }}</strong> défaite{{ record.loss > 1 ? 's' }}</span>
-            </p>
+    {% if total %}
+        {# Of the site and the cadence shown; a result chosen stands out of the others rather than alone, at 100 %. #}
+        <div class="sheet sheet-tight flex flex-col gap-2.5">
+            {{ include('_ui/record.html.twig', {record: record, only: result ? result.value}, with_context = false) }}
         </div>
     {% endif %}
 
-    {% if unreviewed|length and not result and not speed and (both or not source) %}
-        <a class="sheet flex items-center gap-4" href="{{ path('games_show', {id: (unreviewed|first).id, revoir: 1}) }}">
+    {% if unreviewed %}
+        <a class="sheet sheet-tight flex items-center gap-3" href="{{ path('games_show', {id: (unreviewed|first).id, revoir: 1}) }}">
             <span class="arch arch-sm arch-icon tone-clay">{{ icon('chart', 22) }}</span>
-            <span class="row-main"><span class="row-title">{{ unreviewed|length }} partie{{ unreviewed|length > 1 ? 's' }} à analyser</span><span class="meta">Le moteur trouve tes erreurs, à revoir ensuite</span></span>
+            <span class="row-main"><span class="row-title">{{ unreviewed|length >= 50 ? 'Plus de 50' : unreviewed|length }} partie{{ unreviewed|length > 1 ? 's' }} à analyser</span><span class="meta">Le moteur trouve tes erreurs</span></span>
             <span class="chevron">{{ icon('chevron', 18) }}</span>
         </a>
     {% endif %}
 
     {% if games %}
-        <div class="sheet sheet-list">
-            {% for game in games %}{{ include('games/_row.html.twig', {game: game}) }}{% endfor %}
+        <div class="sheet sheet-list" data-controller="load-more">
+            {{ include('games/_page.html.twig') }}
         </div>
-        <nav class="flex justify-between gap-3" aria-label="Pages">
-            {% if page > 1 %}<a class="btn btn-sheet btn-sm" href="{{ path('games_index', filters|merge({page: page - 1})) }}">{{ icon('prev', 18) }} Plus récentes</a>{% else %}<span></span>{% endif %}
-            {% if has_more %}<a class="btn btn-sheet btn-sm" href="{{ path('games_index', filters|merge({page: page + 1})) }}">Plus anciennes {{ icon('next', 18) }}</a>{% endif %}
-        </nav>
     {% else %}
         <div class="sheet empty">
-            <p class="empty-title">Aucune partie{{ filters ? ' avec ces filtres' }}</p>
-            {% if not app.user.lichessUsername and not app.user.chesscomUsername %}
-                <p class="meta">Relie Lichess ou Chess.com pour importer tes parties.</p>
-                <a class="btn btn-sheet btn-sm" href="{{ path('accounts_index') }}">{{ icon('link', 18) }} Relier mes comptes</a>
+            {% if elsewhere %}
+                <p class="empty-title">Aucune partie avec ces filtres</p>
+                <a class="btn btn-sheet btn-sm" href="{{ path('games_index', filters.source is defined ? {source: filters.source} : {}) }}" data-turbo-action="replace">Retirer les filtres</a>
+            {% elseif source.value == 'bot' %}
+                <p class="empty-title">Aucune partie</p>
+                {% if not platforms %}
+                    <p class="meta">Relie Lichess ou Chess.com pour importer tes parties.</p>
+                    <a class="btn btn-sheet btn-sm" href="{{ path('accounts_index') }}">{{ icon('link', 18) }} Relier mes comptes</a>
+                {% endif %}
+            {% else %}
+                <p class="empty-title">Aucune partie sur {{ source.label }}</p>
+                <p class="meta">{{ coming or not history ? 'Celles déjà jouées là-bas arrivent peu à peu.' : 'Les prochaines arriveront ici d’elles-mêmes.' }}</p>
             {% endif %}
         </div>
     {% endif %}

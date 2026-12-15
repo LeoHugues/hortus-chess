@@ -19,20 +19,51 @@ class GameRepository extends ServiceEntityRepository
         parent::__construct($registry, Game::class);
     }
 
-    /** @return list<Game> */
-    public function findRecent(User $player, int $limit = 20, int $offset = 0, ?GameSource $source = null, ?Speed $speed = null, ?GameResult $result = null): array
+    /**
+     * The latest first: those that follow a place in the list ([$after]), or everything down to it ([$downTo]).
+     *
+     * @return list<Game>
+     */
+    public function findRecent(User $player, int $limit = 20, ?GameSource $source = null, ?Speed $speed = null, ?GameResult $result = null, ?GameCursor $after = null, ?GameCursor $downTo = null): array
     {
         $qb = $this->from($player, $source)
             ->orderBy('g.playedAt', 'DESC')->addOrderBy('g.id', 'DESC')
-            ->setFirstResult($offset)->setMaxResults($limit);
+            ->setMaxResults($limit);
         if ($speed) {
             $qb->andWhere('g.speed = :speed')->setParameter('speed', $speed);
         }
         if ($result) {
             $qb->andWhere('g.result = :result')->setParameter('result', $result);
         }
+        if ($after) {
+            $qb->andWhere('g.playedAt < :after OR (g.playedAt = :after AND g.id < :afterId)')
+                ->setParameter('after', $after->playedAt)->setParameter('afterId', $after->id);
+        }
+        if ($downTo) {
+            $qb->andWhere('g.playedAt > :downTo OR (g.playedAt = :downTo AND g.id >= :downToId)')
+                ->setParameter('downTo', $downTo->playedAt)->setParameter('downToId', $downTo->id);
+        }
 
         return $qb->getQuery()->getResult();
+    }
+
+    /** @return list<GameSource> where the player has games: the sites, then the bots (see from()) */
+    public function sources(User $player): array
+    {
+        $sources = [];
+        foreach ($this->createQueryBuilder('g')->select('g.source AS source, COUNT(g.id) AS games, COUNT(g.bot) AS bots')
+            ->where('g.player = :player')->setParameter('player', $player)
+            ->groupBy('g.source')->getQuery()->getArrayResult() as $row) {
+            $bots = GameSource::Bot === $row['source'];
+            if (!$bots && $row['games'] > $row['bots']) {
+                $sources[$row['source']->value] = $row['source'];
+            }
+            if ($bots || $row['bots'] > 0) {
+                $sources[GameSource::Bot->value] = GameSource::Bot;
+            }
+        }
+
+        return array_values(array_filter([GameSource::Lichess, GameSource::ChessCom, GameSource::Bot], static fn (GameSource $source): bool => isset($sources[$source->value])));
     }
 
     public function countFor(User $player): int

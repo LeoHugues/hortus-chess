@@ -1,7 +1,7 @@
 {# One game in a list, read from left to right: the cadence first (its glyph alone, the time in its tooltip; a robot for a game against a bot), the
    opponent and their rating, the result in words and colour, then on the right the review: the accuracy
    once done, otherwise a button that starts it. The opponent's face and name lead to them, the rest of the
-   row to the game. #}
+   row to the game. site: false where the page is of one site only. #}
 {% from '_ui/icons.html.twig' import icon %}
 {% import '_ui/player.html.twig' as player %}
 {% set opponent = opponent_of(game) %}
@@ -17,9 +17,9 @@
         <a class="meta row-meta cover" href="{{ path('games_show', {id: game.id}) }}">
             <span class="sr-only">Partie contre {{ opponent.name }} : </span>
             <span class="result-word" data-result="{{ game.result.value }}">{{ game.result.label }}</span>
-            <span aria-hidden="true">·</span> {{ game.termination|termination }}
             <span aria-hidden="true">·</span> {{ game.playedAt|ago }}
-            {%- if game.source.value != 'bot' %} <span aria-hidden="true">·</span> {{ game.source.label }}{% endif %}
+            <span aria-hidden="true">·</span> {{ game.termination|termination }}
+            {%- if site ?? true and game.source.value != 'bot' %} <span aria-hidden="true">·</span> {{ game.source.label }}{% endif %}
         </a>
     </div>
     {% if game.accuracy is not null %}
