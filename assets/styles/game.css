@@ -37,7 +37,10 @@
   .offer .btn-ghost { color: var(--color-soft); }
   .offers { position: absolute; left: 12px; right: 12px; bottom: 10px; z-index: 13; display: flex; flex-direction: column; gap: 8px; pointer-events: none; }
   .offers > * { pointer-events: auto; }
-  .offer-tall { flex-wrap: wrap; }
+  .offer-tall, .offer.is-tall { flex-wrap: wrap; }
+  /* A question longer than a few words: read whole, its two buttons below. */
+  .offer.is-tall > .offer-text { flex: 1 0 calc(100% - 50px); }
+  .offer.is-tall > .btn { flex: 1; }
   .offer-buttons { flex: 1 0 100%; display: flex; gap: 8px; }
   .offer-buttons > .btn { flex: 1; }
   .offer-buttons > .btn-primary { flex: 2; }
@@ -226,7 +229,7 @@ body.is-screen {
 .options { display: flex; flex-direction: column; }
 .options[hidden], .option-row[hidden], .option-confirm[hidden] { display: none; }
 .option-row { width: 100%; min-height: 56px; padding: 6px 4px; border: 0; background: none; display: flex; align-items: center; gap: 14px; text-align: left; border-radius: 12px; transition: var(--press); }
-.option-row + .option-row { border-top: 1px solid rgba(255, 236, 214, .07); border-radius: 0; }
+.option-row:not([hidden]) ~ .option-row { border-top: 1px solid rgba(255, 236, 214, .07); border-radius: 0; }
 .option-row:active { background: rgba(255, 236, 214, .06); transition-duration: var(--dur-press); }
 .option-row:disabled { opacity: .45; pointer-events: none; }
 .option-icon { flex: none; width: 24px; display: grid; place-items: center; color: var(--color-soft); }
@@ -355,12 +358,30 @@ body.is-screen .page > * { animation: none; transform: none; }
 .chat-empty[hidden] { display: none; }
 .chat-form { display: flex; gap: 8px; }
 .chat-form .input { flex: 1; }
-/* The moves planned ahead, under the status. */
-.plan-note { flex: none; display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 28px; padding: 0 16px; font-size: 12.5px; font-weight: 700; color: var(--color-sun); }
-.plan-note[hidden] { display: none; }
-.plan-note .plan-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.plan-note .link { flex: none; font-size: 12.5px; }
+/* The moves planned ahead: their number under the board, the lines in a sheet. */
+.plan-chip { position: relative; flex: none; height: 24px; padding: 0 10px 0 8px; border: 0; border-radius: 12px; display: flex; align-items: center; gap: 6px; background: var(--color-sun-tint); color: var(--color-sun); font-size: 12.5px; font-weight: 700; transition: var(--press); }
+.plan-chip::before { content: ""; position: absolute; inset: -10px -8px; }
+.plan-chip:active { transform: scale(.95); }
+.plan-chip[hidden], .is-screen [data-mode="study"] .plan-chip { display: none; }
+.icon-count { position: absolute; top: -5px; right: -5px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; display: grid; place-items: center; background: var(--color-sun); color: var(--color-ink); font-size: 11px; font-weight: 800; box-shadow: 0 0 0 2px var(--room, var(--color-ground)); font-variant-numeric: tabular-nums; }
+.icon-count[hidden] { display: none; }
+.plan-list { display: flex; flex-direction: column; margin-top: 10px; }
+.plan-row { display: flex; align-items: center; gap: 4px; padding-left: calc(var(--depth, 0) * 18px); }
+.plan-row + .plan-row:not(.is-branch) { border-top: 1px solid rgba(255, 236, 214, .07); }
+.plan-line { flex: 1; min-width: 0; min-height: 48px; padding: 8px 0; border: 0; background: none; color: inherit; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; text-align: left; border-radius: 12px; transition: var(--press); }
+.plan-line:not(:disabled):active { background: rgba(255, 236, 214, .06); }
+.plan-row.is-branch .plan-line { padding-left: 12px; border-radius: 0; box-shadow: inset 2px 0 0 rgba(246, 196, 83, .28); }
+.plan-step { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; font-size: 15px; color: var(--color-soft); }
+.plan-step > svg { color: var(--color-muted); }
+.plan-step > b { color: var(--color-sun); font-weight: 800; }
+.plan-remove { flex: none; width: 44px; height: 44px; margin-right: -10px; border: 0; background: none; display: grid; place-items: center; color: var(--color-muted); border-radius: 12px; transition: var(--press); }
+.plan-remove:active { transform: scale(.92); color: var(--color-coral); }
+.plan-undo { margin-top: 8px; display: flex; align-items: center; gap: 10px; font-size: 14px; color: var(--color-muted); }
+.plan-undo[hidden] { display: none; }
 .move[data-tone="line"] { color: var(--color-clay-soft); font-style: italic; }
 .move[data-tone="line"].is-current { background: var(--color-clay-soft); color: var(--color-ink); }
+.move[data-tone="planned"], .move-line .move[data-tone="planned"] { color: var(--color-sun); }
+.move[data-tone="planned"].is-current, .move-line .move[data-tone="planned"].is-current { background: var(--color-sun); color: var(--color-ink); }
+.move-line .move[data-tone="line"]:not(.is-current) { color: var(--color-clay-soft); }
 .move[data-tone="wrong"] { color: var(--color-coral, #F08A7A); text-decoration: line-through; text-decoration-thickness: 2px; }
 .move-strip .btn-icon-sm:disabled { opacity: .35; }

@@ -39,10 +39,11 @@
                 <span class="cadence-tile is-study">{{ icon('board', 22) }}</span>
                 <div class="min-w-0">
                     <p class="screen-title">Étude</p>
-                    <p class="screen-sub">Hors de la partie</p>
+                    <p class="screen-sub">Hors partie</p>
                 </div>
             </div>
             <div class="screen-actions">
+                <button class="btn-icon-sm has-dot" type="button" data-action="online-game#openPlan" data-online-game-target="planStudyButton" aria-label="Coups prévus" title="Coups prévus" hidden>{{ icon('branch', 20) }}<span class="icon-count" data-online-game-target="planCount" hidden></span></button>
                 <button class="btn-icon-sm" type="button" data-action="online-game#studyReset" aria-label="Recommencer" title="Recommencer">{{ icon('refresh', 20) }}</button>
                 <button class="btn-icon-sm" type="button" data-action="online-game#flip" aria-label="Retourner l’échiquier" title="Retourner l’échiquier">{{ icon('flip', 20) }}</button>
             </div>
@@ -108,18 +109,15 @@
                         <span class="offer-icon">{{ icon('check', 20) }}</span>
                         <span class="offer-text" data-online-game-target="confirmText">Jouer ce coup ?</span>
                         <button class="btn btn-sm btn-ghost" type="button" data-action="online-game#cancelMove">Annuler</button>
-                        <button class="btn btn-sm btn-primary" type="button" data-haptic="none" data-action="online-game#confirmMove">Confirmer</button>
+                        <button class="btn btn-sm btn-primary" type="button" data-haptic="none" data-online-game-target="confirmButton" data-action="online-game#confirmMove">Confirmer</button>
                     </div>
                 </div>
             </div>
             <div class="board-rest">
                 <div class="game-note">
                     <p class="status-note" data-online-game-target="status" aria-live="polite">Connexion à la partie…</p>
-                    {# The moves planned ahead (correspondence), played even with the app closed. #}
-                    <div class="plan-note" data-online-game-target="plan" hidden>
-                        {{ icon('clock', 16) }}<span class="plan-text" data-online-game-target="planText"></span>
-                        <button class="link" type="button" data-action="online-game#clearPlan">Effacer</button>
-                    </div>
+                    {# The moves planned ahead (correspondence): how many lines, and the sheet that tells them. #}
+                    <button class="plan-chip" type="button" data-action="online-game#openPlan" data-online-game-target="plan" aria-haspopup="dialog" hidden>{{ icon('branch', 15) }}<span data-online-game-target="planText"></span></button>
                 </div>
             </div>
         </div>
@@ -130,7 +128,7 @@
                 {{ game.tool('prev', 'Coup précédent', 'data-action="online-game#back" data-online-game-target="backButton" disabled') }}
                 {{ game.tool('next', 'Coup suivant', 'data-action="online-game#forward" data-online-game-target="forwardButton" disabled') }}
                 <button class="bar-main" type="button" data-action="online-game#openStudy" data-online-game-target="studyButton" disabled>{{ icon('board', 22) }}<span>Étudier</span></button>
-                <button class="bar-main" type="button" data-tone="sun" data-action="online-game#planStudy" data-online-game-target="studyPlan" hidden>{{ icon('clock', 20) }}<span>Prévoir</span></button>
+                <button class="bar-main" type="button" data-tone="sun" data-action="online-game#planStudy" data-online-game-target="studyPlan" hidden>{{ icon('branch', 20) }}<span>Prévoir</span></button>
                 <button class="bar-main is-primary" type="button" data-online-game-target="backToGame" data-action="online-game#backToGame" hidden><span data-online-game-target="backToGameText">Revenir à la partie</span></button>
                 {{ game.tool('more', 'Options', 'data-action="game-options#open" data-online-game-target="more" aria-haspopup="dialog"') }}
             </div>
@@ -142,11 +140,32 @@
                 {{ game.option('handshake', 'Proposer la nulle', 'data-action="game-options#close online-game#offerDraw" data-online-game-target="drawButton"') }}
                 {{ game.option('undo', 'Demander à reprendre un coup', 'data-action="game-options#close online-game#proposeTakeback" data-online-game-target="takebackButton"') }}
                 {{ game.option('board', 'Étudier cette position', 'data-action="game-options#close online-game#openStudy" data-online-game-target="studyHere" hidden') }}
+                {{ game.option('branch', 'Coups prévus', 'data-action="game-options#close online-game#openPlan" data-online-game-target="planOption" hidden', 'Tes réponses d’avance, même appli fermée') }}
                 {{ game.option('link', 'Voir sur Lichess', '', 'lichess.org/' ~ game_id, '', 'https://lichess.org/' ~ game_id) }}
                 {{ game.option('close', 'Annuler la partie', 'data-action="game-options#close online-game#abort" data-online-game-target="abort" hidden', 'Personne ne perd : elle vient de commencer', 'danger') }}
                 {{ game.option('flag', 'Abandonner', 'data-action="game-options#ask" data-online-game-target="resign"', '', 'danger') }}
             </div>
             {{ game.confirm('online-game#resign', 'Ton adversaire gagne la partie.') }}
+        </dialog>
+
+        {# The moves planned ahead, as a tree of lines (chess/ui/PlanSheet.ts). #}
+        <dialog class="sheet-dialog plan-sheet" data-online-game-target="planSheet" data-action="click->online-game#planBackdrop" aria-labelledby="plan-title">
+            <div class="dialog-handle"></div>
+            <div class="flex items-center justify-between gap-3">
+                <h2 class="title" id="plan-title">Coups prévus</h2>
+                <button class="btn-icon-sm" type="button" data-action="online-game#closePlan" aria-label="Fermer">{{ icon('close', 20) }}</button>
+            </div>
+            <p class="muted mt-1" data-online-game-target="planEmpty">Réponds d’avance : si ton adversaire joue le coup que tu attends, ta réponse part toute seule, même appli fermée.</p>
+            <div class="plan-list" data-online-game-target="planList"></div>
+            <template data-online-game-target="planRow">
+                <div class="plan-row">
+                    <button class="plan-line" type="button">{{ icon('next', 14) }}</button>
+                    <button class="plan-remove" type="button">{{ icon('trash', 20) }}</button>
+                </div>
+            </template>
+            <p class="plan-undo" role="status" data-online-game-target="planUndo" hidden>Ligne supprimée <button class="link" type="button" data-action="online-game#restoreLine">Annuler</button></p>
+            <button class="btn btn-primary w-full mt-4" type="button" data-action="online-game#addLine">{{ icon('plus', 20) }} Ajouter une ligne</button>
+            <p class="meta mt-3">Une position n’a qu’une réponse prévue. Si ton adversaire sort de tes lignes, elles s’effacent et c’est à toi de jouer.</p>
         </dialog>
 
         {# The players' chat: Lichess's own, so the opponent reads it on lichess.org as well. #}
