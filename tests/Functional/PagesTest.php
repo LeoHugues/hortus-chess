@@ -366,6 +366,15 @@ final class PagesTest extends WebTestCase
         }
     }
 
+    public function testAndroidsOwnPullToRefreshIsOffThePagesDrawTheirs(): void
+    {
+        $this->client->request('GET', '/native/android_v1.json');
+        self::assertResponseIsSuccessful();
+        $rules = json_decode((string) $this->client->getResponse()->getContent(), true)['rules'];
+        self::assertContains(false, array_column(array_column($rules, 'properties'), 'pull_to_refresh_enabled'));
+        self::assertNotContains(true, array_column(array_column($rules, 'properties'), 'pull_to_refresh_enabled'));
+    }
+
     private function signIn(): void
     {
         $this->client->loginUser(self::getContainer()->get(UserRepository::class)->findOneByUsername('demo'));

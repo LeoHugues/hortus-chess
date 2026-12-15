@@ -11,7 +11,7 @@ en bas, cartes de raccourcis, échiquier pleine largeur) sans leur identité, et
   Le reste en boutons de feuille (`.btn-sheet`) ou fantômes.
 - **Une table plutôt qu’un échiquier** : le joueur choisit une ambiance (damier, jeu de pièces et couleur de la
   pièce autour), voir « Tables » plus bas. Par défaut, la table Hortus : nos pièces sur notre damier (lin
-  `#F2E3CA`, terre `#B97B58`). Coordonnées dans la couleur de la case opposée.
+  `#F2E3CA`, terre `#B97B58`). Coordonnées dans la couleur de la case opposée, minuscules et discrètes (8 px).
 - **Des écrans de jeu fixes** : là où l’on joue, rien ne défile et l’échiquier ne bouge jamais (voir « Écrans »).
 - **Michel, le coach** : un vieil amateur moustachu en casquette de tweed qui parle au joueur (voir « Michel »).
 - **Des arches** : chaque vignette (bots, leçons, badges, raccourcis) est une pièce dans une arche colorée,
@@ -178,5 +178,10 @@ humeur, sautille de joie (`cheer`) et secoue la tête quand ça rate (`oops`).
 Apparitions en « pop » (380 ms, léger rebond) et feuilles qui montent (520 ms). Les gains d’XP flottent au centre,
 les badges et niveaux s’affichent dans une carte de célébration. Sons courts synthétisés (Web Audio), vibrations
 dans l’application native, y compris dans les menus (onglets, choix, interrupteurs).
+
+**Tirer pour rafraîchir** (`assets/chess/ui/PullToRefresh.ts`) : un pion descend avec le doigt en se balançant ;
+assez bas, la casquette de Michel lui tombe sur la tête (on peut lâcher) et il oscille pendant que la page se met
+à jour. Seulement en haut des pages qui peuvent être en retard (bloc Twig `fresh`), jamais sur un écran de jeu.
+Aucune **barre de défilement** nulle part (`theme.css`).
 
 Tout est défini dans `assets/styles/app.css` (jetons `@theme` et couche `components`).

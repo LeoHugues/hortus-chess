@@ -5,6 +5,7 @@ import { centreBoards } from './chess/ui/BoardCentring.ts';
 import { trackVisits } from './chess/ui/history.ts';
 import { keepPagesFresh } from './chess/ui/freshness.ts';
 import { keepNoticesTrue } from './chess/ui/phoneNotices.ts';
+import { installPullToRefresh } from './chess/ui/PullToRefresh.ts';
 
 /*
  * Hortus Chess. The pages are rendered by Symfony and navigated with Turbo; the boards come alive with
@@ -28,6 +29,9 @@ trackVisits();
 
 // …and up to date: asked for again behind what is shown, as when the app comes back to the foreground.
 keepPagesFresh();
+
+// …or pulled down by the finger, with a pawn and Michel's cap.
+installPullToRefresh();
 
 // What has been seen in the app leaves the phone's notifications too.
 keepNoticesTrue();

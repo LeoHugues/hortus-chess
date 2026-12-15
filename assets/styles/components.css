@@ -298,6 +298,19 @@
   .notice-coral > svg { color: var(--color-coral); }
 
   /* —— Flash (after a form), toast (from a script): float over the page, never push it —— */
+  /* « Tirer pour rafraîchir » (chess/ui/PullToRefresh.ts): a pawn on its disc follows the finger (--pull-y,
+     --pull-lean, --pull-seen), Michel's cap lands on it once pulled far enough, it sways while the page comes. */
+  .pull { --pull-y: 0px; --pull-lean: 0deg; --pull-seen: 0; position: fixed; z-index: 70; top: calc(var(--safe-top) - 64px); left: 50%; width: 60px; height: 60px; margin-left: -30px; border-radius: 30px; background: var(--color-float); box-shadow: var(--depth-3); pointer-events: none; opacity: var(--pull-seen); transform: translate3d(0, var(--pull-y), 0); }
+  .pull-piece { position: absolute; inset: 11px 8px 3px; transform-origin: 50% 100%; transform: rotate(var(--pull-lean)); }
+  .pull-pawn { position: absolute; inset: 0; background: url("/pieces/_vignettes/wP.svg") center / contain no-repeat; }
+  .pull-cap { position: absolute; left: 50%; top: -1px; width: 25px; margin-left: -13px; opacity: 0; transform: translateY(-16px) rotate(-14deg); transition: transform var(--dur-base) var(--ease-spring), opacity var(--dur-press) ease; }
+  .pull-cap svg { display: block; width: 100%; }
+  .pull.is-ready .pull-cap, .pull.is-refreshing .pull-cap { opacity: 1; transform: rotate(-5deg); }
+  .pull.is-refreshing { --pull-y: 78px !important; opacity: 1; transition: transform var(--dur-base) var(--ease-spring); }
+  .pull.is-refreshing .pull-piece { animation: pull-sway 620ms ease-in-out infinite alternate; }
+  .pull.is-leaving { opacity: 0; transform: translate3d(0, 0, 0) scale(.8); transition: transform var(--dur-base) var(--ease-in), opacity var(--dur-base) ease; }
+  @keyframes pull-sway { from { transform: rotate(-13deg); } to { transform: rotate(13deg); } }
+
   .flashes { position: fixed; z-index: 60; top: calc(var(--safe-top) + 12px); left: 50%; width: min(28rem, calc(100% - 2 * var(--gutter))); transform: translateX(-50%); display: flex; flex-direction: column; gap: 8px; pointer-events: none; }
   .flash { display: flex; align-items: center; gap: 10px; border-radius: 16px; background: var(--color-float); color: var(--color-text); padding: 12px 16px; font-weight: 600; box-shadow: var(--depth-3); pointer-events: auto; animation: flash-in var(--dur-slow) var(--ease-spring) both; transition: opacity var(--dur-base) ease, transform var(--dur-base) var(--ease-in); }
   .flash::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--color-sage); flex-shrink: 0; box-shadow: 0 0 0 4px var(--color-sage-tint); }

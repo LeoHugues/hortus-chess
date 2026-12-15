@@ -27,6 +27,9 @@ Côté Symfony, Symfony UX Native sert les règles de navigation (`/native/andro
   version est plus récente, elle la télécharge, vérifie sa somme SHA-256 et l’installe par-dessus
   (`Updater.kt`). La première fois, Android demande d’autoriser l’installation ; ensuite (Android 12+), les
   mises à jour s’installent seules quand on quitte l’appli.
+- **Tirer pour rafraîchir, barres de défilement** : la page dessine elle-même le premier, comme sur iPhone
+  (`assets/chess/ui/PullToRefresh.ts`) ; celui d’Android est coupé par les règles de navigation du serveur
+  (`pull_to_refresh_enabled`). Les barres de défilement sont coupées dans `WebFragment.kt`.
 - **Téléchargement** : https://github.com/LeoHugues/hortus-chess/releases/latest/download/hortus-chess.apk,
   aussi proposé dans le profil (ligne « Appli Android », masquée dans l’appli).
 
