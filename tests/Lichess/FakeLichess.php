@@ -41,6 +41,50 @@ final class FakeLichess
     /** Lichess refuses the player's token (revoked, expired): every request made with one answers 401. */
     public static bool $refuses = false;
 
+    /** @var list<array<string, mixed>> the games of /api/games/user, whoever asks (see game()) */
+    public static array $games = [];
+
+    /** @var array<string, list<array<string, mixed>>> the monthly archives of Chess.com, "2026/11" => games (see chesscomGame()) */
+    public static array $chesscomGames = [];
+
+    /** @var list<array{int, int, int, int}> the blitz points of the rating history: year, month from 0, day, rating */
+    public static array $blitzHistory = [];
+
+    /** Chess.com is out of reach. */
+    public static bool $chesscomDown = false;
+
+    /** @var list<array<string, string>> what was asked of /api/games/user */
+    public static array $gamesAsked = [];
+
+    /**
+     * A finished game, as /api/games/user gives it.
+     *
+     * @return array<string, mixed>
+     */
+    public static function game(string $id, string $player, \DateTimeImmutable $created, string $speed = 'blitz', ?string $winner = 'white', ?\DateTimeImmutable $ended = null, int $rating = 1500): array
+    {
+        return [
+            'id' => $id, 'rated' => true, 'variant' => 'standard', 'speed' => $speed, 'perf' => $speed, 'status' => null === $winner ? 'draw' : 'mate',
+            'createdAt' => $created->getTimestamp() * 1000, 'lastMoveAt' => ($ended ?? $created->modify('+10 minutes'))->getTimestamp() * 1000,
+            'players' => ['white' => ['user' => ['name' => $player, 'id' => strtolower($player)], 'rating' => $rating], 'black' => ['user' => ['name' => 'Autre', 'id' => 'autre'], 'rating' => 1500]],
+            'moves' => 'e4 e5', 'pgn' => '1. e4 e5 *', 'lastFen' => '', 'clock' => ['initial' => 300, 'increment' => 0],
+        ] + (null === $winner ? [] : ['winner' => $winner]);
+    }
+
+    /**
+     * A finished game of a Chess.com archive.
+     *
+     * @return array<string, mixed>
+     */
+    public static function chesscomGame(string $id, string $player, \DateTimeImmutable $ended, string $result = 'win', int $rating = 1200, string $class = 'rapid'): array
+    {
+        return [
+            'uuid' => $id, 'url' => 'https://www.chess.com/game/live/'.$id, 'rules' => 'chess', 'rated' => true, 'time_class' => $class, 'time_control' => '600',
+            'end_time' => $ended->getTimestamp(), 'pgn' => '1. e4 e5 1-0', 'fen' => '',
+            'white' => ['username' => $player, 'rating' => $rating, 'result' => $result], 'black' => ['username' => 'Autre', 'rating' => 1200, 'result' => 'win' === $result ? 'resigned' : ('resigned' === $result ? 'win' : $result)],
+        ];
+    }
+
     /** A correspondence game where it is the player's turn, as /api/account/playing lists it. */
     public const PLAYING = [
         'gameId' => 'corresp1', 'fullId' => 'corresp1abcd', 'color' => 'white', 'fen' => 'rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2',
@@ -77,6 +121,15 @@ final class FakeLichess
                 'puzzle_rush' => ['best' => ['total_attempts' => 26, 'score' => 23]],
             ]);
         }
+        if (str_contains($url, 'api.chess.com') && preg_match('#^/pub/player/([\w-]+)/games/(archives|\d{4}/\d{2})$#', $path, $m)) {
+            if (self::$chesscomDown) {
+                return new MockResponse('', ['http_code' => 503]);
+            }
+
+            return new JsonMockResponse('archives' === $m[2]
+                ? ['archives' => array_map(static fn (string $month): string => "https://api.chess.com/pub/player/$m[1]/games/$month", array_keys(self::$chesscomGames))]
+                : ['games' => self::$chesscomGames[$m[2]] ?? []]);
+        }
         if (!str_contains($url, 'lichess.org')) {
             return new MockResponse('', ['http_code' => 404]);
         }
@@ -89,6 +142,7 @@ final class FakeLichess
             'POST' === $method && preg_match('#^/api/puzzle/batch/(\w+)$#', $path, $m) => $this->solve($m[1], (string) ($options['body'] ?? '')),
             'POST' === $method => $this->post($path, (string) ($options['body'] ?? '')),
             '/api/board/game/stream/corresp1' === $path => new MockResponse(json_encode(['type' => 'gameFull', 'id' => 'corresp1', 'state' => ['type' => 'gameState', 'moves' => 'e2e4 e7e5', 'status' => 'started']])."\n"),
+            (bool) preg_match('#^/api/games/user/[\w-]+$#', $path) => $this->games($url),
             '/api/account/playing' === $path => new JsonMockResponse(['nowPlaying' => [self::PLAYING], 'nbMyTurn' => 1]),
             '/api/challenge' === $path => new JsonMockResponse(['in' => [self::CHALLENGE_IN], 'out' => [[
                 'id' => 'chal0001', 'status' => 'created', 'rated' => true, 'speed' => 'correspondence',
@@ -110,9 +164,26 @@ final class FakeLichess
             '/api/user/Margot_L' === $path => new JsonMockResponse(self::MARGOT_L),
             '/api/user/Tricheur99' === $path => new JsonMockResponse(['id' => 'tricheur99', 'username' => 'Tricheur99', 'tosViolation' => true, 'blocking' => true, 'profile' => ['flag' => '_lichess']]),
             (bool) preg_match('#^/api/crosstable/[\w-]+/[\w-]+$#', $path) => new JsonMockResponse(['users' => ['demo_lichess' => 3.5, 'margot_l' => 2.5], 'nbGames' => 6]),
-            (bool) preg_match('#^/api/user/[\w-]+/rating-history$#', $path) => new JsonMockResponse([['name' => 'Puzzles', 'points' => [[2026, 10, 1, 1450], [2026, 11, 1, 1500]]]]),
+            (bool) preg_match('#^/api/user/[\w-]+/rating-history$#', $path) => new JsonMockResponse([
+                ['name' => 'blitz', 'points' => self::$blitzHistory],
+                ['name' => 'rapid', 'points' => []],
+                ['name' => 'puzzle', 'points' => [[2026, 10, 1, 1450], [2026, 11, 1, 1500]]],
+            ]),
             default => new MockResponse('{}', ['http_code' => 404]),
         };
+    }
+
+    /** The games asked for, filtered and sorted as Lichess does: by the day they were created. */
+    private function games(string $url): MockResponse
+    {
+        parse_str((string) parse_url($url, \PHP_URL_QUERY), $query);
+        self::$gamesAsked[] = $query;
+        $games = array_filter(self::$games, static fn (array $game): bool => $game['createdAt'] >= (int) ($query['since'] ?? 0)
+            && $game['createdAt'] <= (int) ($query['until'] ?? \PHP_INT_MAX)
+            && (!isset($query['perfType']) || $game['perf'] === $query['perfType']));
+        usort($games, static fn (array $a, array $b): int => $b['createdAt'] <=> $a['createdAt']);
+
+        return new MockResponse(implode('', array_map(static fn (array $game): string => json_encode($game)."\n", \array_slice($games, 0, (int) ($query['max'] ?? 1000)))));
     }
 
     private function post(string $path, string $body): JsonMockResponse

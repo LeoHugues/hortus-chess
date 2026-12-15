@@ -96,6 +96,14 @@ class UserRepository extends ServiceEntityRepository implements PasswordUpgrader
         return array_map(static fn (array $users) => $users[0], array_filter($found, static fn (array $users) => 1 === \count($users)));
     }
 
+    /** @return list<int> the ids of the players who linked a site, Lichess or Chess.com */
+    public function linkedIds(): array
+    {
+        return array_map('intval', $this->createQueryBuilder('u')->select('u.id')
+            ->where('u.lichessUsername IS NOT NULL OR u.chesscomUsername IS NOT NULL')
+            ->orderBy('u.id')->getQuery()->getSingleColumnResult());
+    }
+
     /** @return list<User> players whose name starts with (or contains) the search, the closest first */
     public function search(string $query, User $except, int $limit = 20): array
     {

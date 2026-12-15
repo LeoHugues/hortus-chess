@@ -43,9 +43,22 @@ class GameRepository extends ServiceEntityRepository
         return $this->count(['player' => $player]);
     }
 
-    public function exists(User $player, GameSource $source, string $externalId): bool
+    /**
+     * @param list<string> $ids ids of games on their site
+     *
+     * @return list<string> those already kept
+     */
+    public function knownIds(User $player, GameSource $source, array $ids): array
     {
-        return null !== $this->findOneBy(['player' => $player, 'source' => $source, 'externalId' => $externalId]);
+        $known = [];
+        foreach (array_chunk($ids, 200) as $some) {
+            $known = [...$known, ...$this->createQueryBuilder('g')->select('g.externalId')
+                ->where('g.player = :player')->andWhere('g.source = :source')->andWhere('g.externalId IN (:ids)')
+                ->setParameter('player', $player)->setParameter('source', $source)->setParameter('ids', $some)
+                ->getQuery()->getSingleColumnResult()];
+        }
+
+        return array_map('strval', $known);
     }
 
     /**

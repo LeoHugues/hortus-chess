@@ -205,15 +205,22 @@ final readonly class LichessApi
     }
 
     /**
-     * The player's games, newest first, as JSON lines.
+     * The player's games, newest first, as JSON lines. [$since] and [$until] are about the day a game was created,
+     * not the day it ended.
      *
      * @return iterable<array<string, mixed>>
      */
-    public function games(string $username, ?\DateTimeImmutable $since = null, int $max = 300): iterable
+    public function games(string $username, ?\DateTimeImmutable $since = null, int $max = 300, ?\DateTimeImmutable $until = null, ?string $perfType = null): iterable
     {
         $query = ['max' => $max, 'pgnInJson' => 'true', 'opening' => 'true', 'clocks' => 'false', 'evals' => 'false', 'lastFen' => 'true', 'finished' => 'true'];
         if ($since) {
             $query['since'] = $since->getTimestamp() * 1000;
+        }
+        if ($until) {
+            $query['until'] = $until->getTimestamp() * 1000;
+        }
+        if ($perfType) {
+            $query['perfType'] = $perfType;
         }
         $response = $this->lichess->request('GET', '/api/games/user/'.rawurlencode($username), [
             'query' => $query,

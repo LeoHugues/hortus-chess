@@ -103,7 +103,7 @@
                 <span class="title">Importer mes parties</span>
                 <span class="meta num">{{ games }} partie{{ games > 1 ? 's' }} ici</span>
             </div>
-            <p class="meta">{{ app.user.gamesImportedAt ? 'Dernier import ' ~ app.user.gamesImportedAt|ago ~ '.' : 'Le premier import reprend les trois derniers mois.' }}</p>
+            <p class="meta">{{ app.user.gamesImportedAt ? 'Dernier import ' ~ app.user.gamesImportedAt|ago ~ '.' : 'Le premier import reprend les trois derniers mois.' }} Tes nouvelles parties arrivent aussi toutes seules, et ton historique remonte peu à peu jusqu’à un an.</p>
             <form method="post" action="{{ path('games_import') }}" data-turbo-submits-with="Import en cours…">
                 <input type="hidden" name="_token" value="{{ csrf_token('import') }}">
                 <button class="btn {{ app.user.canPlayOnline ? 'btn-primary' : 'btn-sheet' }} w-full">{{ icon('refresh', 18) }} Importer maintenant</button>

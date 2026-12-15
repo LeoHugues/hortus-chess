@@ -17,4 +17,13 @@ php bin/console doctrine:migrations:migrate --no-interaction --allow-no-migratio
     done
 ) &
 
+# Les parties des joueurs (src/Command/ImportGamesCommand.php) : les nouvelles chaque heure, et leur historique
+# qui remonte peu à peu jusqu'à un an. Même règle : une heure, puis elle repart.
+(
+    while true; do
+        php bin/console app:games:import --no-interaction || true
+        sleep 30
+    done
+) &
+
 exec "$@"

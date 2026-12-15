@@ -30,13 +30,21 @@ final readonly class ChessComApi
         return $this->get('/pub/player/'.rawurlencode(strtolower($username)).'/stats');
     }
 
-    /** @return list<string> the URLs of the monthly archives, oldest first */
+    /**
+     * @return list<string> the URLs of the monthly archives, oldest first
+     *
+     * @throws ChessComException when Chess.com does not answer
+     */
     public function archives(string $username): array
     {
-        return array_values($this->get('/pub/player/'.rawurlencode(strtolower($username)).'/games/archives')['archives'] ?? []);
+        return array_values($this->ask('/pub/player/'.rawurlencode(strtolower($username)).'/games/archives')['archives'] ?? []);
     }
 
-    /** @return list<array<string, mixed>> the games of a month, from its archive URL */
+    /**
+     * @return list<array<string, mixed>> the games of a month, from its archive URL
+     *
+     * @throws ChessComException when Chess.com does not answer
+     */
     public function archive(string $url): array
     {
         $path = parse_url($url, \PHP_URL_PATH);
@@ -44,11 +52,25 @@ final readonly class ChessComApi
             return [];
         }
 
-        return array_values($this->get($path)['games'] ?? []);
+        return array_values($this->ask($path)['games'] ?? []);
     }
 
     /** @return array<string, mixed>|null */
     private function get(string $path): ?array
+    {
+        try {
+            return $this->ask($path);
+        } catch (ChessComException) {
+            return null;
+        }
+    }
+
+    /**
+     * @return array<string, mixed>|null null when there is nothing there
+     *
+     * @throws ChessComException
+     */
+    private function ask(string $path): ?array
     {
         for ($try = 0; $try < 3; ++$try) {
             try {
@@ -59,12 +81,16 @@ final readonly class ChessComApi
                     continue;
                 }
 
-                return 200 === $status ? $response->toArray() : null;
-            } catch (ExceptionInterface) {
-                return null;
+                if (404 === $status || 410 === $status) {
+                    return null;
+                }
+
+                return $response->toArray();
+            } catch (ExceptionInterface $e) {
+                throw new ChessComException('Chess.com does not answer: '.$e->getMessage(), previous: $e);
             }
         }
 
-        return null;
+        throw new ChessComException('Chess.com asks to slow down.');
     }
 }
