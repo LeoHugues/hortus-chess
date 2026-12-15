@@ -8,6 +8,7 @@ use App\Entity\GameHistory;
 use App\Entity\User;
 use App\Enum\GameSource;
 use App\Lichess\LichessApi;
+use App\Lichess\RatingHistory;
 use App\Repository\GameHistoryRepository;
 use App\Repository\GameRepository;
 use Doctrine\ORM\EntityManagerInterface;
@@ -38,6 +39,7 @@ final readonly class GameImporter
         private ChessComGameMapper $chesscomMapper,
         private GameRepository $games,
         private GameHistoryRepository $histories,
+        private RatingHistory $ratings,
         private EntityManagerInterface $em,
         private LoggerInterface $logger,
     ) {
@@ -199,6 +201,9 @@ final readonly class GameImporter
         $new = array_diff_key($games, $here);
         array_walk($new, fn (Game $game) => $this->em->persist($game));
         $this->em->flush();
+        if ([] !== $new && GameSource::Lichess === $source) {
+            $this->ratings->forget($account);
+        }
 
         return \count($new);
     }

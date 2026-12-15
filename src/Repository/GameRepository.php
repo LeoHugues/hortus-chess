@@ -8,6 +8,7 @@ use App\Enum\GameResult;
 use App\Enum\GameSource;
 use App\Enum\Speed;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
+use Doctrine\ORM\QueryBuilder;
 use Doctrine\Persistence\ManagerRegistry;
 
 /** @extends ServiceEntityRepository<Game> */
@@ -21,13 +22,9 @@ class GameRepository extends ServiceEntityRepository
     /** @return list<Game> */
     public function findRecent(User $player, int $limit = 20, int $offset = 0, ?GameSource $source = null, ?Speed $speed = null, ?GameResult $result = null): array
     {
-        $qb = $this->createQueryBuilder('g')
-            ->where('g.player = :player')->setParameter('player', $player)
+        $qb = $this->from($player, $source)
             ->orderBy('g.playedAt', 'DESC')->addOrderBy('g.id', 'DESC')
             ->setFirstResult($offset)->setMaxResults($limit);
-        if ($source) {
-            $qb->andWhere('g.source = :source')->setParameter('source', $source);
-        }
         if ($speed) {
             $qb->andWhere('g.speed = :speed')->setParameter('speed', $speed);
         }
@@ -68,18 +65,14 @@ class GameRepository extends ServiceEntityRepository
      */
     public function record(User $player, ?string $opponent = null, ?Speed $speed = null, ?GameSource $source = null): array
     {
-        $qb = $this->createQueryBuilder('g')
+        $qb = $this->from($player, $source)
             ->select('g.result AS result, COUNT(g.id) AS n')
-            ->where('g.player = :player')->setParameter('player', $player)
             ->groupBy('g.result');
         if (null !== $opponent) {
             $qb->andWhere('LOWER(g.opponent) = :opponent')->setParameter('opponent', mb_strtolower($opponent));
         }
         if (null !== $speed) {
             $qb->andWhere('g.speed = :speed')->setParameter('speed', $speed);
-        }
-        if (null !== $source) {
-            $qb->andWhere('g.source = :source')->setParameter('source', $source);
         }
         $record = ['win' => 0, 'loss' => 0, 'draw' => 0];
         foreach ($qb->getQuery()->getArrayResult() as $row) {
@@ -113,26 +106,51 @@ class GameRepository extends ServiceEntityRepository
     }
 
     /**
-     * The latest rating the player had at each speed, from their imported games: those of one site (each has
-     * its own scale), or of both together.
+     * The latest rating the player had at each speed on a site (each has its own scale), from their rated games.
      *
      * @return array<string, int> speed value => rating
      */
-    public function latestRatings(User $player, ?GameSource $source = null): array
+    public function latestRatings(User $player, GameSource $source): array
     {
+        $rows = $this->from($player, $source)->select('g.speed AS speed, g.playerRating AS rating')
+            ->andWhere('g.playerRating IS NOT NULL')->andWhere('g.rated = true')
+            ->orderBy('g.playedAt', 'DESC')->getQuery()->getArrayResult();
         $ratings = [];
-        $qb = $this->createQueryBuilder('g')
-            ->where('g.player = :player')->andWhere('g.playerRating IS NOT NULL')->andWhere('g.rated = true')
-            ->setParameter('player', $player)
-            ->orderBy('g.playedAt', 'DESC')->setMaxResults(400);
-        if (null !== $source) {
-            $qb->andWhere('g.source = :source')->setParameter('source', $source);
-        }
-        foreach ($qb->getQuery()->getResult() as $game) {
-            $ratings[$game->getSpeed()->value] ??= $game->getPlayerRating();
+        foreach ($rows as $row) {
+            $ratings[$row['speed']->value] ??= (int) $row['rating'];
         }
 
         return $ratings;
+    }
+
+    /**
+     * How each game of a site ended since a day, without the games themselves (their moves are long): what the
+     * figures of a profile are made of (App\Stats\PlayerStatsReader).
+     *
+     * @return list<array{speed: Speed, result: GameResult, playedAt: \DateTimeImmutable, rating: int|null, rated: bool}> oldest first
+     */
+    public function outcomes(User $player, GameSource $source, \DateTimeImmutable $since): array
+    {
+        return $this->from($player, $source)
+            ->select('g.speed AS speed, g.result AS result, g.playedAt AS playedAt, g.playerRating AS rating, g.rated AS rated')
+            ->andWhere('g.playedAt >= :since')->setParameter('since', $since)
+            ->orderBy('g.playedAt', 'ASC')->getQuery()->getArrayResult();
+    }
+
+    /**
+     * The player's games on a site, against people; « Bot »: those against a bot, ours or Lichess's Stockfish.
+     * Without a site, all of them.
+     */
+    private function from(User $player, ?GameSource $source): QueryBuilder
+    {
+        $qb = $this->createQueryBuilder('g')->where('g.player = :player')->setParameter('player', $player);
+        if (GameSource::Bot === $source) {
+            $qb->andWhere('g.source = :source OR g.bot IS NOT NULL')->setParameter('source', $source);
+        } elseif (null !== $source) {
+            $qb->andWhere('g.source = :source')->andWhere('g.bot IS NULL')->setParameter('source', $source);
+        }
+
+        return $qb;
     }
 
     /**
@@ -155,15 +173,9 @@ class GameRepository extends ServiceEntityRepository
     /** @return list<Game> games played but not reviewed yet, newest first */
     public function findUnreviewed(User $player, int $limit = 10, ?GameSource $source = null): array
     {
-        $qb = $this->createQueryBuilder('g')
-            ->where('g.player = :player')->andWhere('g.analysis IS NULL')
-            ->setParameter('player', $player)
-            ->orderBy('g.playedAt', 'DESC')->setMaxResults($limit);
-        if (null !== $source) {
-            $qb->andWhere('g.source = :source')->setParameter('source', $source);
-        }
-
-        return $qb->getQuery()->getResult();
+        return $this->from($player, $source)->andWhere('g.analysis IS NULL')
+            ->orderBy('g.playedAt', 'DESC')->setMaxResults($limit)
+            ->getQuery()->getResult();
     }
 
     /** @return array<string, int> the openings played the most, name => count */

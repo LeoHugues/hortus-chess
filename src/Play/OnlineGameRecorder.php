@@ -8,6 +8,7 @@ use App\Enum\GameResult;
 use App\Enum\GameSource;
 use App\Import\LichessGameMapper;
 use App\Lichess\LichessApi;
+use App\Lichess\RatingHistory;
 use App\Progress\Reward;
 use App\Progress\Rewarder;
 use App\Repository\GameRepository;
@@ -22,6 +23,7 @@ final readonly class OnlineGameRecorder
         private GameRepository $games,
         private EntityManagerInterface $em,
         private Rewarder $rewarder,
+        private RatingHistory $ratings,
     ) {
     }
 
@@ -44,6 +46,7 @@ final readonly class OnlineGameRecorder
             default => 'game_loss',
         });
         $this->em->flush();
+        $this->ratings->forget((string) $player->getLichessUsername());
 
         return ['game' => $game, 'reward' => $reward];
     }

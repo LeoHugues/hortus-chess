@@ -48,6 +48,50 @@
         <div class="stat"><strong>{{ earned|length }}</strong><span class="meta">Badges</span></div>
     </section>
 
+    {% if head_to_head and head_to_head.win + head_to_head.loss + head_to_head.draw > 0 %}
+        {# Seen from the viewer's side, on both sites: who leads, between the two of them. #}
+        {% set met = head_to_head.win + head_to_head.loss + head_to_head.draw %}
+        {% set lead = head_to_head.win - head_to_head.loss %}
+        <section class="sheet flex flex-col gap-3">
+            <div class="flex items-baseline justify-between gap-3">
+                <h2 class="title">{{ lead > 0 ? 'Tu mènes contre ' ~ player.username : (lead < 0 ? player.username ~ ' mène contre toi' : 'À égalité avec ' ~ player.username) }}</h2>
+                <span class="meta num shrink-0">{{ met }} partie{{ met > 1 ? 's' }}</span>
+            </div>
+            {{ include('_ui/record.html.twig', {record: head_to_head}, with_context = false) }}
+        </section>
+    {% endif %}
+
+    <section class="flex flex-col gap-3">
+        <div class="section-head">
+            <h2 class="section-title">Statistiques</h2>
+            {{ include('_ui/platform_picker.html.twig', {platforms: platforms, platform: platform, back: app.request.pathInfo}) }}
+        </div>
+        {{ include('profile/_stats.html.twig') }}
+        {# Not of a site's games: the puzzles are Lichess's (the copy kept from the last one), the rush is ours. #}
+        <div class="grid grid-cols-2 gap-3">
+            <div class="sheet flex items-center gap-3">
+                <span class="rating-icon tone-sun" aria-hidden="true">{{ icon('puzzle', 26) }}</span>
+                <span class="flex flex-col gap-1 min-w-0"><strong class="stat-value">{{ player.lichessPuzzleRating ? player.lichessPuzzleRating|fr_number : '—' }}</strong><span class="meta num">Problèmes<br>{{ puzzles_solved|fr_number }} résolu{{ puzzles_solved > 1 ? 's' }}</span></span>
+            </div>
+            <div class="sheet flex items-center gap-3">
+                <span class="rating-icon tone-lilac" aria-hidden="true">{{ icon('trophy', 26) }}</span>
+                <span class="flex flex-col gap-1 min-w-0"><strong class="stat-value">{{ player.bestRush }}</strong><span class="meta">Rush<br>record</span></span>
+            </div>
+        </div>
+    </section>
+
+    {% if recent %}
+        <section class="flex flex-col gap-3">
+            <div class="section-head">
+                <h2 class="section-title">Dernières parties</h2>
+                {% if mine %}<a class="section-link" href="{{ path('games_index') }}">Tout voir</a>{% endif %}
+            </div>
+            <div class="sheet sheet-list">
+                {% for game in recent %}{{ include('games/_row.html.twig', {game: game}) }}{% endfor %}
+            </div>
+        </section>
+    {% endif %}
+
     <section class="sheet flex flex-col gap-2">
         <div class="flex items-baseline justify-between gap-3">
             <span class="title">Niveau {{ level.number }} <span class="muted font-semibold">· {{ level.title }}</span></span>
@@ -58,54 +102,6 @@
         <div class="heat">
             {% for day in heat %}<span data-level="{{ day.level }}" title="{{ day.day }} · {{ day.xp }} XP"></span>{% endfor %}
         </div>
-    </section>
-
-    <section class="flex flex-col gap-3">
-        <div class="section-head">
-            <h2 class="section-title">Classements</h2>
-            {{ include('_ui/platform_picker.html.twig', {platforms: platforms, platform: platform, back: app.request.pathInfo}) }}
-        </div>
-        {# The ratings: the cadence's glyph first, the rating under it, the cadence's name last. #}
-        <div class="rating-grid">
-            {% for speed, rating in ratings %}
-                <div class="sheet rating-card" data-speed="{{ speed }}">
-                    {{ include('_ui/cadence.html.twig', {speed: speed, size: 40, label: false}) }}
-                    <strong class="stat-value num">{{ rating|fr_number }}</strong>
-                    <span class="meta">{{ enum('App\\Enum\\Speed').from(speed).label }}</span>
-                </div>
-            {% endfor %}
-            <div class="sheet rating-card">
-                <span class="rating-icon tone-sun" aria-hidden="true">{{ icon('puzzle', 26) }}</span>
-                {# The puzzle rating is Lichess's: the copy kept from the last puzzle. #}
-                <strong class="stat-value num">{{ player.lichessPuzzleRating ? player.lichessPuzzleRating|fr_number : '—' }}</strong>
-                <span class="meta num">Problèmes · {{ puzzles_solved|fr_number }} résolu{{ puzzles_solved > 1 ? 's' }}</span>
-            </div>
-            <div class="sheet rating-card">
-                <span class="rating-icon tone-lilac" aria-hidden="true">{{ icon('trophy', 26) }}</span>
-                <strong class="stat-value num">{{ player.bestRush }}</strong>
-                <span class="meta">Rush · record</span>
-            </div>
-        </div>
-    </section>
-
-    <section class="flex flex-col gap-3">
-        <div class="section-head">
-            <h2 class="section-title">Parties</h2>
-            {% if mine %}<a class="section-link" href="{{ path('games_index') }}">Tout voir</a>{% endif %}
-        </div>
-        <div class="sheet stat-row py-4">
-            <div class="stat"><strong class="text-[var(--color-sage-soft)]">{{ record.win }}</strong><span class="meta">Victoires</span></div>
-            <div class="stat"><strong>{{ record.draw }}</strong><span class="meta">Nulles</span></div>
-            <div class="stat"><strong class="text-[var(--color-coral)]">{{ record.loss }}</strong><span class="meta">Défaites</span></div>
-        </div>
-        {% if head_to_head and head_to_head.win + head_to_head.loss + head_to_head.draw > 0 %}
-            <p class="meta num text-center">Toi contre {{ player.username }} : {{ head_to_head.win }} V · {{ head_to_head.draw }} N · {{ head_to_head.loss }} D</p>
-        {% endif %}
-        {% if recent %}
-            <div class="sheet sheet-list">
-                {% for game in recent %}{{ include('games/_row.html.twig', {game: game}) }}{% endfor %}
-            </div>
-        {% endif %}
     </section>
 
     <section class="flex flex-col gap-3">

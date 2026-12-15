@@ -13,6 +13,7 @@ use App\Repository\FriendshipRepository;
 use App\Repository\GameRepository;
 use App\Repository\MistakeRepository;
 use App\Repository\XpEntryRepository;
+use App\Settings\Habits;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
@@ -39,7 +40,9 @@ final class HomeController extends AbstractController
             return $this->redirectToRoute('onboarding');
         }
         $today = new \DateTimeImmutable('today');
-        $ratings = $games->latestRatings($user);
+        // A bot at their measure: from the site they follow, the two are not on the same scale.
+        $platform = Habits::platform($user, $user);
+        $ratings = null === $platform ? [] : $games->latestRatings($user, $platform);
         $daily = $puzzles->daily();
         $recent = $games->findRecent($user, 6);
         $people->knowOpponents($recent);

@@ -1,0 +1,83 @@
+{#
+ # The figures of a player on one site (App\Stats\PlayerStats): the cadences, the span, then the rating, its curve
+ # and the results. A Turbo frame: changing the cadence or the span answers this part alone
+ # (App\Controller\ProfileController). Forms and not links: Turbo fetches a link ahead under the mouse, and a
+ # choice asked for is a choice kept.
+ #}
+{% from '_ui/icons.html.twig' import icon %}
+{% set all = constant('App\\Stats\\PlayerStatsReader::ALL') %}
+{% set bots = stats.source.value == 'bot' %}
+{% set site = bots ? 'Contre les bots' : stats.source.label %}
+{% set rated = stats.speed and not bots %}
+<turbo-frame id="statistiques" target="_top">
+    {% if stats.speeds %}
+        <form class="figures-choice" method="get" action="{{ app.request.pathInfo }}" data-turbo-frame="statistiques">
+            {% if stats.speeds|length > 1 %}
+                <div class="families families-wide" role="group" aria-label="Cadence">
+                    {% for figures in stats.speeds %}
+                        {% set on = stats.shows(figures.speed) %}
+                        <button class="family {{ on ? 'is-active' }}" name="cadence" value="{{ figures.speed.value }}" aria-pressed="{{ on ? 'true' : 'false' }}" title="{{ figures.speed.label }}">
+                            {{ include('_ui/cadence.html.twig', {speed: figures.speed.value, size: 24, label: false})|replace({'role="img"': 'aria-hidden="true"'})|raw }}
+                            {% if figures.rating %}<span class="sr-only">{{ figures.speed.label }}</span><span class="num">{{ figures.rating|fr_number }}</span>{% else %}<span>{{ figures.speed.label }}</span>{% endif %}
+                        </button>
+                    {% endfor %}
+                    <button class="family {{ not stats.speed ? 'is-active' }}" name="cadence" value="{{ all }}" aria-pressed="{{ not stats.speed ? 'true' : 'false' }}">
+                        <span class="family-all" aria-hidden="true">{{ icon('chart', 22) }}</span><span>Toutes</span>
+                    </button>
+                </div>
+            {% endif %}
+            <div class="segmented" role="group" aria-label="Période">
+                {% for period in enum('App\\Stats\\Period').cases() %}
+                    {% set on = stats.period == period %}
+                    <button class="{{ on ? 'is-active' }}" name="periode" value="{{ period.value }}" aria-pressed="{{ on ? 'true' : 'false' }}">{{ period.label }}</button>
+                {% endfor %}
+            </div>
+        </form>
+
+        <div class="sheet flex flex-col gap-5">
+            {% if rated %}
+                <div class="flex flex-col gap-4">
+                    <div class="flex items-end justify-between gap-3">
+                        <div class="flex flex-col gap-2">
+                            <span class="label">{{ stats.speed.speed.label }} · {{ site }}</span>
+                            <span class="figure">{{ stats.speed.rating ? stats.speed.rating|fr_number : '—' }}</span>
+                        </div>
+                        {% if stats.curve and stats.curve.points|length > 1 %}
+                            {% set change = stats.curve.change %}
+                            <span class="change num" data-way="{{ change > 0 ? 'up' : (change < 0 ? 'down' : 'flat') }}"><strong>{{ change > 0 ? '+' : (change < 0 ? '−') }}{{ change|abs }}</strong> <span class="meta">{{ stats.period.within }}</span></span>
+                        {% endif %}
+                    </div>
+                    {{ include('_ui/chart.html.twig', {curve: stats.curve, name: 'Classement ' ~ stats.speed.speed.label|lower, empty: 'Le classement se dessinera avec les parties classées.'}, with_context = false) }}
+                </div>
+            {% endif %}
+            <div class="flex flex-col gap-4 {{ rated ? 'sheet-part' }}">
+                {% if stats.total %}
+                    <div class="flex items-baseline justify-between gap-3">
+                        <span class="title num">{{ stats.total|fr_number }} partie{{ stats.total > 1 ? 's' }}{% if not rated %} <span class="muted font-semibold">· {{ site }}</span>{% endif %}</span>
+                        <span class="meta num shrink-0">{{ (stats.record.win / stats.total * 100)|round }} % gagnées</span>
+                    </div>
+                    {{ include('_ui/results_chart.html.twig', {stats: stats}, with_context = false) }}
+                    {{ include('_ui/record.html.twig', {record: stats.record, bar: false}, with_context = false) }}
+                {% else %}
+                    <p class="meta">Aucune partie {{ stats.period.within }}.</p>
+                {% endif %}
+                {% if stats.countedFrom %}
+                    <p class="meta">Parties comptées depuis le {{ stats.countedFrom|format_date(pattern: 'd MMMM y', locale: 'fr') }}{{ stats.coming ? ' : les plus anciennes arrivent peu à peu' }}.</p>
+                {% endif %}
+            </div>
+        </div>
+    {% else %}
+        <div class="sheet empty">
+            {% if bots %}
+                <p class="empty-title">Pas encore de partie</p>
+                {% if mine %}
+                    <p class="meta">Relie Lichess ou Chess.com pour voir tes classements et tes résultats.</p>
+                    <a class="btn btn-sheet btn-sm" href="{{ path('accounts_index') }}">{{ icon('link', 18) }} Relier mes comptes</a>
+                {% endif %}
+            {% else %}
+                <p class="empty-title">Aucune partie sur {{ site }} cette année</p>
+                {% if stats.coming %}<p class="meta">Les parties déjà jouées là-bas arrivent peu à peu.</p>{% endif %}
+            {% endif %}
+        </div>
+    {% endif %}
+</turbo-frame>

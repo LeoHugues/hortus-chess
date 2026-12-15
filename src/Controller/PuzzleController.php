@@ -16,6 +16,7 @@ use App\Repository\FriendshipRepository;
 use App\Repository\MistakeRepository;
 use App\Repository\RushRunRepository;
 use App\Repository\XpEntryRepository;
+use App\Stats\Curve;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\JsonResponse;
@@ -229,6 +230,7 @@ final class PuzzleController extends AbstractController
 
         return $this->render('puzzle/dashboard.html.twig', [
             'dashboard' => $dashboard,
+            'curve' => Curve::of($dashboard['history'], null, new \DateTimeImmutable()),
             'weakest' => \array_slice($themes, 0, 4),
             'strongest' => \array_slice(array_reverse($themes), 0, 4),
             'level' => PuzzleLevel::of($dashboard['rating']['rating'] ?? null),

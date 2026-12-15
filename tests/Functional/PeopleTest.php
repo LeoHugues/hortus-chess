@@ -112,7 +112,8 @@ final class PeopleTest extends WebTestCase
         $games = self::getContainer()->get(GameRepository::class);
         self::assertSame(['win' => 1, 'loss' => 1, 'draw' => 0], $games->recordAgainst($this->player('demo'), $this->player('margot_k')));
         $this->client->request('GET', '/joueur/margot_k');
-        self::assertSelectorTextContains('main', 'Toi contre margot_k : 1 V · 0 N · 1 D');
+        self::assertSelectorTextContains('main', 'À égalité avec margot_k');
+        self::assertSelectorTextContains('.record-legend', '1 victoire 0 nulle 1 défaite');
     }
 
     public function testTheOpponentsOfAListAreLookedUpTogether(): void
@@ -140,14 +141,14 @@ final class PeopleTest extends WebTestCase
     public function testTheSiteChosenIsKeptFromPageToPage(): void
     {
         $this->bothSites(true);
-        $crawler = $this->client->request('GET', '/profil');
+        $crawler = $this->client->request('GET', '/profil?cadence=classical');
         self::assertSelectorTextContains('.platform.is-active', 'Lichess');
-        self::assertSelectorTextContains('.rating-card[data-speed="classical"] strong', "1\u{202F}600");
+        self::assertSelectorTextContains('#statistiques .figure', "1\u{202F}600");
         $this->client->submit($crawler->filter('button.platform[value="chesscom"]')->form());
         self::assertResponseRedirects('/profil', 303);
         $this->client->followRedirect();
         self::assertSelectorTextContains('.platform.is-active', 'Chess.com');
-        self::assertSelectorTextContains('.rating-card[data-speed="classical"] strong', "1\u{202F}100");
+        self::assertSelectorTextContains('#statistiques .figure', "1\u{202F}100");
         // « Mes parties » follows; the bots are a third choice there.
         $crawler = $this->client->request('GET', '/parties');
         self::assertSelectorTextContains('.platform.is-active', 'Chess.com');
@@ -159,6 +160,28 @@ final class PeopleTest extends WebTestCase
         $this->em()->clear();
         self::assertSame(GameSource::ChessCom, Habits::platform($this->player('demo'), $this->player('demo')));
         $this->bothSites(false);
+    }
+
+    /** A cadence or a span chosen answers the figures alone, and is found again on the whole page. */
+    public function testTheFiguresOfAProfileChangeOnTheirOwn(): void
+    {
+        $crawler = $this->client->request('GET', '/profil');
+        self::assertSelectorTextContains('#statistiques .segmented .is-active', '3 mois');
+        $form = $crawler->filter('#statistiques button[value="annee"]')->form();
+        $crawler = $this->client->request('GET', $form->getUri(), server: ['HTTP_TURBO_FRAME' => 'statistiques']);
+        self::assertSelectorTextContains('#statistiques .segmented .is-active', 'Année');
+        self::assertCount(12, $crawler->filter('.column'));
+        self::assertSelectorNotExists('.page');
+        $this->client->request('GET', '/profil?cadence=toutes', server: ['HTTP_TURBO_FRAME' => 'statistiques']);
+
+        $this->client->request('GET', '/profil');
+        self::assertSelectorTextContains('#statistiques .segmented .is-active', 'Année');
+        self::assertSame('toutes', Habits::get($this->player('demo'), Habits::STATS_SPEED));
+        self::assertSelectorNotExists('#statistiques .chart', 'No rating is common to all the cadences.');
+        // A friend's figures open on the same span.
+        $this->client->request('GET', '/joueur/margot_k?periode=nimporte');
+        self::assertResponseIsSuccessful();
+        self::assertSame('annee', Habits::get($this->player('demo'), Habits::STATS_PERIOD));
     }
 
     public function testWithOneSiteLinkedThereIsNothingToChoose(): void

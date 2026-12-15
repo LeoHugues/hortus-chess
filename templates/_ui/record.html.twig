@@ -1,0 +1,16 @@
+{#
+ # Victories, draws and defeats: a bar in their proportions, then the legend that says how many.
+ #   {{ include('_ui/record.html.twig', {record: record}, with_context = false) }}
+ # bar: false for the legend alone (under a chart); only: the result looked at, the others fade (win, draw, loss).
+ #}
+{% set only = only|default('') %}
+{% if bar ?? true %}
+    <div class="record-bar" aria-hidden="true">
+        {% for result in ['win', 'draw', 'loss'] %}{% if record[result] %}<span data-result="{{ result }}" style="flex-grow: {{ record[result] }}" {% if only and only != result %}class="is-off"{% endif %}></span>{% endif %}{% endfor %}
+    </div>
+{% endif %}
+<ul class="record-legend num">
+    {% for result, label in {win: 'victoire', draw: 'nulle', loss: 'défaite'} %}
+        <li {% if only and only != result %}class="is-off"{% endif %}><span class="record-key" data-result="{{ result }}" aria-hidden="true"></span><strong>{{ record[result]|fr_number }}</strong> {{ label }}{{ record[result] > 1 ? 's' }}</li>
+    {% endfor %}
+</ul>

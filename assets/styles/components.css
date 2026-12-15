@@ -396,7 +396,6 @@
   .badge.is-locked { color: var(--color-muted); }
   .badge .arch { width: 64px; height: 72px; }
   .badge-lock { position: absolute; right: -4px; bottom: -4px; width: 24px; height: 24px; border-radius: 12px; background: var(--color-raised); color: var(--color-muted); display: grid; place-items: center; box-shadow: 0 0 0 3px var(--color-sheet); }
-  .chart-dot { position: absolute; right: 0; width: 10px; height: 10px; margin: -5px -5px 0 0; border-radius: 50%; background: var(--color-clay); box-shadow: 0 0 0 3px var(--color-sheet); }
   .heat { display: grid; grid-template-columns: repeat(14, minmax(0, 1fr)); gap: 4px; }
   .heat span { aspect-ratio: 1; border-radius: 4px; background: var(--color-line-soft); }
   .heat span[data-level="1"] { background: var(--color-clay-tint); }
@@ -415,13 +414,7 @@
   .result-word[data-result="win"] { color: var(--color-sage-soft); }
   .result-word[data-result="loss"] { color: var(--color-coral); }
   .result-word[data-result="draw"] { color: var(--color-soft); }
-  /* The ratings of a profile: the cadence's glyph, big, then the rating, then the cadence's name. */
-  .rating-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 10px; }
-  .rating-card { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 16px 8px 14px; text-align: center; }
-  .rating-card .cadence-mark { filter: drop-shadow(0 4px 8px rgba(0, 0, 0, .35)); }
-  .rating-card .stat-value { line-height: 1; }
-  .rating-card .meta { font-size: 12px; line-height: 1.2; }
-  .rating-icon { width: 40px; height: 40px; border-radius: 13px; display: grid; place-items: center; background: transparent !important; }
+  .rating-icon { flex: none; width: 32px; height: 40px; border-radius: 13px; display: grid; place-items: center; background: transparent !important; }
   /* A game in a list (games/_row.html.twig): the cadence leads, the review closes the row. */
   /* A block that leads somewhere, with other links in it: its own link (.cover) spreads over the whole, the
      others stay above (a player's face and name, templates/_ui/player.html.twig). */
@@ -505,16 +498,57 @@
   .game-row-review.tone-sage { --tone-bg: var(--color-sage-tint); --tone-fg: var(--color-sage-soft); }
   .game-row-review.tone-sun { --tone-bg: var(--color-sun-tint); --tone-fg: var(--color-sun); }
   .game-row-review.tone-coral { --tone-bg: var(--color-coral-tint); --tone-fg: var(--color-coral); }
+  /* Won, drawn, lost, in a chart: told apart by every eye (the sage and the coral of the words are not, by the
+     colour-blind), the draws neutral between the two. Never for text. */
+  :is(.record-bar, .record-legend, .column-bar) [data-result="win"] { background: var(--color-sage-soft); }
+  :is(.record-bar, .record-legend, .column-bar) [data-result="draw"] { background: var(--color-faint); }
+  :is(.record-bar, .record-legend, .column-bar) [data-result="loss"] { background: var(--color-move-blunder); }
   .record-bar { display: flex; gap: 2px; height: 8px; border-radius: 4px; overflow: hidden; }
-  .record-bar > span { min-width: 4px; }
+  .record-bar > span { flex-basis: 0; min-width: 4px; }
+  .record-legend { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; font-size: var(--text-meta); color: var(--color-muted); }
+  .record-legend strong { color: var(--color-text); font-weight: 800; }
+  .record-key { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
+  .record-bar > .is-off, .record-legend > .is-off { opacity: .35; }
 
-  /* —— Rating chart —— */
-  .chart { width: 100%; height: 120px; display: block; }
-  .chart-line { fill: none; stroke: var(--color-clay); stroke-width: 2.5; stroke-linejoin: round; stroke-linecap: round; stroke-dasharray: 1200; stroke-dashoffset: 1200; animation: draw 1.2s var(--ease-out) forwards; }
-  .chart-area { fill: color-mix(in srgb, var(--color-clay) 14%, transparent); animation: fade 800ms 300ms ease both; }
-  .is-settled .chart-line { animation: none; stroke-dashoffset: 0; }
-  .is-settled .chart-area { animation: none; }
-  @keyframes draw { to { stroke-dashoffset: 0; } }
+  /* —— Charts (templates/_ui/chart.html.twig, results_chart.html.twig) —— */
+  /* The plot leaves its scale a gutter on the right: the two charts of a page stand one under the other. */
+  .plot-figure { --plot-gutter: 40px; display: flex; flex-direction: column; gap: 10px; }
+  .plot { position: relative; margin-right: var(--plot-gutter); touch-action: pan-y; cursor: crosshair; }
+  .plot-curve { height: 132px; }
+  .plot-columns { height: 104px; display: flex; }
+  .plot-rule { position: absolute; left: 0; right: 0; height: 1px; background: var(--color-line-soft); }
+  .plot-rule > span { position: absolute; left: 100%; top: -8px; width: var(--plot-gutter); text-align: right; font-size: 12px; line-height: 16px; color: var(--color-muted); }
+  .chart { position: relative; width: 100%; height: 100%; display: block; overflow: visible; animation: chart-in 700ms var(--ease-out) both; }
+  .chart-line { fill: none; stroke: var(--color-clay); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+  .chart-area { fill: color-mix(in srgb, var(--color-clay) 10%, transparent); }
+  .chart-dot { position: absolute; width: 10px; height: 10px; margin: -5px 0 0 -5px; border-radius: 50%; background: var(--color-clay); box-shadow: 0 0 0 2px var(--color-sheet); pointer-events: none; }
+  .is-read > .chart-dot:not([data-chart-target]) { opacity: 0; }
+  .plot-cursor { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--color-muted); pointer-events: none; }
+  .plot-tip { position: absolute; z-index: 2; bottom: calc(100% + 6px); display: flex; flex-direction: column; padding: 6px 10px; border-radius: 10px; background: var(--color-float); box-shadow: var(--depth-3); font-size: 12px; line-height: 16px; color: var(--color-soft); white-space: nowrap; font-variant-numeric: tabular-nums; pointer-events: none; }
+  .plot-tip strong { font-size: var(--text-body); line-height: 20px; color: var(--color-text); }
+  :is(.plot-tip, .plot-cursor, .chart-dot)[hidden] { display: none; }
+  .plot-ends { display: flex; justify-content: space-between; margin-right: var(--plot-gutter); }
+  .plot-ticks { display: flex; height: 16px; margin-right: var(--plot-gutter); font-size: 12px; line-height: 16px; }
+  .plot-ticks > span { flex: 1; min-width: 0; display: flex; justify-content: center; white-space: nowrap; }
+  .column { position: relative; flex: 1; min-width: 0; padding-inline: 1px; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; }
+  .column-bar { width: 100%; max-width: 24px; display: flex; flex-direction: column; gap: 2px; border-radius: 4px 4px 0 0; overflow: hidden; transform-origin: bottom; animation: column-in 420ms var(--ease-out) both; transition: opacity var(--dur-fast) ease; }
+  .column-bar > span { flex-basis: 0; min-height: 2px; }
+  .is-read .column:not(.is-on) .column-bar { opacity: .45; }
+  .is-settled :is(.chart, .column-bar) { animation: none; }
+  @keyframes chart-in { from { clip-path: inset(-10px 100% -10px 0); } to { clip-path: inset(-10px -10px -10px 0); } }
+  @keyframes column-in { from { transform: scaleY(0); } }
+
+  /* The figures of a profile (templates/profile/_stats.html.twig). */
+  .figures-choice { display: flex; flex-direction: column; gap: 10px; }
+  .families-wide { grid-auto-columns: minmax(62px, 1fr); overflow-x: auto; scrollbar-width: none; margin-inline: calc(var(--gutter) * -1); padding-inline: var(--gutter); }
+  .families-wide > .family { font-size: 13px; }
+  .family-all { height: 24px; display: grid; place-items: center; }
+  turbo-frame[busy] > .sheet { opacity: .55; transition: opacity var(--dur-fast) 120ms ease; }
+  .sheet-part { border-top: 1px solid var(--color-line-soft); padding-top: 20px; }
+  .change { display: inline-flex; align-items: baseline; gap: 5px; padding-bottom: 2px; }
+  .change strong { font-size: var(--text-title); font-weight: 800; }
+  .change[data-way="up"] strong { color: var(--color-sage-soft); }
+  .change[data-way="down"] strong { color: var(--color-coral); }
 
   /* —— Strikes (rush) —— */
   .strikes { display: flex; gap: 6px; }

@@ -1,0 +1,37 @@
+{#
+ # What was won, drawn and lost, one column a day, a week or a month (App\Stats\PlayerStats): the victories at
+ # the foot, where they are compared best. The figures are in the legend, and column by column under the finger
+ # (assets/controllers/chart_controller.ts) or in the table read aloud.
+ #   {{ include('_ui/results_chart.html.twig', {stats: stats}) }}
+ #}
+{% set count = stats.buckets|length %}
+{% set every = count <= 7 ? 1 : (count == 30 ? 7 : (count == 12 ? 2 : 4)) %}
+{% set read = [] %}
+{% for bucket in stats.buckets %}
+    {% set r = bucket.record %}
+    {% set read = read|merge([[((loop.index0 + 0.5) / count * 100)|round(2), null, bucket.label, bucket.total ? r.win ~ ' V · ' ~ r.draw ~ ' N · ' ~ r.loss ~ ' D' : 'Aucune partie']]) %}
+{% endfor %}
+<figure class="plot-figure">
+    <div class="plot plot-columns" aria-hidden="true" data-controller="chart" data-chart-points-value="{{ read|json_encode }}" data-action="pointerdown->chart#read pointermove->chart#read pointerleave->chart#leave">
+        <span class="plot-rule" style="top: 0"><span class="num">{{ stats.tallest }}</span></span>
+        <span class="plot-rule" style="top: 100%"><span class="num">0</span></span>
+        {% for bucket in stats.buckets %}
+            <span class="column" data-chart-target="column">
+                <span class="column-bar" style="height: {{ (bucket.total / stats.tallest * 100)|round(2) }}%">
+                    {%- for result in ['loss', 'draw', 'win'] %}{% if bucket.record[result] %}<span data-result="{{ result }}" style="flex-grow: {{ bucket.record[result] }}"></span>{% endif %}{% endfor -%}
+                </span>
+            </span>
+        {% endfor %}
+        <span class="plot-tip" data-chart-target="tip" hidden></span>
+    </div>
+    <div class="plot-ticks meta num" aria-hidden="true">
+        {% for bucket in stats.buckets %}<span>{% if (count - loop.index) % every == 0 %}<span>{{ bucket.tick }}</span>{% endif %}</span>{% endfor %}
+    </div>
+    <table class="sr-only">
+        <caption>Résultats {{ stats.period.within }}</caption>
+        <tr><th scope="col">Période</th><th scope="col">Victoires</th><th scope="col">Nulles</th><th scope="col">Défaites</th></tr>
+        {% for bucket in stats.buckets|filter(b => b.total > 0) %}
+            <tr><th scope="row">{{ bucket.label }}</th><td>{{ bucket.record.win }}</td><td>{{ bucket.record.draw }}</td><td>{{ bucket.record.loss }}</td></tr>
+        {% endfor %}
+    </table>
+</figure>
