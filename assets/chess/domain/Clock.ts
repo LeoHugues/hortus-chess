@@ -89,3 +89,25 @@ export function formatClock(ms: number): string {
     const ss = String(seconds).padStart(2, '0');
     return hours > 0 ? `${hours}:${String(minutes).padStart(2, '0')}:${ss}` : `${minutes}:${ss}`;
 }
+
+/** The time left for a move in a correspondence game, two units at most: "2 j 4 h", "5 h 12", "43 min". */
+export function formatDelay(ms: number): string {
+    const minutes = Math.floor(Math.max(0, ms) / 60_000);
+    const hours = Math.floor(minutes / 60);
+    const days = Math.floor(hours / 24);
+    if (days > 0) return hours % 24 ? `${days} j ${hours % 24} h` : `${days} j`;
+    if (hours > 0) return minutes % 60 ? `${hours} h ${String(minutes % 60).padStart(2, '0')}` : `${hours} h`;
+    return `${Math.max(1, minutes)} min`;
+}
+
+/**
+ * What a game is played at, after the name of its cadence: "10 + 0" (minutes + seconds a move), "3 jours par
+ * coup"; nothing for a game without a clock.
+ */
+export function describePace(clock: { initial: number; increment: number } | null, daysPerTurn: number | null): string {
+    if (daysPerTurn) return `${daysPerTurn} jour${daysPerTurn > 1 ? 's' : ''} par coup`;
+    if (!clock) return '';
+    const minutes = clock.initial / 60_000;
+    const written = { 0.25: '¼', 0.5: '½', 0.75: '¾' }[minutes] ?? String(Math.round(minutes * 10) / 10).replace('.', ',');
+    return `${written} + ${Math.round(clock.increment / 1000)}`;
+}

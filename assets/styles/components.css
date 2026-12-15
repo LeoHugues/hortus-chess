@@ -107,6 +107,7 @@
   .btn-ghost { background: transparent; color: var(--color-muted); height: 44px; }
   .btn-ghost:active { background: rgba(255, 236, 214, .05); color: var(--color-text); }
   .btn-danger { color: var(--color-coral); }
+  .btn-coral { background: var(--color-coral); color: var(--color-ink); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .22), inset 0 -3px 0 rgba(46, 30, 20, .2); }
   .btn-icon { position: relative; width: 44px; height: 44px; padding: 0; border-radius: var(--radius-btn); background: var(--color-raised); color: var(--color-text); box-shadow: var(--depth-2); display: inline-flex; align-items: center; justify-content: center; border: 0; flex-shrink: 0; transition: var(--press); }
   .btn-icon.btn-icon-lg { width: 56px; height: 56px; border-radius: 16px; }
   .btn-icon-sm { position: relative; width: 40px; height: 40px; border-radius: var(--radius-control); background: var(--color-raised); color: var(--color-soft); box-shadow: var(--depth-2); display: inline-flex; align-items: center; justify-content: center; border: 0; flex-shrink: 0; transition: var(--press); }
@@ -347,7 +348,7 @@
   dialog.sheet-dialog[open] { animation: sheet-up var(--dur-slow) var(--ease-out) both; }
   @keyframes sheet-up { from { transform: translateY(100%); } }
   dialog.sheet-dialog::backdrop { background: var(--scrim); animation: fade var(--dur-base) ease both; }
-  .dialog-handle { width: 40px; height: 5px; border-radius: 3px; background: var(--color-line); margin: -8px auto 16px; }
+  .dialog-handle { width: 40px; height: 5px; border-radius: 3px; background: rgba(255, 236, 214, .2); margin: -8px auto 16px; }
 
   /* —— Puzzle path —— */
   .path { position: relative; height: 640px; margin-inline: calc(var(--gutter) * -1); background-image: repeating-conic-gradient(color-mix(in srgb, var(--color-sheet) 38%, var(--color-ground)) 0 25%, var(--color-ground) 0 50%); background-size: 96px 96px; background-position: center top; }

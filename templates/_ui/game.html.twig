@@ -1,0 +1,40 @@
+{#
+ # The parts of a game's screen, the same online and against a bot (docs/direction-artistique.md, « Partie ») :
+ # the header's tile, the single bar under the thumb, the « Options » sheet.
+ #
+ #   {% import '_ui/game.html.twig' as game %}
+ #
+ # The sheet is opened and closed by assets/controllers/game_options_controller.ts, on the screen's element.
+ #}
+
+{# One button of the bar at the bottom: an arrow, « ⋯ ». attrs: its Stimulus attributes. #}
+{% macro tool(icon, label, attrs) %}
+    {%- from '_ui/icons.html.twig' import icon as draw -%}
+    <button class="bar-tool" type="button" aria-label="{{ label }}" title="{{ label }}" {{ attrs|raw }}>{{ draw(icon, 22) }}</button>
+{% endmacro %}
+
+{# A line of the « Options » sheet; with href, a page of lichess.org, opened beside the app. tone: danger. #}
+{% macro option(icon, label, attrs = '', hint = '', tone = '', href = '') %}
+    {%- from '_ui/icons.html.twig' import icon as draw -%}
+    {%- set tag = href ? 'a' : 'button' -%}
+    <{{ tag }} class="option-row" {% if href %}href="{{ href }}" target="_blank" rel="noopener"{% else %}type="button"{% endif %}{% if tone %} data-tone="{{ tone }}"{% endif %} {{ attrs|raw }}>
+        <span class="option-icon">{{ draw(icon, 22) }}</span>
+        <span class="option-text"><span class="option-title">{{ label }}</span>{% if hint %}<span class="option-hint">{{ hint }}</span>{% endif %}</span>
+        {% if href %}<span class="option-out">{{ draw('outside', 16) }}</span>{% endif %}
+    </{{ tag }}>
+{% endmacro %}
+
+{#
+ # The sheet asks before the game is given up, in its own place: no grey box of the browser.
+ # resign: the Stimulus action that gives up.
+ #}
+{% macro confirm(resign, text) %}
+    <div class="option-confirm" data-game-options-target="confirm" hidden>
+        <h2 class="title">Abandonner la partie ?</h2>
+        <p class="muted">{{ text }}</p>
+        <div class="grid grid-cols-2 gap-2">
+            <button class="btn btn-sheet" type="button" data-action="game-options#back">Continuer</button>
+            <button class="btn btn-coral" type="button" data-haptic="warning" data-game-options-target="resign" data-action="game-options#close {{ resign }}">Abandonner</button>
+        </div>
+    </div>
+{% endmacro %}

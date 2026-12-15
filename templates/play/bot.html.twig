@@ -1,5 +1,6 @@
 {% extends 'base.html.twig' %}
 {% from '_ui/icons.html.twig' import icon %}
+{% import '_ui/game.html.twig' as game %}
 
 {% block title %}{{ bot.name }} · Hortus Chess{% endblock %}
 {% block body_class %}is-screen{% endblock %}
@@ -7,7 +8,7 @@
 {% block main %}
     {% set bot_color = color == 'white' ? 'black' : (color == 'black' ? 'white' : '') %}
     <main class="screen"
-          data-controller="bot-game"
+          data-controller="bot-game game-options"
           data-bot-game-bot-value="{{ bot.id }}"
           data-bot-game-bot-name-value="{{ bot.name }}"
           data-bot-game-settings-value="{{ bot.engineSettings|json_encode }}"
@@ -15,28 +16,30 @@
           data-bot-game-time-control-value="{{ time_control ? time_control.key : '' }}"
           data-bot-game-save-url-value="{{ path('play_bot_save') }}">
 
-        <header class="screen-header">
+        <header class="screen-header game-header">
             <a class="back" href="{{ path('play_index') }}" aria-label="Retour">{{ icon('back', 20) }}</a>
-            <div class="min-w-0">
-                <p class="screen-title">Contre {{ bot.name }}</p>
-                <p class="screen-sub">{% if time_control %}{{ include('_ui/cadence.html.twig', {speed: time_control.speed, size: 16, label: true}) }} · {{ time_control.label }}{% else %}Sans pendule{% endif %} · partie amicale</p>
+            <div class="game-title">
+                <span class="cadence-tile">{{ include('_ui/cadence.html.twig', {speed: time_control ? time_control.speed : 'bot', size: 24, label: false}) }}</span>
+                <div class="min-w-0">
+                    <p class="screen-title">{{ time_control ? time_control.speed.label ~ ' ' ~ time_control.minutes ~ ' + ' ~ time_control.increment : 'Sans pendule' }}</p>
+                    <p class="screen-sub">Amicale · contre un bot</p>
+                </div>
             </div>
-            <div class="screen-actions">
-                <button class="btn-icon-sm" type="button" data-action="bot-game#flip" aria-label="Retourner l’échiquier">{{ icon('flip', 20) }}</button>
-            </div>
+            <div class="screen-actions"></div>
         </header>
 
-        <div class="board-area" style="--rest-min: 44px">
+        <div class="move-line"><div class="moves" data-bot-game-target="moves"></div></div>
+
+        <div class="board-area" style="--rest-min: 28px">
             <div class="board-stage has-strips">
                 <div class="player-strip" data-bot-game-target="stripTop">
                     <div class="who" data-bot-game-target="playerTop">
-                        <span class="player-portrait" data-side="bot">{{ include('_ui/arch.html.twig', {piece: bot.piece, tone: bot.tone, class: 'arch-sm !w-9 !h-10'}) }}</span>
+                        <span class="player-portrait" data-side="bot">{{ include('_ui/arch.html.twig', {piece: bot.piece, tone: bot.tone, class: 'arch-sm !w-9 !h-9'}) }}</span>
                         <span class="who-text">
-                            <span class="player-name">{{ bot.name }}<span class="player-rating">{{ bot.elo }}</span></span>
+                            <span class="player-name"><span class="name">{{ bot.name }}</span><span class="player-rating">{{ bot.elo }}</span></span>
                             <span class="captured" data-captured="bot"></span>
                         </span>
                     </div>
-                    <span class="strip-slot"><span class="thinking" data-bot-game-target="thinking" hidden aria-label="Réfléchit"><i></i><i></i><i></i></span></span>
                     {% if time_control %}<span class="clock" data-bot-game-target="clockTop">{{ time_control.minutes }}:00</span>{% endif %}
                 </div>
                 <div class="board-frame" data-bot-game-target="frame">
@@ -44,34 +47,45 @@
                 </div>
                 <div class="player-strip" data-bot-game-target="stripBottom">
                     <div class="who" data-bot-game-target="playerBottom">
-                        <span class="player-portrait" data-side="me">{{ include('_ui/avatar.html.twig', {user: app.user, size: 'sm', class: '!w-9 !h-9'}) }}</span>
+                        <span class="player-portrait" data-side="me">{{ include('_ui/avatar.html.twig', {user: app.user, size: 'sm'}) }}</span>
                         <span class="who-text">
-                            <span class="player-name">{{ app.user.username }}</span>
+                            <span class="player-name"><span class="name">{{ app.user.username }}</span></span>
                             <span class="captured" data-captured="me"></span>
                         </span>
                     </div>
-                    <span class="strip-slot"><span class="turn-chip" data-bot-game-target="turnChip" hidden>À toi</span></span>
+                    <span class="turn-chip" data-bot-game-target="turnChip" hidden>À toi</span>
                     {% if time_control %}<span class="clock" data-bot-game-target="clockBottom">{{ time_control.minutes }}:00</span>{% endif %}
                 </div>
             </div>
             <div class="board-rest">
-                <div class="move-strip">
-                    <button class="btn-icon-sm" type="button" data-action="bot-game#previous" aria-label="Coup précédent">{{ icon('prev', 18) }}</button>
-                    <div class="moves" data-bot-game-target="moves"></div>
-                    <button class="btn-icon-sm" type="button" data-action="bot-game#next" aria-label="Coup suivant">{{ icon('next', 18) }}</button>
+                <div class="game-note">
+                    <p class="status-note" data-bot-game-target="status" aria-live="polite"></p>
+                    <span class="thinking" data-bot-game-target="thinking" hidden aria-hidden="true"><i></i><i></i><i></i></span>
                 </div>
             </div>
         </div>
-        <p class="sr-only" data-bot-game-target="status" aria-live="polite"></p>
 
+        {# The same bar as online; in its middle, what one asks a bot's game for: a hint, and the last move back. #}
         <div class="board-dock">
-            <div class="game-actions">
-                <button class="game-action" type="button" data-tone="danger" data-haptic="warning" data-action="bot-game#resign" data-bot-game-target="resignButton">{{ icon('flag', 22) }}<span>Abandon</span></button>
-                <button class="game-action" type="button" data-action="bot-game#offerDraw" data-bot-game-target="drawButton">{{ icon('handshake', 22) }}<span>Nulle</span></button>
-                <button class="game-action" type="button" data-action="bot-game#takeback" data-bot-game-target="takeback">{{ icon('undo', 22) }}<span>Reprendre</span></button>
-                <button class="game-action" type="button" data-tone="sun" data-action="bot-game#hint" data-bot-game-target="hint">{{ icon('bulb', 22) }}<span>Indice</span></button>
+            <div class="game-bar">
+                {{ game.tool('prev', 'Coup précédent', 'data-action="bot-game#previous" data-bot-game-target="backButton" disabled') }}
+                {{ game.tool('next', 'Coup suivant', 'data-action="bot-game#next" data-bot-game-target="forwardButton" disabled') }}
+                <button class="bar-main" type="button" data-tone="sun" data-action="bot-game#hint" data-bot-game-target="hint">{{ icon('bulb', 22) }}<span>Indice</span></button>
+                <button class="bar-main is-primary" type="button" data-action="bot-game#backToGame" data-bot-game-target="backToGame" hidden><span>Revenir à la partie</span></button>
+                {{ game.tool('undo', 'Reprendre mon coup', 'data-action="bot-game#takeback" data-bot-game-target="takeback"') }}
+                {{ game.tool('more', 'Options', 'data-action="game-options#open" aria-haspopup="dialog"') }}
             </div>
         </div>
+
+        <dialog class="sheet-dialog options-sheet" data-game-options-target="dialog" data-action="click->game-options#backdrop" aria-label="Options de la partie">
+            <div class="dialog-handle"></div>
+            <div class="options" data-game-options-target="list">
+                {{ game.option('handshake', 'Proposer la nulle', 'data-action="game-options#close bot-game#offerDraw" data-bot-game-target="drawButton"') }}
+                {{ game.option('flip', 'Retourner l’échiquier', 'data-action="game-options#close bot-game#flip"') }}
+                {{ game.option('flag', 'Abandonner', 'data-action="game-options#ask" data-bot-game-target="resignButton"', '', 'danger') }}
+            </div>
+            {{ game.confirm('bot-game#resign', bot.name ~ ' gagne la partie.') }}
+        </dialog>
 
         <dialog class="sheet-dialog" data-bot-game-target="result">
             <div class="dialog-handle"></div>
