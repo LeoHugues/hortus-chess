@@ -213,7 +213,7 @@ se suppriment.
 `challenge.html.twig`, `seek_controller.ts`, `challenge_wait_controller.ts`, `TimeControl.php`,
 `PlayController`, `OnlineController`, `templates/home/`.
 
-### 3.1 La page Jouer
+### 3.1 La page Jouer (fait)
 
 Constat : l'onglet « En ligne » fait presque trois écrans de haut et aligne une cinquantaine de pastilles.
 
@@ -229,7 +229,9 @@ Attention : la page des parties en cours (`online_games`) reste, car « Tout voi
 le seul endroit où retrouver et annuler un défi envoyé. L'adresse `online_seek` doit rediriger vers l'onglet :
 plusieurs écrans y renvoient, dont la fin de partie.
 
-### 3.2 Blitz et bullet
+La recherche avec pendule a sa page d'attente (`templates/online/search.html.twig`) : elle dure tant qu'on y reste.
+
+### 3.2 Blitz et bullet (fait ; l'adresse de Lichess reste à essayer sur téléphone)
 
 Vérifié dans le code de Lichess : pour une application comme la nôtre, la règle dépend de l'adversaire.
 
@@ -254,11 +256,19 @@ Le bullet entre nous demanderait notre propre serveur de parties : hors périmè
 Lichess pour demander l'accès aux cadences rapides ; leur code montre une exception pour au moins une autre
 application.
 
-### 3.3 Les amis sur l'accueil
+Livré ainsi : dans « Un ami », la pastille « Tous » appelle tous les amis, en blitz, rapide ou classique, pour cinq
+minutes (`src/Play/GameCalls.php`). Quitter la page d'attente retire l'appel. Dans « Mon niveau », Bullet et Blitz
+changent le bouton en « Jouer sur Lichess ↗ ». `#pool/3+0` a été vérifié dans le code de Lichess : connecté, la
+recherche part seule ; sinon elle attend un toucher.
+
+### 3.3 Les amis sur l'accueil (fait)
 
 Petite section horizontale : avatars, pseudos, et un bouton pour défier, qui ouvre Jouer avec l'ami déjà choisi.
 Toucher l'avatar mène au profil. Les recherches de blitz en cours s'y affichent. Un ami sans compte Lichess
 relié est visible, mais pas défiable.
+
+Livré ainsi : les appels en cours sont au-dessus, avec ce qui attend le joueur (« Qui vient jouer ? »), parce qu'ils
+ne durent que quelques minutes.
 
 ### C'est fini quand
 

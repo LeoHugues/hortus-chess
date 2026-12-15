@@ -127,6 +127,12 @@ reste garde sa place dessous (lue une fois par mise en page : l’échiquier ne 
 - **Flèches** du moteur et des leçons plus épaisses et plus franches (vert, rouge, or), lisibles sur tous les damiers.
 - **Rush** en plein écran : barre de temps (terre cuite → soleil, rouge clignotant à la fin), score central qui
   grossit à chaque réussite, échiquier qui tremble à chaque erreur.
+- **Jouer** (`templates/play/`) : des décisions dans leur ordre (contre qui, quelle cadence), les options dans une
+  feuille, et un seul bouton fixé en bas qui dit ce qu’il va faire, et à qui (« Défier Margot », « Appeler mes
+  amis »). Tout est déjà réglé comme la dernière fois. L’écran tient sans défiler, et le bouton ne bouge pas
+  quand on change d’adversaire. Ce qui ne se joue pas ici n’est pas masqué : le bouton y mène, avec sa flèche.
+- **Attendre quelqu’un** (recherche, défi, appel aux amis) : une feuille au centre, la cadence rappelée, une phrase
+  qui dit ce qui se passe si l’on quitte, et « Annuler » sans relief.
 - **Partie** (en ligne et contre un bot, `templates/_ui/game.html.twig`) : l’échiquier, les pendules, à qui de
   jouer ; le reste vient quand on en a besoin. En haut, la vignette de la cadence (avec le voyant « en direct »)
   et le titre qui dit l’essentiel, puis la liste des coups en ligne fine, sa hauteur réservée. En bas, **une seule
