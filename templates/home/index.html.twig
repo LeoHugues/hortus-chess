@@ -2,8 +2,8 @@
 {% from '_ui/icons.html.twig' import icon, flame %}
 
 {# The home page: where one comes back each day. Say hello (Michel), show where one stands (level, streak),
-   offer today's things in one swipe, bring what waits for the player (challenges, games in progress), then
-   the last games. One action in clay, held above the tab bar: Jouer. #}
+   bring what waits for the player (friends who look for a game, challenges, games in progress), the friends to
+   challenge, offer today's things in one swipe, then the last games. One action in clay, held above the tab bar: Jouer. #}
 {% block fresh %}live{% endblock %}
 {% block body %}
     {% set streak = streak(app.user) %}
@@ -48,6 +48,31 @@
            without it, a game opened from here is looked for inside the frame (« Content missing »).
            refresh="morph": asked for again when the page is refreshed, and updated in place. #}
         <turbo-frame id="home-online" src="{{ path('app_home_online') }}" target="_top" refresh="morph"></turbo-frame>
+    {% endif %}
+
+    {# The friends: the face leads to their profile, the button to the « Jouer » page with them already chosen. #}
+    {% if friends %}
+        <section class="flex flex-col gap-3" aria-labelledby="friends-title">
+            <div class="section-head">
+                <h2 class="section-title" id="friends-title">Tes amis</h2>
+                <a class="section-link" href="{{ path('friends_index') }}">Tout voir</a>
+            </div>
+            <div class="scroller">
+                {% for friend in friends %}
+                    <div class="friend-tile {{ friend.lichessUsername ? '' : 'is-off' }}">
+                        <a class="friend-tile-face" href="{{ path('profile_show', {username: friend.username}) }}">
+                            {{ include('_ui/avatar.html.twig', {user: friend, size: 'md'}) }}
+                            <span class="friend-tile-name">{{ friend.username }}</span>
+                        </a>
+                        {% if friend.lichessUsername %}
+                            <a class="btn btn-sheet btn-sm" href="{{ path('play_index', {defi: friend.lichessUsername}) }}" aria-label="Défier {{ friend.username }}">Défier</a>
+                        {% else %}
+                            <span class="friend-tile-why">sans Lichess</span>
+                        {% endif %}
+                    </div>
+                {% endfor %}
+            </div>
+        </section>
     {% endif %}
 
     <section class="flex flex-col gap-3" aria-labelledby="today-title">
