@@ -78,8 +78,19 @@
                     <span class="clock" data-online-game-target="clockBottom"></span>
                 </div>
 
+                {# The opponent left: the seconds before the victory can be claimed, then the claim itself (below). #}
+                <p class="gone-note" data-online-game-target="gone" role="timer" hidden>{{ icon('clock', 16) }}<span>Adversaire parti · victoire dans <b data-online-game-target="goneTime"></b></span></p>
+
                 {# What waits for an answer: over the foot of the board, one above the other. #}
                 <div class="offers">
+                    <div class="offer offer-tall" data-online-game-target="claim" hidden>
+                        <span class="offer-icon">{{ icon('trophy', 20) }}</span>
+                        <span class="offer-text">Ton adversaire a quitté la partie</span>
+                        <div class="offer-buttons">
+                            <button class="btn btn-sm btn-sheet" type="button" data-action="online-game#claimDraw">Nulle</button>
+                            <button class="btn btn-sm btn-primary" type="button" data-action="online-game#claimVictory">Réclamer la victoire</button>
+                        </div>
+                    </div>
                     <div class="offer" data-online-game-target="takebackOffer" hidden>
                         <span class="offer-icon">{{ icon('undo', 20) }}</span>
                         <span class="offer-text">Reprise demandée</span>

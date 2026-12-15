@@ -48,7 +48,9 @@ export interface OnlineGameGateway {
     abort(gameId: string): Promise<void>;
     draw(gameId: string, accept: boolean): Promise<void>;
     takeback(gameId: string, accept: boolean): Promise<void>;
+    /** The opponent left for long enough: the victory, or a draw if the player would rather. */
     claimVictory(gameId: string): Promise<void>;
+    claimDraw(gameId: string): Promise<void>;
     say(gameId: string, text: string): Promise<void>;
     chat(gameId: string): Promise<{ user: string; text: string }[] | null>;
 }

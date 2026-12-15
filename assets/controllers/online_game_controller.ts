@@ -4,6 +4,7 @@ import { BoardView } from '../chess/ui/BoardView.ts';
 import { frenchSan, renderMoveList } from '../chess/ui/MoveList.ts';
 import { LichessBoard } from '../chess/infrastructure/LichessBoard.ts';
 import { Clock, describePace, formatDelay } from '../chess/domain/Clock.ts';
+import { Absence, formatCountdown } from '../chess/domain/Absence.ts';
 import { opposite, parseUci, type Color, type Uci } from '../chess/domain/types.ts';
 import type { OnlineGameFull, OnlineGameState } from '../chess/ports/OnlineGame.ts';
 import { feedback, moveCue, playerSettings } from '../chess/ui/page.ts';
@@ -68,7 +69,7 @@ const PIECE_LETTER: Record<string, string> = { k: 'R', q: 'D', r: 'T', b: 'F', n
 
 export default class extends Controller<HTMLElement> {
     static targets = ['board', 'frame', 'moves', 'status', 'clockTop', 'clockBottom', 'nameTop', 'nameBottom', 'ratingTop', 'ratingBottom', 'capturedTop', 'capturedBottom', 'stripTop', 'stripBottom', 'turnChip', 'live', 'drawOffer', 'takebackOffer', 'abort', 'resign', 'drawButton', 'takebackButton', 'result', 'resultTitle', 'resultText', 'reviewLink', 'coach', 'cadence', 'title', 'rated', 'header', 'studyHeader',
-        'confirm', 'confirmText', 'backToGame', 'backToGameText', 'studyButton', 'studyHere', 'more', 'backButton', 'forwardButton', 'chatButton', 'chatDot', 'chat', 'chatLines', 'chatInput', 'chatEmpty', 'plan', 'planText', 'studyPlan', 'portraitTop', 'portraitBottom'];
+        'confirm', 'confirmText', 'backToGame', 'backToGameText', 'gone', 'goneTime', 'claim', 'studyButton', 'studyHere', 'more', 'backButton', 'forwardButton', 'chatButton', 'chatDot', 'chat', 'chatLines', 'chatInput', 'chatEmpty', 'plan', 'planText', 'studyPlan', 'portraitTop', 'portraitBottom'];
     static values = { gameId: String, username: String, pseudo: String, finishedUrl: String, planUrl: String, seenUrl: String };
 
     declare readonly cadenceTarget: HTMLElement;
@@ -109,6 +110,9 @@ export default class extends Controller<HTMLElement> {
     declare readonly confirmTextTarget: HTMLElement;
     declare readonly backToGameTarget: HTMLButtonElement;
     declare readonly backToGameTextTarget: HTMLElement;
+    declare readonly goneTarget: HTMLElement;
+    declare readonly goneTimeTarget: HTMLElement;
+    declare readonly claimTarget: HTMLElement;
     declare readonly studyButtonTarget: HTMLButtonElement;
     declare readonly studyHereTarget: HTMLButtonElement;
     declare readonly moreTarget: HTMLButtonElement;
@@ -137,6 +141,7 @@ export default class extends Controller<HTMLElement> {
     private chess = new Chess();
     private color: Color = 'white';
     private clock: Clock | null = null;
+    private readonly absence = new Absence();
     private ticker = 0;
     private moves: Uci[] = [];
     private finished = false;
@@ -183,7 +188,10 @@ export default class extends Controller<HTMLElement> {
                 this.liveTarget.classList.add('is-off');
             },
         });
-        this.ticker = window.setInterval(() => this.renderClocks(), 200);
+        this.ticker = window.setInterval(() => {
+            this.renderClocks();
+            this.renderAbsence();
+        }, 200);
         document.addEventListener(RETURN, this.onReturn);
         document.addEventListener(NEWS, this.onNews);
         this.tellSeen();
@@ -253,6 +261,14 @@ export default class extends Controller<HTMLElement> {
 
     async declineTakeback(): Promise<void> {
         await this.act(() => this.lichess.takeback(this.gameIdValue, false));
+    }
+
+    async claimVictory(): Promise<void> {
+        await this.act(() => this.lichess.claimVictory(this.gameIdValue));
+    }
+
+    async claimDraw(): Promise<void> {
+        await this.act(() => this.lichess.claimDraw(this.gameIdValue));
     }
 
     /** The study board seen from the other side (the game's own board always has the player's pieces below). */
@@ -468,6 +484,8 @@ export default class extends Controller<HTMLElement> {
             }
         }
         const arrived = state.moves.length !== known.length || !isContinuation;
+        // Whoever plays is there, whatever was said before.
+        if (known.length > 0 && state.moves.length > known.length && this.turn() === this.color) this.absence.end();
         this.moves = [...state.moves];
         const position = this.chess.fen().split(' ')[0] ?? '';
         if (this.isCorrespondence && position !== this.seenPosition) this.tellSeen(position);
@@ -515,9 +533,9 @@ export default class extends Controller<HTMLElement> {
     }
 
     private onOpponentGone(gone: boolean, seconds: number | null): void {
-        if (gone && seconds !== null && seconds > 0) {
-            this.statusTarget.textContent = `L’adversaire est parti. Victoire réclamable dans ${seconds} s.`;
-        }
+        if (this.finished) return;
+        this.absence.heard(gone, seconds);
+        this.renderAbsence();
     }
 
     /** A move on the board: the player's in the game, or a line tried on the free board. */
@@ -558,8 +576,10 @@ export default class extends Controller<HTMLElement> {
         this.finished = true;
         this.lichess.unfollow();
         this.clock?.stop();
+        this.absence.end();
+        this.renderAbsence();
         feedback().play('end');
-        const how = STATUS_TEXT[state.status] ?? state.status;
+        const how = state.status === 'timeout' && state.winner === opposite(this.color) ? 'tu as quitté la partie' : (STATUS_TEXT[state.status] ?? state.status);
         const title = state.winner === null ? (state.status === 'aborted' || state.status === 'noStart' ? 'Partie annulée' : 'Nulle') : state.winner === this.color ? 'Victoire !' : 'Défaite';
         this.statusTarget.textContent = `${title} · ${how}`;
         this.resultTitleTarget.textContent = title;
@@ -863,6 +883,14 @@ export default class extends Controller<HTMLElement> {
             const turn = this.turn();
             this.statusTarget.textContent = turn === this.color ? (this.chess.inCheck() ? 'Échec ! À toi de jouer' : this.isCorrespondence ? 'À toi de jouer : ton coup sera à confirmer' : 'À toi de jouer') : `À ${this.opponentName} de jouer`;
         }
+    }
+
+    /** The opponent left: a countdown over the board, then the victory to claim (or a draw). */
+    private renderAbsence(): void {
+        const left = this.absence.secondsLeft();
+        this.goneTarget.hidden = !left;
+        if (left) this.goneTimeTarget.textContent = formatCountdown(left);
+        this.showOffer(this.claimTarget, left === 0);
     }
 
     private renderPlayers(): void {

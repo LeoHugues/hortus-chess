@@ -37,6 +37,10 @@
   .offer .btn-ghost { color: var(--color-soft); }
   .offers { position: absolute; left: 12px; right: 12px; bottom: 10px; z-index: 13; display: flex; flex-direction: column; gap: 8px; pointer-events: none; }
   .offers > * { pointer-events: auto; }
+  .offer-tall { flex-wrap: wrap; }
+  .offer-buttons { flex: 1 0 100%; display: flex; gap: 8px; }
+  .offer-buttons > .btn { flex: 1; }
+  .offer-buttons > .btn-primary { flex: 2; }
   .board-stage.has-strips > .offers { bottom: calc(var(--strip-h) + 10px); }
 
   /* Move list */
@@ -196,6 +200,13 @@ body.is-screen {
 /* Under the board: one line, whose words change and whose room does not. */
 .game-note { flex: none; height: 28px; padding: 0 16px; display: flex; align-items: center; justify-content: center; gap: 12px; }
 .game-note .status-note { flex: 0 1 auto; padding: 0; }
+
+/* The opponent left: said over the head of the board, the pieces under it still in reach. */
+.gone-note { position: absolute; left: 50%; top: calc(var(--strip-h) + 8px); z-index: 12; transform: translateX(-50%); display: flex; align-items: center; gap: 7px; height: 34px; padding: 0 14px 0 11px; border-radius: 17px; background: rgba(38, 31, 22, .94); border: 1px solid rgba(232, 184, 74, .35); box-shadow: 0 8px 20px rgba(0, 0, 0, .35); color: var(--color-text); font-size: 14px; font-weight: 700; white-space: nowrap; pointer-events: none; animation: pill-in .36s var(--ease-spring) both; }
+.gone-note[hidden] { display: none; }
+.gone-note svg { color: var(--color-sun); }
+.gone-note b { display: inline-block; min-width: 2.4em; font-weight: 800; font-variant-numeric: tabular-nums; }
+.board-stage:has(> .gone-note:not([hidden])) .board-pill { top: 50px; }
 
 /* The bar under the thumb: ‹ ›, what one does most, ⋯. Nothing in it moves when its middle changes. */
 .game-bar { display: flex; gap: 8px; }
