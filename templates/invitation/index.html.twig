@@ -43,14 +43,15 @@
                             <span class="row-main">
                                 <span class="row-title">{{ invitation.guest ? invitation.guest.username : (invitation.note ?? ('Lien du ' ~ invitation.createdAt|date('d/m'))) }}</span>
                                 <span class="meta">
-                                    {%- if invitation.used %}A rejoint {{ invitation.usedAt|ago }}{% if invitation.note %} · {{ invitation.note }}{% endif %}
+                                    {%- if invitation.pending and invitation.open %}Sans clé d’accès encore · son lien reprend jusqu’au {{ invitation.expiresAt|date('d/m') }}
+                                    {%- elseif invitation.used %}A rejoint {{ invitation.usedAt|ago }}{% if invitation.note %} · {{ invitation.note }}{% endif %}
                                     {%- elseif invitation.revoked %}Annulé
                                     {%- elseif invitation.expired %}Expiré
                                     {%- else %}Valable jusqu’au {{ invitation.expiresAt|date('d/m') }}{% endif -%}
                                 </span>
                             </span>
                             {% if invitation.used %}
-                                <span class="tag tag-sage">Ami</span>
+                                {% if invitation.guest %}<span class="tag tag-sage">Ami</span>{% endif %}
                             {% elseif invitation.open %}
                                 <form method="post" action="{{ path('invitations_revoke', {id: invitation.id}) }}">
                                     <input type="hidden" name="_token" value="{{ csrf_token('invitations') }}">

@@ -64,7 +64,7 @@ class FriendshipRepository extends ServiceEntityRepository
             }
             $known[$friendship->other($newcomer)->getId()] = true;
         }
-        foreach ($em->getRepository(User::class)->findAll() as $player) {
+        foreach ($em->getRepository(User::class)->joined() as $player) {
             if ($player === $newcomer || isset($known[$player->getId()])) {
                 continue;
             }

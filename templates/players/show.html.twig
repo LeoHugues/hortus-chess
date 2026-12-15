@@ -1,0 +1,52 @@
+{% extends 'base.html.twig' %}
+{% from '_ui/icons.html.twig' import icon %}
+
+{% block title %}{{ player.username }} · Joueurs · Hortus Chess{% endblock %}
+
+{% block body %}
+    {{ include('_ui/header.html.twig', {title: player.username, back: path('players_index')}) }}
+
+    <section class="sheet flex flex-col gap-4">
+        <div class="flex items-center gap-3">
+            {{ include('_ui/avatar.html.twig', {user: player}) }}
+            <div class="row-main">
+                <span class="row-title">{{ player.email }}</span>
+                <span class="meta">Inscrit {{ player.createdAt|ago }}{{ invitation ? ', invité par ' ~ invitation.inviter.username }}</span>
+            </div>
+            {{ include('players/_status.html.twig') }}
+        </div>
+        <p class="meta">
+            {%- if invitation and invitation.pending %}N’a pas encore créé sa clé d’accès. Son lien d’invitation, valable jusqu’au {{ invitation.expiresAt|date('d/m') }}, reprend là où il en est ; passé ce délai, l’inscription est effacée toute seule.
+            {%- elseif status == 'ready' %}Se connecte avec sa clé d’accès {{ sso.name }}.
+            {%- elseif status == 'no_passkey' %}Son compte {{ sso.name }} n’a pas de clé d’accès : il ne peut pas se connecter.
+            {%- elseif status == 'missing' %}Son compte {{ sso.name }} a été supprimé : plus personne ne peut se connecter à ce joueur.
+            {%- elseif status == 'unlinked' %}Aucun compte {{ sso.name }} relié à ce joueur.
+            {%- else %}{{ sso.name }} ne répond pas : impossible de dire s’il a sa clé d’accès.{% endif -%}
+        </p>
+    </section>
+
+    <section class="sheet stat-row py-4">
+        <div class="stat"><strong>{{ player.xp|fr_number }}</strong><span class="meta">XP</span></div>
+        <div class="stat"><strong>{{ games|fr_number }}</strong><span class="meta">Parties</span></div>
+        <div class="stat"><strong>{{ player.lastActiveOn ? player.lastActiveOn|date('d/m') : '—' }}</strong><span class="meta">Vu le</span></div>
+    </section>
+
+    {% if admin %}
+        <p class="notice">{{ icon('info', 20) }}<span>C’est un administrateur : il ne se supprime pas d’ici.</span></p>
+    {% else %}
+        <section class="flex flex-col gap-3">
+            <h2 class="section-title">Supprimer</h2>
+            <form method="post" action="{{ path('players_delete', {id: player.id}) }}" class="sheet flex flex-col gap-4">
+                <input type="hidden" name="_token" value="{{ csrf_token('players') }}">
+                <p class="meta">Son profil, ses parties, sa progression et ses amitiés sont effacés pour de bon. Le pseudo et l’adresse redeviennent libres.</p>
+                {% if status in ['ready', 'no_passkey'] %}
+                    <label class="switch-row">
+                        <span class="row-main"><span class="font-bold">Supprimer aussi son compte {{ sso.name }}</span><span class="meta">{{ status == 'ready' ? 'Il sert peut-être à d’autres applis du serveur. Si tu le gardes, son adresse y reste prise.' : 'Sans clé d’accès, il ne sert à rien.' }}</span></span>
+                        <input class="switch" type="checkbox" name="account" value="1" {{ status == 'no_passkey' ? 'checked' }}>
+                    </label>
+                {% endif %}
+                <button class="btn btn-ghost btn-danger w-full" type="submit">{{ icon('trash', 18) }} Supprimer {{ player.username }}</button>
+            </form>
+        </section>
+    {% endif %}
+{% endblock %}

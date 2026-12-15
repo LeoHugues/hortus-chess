@@ -7,32 +7,25 @@ use App\Entity\User;
 use App\Invitation\Invitations;
 use App\Repository\FriendshipRepository;
 use App\Repository\InvitationRepository;
+use App\Security\PlayerRemover;
 use App\Sso\PocketId;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
-use Symfony\Component\HttpClient\MockHttpClient;
-use Symfony\Component\HttpClient\Response\JsonMockResponse;
 
 /** Inviting friends, and a friend joining with a link (against a fake Pocket ID). */
 final class InvitationsTest extends WebTestCase
 {
-    private const ISSUER = 'https://id.example.test';
-    private const GROUP = 'groupe-hortus';
-
     private KernelBrowser $client;
 
-    /** @var list<array{method: string, url: string, body: mixed}> what the fake Pocket ID was asked */
-    private array $calls = [];
-
-    /** Whether the fake Pocket ID says the e-mail is taken. */
-    private bool $emailTaken = false;
+    private FakePocketId $pocketId;
 
     protected function setUp(): void
     {
         $this->client = self::createClient();
         $this->client->disableReboot();
-        $this->usePocketId('testWithoutPocketIdTheLinkWaits' === $this->name() ? '' : 'cle-api');
+        $this->pocketId = new FakePocketId();
+        self::getContainer()->set(PocketId::class, $this->pocketId->client('testWithoutPocketIdTheLinkWaits' === $this->name() ? '' : 'cle-api'));
         DemoDatabase::ensure(self::getContainer());
     }
 
@@ -78,13 +71,13 @@ final class InvitationsTest extends WebTestCase
     {
         $chef = $this->player();
         $container = self::getContainer();
-        $rules = new Invitations($container->get(InvitationRepository::class), $container->get(FriendshipRepository::class), $container->get(EntityManagerInterface::class), ' autre , '.strtoupper($chef->getUsername()));
+        $rules = new Invitations($container->get(InvitationRepository::class), $container->get(FriendshipRepository::class), $container->get(EntityManagerInterface::class), $container->get(PocketId::class), $container->get(PlayerRemover::class), ' autre , '.strtoupper($chef->getUsername()));
         self::assertTrue($rules->isAdmin($chef));
         for ($n = 0; $n < Invitation::QUOTA + 2; ++$n) {
             $rules->create($chef, null);
         }
         self::assertNull($rules->left($chef));
-        self::assertSame(0, (new Invitations($container->get(InvitationRepository::class), $container->get(FriendshipRepository::class), $container->get(EntityManagerInterface::class), ''))->left($chef));
+        self::assertSame(0, (new Invitations($container->get(InvitationRepository::class), $container->get(FriendshipRepository::class), $container->get(EntityManagerInterface::class), $container->get(PocketId::class), $container->get(PlayerRemover::class), ''))->left($chef));
     }
 
     public function testAFriendJoinsWithALink(): void
@@ -93,6 +86,7 @@ final class InvitationsTest extends WebTestCase
         $inviter = $invitation->getInviter();
         $suffix = substr(bin2hex(random_bytes(3)), 0, 5);
         $pseudo = 'Célia_'.$suffix;
+        $url = '/invitation/'.$invitation->getCode();
 
         $crawler = $this->client->request('GET', '/invitation/'.$invitation->getCode());
         self::assertResponseIsSuccessful();
@@ -106,33 +100,43 @@ final class InvitationsTest extends WebTestCase
         self::assertResponseRedirects('/invitation/'.$invitation->getCode(), 303);
 
         // Her account at Pocket ID: a username it accepts, in the players' group.
-        self::assertSame('POST', $this->calls[0]['method']);
-        self::assertSame(self::ISSUER.'/api/users', $this->calls[0]['url']);
-        self::assertSame(strtolower(PocketId::username($pseudo)), $this->calls[0]['body']['username']);
-        self::assertStringStartsWith('celia_', $this->calls[0]['body']['username']);
-        self::assertSame([self::GROUP], $this->calls[0]['body']['userGroupIds']);
+        self::assertSame('POST', $this->pocketId->calls[0]['method']);
+        self::assertSame(FakePocketId::ISSUER.'/api/users', $this->pocketId->calls[0]['url']);
+        self::assertSame(strtolower(PocketId::username($pseudo)), $this->pocketId->calls[0]['body']['username']);
+        self::assertStringStartsWith('celia_', $this->pocketId->calls[0]['body']['username']);
+        self::assertSame([FakePocketId::GROUP], $this->pocketId->calls[0]['body']['userGroupIds']);
 
-        // Her player here: signed in with that account, everyone's friend, the link used.
-        $guest = $this->em()->getRepository(User::class)->findOneBy(['username' => $pseudo]);
-        self::assertSame('id-'.$this->calls[0]['body']['username'], $guest->getSsoSubject());
+        // Her player is there, but does not count yet: no passkey, no friends, nor the app to install.
+        $guest = $this->guest($pseudo);
+        self::assertSame('id-'.$this->pocketId->calls[0]['body']['username'], $guest->getSsoSubject());
         self::assertSame('Q', $guest->getAvatarPiece());
         self::assertFalse($guest->isOnboarded());
-        self::assertCount($this->em()->getRepository(User::class)->count() - 1, self::getContainer()->get(FriendshipRepository::class)->friendsOf($guest));
-        $used = $this->invitations()->find($invitation->getId());
-        self::assertSame($guest->getId(), $used->getGuest()?->getId());
-        self::assertFalse($used->isOpen());
-
-        // Her next steps, in her browser: the passkey, then the app.
+        self::assertTrue($this->invitations()->find($invitation->getId())->isPending());
+        self::assertSame([], $this->friendsOf($pseudo));
+        self::assertNotContains($pseudo, array_map(static fn (User $u) => $u->getUsername(), $this->em()->getRepository(User::class)->search($suffix, $this->player())));
         $this->client->followRedirect();
+        self::assertSelectorTextContains('h1', 'Presque fini, '.$pseudo);
+        self::assertSelectorExists('a[href="'.$url.'/cle"]');
+        self::assertSelectorNotExists('a[href$="/hortus-chess.apk"]');
+        self::assertSelectorNotExists('a[href="/connexion/sso"]');
+        $this->client->request('GET', $url.'/cle');
+        self::assertResponseRedirects(FakePocketId::ISSUER.'/lc/code-unique?redirect=%2Fsignup%2Fadd-passkey');
+        self::assertSame(['passkey' => false], $this->passkeyStatus($url));
+
+        // The passkey made, she has joined: everyone's friend (once), the link used, the app to install.
+        $this->pocketId->accounts[(string) $guest->getSsoSubject()] = true;
+        self::assertSame(['passkey' => true], $this->passkeyStatus($url));
+        self::assertSame(['passkey' => true], $this->passkeyStatus($url));
+        $used = $this->invitations()->find($invitation->getId());
+        self::assertTrue($used->isUsed());
+        self::assertSame($guest->getId(), $used->getGuest()?->getId());
+        self::assertCount(\count($this->em()->getRepository(User::class)->joined()) - 1, $this->friendsOf($pseudo));
+        $this->client->request('GET', $url);
         self::assertSelectorTextContains('h1', 'Bienvenue, '.$pseudo);
-        self::assertSelectorExists('a[href="/invitation/'.$invitation->getCode().'/cle"]');
         self::assertSelectorExists('a[href$="/releases/latest/download/hortus-chess.apk"]');
-        $this->client->request('GET', '/invitation/'.$invitation->getCode().'/cle');
-        self::assertResponseRedirects(self::ISSUER.'/lc/code-unique?redirect=%2Fsettings%2Faccount');
-        // While Pocket ID's page is open, hers asks whether the passkey is there yet.
-        $this->client->request('GET', '/invitation/'.$invitation->getCode().'/cle/etat');
-        self::assertResponseIsSuccessful();
-        self::assertSame(['passkey' => false], json_decode((string) $this->client->getResponse()->getContent(), true));
+        // No more links into her account, even for her browser.
+        $this->client->request('GET', $url.'/cle');
+        self::assertResponseRedirects($url);
 
         // Anyone else finds the link used, and no way into her account.
         $this->client->getCookieJar()->clear();
@@ -145,9 +149,130 @@ final class InvitationsTest extends WebTestCase
         self::assertResponseStatusCodeSame(404);
     }
 
+    public function testTheLinkGoesOnInAnotherBrowserUntilThePasskeyIsThere(): void
+    {
+        [$invitation, $pseudo] = $this->joining();
+        $url = '/invitation/'.$invitation->getCode();
+
+        // Another browser (the first was a messaging app's): the same step, not "this link has been used".
+        $this->client->getCookieJar()->clear();
+        $this->client->request('GET', $url);
+        self::assertResponseIsSuccessful();
+        self::assertSelectorTextContains('h1', 'Presque fini, '.$pseudo);
+        $this->client->request('GET', $url.'/cle');
+        self::assertStringStartsWith(FakePocketId::ISSUER.'/lc/', (string) $this->client->getResponse()->headers->get('Location'));
+
+        // Pocket ID down for a moment: nothing is lost, nor decided.
+        $this->pocketId->down = true;
+        self::assertSame(['passkey' => null], $this->passkeyStatus($url));
+        $this->client->request('GET', $url);
+        self::assertSelectorTextContains('h1', 'Presque fini');
+        $this->client->submit($this->client->getCrawler()->selectButton('Recommencer')->form());
+        self::assertNotNull($this->guest($pseudo));
+    }
+
+    public function testOnAComputerTheFriendIsToldToUseTheirPhone(): void
+    {
+        $url = '/invitation/'.$this->invitation()->getCode();
+        $this->client->request('GET', $url, server: ['HTTP_USER_AGENT' => 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/143.0.0.0 Safari/537.36']);
+        self::assertAnySelectorTextContains('.notice', 'Continue sur ton téléphone');
+        $this->client->request('GET', $url, server: ['HTTP_USER_AGENT' => 'Mozilla/5.0 (Linux; Android 16; Pixel 9) Chrome/143.0.0.0 Mobile Safari/537.36']);
+        self::assertAnySelectorTextNotContains('.notice', 'Continue sur ton téléphone');
+        self::assertAnySelectorTextContains('.notice', 'ordinateur n’est pas prévue');
+    }
+
+    public function testAFriendStartsOver(): void
+    {
+        [$invitation, $pseudo] = $this->joining();
+        $crawler = $this->client->request('GET', '/invitation/'.$invitation->getCode());
+        $this->client->submit($crawler->selectButton('Recommencer')->form());
+        self::assertResponseRedirects('/invitation/'.$invitation->getCode(), 303);
+        self::assertNull($this->guest($pseudo));
+        self::assertSame([], $this->pocketId->accounts);
+        $this->client->followRedirect();
+        self::assertSelectorExists('input[name="guest[username]"]');
+        self::assertTrue($this->invitations()->find($invitation->getId())->isOpen());
+    }
+
+    public function testASignUpDeletedAtPocketIdGoesBackToTheForm(): void
+    {
+        [$invitation, $pseudo] = $this->joining();
+        $this->pocketId->accounts = [];
+        $this->client->request('GET', '/invitation/'.$invitation->getCode());
+        self::assertSelectorExists('input[name="guest[username]"]');
+        self::assertNull($this->guest($pseudo));
+    }
+
+    public function testANewLinkTakesTheSameAddressAgain(): void
+    {
+        [, $pseudo] = $this->joining();
+        $this->client->getCookieJar()->clear();
+        $again = $this->invitation();
+        $crawler = $this->client->request('GET', '/invitation/'.$again->getCode());
+        $this->client->submit($crawler->selectButton('Créer mon joueur')->form([
+            'guest[username]' => $pseudo,
+            'guest[email]' => strtoupper($pseudo).'@example.org',
+        ]));
+        self::assertResponseRedirects('/invitation/'.$again->getCode(), 303);
+        self::assertSame($this->guest($pseudo)?->getId(), $this->invitations()->find($again->getId())->getGuest()?->getId());
+        self::assertCount(1, $this->pocketId->accounts);
+    }
+
+    public function testARevokedLinkTakesTheUnfinishedSignUpWithIt(): void
+    {
+        [$invitation, $pseudo] = $this->joining();
+        $this->client->loginUser($this->em()->find(User::class, $invitation->getInviter()->getId()));
+        $crawler = $this->client->request('GET', '/amis/inviter');
+        self::assertAnySelectorTextContains('.meta', 'Sans clé d’accès encore');
+        $this->client->submit($crawler->filter('form[action$="/annuler"]')->form());
+        self::assertNull($this->guest($pseudo));
+        self::assertSame([], $this->pocketId->accounts);
+    }
+
+    public function testTheSweepFinishesOrDeletesWhatIsLeft(): void
+    {
+        [$late, $gone] = $this->joining();
+        $this->client->getCookieJar()->clear();
+        [, $waiting] = $this->joining();
+        $this->client->getCookieJar()->clear();
+        [$done, $joined] = $this->joining();
+        $this->pocketId->accounts[(string) $this->guest($joined)->getSsoSubject()] = true;
+        $this->em()->getConnection()->executeStatement('UPDATE invitation SET expires_at = ? WHERE id = ?', ['2026-01-01 00:00:00', $late->getId()]);
+        $this->em()->clear();
+
+        $rules = self::getContainer()->get(Invitations::class);
+        $this->pocketId->down = true;
+        $rules->sweep();
+        self::assertNotNull($this->guest($gone), 'Nothing is deleted when Pocket ID does not answer.');
+        $this->pocketId->down = false;
+        $rules->sweep();
+        self::assertNull($this->guest($gone));
+        self::assertNotNull($this->guest($waiting));
+        self::assertCount(2, $this->pocketId->accounts);
+        self::assertTrue($this->invitations()->find($done->getId())->isUsed());
+        self::assertNotSame([], $this->friendsOf($joined));
+    }
+
+    public function testNoOneTakesAnAdminsPseudo(): void
+    {
+        $invitation = $this->invitation();
+        $crawler = $this->client->request('GET', '/invitation/'.$invitation->getCode());
+        $this->client->submit($crawler->selectButton('Créer mon joueur')->form(['guest[username]' => 'CHEF_Hortus', 'guest[email]' => 'faux-chef@example.org']));
+        self::assertResponseStatusCodeSame(422);
+        self::assertAnySelectorTextContains('.field-error', 'Ce pseudo est déjà pris.');
+
+        $player = $this->player();
+        $this->client->loginUser($player);
+        $crawler = $this->client->request('GET', '/profil/modifier');
+        $this->client->submit($crawler->selectButton('Enregistrer')->form(['profile[username]' => 'Chef_hortus']));
+        self::assertResponseStatusCodeSame(422);
+        $this->em()->clear();
+        self::assertSame($player->getUsername(), $this->em()->find(User::class, $player->getId())->getUsername());
+    }
+
     public function testAnAddressTakenAtPocketIdIsSaidOnTheForm(): void
     {
-        $this->emailTaken = true;
+        $this->pocketId->emailTaken = true;
         $invitation = $this->invitation();
         $crawler = $this->client->request('GET', '/invitation/'.$invitation->getCode());
         $this->client->submit($crawler->selectButton('Créer mon joueur')->form([
@@ -166,7 +291,7 @@ final class InvitationsTest extends WebTestCase
         $this->client->submit($crawler->selectButton('Créer mon joueur')->form(['guest[username]' => 'demo', 'guest[email]' => 'autre-demo@example.org']));
         self::assertResponseStatusCodeSame(422);
         self::assertAnySelectorTextContains('.field-error', 'Ce pseudo est déjà pris.');
-        self::assertSame([], $this->calls);
+        self::assertSame([], $this->pocketId->calls);
     }
 
     public function testALinkRevokedOrOutOfDateOrUnknownTakesNoOne(): void
@@ -229,25 +354,6 @@ final class InvitationsTest extends WebTestCase
         self::assertSelectorTextContains('h1', 'Bonjour, '.$newcomer->getUsername());
     }
 
-    /** The fake Pocket ID, with this API key ('' : not configured). */
-    private function usePocketId(string $apiKey): void
-    {
-        $http = new MockHttpClient(function (string $method, string $url, array $options) {
-            $body = isset($options['body']) && '' !== $options['body'] ? json_decode($options['body'], true) : null;
-            $this->calls[] = ['method' => $method, 'url' => $url, 'body' => $body];
-            self::assertContains('X-API-Key: cle-api', $options['headers']);
-
-            return match (true) {
-                'POST' === $method && str_ends_with($url, '/api/users') => $this->emailTaken
-                    ? new JsonMockResponse(['error' => 'Email is already in use', 'code' => 'already_in_use'], ['http_code' => 409])
-                    : new JsonMockResponse(['id' => 'id-'.$body['username'], 'username' => $body['username']], ['http_code' => 201]),
-                str_ends_with($url, '/one-time-access-token') => new JsonMockResponse(['token' => 'code-unique'], ['http_code' => 201]),
-                str_ends_with($url, '/webauthn-credentials') => new JsonMockResponse([]),
-            };
-        });
-        self::getContainer()->set(PocketId::class, new PocketId($http, self::ISSUER, $apiKey, self::GROUP));
-    }
-
     private function player(bool $onboarded = true): User
     {
         $name = 'joueur_'.bin2hex(random_bytes(4));
@@ -259,6 +365,40 @@ final class InvitationsTest extends WebTestCase
         $this->em()->flush();
 
         return $user;
+    }
+
+    /** A friend who filled the form in, in this browser, and has no passkey yet. @return array{Invitation, string} */
+    private function joining(): array
+    {
+        $invitation = $this->invitation();
+        $pseudo = 'ami_'.bin2hex(random_bytes(4));
+        $crawler = $this->client->request('GET', '/invitation/'.$invitation->getCode());
+        $this->client->submit($crawler->selectButton('Créer mon joueur')->form(['guest[username]' => $pseudo, 'guest[email]' => $pseudo.'@example.org']));
+        self::assertResponseRedirects('/invitation/'.$invitation->getCode(), 303);
+
+        return [$invitation, $pseudo];
+    }
+
+    private function guest(string $pseudo): ?User
+    {
+        $this->em()->clear();
+
+        return $this->em()->getRepository(User::class)->findOneBy(['username' => $pseudo]);
+    }
+
+    /** @return list<User> */
+    private function friendsOf(string $pseudo): array
+    {
+        return self::getContainer()->get(FriendshipRepository::class)->friendsOf($this->guest($pseudo));
+    }
+
+    /** @return array{passkey: ?bool} */
+    private function passkeyStatus(string $url): array
+    {
+        $this->client->request('GET', $url.'/cle/etat');
+        self::assertResponseIsSuccessful();
+
+        return json_decode((string) $this->client->getResponse()->getContent(), true);
     }
 
     private function invitation(): Invitation

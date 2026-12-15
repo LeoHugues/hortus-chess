@@ -3,10 +3,12 @@
 namespace App\Tests\Unit\Sso;
 
 use App\Sso\PocketId;
+use App\Sso\PocketIdAccount;
 use App\Sso\PocketIdException;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\HttpClient\MockHttpClient;
 use Symfony\Component\HttpClient\Response\JsonMockResponse;
+use Symfony\Component\HttpClient\Response\MockResponse;
 
 final class PocketIdTest extends TestCase
 {
@@ -45,7 +47,7 @@ final class PocketIdTest extends TestCase
         });
         $pocketId = new PocketId($http, 'https://id.example.test/', 'cle', '');
         self::assertSame('id-1', $pocketId->createUser('Margot', 'margot@example.org'));
-        self::assertSame('https://id.example.test/lc/abc?redirect=%2Fsettings%2Faccount', $pocketId->loginLink('id-1'));
+        self::assertSame('https://id.example.test/lc/abc?redirect=%2Fsignup%2Fadd-passkey', $pocketId->loginLink('id-1'));
         // v2's routes asked once, then only v3's.
         self::assertSame([
             'POST https://id.example.test/api/users',
@@ -70,6 +72,19 @@ final class PocketIdTest extends TestCase
         }
     }
 
+    /** "Missing" lets the app delete a player: only Pocket ID's own answer says so, not any 404. */
+    public function testAnAccountIsMissingOnlyWhenPocketIdSaysSo(): void
+    {
+        $state = static fn (MockResponse $answer) => (new PocketId(new MockHttpClient(static fn () => $answer), 'https://id.example.test', 'cle', ''))->account('id-1');
+        self::assertSame(PocketIdAccount::Ready, $state(new JsonMockResponse([['id' => 'cle-1']])));
+        self::assertSame(PocketIdAccount::NoPasskey, $state(new JsonMockResponse([])));
+        self::assertSame(PocketIdAccount::Missing, $state(new JsonMockResponse(['error' => 'User not found'], ['http_code' => 404])));
+        self::assertNull($state(new JsonMockResponse(['error' => 'API endpoint not found'], ['http_code' => 404])));
+        self::assertNull($state(new MockResponse('404 page not found', ['http_code' => 404])));
+        self::assertNull($state(new MockResponse('Bad Gateway', ['http_code' => 502])));
+        self::assertNull($state(new JsonMockResponse(['error' => 'Unauthorized'], ['http_code' => 401])));
+    }
+
     public function testARefusedKeyIsSaid(): void
     {
         $http = new MockHttpClient(new JsonMockResponse(['error' => 'Unauthorized'], ['http_code' => 401]));
@@ -82,6 +97,6 @@ final class PocketIdTest extends TestCase
     {
         $pocketId = new PocketId(new MockHttpClient(static fn () => throw new \LogicException('Nothing should be asked.')), 'https://id.example.test', '', '');
         self::assertFalse($pocketId->isEnabled());
-        self::assertNull($pocketId->hasPasskey('id-1'));
+        self::assertNull($pocketId->account('id-1'));
     }
 }

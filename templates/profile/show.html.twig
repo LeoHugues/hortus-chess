@@ -158,6 +158,9 @@
                 {# The app's journal (crashes, page closed by Android…), shared from the phone (android/…/CrashReport.kt). #}
                 <a class="row" href="#" data-controller="diagnostic" data-action="diagnostic#share">{{ icon('info', 20) }}<span class="row-main"><span class="row-title">Rapport de diagnostic</span><span class="meta">Si l’appli plante ou se fige : à partager</span></span><span class="chevron">{{ icon('share', 18) }}</span></a>
             {% endif %}
+            {% if admin|default(false) %}
+                <a class="row" href="{{ path('players_index') }}">{{ icon('friends', 20) }}<span class="row-main"><span class="row-title">Joueurs</span><span class="meta">Les comptes, et ceux à supprimer</span></span><span class="chevron">{{ icon('chevron', 18) }}</span></a>
+            {% endif %}
             <a class="row row-danger" href="{{ path('app_logout') }}" data-turbo="false">{{ icon('logout', 20) }}<span class="row-main"><span class="row-title">Se déconnecter</span></span></a>
         </div>
     {% endif %}

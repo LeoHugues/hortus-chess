@@ -1,0 +1,11 @@
+{# Shown instead of the sign-up where no passkey can be made (assets/controllers/passkey_support_controller.ts).
+   Parameter: url (the invitation's link). #}
+{% from '_ui/icons.html.twig' import icon %}
+<section class="sheet flex flex-col gap-4" data-passkey-support-target="unsupported" hidden>
+    <div class="flex flex-col gap-2">
+        <span class="title">Ouvre ce lien dans ton navigateur</span>
+        <p class="meta">Ici, tu es dans une appli qui ne sait pas créer de clé d’accès, et sans elle tu ne pourrais pas te connecter. Copie le lien et colle-le dans {{ is_iphone() ? 'Safari' : 'Chrome' }}, ou choisis « Ouvrir dans le navigateur » dans le menu de cette page.</p>
+    </div>
+    <button class="btn btn-primary btn-lg w-full" type="button" data-controller="clipboard" data-clipboard-text-value="{{ url }}" data-clipboard-done-value="Lien copié." data-action="clipboard#copy">{{ icon('copy', 20) }} Copier le lien</button>
+    <span class="invite-link w-full">{{ url }}</span>
+</section>
