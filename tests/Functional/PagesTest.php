@@ -350,6 +350,22 @@ final class PagesTest extends WebTestCase
         self::assertFalse($user->getSettings()['sound']);
     }
 
+    public function testWhenLichessRefusesTheAccountThePuzzlePagesSayWhy(): void
+    {
+        $this->signIn();
+        FakeLichess::$refuses = true;
+        try {
+            // Each asks Lichess several things at once: the answers left unread must not bring the page down.
+            foreach (['/problemes', '/problemes/tableau-de-bord', '/problemes/rush'] as $path) {
+                $this->client->request('GET', $path);
+                self::assertResponseIsSuccessful($path);
+                self::assertStringContainsString('relie-le à nouveau', html_entity_decode((string) $this->client->getResponse()->getContent()), $path);
+            }
+        } finally {
+            FakeLichess::$refuses = false;
+        }
+    }
+
     private function signIn(): void
     {
         $this->client->loginUser(self::getContainer()->get(UserRepository::class)->findOneByUsername('demo'));

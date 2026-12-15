@@ -38,5 +38,22 @@ export function renderMoveList(container: HTMLElement, moves: MoveListItem[], cu
         button.addEventListener('click', () => onSelect(ply));
         container.append(button);
     }
-    container.querySelector('.is-current')?.scrollIntoView({ block: 'nearest', inline: 'center' });
+    const shown = container.querySelector<HTMLElement>('.is-current');
+    if (shown) keepInSight(container, shown);
+}
+
+/**
+ * The current move in the middle of the strip (and within the grid's height). Only the list scrolls:
+ * scrollIntoView moves every parent too, so the whole screen slid to the left whenever something stuck out of
+ * it, such as the big piece being set down (DragFeel).
+ */
+function keepInSight(list: HTMLElement, move: HTMLElement): void {
+    const box = list.getBoundingClientRect();
+    const target = move.getBoundingClientRect();
+    const below = target.bottom - box.bottom;
+    const above = target.top - box.top;
+    list.scrollTo({
+        left: list.scrollLeft + target.left + target.width / 2 - (box.left + box.width / 2),
+        top: list.scrollTop + (above < 0 ? above : Math.max(0, below)),
+    });
 }

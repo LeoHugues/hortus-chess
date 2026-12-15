@@ -17,7 +17,8 @@ use Symfony\Contracts\HttpClient\ResponseInterface;
  * (never one already seen, at the difficulty asked, of a theme), keeps their rating and their history,
  * and gets every result back. Nothing of it is stored here, but a copy of the rating (User).
  *
- * Several requests of one page leave together (the HTTP client is lazy): they are read afterwards.
+ * Several requests of one page leave together (the HTTP client is lazy): they are read afterwards, through
+ * together(), which gives up the others when one is refused.
  */
 final readonly class LichessPuzzles
 {
@@ -58,8 +59,8 @@ final readonly class LichessPuzzles
             $responses[] = $this->get(\sprintf('/api/puzzle/batch/%s?%s', self::MIX, http_build_query(['nb' => $perDifficulty, 'difficulty' => $difficulty->value])), $player);
         }
         $puzzles = [];
-        foreach ($responses as $response) {
-            foreach ($this->read($response)['puzzles'] ?? [] as $data) {
+        foreach ($this->together($responses, fn (): array => array_map($this->read(...), $responses)) as $batch) {
+            foreach ($batch['puzzles'] ?? [] as $data) {
                 if ($puzzle = LichessPuzzle::fromApi($data)) {
                     $puzzles[$puzzle->id] = $puzzle;
                 }
@@ -130,7 +131,10 @@ final readonly class LichessPuzzles
         $account = $this->get('/api/account', $player);
         $replay = $this->get(\sprintf('/api/puzzle/replay/%d/%s', 30, self::MIX), $player);
 
-        return ['rating' => self::rating($this->read($account)), 'replay' => \count($this->read($replay)['replay']['remaining'] ?? [])];
+        return $this->together([$account, $replay], fn (): array => [
+            'rating' => self::rating($this->read($account)),
+            'replay' => \count($this->read($replay)['replay']['remaining'] ?? []),
+        ]);
     }
 
     /**
@@ -179,16 +183,18 @@ final readonly class LichessPuzzles
         $month = $this->get('/api/puzzle/dashboard/30', $player);
         $week = $this->get('/api/puzzle/dashboard/7', $player);
         $activity = $this->get('/api/puzzle/activity?max=20', $player, 'application/x-ndjson');
+        [$account, $history, $month, $week, $activity] = $this->together([$account, $history, $month, $week, $activity], fn (): array => [
+            $this->read($account), $this->read($history), $this->read($month), $this->read($week), $this->lines($activity),
+        ]);
 
         $points = [];
-        foreach ($this->read($history) ?? [] as $series) {
+        foreach ($history ?? [] as $series) {
             if (\is_array($series) && 'Puzzles' === ($series['name'] ?? null)) {
                 $points = array_map(fn ($p) => (int) ($p[3] ?? 0), \array_slice((array) ($series['points'] ?? []), -120));
             }
         }
-        $month = $this->read($month);
         $recent = [];
-        foreach ($this->lines($activity) as $line) {
+        foreach ($activity as $line) {
             if (!isset($line['puzzle']['id'])) {
                 continue;
             }
@@ -202,10 +208,10 @@ final readonly class LichessPuzzles
         }
 
         return [
-            'rating' => self::rating($this->read($account)),
+            'rating' => self::rating($account),
             'history' => $points,
             'month' => self::results($month['global'] ?? null),
-            'week' => self::results($this->read($week)['global'] ?? null),
+            'week' => self::results($week['global'] ?? null),
             'themes' => self::themeResults($month),
             'recent' => $recent,
         ];
@@ -240,6 +246,31 @@ final readonly class LichessPuzzles
         }
 
         return $themes;
+    }
+
+    /**
+     * Reads answers asked for together. When one fails, the others are given up: an answer never read throws its
+     * own error when it is destroyed, where nothing can catch it (a page in error instead of Lichess's reason).
+     *
+     * @template T
+     *
+     * @param list<ResponseInterface> $responses
+     * @param callable(): T           $read
+     *
+     * @return T
+     *
+     * @throws LichessException
+     */
+    private function together(array $responses, callable $read): mixed
+    {
+        try {
+            return $read();
+        } catch (LichessException $e) {
+            foreach ($responses as $response) {
+                $response->cancel();
+            }
+            throw $e;
+        }
     }
 
     private function get(string $path, ?User $player = null, string $accept = 'application/json'): ResponseInterface
@@ -318,7 +349,7 @@ final readonly class LichessPuzzles
     private function fail(int $status): void
     {
         match (true) {
-            401 === $status, 403 === $status => throw new LichessException('Lichess refuse l’accès à ton compte : relie-le à nouveau depuis « Comptes liés ».'),
+            401 === $status, 403 === $status => throw new LichessException('Lichess refuse l’accès à ton compte : relie-le à nouveau depuis « Comptes liés ».'),
             429 === $status => throw new LichessException('Lichess demande de ralentir un peu : réessaie dans une minute.'),
             $status >= 300 => throw new LichessException('Lichess ne répond pas, réessaie dans un instant.'),
             default => null,
