@@ -1,5 +1,6 @@
 # Tests à chaque push et pull request ; l'image de production est construite pour vérifier qu'elle
-# se construit. Sur main, une fois tout au vert, Coolify déploie (voir docs/deploiement.md).
+# se construit. Une fusion dans main ne met rien en ligne : le résumé liste ce qui attend, et la mise en
+# production se lance à la main (Actions → CI → Run workflow), tests rejoués (voir docs/deploiement.md).
 name: CI
 
 on:
@@ -80,13 +81,26 @@ jobs:
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
+  pending:
+    name: En attente de mise en production
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Liste
+        run: bash scripts/pending-release.sh >> "$GITHUB_STEP_SUMMARY"
+
   deploy:
     name: Mise en production
     needs: [php, js, image]
-    # Sur main seulement : à chaque push, ou à la main (Actions → CI → Run workflow) pour redéployer.
-    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    # Sur main, et seulement à la demande : Actions → CI → Run workflow, ou gh workflow run ci.yml --ref main.
+    if: github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
-    # Un déploiement à la fois, dans l'ordre des pushes.
+    permissions:
+      contents: write # le tag de la mise en production
+    # Un déploiement à la fois.
     concurrency:
       group: production
       cancel-in-progress: false
@@ -104,6 +118,21 @@ jobs:
             echo "ready=false" >> "$GITHUB_OUTPUT"
           else
             echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/checkout@v4
+        if: steps.config.outputs.ready == 'true'
+        with:
+          fetch-depth: 0
+
+      # Coolify construit la tête de main : elle doit être encore le commit que les tests viennent de passer.
+      - name: main n'a pas bougé
+        if: steps.config.outputs.ready == 'true'
+        run: |
+          head=$(git ls-remote origin refs/heads/main | cut -f1)
+          if [ "$head" != "$GITHUB_SHA" ]; then
+            echo "::error::main a avancé pendant les tests : relancer la mise en production."
+            exit 1
           fi
 
       # Coolify reconstruit l'image depuis main et remplace le conteneur ; on attend la fin pour que
@@ -136,3 +165,18 @@ jobs:
           code=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 20 "$APP_URL/connexion")
           echo "$APP_URL/connexion : $code"
           [ "$code" = 200 ]
+
+      - name: Étiquette et résumé
+        if: steps.config.outputs.ready == 'true'
+        run: |
+          {
+            echo "## Mis en ligne"
+            echo
+            bash scripts/pending-release.sh | sed '1d'
+          } >> "$GITHUB_STEP_SUMMARY"
+          day=$(TZ=Europe/Paris date +%F)
+          n=1
+          while git rev-parse -q --verify "refs/tags/prod-$day-$n" > /dev/null; do n=$((n + 1)); done
+          git tag "prod-$day-$n" "$GITHUB_SHA"
+          git push origin "refs/tags/prod-$day-$n"
+          echo "Étiquette : \`prod-$day-$n\`" >> "$GITHUB_STEP_SUMMARY"

@@ -75,7 +75,7 @@ Architecture :
 ## Production
 
 https://chess.thesweetspotgame.cloud, sur le Coolify du VPS (image `docker/prod/Dockerfile`). Chaque fusion dans
-`main` passe les tests puis part en production : voir `docs/deploiement.md`.
+`main` regroupe ce qui est prêt ; la mise en production se lance à la main : voir `docs/deploiement.md`.
 
 ## Hotwire Native
 

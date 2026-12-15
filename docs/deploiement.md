@@ -13,11 +13,24 @@ Traefik de Coolify qui gère le HTTPS.
 
 1. Une branche, une pull request (à la main ou depuis une session Claude dans le cloud).
 2. La CI (`.github/workflows/ci.yml`) : PHPUnit et lint, vitest et typecheck, construction de l'image.
-3. Fusion dans `main` : la CI relance tout, puis demande à Coolify de déployer et attend qu'il ait fini.
+3. Fusion dans `main` : la CI relance tout. **Rien n'est mis en ligne.** Le résumé de la CI liste les PR qui
+   attendent depuis la dernière mise en production.
+4. Mise en production, quand on le décide, pour tout ce qui attend d'un coup : *Actions* → *CI* →
+   *Run workflow* sur `main`, ou
+
+   ```bash
+   gh workflow run ci.yml --ref main
+   ```
+
+   La CI rejoue les tests, demande à Coolify de déployer, attend qu'il ait fini, vérifie que le site répond et
+   pose un tag `prod-AAAA-MM-JJ-n` sur le commit mis en ligne. Si `main` avance pendant les tests, elle
+   s'arrête : relancer. Le même bouton sert à redéployer sans nouveau commit (une variable changée, par
+   exemple).
+5. Si `android/` a changé, publier l'APK dans la foulée (`docs/android.md`) ; le résumé le rappelle.
+
+Pour voir ce qui attend, en local : `git fetch --tags origin`, puis `scripts/pending-release.sh origin/main`.
 
 L'auto-deploy de Coolify reste **coupé** : c'est la CI qui déclenche, seulement quand les tests passent.
-
-Pour redéployer `main` sans nouveau commit : *Actions* → *CI* → *Run workflow* sur `main`.
 
 ## Mise en place (une seule fois)
 

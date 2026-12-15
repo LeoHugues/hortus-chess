@@ -9,8 +9,11 @@ Application d'échecs en français : Symfony 7.4 + Hotwire (Turbo, Stimulus), Ty
 
 - **Jamais de commit direct sur `main`** : une branche, une pull request. La CI (`.github/workflows/ci.yml`)
   doit être verte avant la fusion.
-- **Tout ce qui arrive sur `main` part en production** (Coolify, https://chess.thesweetspotgame.cloud) :
-  une PR fusionnée est une mise en ligne.
+- **Les mises en production sont groupées** (Coolify, https://chess.thesweetspotgame.cloud) : fusionner dans `main`
+  ne met rien en ligne. La mise en ligne se lance à la main (*Actions* → *CI* → *Run workflow*), et seulement
+  quand l'utilisateur la demande. `main` doit rester prêt à partir à tout moment.
+- Une PR finie et verte attend son accord pour être fusionnée. Ce qui attend d'être mis en ligne :
+  `scripts/pending-release.sh origin/main`.
 - Messages de commit en français, sans ligne d'attribution (`Co-Authored-By`, « Generated with »).
 - Interface, contenus et commentaires en français ; noms de code en anglais.
 
