@@ -1,5 +1,5 @@
 import { PageSnapshot, session, visit } from '@hotwired/turbo';
-import { NEWS, RETURN } from './news.ts';
+import { NEWS, RETURN, tellNews } from './news.ts';
 
 /**
  * Pages that stay true to the server.
@@ -52,7 +52,7 @@ export function keepPagesFresh(): void {
     // A notification arrived while the app is open (public/sw.js).
     if ('serviceWorker' in navigator) {
         navigator.serviceWorker.addEventListener('message', (event) => {
-            if ((event.data as { type?: string } | null)?.type === NEWS) void refreshPage();
+            if ((event.data as { type?: string } | null)?.type === NEWS) tellNews();
         });
     }
 

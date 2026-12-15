@@ -106,4 +106,9 @@ class SentNotification
     {
         return null !== $this->readAt;
     }
+
+    public function markRead(): void
+    {
+        $this->readAt ??= new \DateTimeImmutable();
+    }
 }

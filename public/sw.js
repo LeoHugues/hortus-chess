@@ -15,7 +15,7 @@ self.addEventListener('push', (event) => {
         notice = {};
     }
     // A push must always show something: Safari stops the notifications of a site that does not.
-    event.waitUntil(tellPages());
+    // Shown first, then told: the page of that very game closes it at once (assets/chess/ui/phoneNotices.ts).
     event.waitUntil(self.registration.showNotification(notice.title || 'Hortus Chess', {
         body: notice.body || '',
         tag: notice.tag || undefined,
@@ -23,7 +23,7 @@ self.addEventListener('push', (event) => {
         icon: '/icon-192.png',
         badge: '/icon-192.png',
         data: { path: notice.path || '/' },
-    }));
+    }).finally(tellPages));
 });
 
 /** The app open on a page: it is brought up to date (assets/chess/ui/freshness.ts). */

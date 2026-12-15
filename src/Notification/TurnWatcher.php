@@ -7,6 +7,7 @@ use App\Lichess\LichessApi;
 use App\Play\PlannedMoves;
 use App\Repository\PlannedMoveRepository;
 use App\Repository\PushDeviceRepository;
+use App\Repository\SentNotificationRepository;
 use Doctrine\ORM\EntityManagerInterface;
 
 /**
@@ -17,8 +18,11 @@ use Doctrine\ORM\EntityManagerInterface;
  * Before that, the moves the player planned are played for them (src/Play/PlannedMoves.php): a game where one
  * was played is not their turn any more.
  *
- * The fast games (bullet, blitz) are left out: a notification half a minute late does not help there,
- * and the player is on the board anyway. The app does not show the notice while it is on screen.
+ * Only the correspondence games are told: in a game with a clock, the player is on the board anyway, and a
+ * notification half a minute late does not help. Nor is a move the player saw arrive on the board (the
+ * game's page says what it shows: src/Notification/Notifier.php, gameSeen).
+ *
+ * A game where the turn has passed (played on lichess.org, or finished) takes its notice back.
  *
  * The challenges received are told too (src/Notification/ChallengeNotifier.php): those of players of Hortus
  * are told when sent, the others here.
@@ -26,7 +30,7 @@ use Doctrine\ORM\EntityManagerInterface;
 class TurnWatcher
 {
     /** Lichess speeds worth a notification. */
-    public const SPEEDS = ['rapid', 'classical', 'correspondence'];
+    public const SPEEDS = ['correspondence'];
 
     public function __construct(
         private readonly LichessApi $lichess,
@@ -36,6 +40,7 @@ class TurnWatcher
         private readonly EntityManagerInterface $entityManager,
         private readonly PlannedMoves $plannedMoves,
         private readonly PlannedMoveRepository $planned,
+        private readonly SentNotificationRepository $sent,
     ) {
     }
 
@@ -60,17 +65,18 @@ class TurnWatcher
     public function watch(User $player): int
     {
         $count = 0;
-        $playing = $this->lichess->playing($player, 50);
+        $known = $this->lichess->playingIfKnown($player, 50);
+        $playing = $known ?? [];
         $played = $this->plannedMoves->play($player, $playing);
+        $waiting = array_filter($playing, static fn (array $game): bool => ($game['isMyTurn'] ?? false) && !\in_array((string) ($game['gameId'] ?? ''), ['', ...$played], true));
+        if (null !== $known) {
+            $this->notifier->turnPassed($player, array_map(static fn (array $game): string => (string) $game['gameId'], array_values($waiting)), $played);
+        }
         if ([] === $this->devices->ofPlayer($player)) {
             return 0;
         }
-        foreach ($playing as $game) {
-            if (!($game['isMyTurn'] ?? false) || !\in_array($game['speed'] ?? null, self::SPEEDS, true)) {
-                continue;
-            }
-            $id = (string) ($game['gameId'] ?? '');
-            if ('' === $id || \in_array($id, $played, true)) {
+        foreach ($waiting as $game) {
+            if (!\in_array($game['speed'] ?? null, self::SPEEDS, true) || $this->sent->wasSeen($player, (string) $game['gameId'], (string) ($game['fen'] ?? ''))) {
                 continue;
             }
             if ($this->notifier->notify($player, self::key($game), self::notice($game))) {
@@ -104,7 +110,7 @@ class TurnWatcher
         return new Notice(
             title: 'À toi de jouer',
             body: $body,
-            path: '/jouer/en-ligne/partie/'.$game['gameId'],
+            path: Notifier::gamePath((string) $game['gameId']),
             channel: 'turn',
             tag: 'game-'.$game['gameId'],
         );

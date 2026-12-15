@@ -20,6 +20,9 @@ use App\Tests\Lichess\FakeLichess;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
+use Symfony\Component\HttpClient\MockHttpClient;
+use Symfony\Component\HttpClient\Response\JsonMockResponse;
+use Symfony\Component\HttpClient\Response\MockResponse;
 
 /** The phones to notify, and « À toi de jouer ». */
 final class NotificationsTest extends WebTestCase
@@ -235,10 +238,88 @@ final class NotificationsTest extends WebTestCase
         $plannedMoves->replace($demo, 'corresp1', []);
     }
 
-    public function testFastGamesAndTheOpponentsTurnAreLeftOut(): void
+    public function testAGameWithAClockIsNeverTold(): void
     {
-        self::assertNotContains('blitz', TurnWatcher::SPEEDS);
-        self::assertNotContains('bullet', TurnWatcher::SPEEDS);
+        $sent = [];
+        $demo = $this->watched('fcm-token-clock-');
+        $lichess = $this->lichess(array_map(
+            static fn (string $speed): array => ['gameId' => 'game'.substr($speed, 0, 4), 'speed' => $speed] + FakeLichess::PLAYING,
+            ['bullet', 'blitz', 'rapid', 'classical'],
+        ), [FakeLichess::CHALLENGE_IN]);
+
+        $this->watcher($this->push($sent), self::getContainer()->get(PlannedMoves::class), $lichess)->watch($demo);
+        self::assertSame(['Nouveau défi'], array_column($sent, 'title'), 'The challenges are still told.');
+    }
+
+    public function testOpeningTheGameReadsItsNoticesAndClearsThePhones(): void
+    {
+        $container = self::getContainer();
+        $demo = $this->watched('fcm-token-seen-');
+        $inbox = $container->get(SentNotificationRepository::class);
+        $inbox->remember($demo, 'turn:corresp1:a', new Notice('À toi de jouer', 'Margot a joué.', '/jouer/en-ligne/partie/corresp1', 'turn', 'game-corresp1'));
+        $inbox->remember($demo, 'challenge-answer:corresp1', new Notice('Défi accepté', 'Margot a accepté.', '/jouer/en-ligne/partie/corresp1', 'challenge', 'challenge-corresp1'));
+        $inbox->remember($demo, 'turn:corresp2:a', new Notice('À toi de jouer', 'Nadia a joué.', '/jouer/en-ligne/partie/corresp2', 'turn', 'game-corresp2'));
+
+        $sent = $withdrawn = [];
+        (new Notifier($inbox, $this->push($sent, $withdrawn), new NullLogger(), $container->get(EntityManagerInterface::class)))->gameSeen($demo, 'corresp1');
+        self::assertSame(1, $inbox->countUnread($demo), 'The other game still waits.');
+        self::assertEqualsCanonicalizing(['game-corresp1', 'challenge-corresp1'], $withdrawn);
+
+        // The game's page says it through the server, without a word on the notices of the others.
+        $this->signIn();
+        $this->client->request('GET', '/jouer/en-ligne/partie/corresp2');
+        self::assertSelectorExists('[data-online-game-seen-url-value="/jouer/en-ligne/partie/corresp2/vue"]');
+        $this->postJson('/jouer/en-ligne/partie/corresp2/vue', ['position' => null]);
+        self::assertResponseIsSuccessful();
+        self::assertSame(0, $inbox->countUnread($demo));
+        $this->postJson('/jouer/en-ligne/partie/corresp2/vue', ['position' => 'n’importe quoi']);
+        self::assertResponseStatusCodeSame(400);
+    }
+
+    public function testAMoveSeenOnTheBoardIsNotTold(): void
+    {
+        $demo = $this->watched('fcm-token-board-');
+        $this->signIn();
+        $this->postJson('/jouer/en-ligne/partie/corresp1/vue', ['position' => explode(' ', FakeLichess::PLAYING['fen'])[0]]);
+        self::assertResponseIsSuccessful();
+
+        $sent = [];
+        $container = self::getContainer();
+        $demo = $container->get(UserRepository::class)->findOneByUsername('demo');
+        $this->watcher($this->push($sent), $container->get(PlannedMoves::class))->watch($demo);
+        self::assertSame(['Nouveau défi'], array_column($sent, 'title'));
+        self::assertSame([], array_filter($container->get(SentNotificationRepository::class)->inbox($demo), static fn ($notice) => 'turn' === $notice->getKind()));
+
+        // Another position of the same game is told again, and only the last one seen is kept.
+        $seen = $container->get(SentNotificationRepository::class);
+        $seen->rememberSeen($demo, 'corresp1', '8/8/8/8/8/8/8/K6k w - - 0 1');
+        self::assertTrue($seen->wasSeen($demo, 'corresp1', '8/8/8/8/8/8/8/K6k'));
+        self::assertFalse($seen->wasSeen($demo, 'corresp1', FakeLichess::PLAYING['fen']));
+    }
+
+    public function testATurnPlayedElsewhereIsReadButNotWhenLichessIsSilent(): void
+    {
+        $container = self::getContainer();
+        $demo = $this->watched('fcm-token-else-');
+        $inbox = $container->get(SentNotificationRepository::class);
+        foreach (['corresp1', 'corresp2', 'finished'] as $game) {
+            $inbox->remember($demo, 'turn:'.$game.':a', new Notice('À toi de jouer', 'Margot a joué.', '/jouer/en-ligne/partie/'.$game, 'turn', 'game-'.$game));
+        }
+        $sent = $withdrawn = [];
+        $push = $this->push($sent, $withdrawn);
+
+        $this->watcher($push, $container->get(PlannedMoves::class), $this->lichess(null))->watch($demo);
+        self::assertSame(3, $inbox->countUnread($demo), 'Lichess out of reach says nothing of the games.');
+
+        // corresp1 still waits for the player, corresp2 was played on lichess.org, the last one is over.
+        $lichess = $this->lichess([FakeLichess::PLAYING, ['gameId' => 'corresp2', 'isMyTurn' => false] + FakeLichess::PLAYING]);
+        $this->watcher($push, $container->get(PlannedMoves::class), $lichess)->watch($demo);
+        self::assertEqualsCanonicalizing(['game-corresp2', 'game-finished'], $withdrawn);
+        self::assertSame([], array_filter($inbox->unread($demo), static fn ($notice) => null !== $notice->getPath() && !str_ends_with($notice->getPath(), 'corresp1')));
+    }
+
+    public function testTheWordsOfAnUnusualGame(): void
+    {
         $start = TurnWatcher::notice(['gameId' => 'abcdefgh', 'hasMoved' => false, 'opponent' => ['ai' => 3], 'secondsLeft' => 600]);
         self::assertSame('Ta partie contre Stockfish niveau 3 commence. Il te reste 10 min.', $start->body);
         self::assertSame('5 h', TurnWatcher::duration(5 * 3600 + 59));
@@ -249,8 +330,9 @@ final class NotificationsTest extends WebTestCase
      * A push sender that keeps what it sends.
      *
      * @param list<Notice> $sent
+     * @param list<string> $withdrawn the tags taken back
      */
-    private function push(array &$sent): PushSender
+    private function push(array &$sent, array &$withdrawn = []): PushSender
     {
         $push = self::createStub(PushSender::class);
         $push->method('isEnabled')->willReturn(true);
@@ -259,23 +341,54 @@ final class NotificationsTest extends WebTestCase
 
             return 1;
         });
+        $push->method('withdraw')->willReturnCallback(static function (User $player, string $tag) use (&$withdrawn): void {
+            $withdrawn[] = $tag;
+        });
 
         return $push;
     }
 
-    private function watcher(PushSender $push, PlannedMoves $plannedMoves): TurnWatcher
+    /** The demo player with an empty inbox and a phone to notify. */
+    private function watched(string $token): User
     {
         $container = self::getContainer();
-        $notifier = new Notifier($container->get(SentNotificationRepository::class), $push, new NullLogger());
+        $container->get(EntityManagerInterface::class)->createQuery('DELETE FROM '.SentNotification::class.' s')->execute();
+        $demo = $container->get(UserRepository::class)->findOneByUsername('demo');
+        $container->get(PushDeviceRepository::class)->register($demo, $token.str_repeat('e', 30));
+
+        return $demo;
+    }
+
+    /**
+     * Lichess with these games and challenges; out of reach with null.
+     *
+     * @param list<array<string, mixed>>|null $playing
+     * @param list<array<string, mixed>>      $challenges
+     */
+    private function lichess(?array $playing, array $challenges = []): LichessApi
+    {
+        return new LichessApi(new MockHttpClient(static fn (string $method, string $url): MockResponse => match (true) {
+            null === $playing => new MockResponse('', ['http_code' => 503]),
+            str_contains($url, '/api/account/playing') => new JsonMockResponse(['nowPlaying' => $playing]),
+            str_contains($url, '/api/challenge') => new JsonMockResponse(['in' => $challenges, 'out' => []]),
+            default => new MockResponse('', ['http_code' => 404]),
+        }));
+    }
+
+    private function watcher(PushSender $push, PlannedMoves $plannedMoves, ?LichessApi $lichess = null): TurnWatcher
+    {
+        $container = self::getContainer();
+        $notifier = new Notifier($container->get(SentNotificationRepository::class), $push, new NullLogger(), $container->get(EntityManagerInterface::class));
 
         return new TurnWatcher(
-            $container->get(LichessApi::class),
+            $lichess ?? $container->get(LichessApi::class),
             $container->get(PushDeviceRepository::class),
             $notifier,
             new ChallengeNotifier($notifier, $container->get(LichessApi::class), $container->get(UserRepository::class), $container->get(SentNotificationRepository::class)),
             $container->get(EntityManagerInterface::class),
             $plannedMoves,
             $container->get(PlannedMoveRepository::class),
+            $container->get(SentNotificationRepository::class),
         );
     }
 

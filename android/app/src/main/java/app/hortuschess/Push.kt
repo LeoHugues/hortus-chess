@@ -27,7 +27,7 @@ import java.lang.ref.WeakReference
  * server every quarter of an hour never gets once the app is seldom opened.
  *
  * The messages carry data only (title, body, path, tag): the app shows them itself, except when the
- * page they lead to is already on screen. A tap opens that page. The page on screen, whichever it is, is told.
+ * page they lead to is already on screen. One with « cancel » takes a notice back. A tap opens that page. The page on screen, whichever it is, is told.
  *
  * Without app/google-services.json (a build for the Wi-Fi), there is no Firebase: no token, no notice.
  */
@@ -84,6 +84,12 @@ object Push {
 
     /** A message from the server (on Firebase's thread). */
     fun receive(context: Context, data: Map<String, String>) {
+        // The server takes a notice back: the game was seen, or played elsewhere (PushSender::withdraw).
+        data["cancel"]?.let { tag ->
+            dismiss(context, tag)
+            Handler(Looper.getMainLooper()).post { visible.get()?.tellNews() }
+            return
+        }
         val title = data["title"] ?: return
         val body = data["body"].orEmpty()
         val path = data["path"]?.takeIf { PATH.matches(it) } ?: "/"
@@ -120,6 +126,13 @@ object Push {
         } catch (e: SecurityException) {
             // The permission was taken back meanwhile: never mind.
         }
+    }
+
+    /** Takes a notice away: the one with that tag, or all of them but the profile's test. */
+    fun dismiss(context: Context, tag: String?) {
+        val manager = NotificationManagerCompat.from(context)
+        if (tag != null) return manager.cancel(tag, 0)
+        manager.activeNotifications.filter { it.tag != "test" }.forEach { manager.cancel(it.tag, it.id) }
     }
 
     /** The page a tapped notification leads to, on the app's own server; null for any other intent. */

@@ -8,7 +8,8 @@ import { opposite, parseUci, type Color, type Uci } from '../chess/domain/types.
 import type { OnlineGameFull, OnlineGameState } from '../chess/ports/OnlineGame.ts';
 import { feedback, moveCue, playerSettings } from '../chess/ui/page.ts';
 import { getJson, postJson } from '../chess/ui/http.ts';
-import { RETURN, tellIfLeft } from '../chess/ui/news.ts';
+import { NEWS, RETURN, tellIfLeft } from '../chess/ui/news.ts';
+import { dismissNotices } from '../chess/ui/phoneNotices.ts';
 import { celebrate, type Reward } from '../chess/ui/Celebration.ts';
 import { toast } from '../chess/ui/Toast.ts';
 import { renderCaptured } from '../chess/ui/Captured.ts';
@@ -62,7 +63,7 @@ const PIECE_LETTER: Record<string, string> = { k: 'R', q: 'D', r: 'T', b: 'F', n
 export default class extends Controller<HTMLElement> {
     static targets = ['board', 'frame', 'moves', 'status', 'clockTop', 'clockBottom', 'nameTop', 'nameBottom', 'ratingTop', 'ratingBottom', 'capturedTop', 'capturedBottom', 'stripTop', 'stripBottom', 'turnChip', 'live', 'drawOffer', 'takebackOffer', 'abort', 'resign', 'drawButton', 'takebackButton', 'claim', 'result', 'resultTitle', 'resultText', 'reviewLink', 'coach', 'cadence',
         'confirm', 'confirmText', 'backToGame', 'gameDock', 'studyDock', 'backButton', 'forwardButton', 'chatButton', 'chatDot', 'chat', 'chatLines', 'chatInput', 'chatEmpty', 'plan', 'planText', 'studyPlan'];
-    static values = { gameId: String, username: String, finishedUrl: String, planUrl: String };
+    static values = { gameId: String, username: String, finishedUrl: String, planUrl: String, seenUrl: String };
 
     declare readonly hasCadenceTarget: boolean;
     declare readonly cadenceTarget: HTMLElement;
@@ -111,6 +112,7 @@ export default class extends Controller<HTMLElement> {
     declare readonly planTextTarget: HTMLElement;
     declare readonly studyPlanTarget: HTMLButtonElement;
     declare readonly planUrlValue: string;
+    declare readonly seenUrlValue: string;
     declare readonly gameIdValue: string;
     declare readonly usernameValue: string;
     declare readonly finishedUrlValue: string;
@@ -144,6 +146,8 @@ export default class extends Controller<HTMLElement> {
     private chatMeanwhile: { user: string; text: string }[] | null = null;
     /** My own lines sent, until Lichess echoes them in the stream. */
     private readonly echoes: string[] = [];
+    /** The last position the server was told the player has seen. */
+    private seenPosition: string | null = null;
 
     connect(): void {
         const token = document.querySelector<HTMLMetaElement>('meta[name="lichess-token"]')?.content;
@@ -165,10 +169,13 @@ export default class extends Controller<HTMLElement> {
         });
         this.ticker = window.setInterval(() => this.renderClocks(), 200);
         document.addEventListener(RETURN, this.onReturn);
+        document.addEventListener(NEWS, this.onNews);
+        this.tellSeen();
     }
 
     disconnect(): void {
         document.removeEventListener(RETURN, this.onReturn);
+        document.removeEventListener(NEWS, this.onNews);
         this.lichess?.unfollow();
         window.clearInterval(this.ticker);
         this.board?.destroy();
@@ -176,8 +183,24 @@ export default class extends Controller<HTMLElement> {
 
     /** Back in the app: the phone cut the stream meanwhile, the board may be several moves late. */
     private readonly onReturn = (): void => {
+        this.tellSeen();
         if (!this.finished) this.lichess?.renew();
     };
+
+    /** A notice has just come, maybe about this very game: the board says it better. */
+    private readonly onNews = (): void => this.tellSeen();
+
+    /**
+     * The game is on the player's screen: its notices are read, in the app and on the phone. In a correspondence
+     * game the server is told the position too: no « À toi de jouer » for a move just seen on the board.
+     */
+    private tellSeen(position: string | null = null): void {
+        if (document.visibilityState === 'hidden') return;
+        if (position !== null) this.seenPosition = position;
+        postJson(this.seenUrlValue, { position }).catch(() => undefined); // only a notice left unread
+        dismissNotices(`game-${this.gameIdValue}`);
+        dismissNotices(`challenge-${this.gameIdValue}`);
+    }
 
     // —— Actions ——
 
@@ -429,6 +452,8 @@ export default class extends Controller<HTMLElement> {
         }
         const arrived = state.moves.length !== known.length || !isContinuation;
         this.moves = [...state.moves];
+        const position = this.chess.fen().split(' ')[0] ?? '';
+        if (this.isCorrespondence && position !== this.seenPosition) this.tellSeen(position);
         // What the bar asked is no longer the question once the game has moved.
         if (arrived && this.confirmAction) this.cancelMove();
         // Away from the game (a past position, the free board), the opponent's move is told, not shown.

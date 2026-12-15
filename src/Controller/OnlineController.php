@@ -6,6 +6,7 @@ use App\Entity\User;
 use App\Lichess\LichessApi;
 use App\Lichess\LichessException;
 use App\Notification\ChallengeNotifier;
+use App\Notification\Notifier;
 use App\Play\OnlineGameRecorder;
 use App\Play\PlannedMoves;
 use App\Repository\PlannedMoveRepository;
@@ -28,6 +29,9 @@ use Symfony\Component\Security\Http\Attribute\CurrentUser;
 final class OnlineController extends AbstractController
 {
     use JsonApi;
+
+    /** Where the pieces stand: the first field of a FEN. */
+    private const POSITION = '#^[1-8pnbrqkPNBRQK/]{15,90}$#';
 
     #[Route('', name: 'online_seek', methods: ['GET'])]
     public function seek(#[CurrentUser] User $user): Response
@@ -95,6 +99,22 @@ final class OnlineController extends AbstractController
         return $this->render('online/game.html.twig', ['game_id' => substr($id, 0, 8), 'include_lichess_token' => true]);
     }
 
+    /**
+     * The game's page is on the player's screen (assets/controllers/online_game_controller.ts): its notices are
+     * read. With « position », the one shown: the move that led there needs no notice.
+     */
+    #[Route('/partie/{id}/vue', name: 'online_seen', requirements: ['id' => '[A-Za-z0-9]{8}'], methods: ['POST'])]
+    public function seen(#[CurrentUser] User $user, string $id, Request $request, Notifier $notifier): JsonResponse
+    {
+        $position = $this->readJson($request)['position'] ?? null;
+        if (null !== $position && (!\is_string($position) || !preg_match(self::POSITION, $position))) {
+            return $this->jsonError('Position illisible.');
+        }
+        $notifier->gameSeen($user, $id, $position);
+
+        return new JsonResponse(['ok' => true]);
+    }
+
     /** The moves the player planned in the game (correspondence), as the page shows them. */
     #[Route('/partie/{id}/prevus', name: 'online_planned', requirements: ['id' => '[A-Za-z0-9]{8}'], methods: ['GET'])]
     public function planned(#[CurrentUser] User $user, string $id, PlannedMoveRepository $planned): JsonResponse
@@ -119,7 +139,7 @@ final class OnlineController extends AbstractController
             $position = $move['position'] ?? null;
             $uci = (string) ($move['uci'] ?? '');
             if (!\is_int($ply) || $ply < 1 || $ply > 1000 || !preg_match('/^[a-h][1-8][a-h][1-8][qrbn]?$/', $uci)
-                || (null !== $position && (!\is_string($position) || !preg_match('#^[1-8pnbrqkPNBRQK/]{15,90}$#', $position)))) {
+                || (null !== $position && (!\is_string($position) || !preg_match(self::POSITION, $position)))) {
                 return $this->jsonError('Coup prévu illisible.');
             }
             $moves[] = ['ply' => $ply, 'position' => $position, 'uci' => $uci, 'label' => mb_substr(trim((string) ($move['label'] ?? $uci)), 0, 60)];

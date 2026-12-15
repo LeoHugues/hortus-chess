@@ -105,7 +105,31 @@ class PushSender
         return $sent;
     }
 
+    /**
+     * Takes a notice back from the player's phones (the game was seen, or played elsewhere). Android only: the
+     * app removes it without a word (an app older than that ignores the message). A web push must show something
+     * (Safari), so the web app's notices are closed by its pages instead (assets/chess/ui/phoneNotices.ts).
+     */
+    public function withdraw(User $player, string $tag): void
+    {
+        if (null === $this->account) {
+            return;
+        }
+        foreach ($this->devices->ofPlayer($player) as $device) {
+            if (!$device->isWeb()) {
+                // Not urgent: a high priority is for what the player must see.
+                $this->message($device->getToken(), ['cancel' => $tag], 'normal', $tag);
+            }
+        }
+    }
+
     private function sendTo(string $token, Notice $notice): bool
+    {
+        return $this->message($token, $notice->toData(), 'high', $notice->tag);
+    }
+
+    /** @param array<string, string> $data */
+    private function message(string $token, array $data, string $priority, string $collapseKey): bool
     {
         \assert(null !== $this->account);
         try {
@@ -113,9 +137,9 @@ class PushSender
                 'auth_bearer' => $this->accessToken(),
                 'json' => ['message' => [
                     'token' => $token,
-                    'data' => $notice->toData(),
+                    'data' => $data,
                     // A day at most: a turn older than that, the player has seen elsewhere.
-                    'android' => ['priority' => 'high', 'ttl' => '86400s', 'collapse_key' => $notice->tag],
+                    'android' => ['priority' => $priority, 'ttl' => '86400s', 'collapse_key' => $collapseKey],
                 ]],
             ]);
             $status = $response->getStatusCode();
