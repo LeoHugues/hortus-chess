@@ -128,7 +128,7 @@ moi / à lui, coup revu, offre reçue, adversaire parti, étude, coups prévus, 
 | Discussion | rare | en-tête, avec sa pastille |
 | Abandonner, nulle, reprendre, annuler, signaler, voir sur Lichess | rare | feuille « Options » (⋯) |
 
-### 2.1 L'écran
+### 2.1 L'écran (fait)
 
 - **Barre du bas unique** : `‹` `›`, **Étudier** large et mis en valeur, `⋯`. Elle remplace la rangée de 5 ou 6
   boutons et la bande de coups actuelle. Pendant qu'on revoit un coup, « Étudier » laisse la place à « Revenir
@@ -145,7 +145,7 @@ moi / à lui, coup revu, offre reçue, adversaire parti, étude, coups prévus, 
   temps restant pour jouer.
 - Même écran et mêmes composants pour la partie contre un bot, avec ses propres actions.
 
-### 2.2 Prévoir des coups (différé)
+### 2.2 Prévoir des coups (différé) (fait)
 
 Aujourd'hui, une ligne essayée à l'étude s'enregistre par « Prévoir », et un résumé de deux coups s'affiche sous
 l'échiquier. On ne peut ni revoir ni corriger ses lignes. Le serveur sait déjà jouer plusieurs lignes : c'est
@@ -160,7 +160,7 @@ surtout l'interface qui manque.
 - Technique : `PlannedMove` garde le coup à jouer et la position, mais pas la réponse attendue de l'adversaire.
   La retrouver par calcul, ou ajouter une colonne (migration sans perte).
 
-### 2.3 Adversaire parti : réclamer la victoire
+### 2.3 Adversaire parti : réclamer la victoire (fait)
 
 Vérifié : Lichess annonce le temps restant de loin en loin, et l'application l'affiche tel quel, dans la petite
 ligne de statut, qui peut aussi être effacée par un autre message. Le bouton n'apparaît que si Lichess envoie
@@ -170,7 +170,7 @@ exactement zéro.
 - Bandeau visible par-dessus l'échiquier : « Adversaire parti · victoire dans 0:42 », qui devient à zéro deux
   boutons, **Réclamer la victoire** et « Nulle » (Lichess permet les deux). S'il revient, le bandeau s'en va.
 
-### 2.4 Signaler, bloquer
+### 2.4 Signaler, bloquer (fait)
 
 - **Lichess n'a pas de signalement dans son API publique** (vérifié). Ouvrir son formulaire, prérempli :
   `https://lichess.org/report?username=<pseudo>&postUrl=<adresse de la partie>&reason=stall`. Le joueur doit
@@ -184,14 +184,14 @@ exactement zéro.
 l'adversaire a quitté la partie, et repart de zéro s'il revient. On ne peut donc pas forcer la victoire dans ce
 cas, seulement signaler et bloquer.
 
-### 2.5 La fiche de l'adversaire
+### 2.5 La fiche de l'adversaire (fait)
 
 Toucher un pseudo en partie ouvre une feuille, sans quitter l'échiquier : avatar, titre, pays, ancienneté,
 classement dans la cadence jouée (en grand) et dans les autres, nombre de parties et part de victoires, bilan
 face à toi, alerte si Lichess a marqué le compte. Puis : profil, page Lichess, signaler, bloquer.
 Sources : `/api/user/{pseudo}` (déjà dans `LichessApi::user`) et `/api/crosstable/{a}/{b}`.
 
-### 2.6 Sensations sur l'échiquier
+### 2.6 Sensations sur l'échiquier (fait)
 
 - Déplacement : légère traînée de la couleur de la pièce, brève.
 - Prise : la pièce mangée grandit un peu en devenant transparente.

@@ -4,20 +4,17 @@
  */
 
 @layer components {
-  .player-bar { display: flex; align-items: center; gap: 10px; min-height: 48px; }
   .player-name { flex: 1; min-width: 0; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .player-rating { font-weight: 500; color: var(--color-muted); margin-left: 6px; }
   .clock { flex: none; width: 92px; height: 40px; padding: 0 10px; border-radius: 12px; background: rgba(255, 255, 255, .06); color: var(--color-muted); font-weight: 800; font-size: 21px; font-variant-numeric: tabular-nums; display: inline-flex; align-items: center; justify-content: center; transition: background-color .2s ease, color .2s ease, transform .3s var(--ease-spring); }
   .clock.is-running { background: var(--color-text); color: var(--color-ink); transform: scale(1.04); }
   .clock.is-running.is-low, .clock.is-low.is-running { background: var(--color-coral); animation: clock-low 1s ease-in-out infinite; }
   @keyframes clock-low { 50% { background: #F7B09E; } }
-  .status-line { font-weight: 700; font-size: 15px; min-height: 22px; }
   .thinking { display: inline-flex; gap: 4px; padding: 0 6px; }
   .thinking i { width: 6px; height: 6px; border-radius: 3px; background: var(--color-muted); animation: think 1s ease-in-out infinite; }
   .thinking i:nth-child(2) { animation-delay: .15s; }
   .thinking i:nth-child(3) { animation-delay: .3s; }
   @keyframes think { 50% { opacity: .2; transform: translateY(-3px); } }
-  .game-actions { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
   .game-action { min-width: 0; height: 56px; padding: 0 4px; border-radius: 16px; border: 1px solid rgba(255, 255, 255, .05); background: rgba(255, 255, 255, .055); color: var(--color-soft); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; font-size: 12px; font-weight: 700; line-height: 1; letter-spacing: .01em; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .04), inset 0 -2px 0 rgba(0, 0, 0, .2); transition: var(--press); }
   .game-action > span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .game-action svg { transition: transform .3s var(--ease-spring); }
@@ -152,7 +149,7 @@ body.is-screen {
 
 .screen-scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
 
-/* Players around the board: a fixed strip each, with a fixed slot for « À toi » and the thinking dots. */
+/* Players around the board: a fixed strip each. */
 /* Above the board's shadow, which would dull the strip below. */
 .player-strip { position: relative; display: flex; align-items: center; gap: 10px; height: var(--strip-h); padding: 0 12px; }
 .player-strip .who { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; }
@@ -161,7 +158,6 @@ body.is-screen {
 .player-strip > .player-name { flex: 1; }
 .player-portrait { position: relative; flex-shrink: 0; border-radius: 12px; transition: box-shadow .24s ease; }
 .player-strip.is-turn .player-portrait { box-shadow: 0 0 0 2px var(--room, var(--color-ground)), 0 0 0 4px var(--color-clay); }
-.strip-slot { flex: none; width: 52px; display: flex; align-items: center; justify-content: flex-end; }
 .captured { display: flex; align-items: center; height: 16px; min-width: 0; }
 /* The name gives way before the rating does: « Un nom très long… 1620 ». */
 .player-strip .player-name { display: flex; align-items: baseline; overflow: visible; }
