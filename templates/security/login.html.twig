@@ -1,5 +1,4 @@
 {% extends 'base.html.twig' %}
-{% from '_ui/icons.html.twig' import icon %}
 
 {% block title %}Connexion · Hortus Chess{% endblock %}
 {% block nav %}{% endblock %}
@@ -17,9 +16,9 @@
         {% if sso.enabled %}
             {# In the Android app, the provider's passkey needs the phone's browser: see SsoController::appPrepare. #}
             {% if ux_is_native() %}
-                <a class="btn btn-primary btn-lg w-full" href="{{ path('sso_app_prepare') }}">{{ icon('user', 20) }} Se connecter avec {{ sso.name }}</a>
+                <a class="btn btn-primary btn-lg w-full px-4 text-[17px]" href="{{ path('sso_app_prepare') }}">Se connecter avec ma clé d’accès</a>
             {% else %}
-                <a class="btn btn-primary btn-lg w-full" href="{{ path('sso_login') }}" data-turbo="false">{{ icon('user', 20) }} Se connecter avec {{ sso.name }}</a>
+                <a class="btn btn-primary btn-lg w-full px-4 text-[17px]" href="{{ path('sso_login') }}" data-turbo="false">Se connecter avec ma clé d’accès</a>
             {% endif %}
             <p class="meta text-center text-pretty">Pas de mot de passe : ta clé d’accès te connecte, avec ton empreinte, ton visage ou le code de ton téléphone.</p>
         {% else %}

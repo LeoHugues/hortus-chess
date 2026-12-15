@@ -116,6 +116,12 @@ de joueur ici est refusé : seul un lien d'invitation fait entrer quelqu'un (ét
 le compte partagé l'a relié depuis « Comptes liés » (jamais de rattachement automatique par
 l'adresse e-mail, qui se change dans Pocket ID).
 
+L'apparence de Pocket ID, pour que les joueurs s'y retrouvent (ses textes ne se changent pas) : *Administration* →
+*Configuration de l'application* : nom `The Sweet Spot`, couleur d'accent `#E8692C`, et dans *Images* les
+fichiers de `docs/pocket-id/` (`icone.png` en favicon, `logo.svg` pour les deux logos, `fond.webp` en
+arrière-plan) ; `logo.svg` aussi comme logo du client OIDC `Hortus Chess`. L'invitation montre un dessin de la page
+de la clé d'accès (`templates/invitation/_passkey_preview.html.twig`) : à revoir si Pocket ID change la sienne.
+
 ### 5 bis. Les invitations (Pocket ID)
 
 On n'entre qu'avec le lien d'invitation d'un joueur (« Amis » → « Inviter des amis » : 3 liens en attente au
@@ -124,7 +130,7 @@ du lien ; Hortus Chess crée alors **son compte Pocket ID** par l'API, dans le g
 ouvre un lien de connexion à usage unique pour qu'il y ajoute sa clé d'accès (passkey). Pocket ID ne sait
 pas renvoyer ailleurs après la clé : sa page s'ouvre donc dans une fenêtre que la page du lien surveille, et
 qu'elle referme dès que la clé existe, ce qui ramène l'ami sur Hortus Chess. Il installe ensuite
-l'appli et se connecte avec « The Sweet Spot ». Il est d'emblée l'ami de tous.
+l'appli et se connecte avec sa clé d'accès. Il est d'emblée l'ami de tous.
 
 Un compte sans clé d'accès ne sert à rien, et Pocket ID ne sait pas créer les deux d'un coup. Le joueur ne compte
 donc qu'une fois sa clé créée (`src/Invitation/Invitations.php`) :
