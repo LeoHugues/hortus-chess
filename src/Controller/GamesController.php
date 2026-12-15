@@ -53,7 +53,7 @@ final class GamesController extends AbstractController
             'platforms' => Habits::platforms($user),
             'sources' => $this->games->sources($user),
             'record' => $this->games->record($user, null, $speed, $source),
-            'unreviewed' => null === $speed && null === $result ? $this->games->findUnreviewed($user, 50, $source) : [],
+            'unreviewed' => null === $speed && null === $result ? $this->games->findUnreviewed($user, 51, $source) : [],
             'history' => $history,
             'coming' => null !== $history && GameImporter::canExtend($history),
         ]);

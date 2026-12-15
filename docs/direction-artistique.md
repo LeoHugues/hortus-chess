@@ -22,7 +22,7 @@ en bas, cartes de raccourcis, échiquier pleine largeur) sans leur identité, et
 - **Typographie** : Bricolage Grotesque, 500 par défaut, 700–800 pour les titres et les chiffres.
   Étiquettes en capitales espacées (`.label`). Nombres à la française (espace fine insécable).
 - **Notation française** : R, D, T, F, C dans toutes les listes de coups.
-- **Barre d’onglets** : des icônes seules (leur nom pour les lecteurs d’écran), « Problèmes » en pièce de puzzle ;
+- **Barre d’onglets** : des icônes seules (leur nom pour les lecteurs d’écran), « Entraînement » en pièce de puzzle ;
   l’onglet courant a son icône pleine, terre cuite, sur une pastille douce.
 - **Cadences** : ultrabullet, bullet, blitz, rapide, classique et « différé » (la partie par correspondance).
 
@@ -116,6 +116,16 @@ distance de son haut au milieu de l’écran, et la feuille de style y place le 
 reste garde sa place dessous (lue une fois par mise en page : l’échiquier ne bouge pas pendant qu’on joue).
 
 - **Pièces capturées** et différence de matériel sous le nom de chaque joueur.
+- **Entraînement** (`templates/puzzle/index.html.twig`) : « Résoudre » fixé en bas, comme « Jouer » ; au-dessus, le
+  palier et la difficulté sur une ligne. Celle-ci dit ce que Lichess va chercher (« autour de 1 540 »), pas
+  seulement « Difficile », et se retrouve la fois suivante.
+- **Profil** (`templates/profile/_stats.html.twig`) : les chiffres d’un site à la fois, jamais mêlés. La cadence et la
+  période choisies, le classement en grand et ce qu’il a gagné ou perdu, sa courbe, puis les résultats en colonnes.
+  Chez un ami, d’abord le bilan entre vous deux. Quand l’historique n’est pas encore tout importé, la page dit depuis
+  quand elle compte.
+- **Mes parties** : une ligne de filtres (le site, « Filtrer » qui ouvre une feuille) ; chaque filtre choisi devient une
+  pastille, retirée d’un toucher. La barre compte toujours le site et la cadence affichés ; un résultat choisi y ressort,
+  les autres s’effacent. La liste se prolonge avant qu’on en voie la fin, et on la retrouve où on l’avait laissée.
 - **Problèmes** : sous l’échiquier, une seule rangée, jamais de défilement (pas de liste des coups) : les
   flèches ‹ › aux deux bouts (revoir le coup de l’adversaire, puis la solution), et entre elles un jeton (le camp
   au trait, puis le verdict), « Les Blancs jouent », le classement du problème, et une pastille par coup à
@@ -174,7 +184,7 @@ reste garde sa place dessous (lue une fois par mise en page : l’échiquier ne 
   retenu d’une page à l’autre (`App\Settings\Habits`) ; avec un seul compte relié, rien ne s’affiche.
 - **La cadence** (`templates/_ui/time_picker.html.twig`) : une rangée de familles avec leur signe, puis seulement les
   durées de la famille choisie. Choisir une famille choisit déjà sa durée habituelle ; la dernière cadence jouée
-  revient la fois suivante. En filtre, les familles seules : toucher celle qui est choisie la retire.
+  revient la fois suivante. Les familles servent aussi seules, pour choisir une cadence à regarder (profil, filtres).
 
 ## Michel
 
@@ -224,3 +234,10 @@ assez bas, la casquette de Michel lui tombe sur la tête (on peut lâcher) et il
 Aucune **barre de défilement** nulle part (`theme.css`).
 
 Tout est défini dans `assets/styles/app.css` (jetons `@theme` et couche `components`).
+- **Les graphiques** : la courbe (`templates/_ui/chart.html.twig`) et les colonnes de résultats
+  (`templates/_ui/results_chart.html.twig`), dessinées par le serveur en SVG, lues au doigt ou à la souris par
+  `chart_controller.ts` (un trait et une bulle), et doublées d’une table pour les lecteurs d’écran. Une seule échelle,
+  des repères ronds, pas de chiffre sur chaque point. La courbe est terre cuite.
+- **Victoires, nulles, défaites** (`templates/_ui/record.html.twig`) : toujours dans cet ordre et ces couleurs (sauge
+  clair, gris chaud, rouge des gaffes), avec leur nombre et leur nom : jamais la couleur seule.
+- **Le réglage pas à pas** (`.stepper`) : une valeur entre − et +, pour un choix ordonné de quelques crans.

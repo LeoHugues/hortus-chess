@@ -86,6 +86,7 @@ final class GameListTest extends WebTestCase
     public function testTheBarFollowsTheSiteAndTheCadenceAndPointsAtTheResult(): void
     {
         $this->client->request('GET', '/parties?resultat=win');
+        self::assertSelectorTextContains('.page', '30 parties sur Lichess');
         self::assertSelectorTextContains('.record-legend', '30 victoires 0 nulle 15 défaites');
         self::assertSelectorCount(2, '.record-legend .is-off');
         $this->client->request('GET', '/parties?cadence=rapid');

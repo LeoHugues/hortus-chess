@@ -14,7 +14,8 @@
         {% endif %}
     {% endset %}
     {% set total = record.win + record.loss + record.draw %}
-    {{ include('_ui/header.html.twig', {title: 'Mes parties', back: path('app_home'), subtitle: total|fr_number ~ ' partie' ~ (total > 1 ? 's') ~ (source.value == 'bot' ? ' contre les bots' : ' sur ' ~ source.label), actions: import_button}) }}
+    {% set listed = result ? record[result.value] : total %}
+    {{ include('_ui/header.html.twig', {title: 'Mes parties', back: path('app_home'), subtitle: listed|fr_number ~ ' partie' ~ (listed > 1 ? 's') ~ (source.value == 'bot' ? ' contre les bots' : ' sur ' ~ source.label), actions: import_button}) }}
 
     {% set elsewhere = filters|filter((v, k) => k != 'source') %}
     {% set others = {} %}
@@ -72,7 +73,7 @@
     {% if unreviewed %}
         <a class="sheet sheet-tight flex items-center gap-3" href="{{ path('games_show', {id: (unreviewed|first).id, revoir: 1}) }}">
             <span class="arch arch-sm arch-icon tone-clay">{{ icon('chart', 22) }}</span>
-            <span class="row-main"><span class="row-title">{{ unreviewed|length >= 50 ? 'Plus de 50' : unreviewed|length }} partie{{ unreviewed|length > 1 ? 's' }} à analyser</span><span class="meta">Le moteur trouve tes erreurs</span></span>
+            <span class="row-main"><span class="row-title">{{ unreviewed|length > 50 ? 'Plus de 50' : unreviewed|length }} partie{{ unreviewed|length > 1 ? 's' }} à analyser</span><span class="meta">Le moteur trouve tes erreurs</span></span>
             <span class="chevron">{{ icon('chevron', 18) }}</span>
         </a>
     {% endif %}

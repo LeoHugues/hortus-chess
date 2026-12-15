@@ -283,7 +283,7 @@ et l'écran tient sans défiler sur 375 × 812 dans le cas courant.
 `_ui/chart.html.twig`, `GameRepository`, `GameImporter`, `ProfileController`, `GamesController`,
 `PuzzleController`.
 
-### 4.1 Le profil
+### 4.1 Le profil (fait)
 
 - Statistiques avec graphiques : parties gagnées, nulles, perdues sur **la semaine, le mois, 3 mois, l'année**,
   courbe de classement, par cadence, avec le sélecteur Lichess / Chess.com.
@@ -300,7 +300,7 @@ Points techniques, vérifiés :
 - Courbe Lichess : `/api/user/{pseudo}/rating-history`. Pour Chess.com, la reconstruire avec le classement
   enregistré à chaque partie.
 
-### 4.2 Mes parties
+### 4.2 Mes parties (fait)
 
 - **Une seule ligne de filtres** : le sélecteur de plateforme (Lichess par défaut, Chess.com, bots) et un bouton
   « Filtrer » qui ouvre une feuille avec cadences et résultats. Les filtres actifs restent visibles et se
@@ -309,7 +309,7 @@ Points techniques, vérifiés :
   au retour d'une partie.
 - Bug lié, vérifié : la barre victoires / nulles / défaites ignore la plateforme et le résultat choisis.
 
-### 4.3 Entraînement (ex-Problèmes)
+### 4.3 Entraînement (ex-Problèmes) (fait)
 
 - La page et l'onglet s'appellent **Entraînement** ; la section principale, **Problèmes**. Les adresses ne
   changent pas.
