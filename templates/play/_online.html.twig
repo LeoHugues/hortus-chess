@@ -4,10 +4,13 @@
  # as the last game asked for (App\Play\OnlineSetup): playing the same again is one tap.
  #
  # The cadences offered follow the opponent: Lichess does not let an app play them all against anyone. The bullet and
- # the blitz against a stranger are played on its own site, where the button then leads.
+ # the blitz against a stranger are played on its own site, where the button then leads: they stay folded behind
+ # a « + » until asked for. Each friend shows their rating at the cadence chosen (App\Player\Ratings), the player
+ # theirs under « Mon niveau ».
  #}
 {% from '_ui/icons.html.twig' import icon %}
 {% set kinds = {niveau: ['target', 'Mon niveau'], ami: ['friends', 'Un ami'], pseudo: ['search', 'Un pseudo']} %}
+{% set here_now = friends|filter(f => statuses[f.id].online ?? false)|length %}
 {# What the button says, and the line above it, by situation: who, and whether the game is in correspondence. #}
 {% set who %}<span data-launch-target="who">{{ setup.against == 'ami' ? setup_friend.username|default('un joueur') : (setup.name ?: 'un joueur') }}</span>{% endset %}
 {% set says = {
@@ -30,7 +33,18 @@
         <legend class="label mb-2">Contre qui</legend>
         <div class="families">
             {% for kind, look in kinds %}
-                <label class="family family-choice"><input class="sr-only" type="radio" name="contre" value="{{ kind }}" data-launch-target="against" {{ setup.kind == kind ? 'checked' }}>{{ icon(look[0], 24) }}<span>{{ look[1] }}</span></label>
+                <label class="family family-choice against" data-kind="{{ kind }}">
+                    <input class="sr-only" type="radio" name="contre" value="{{ kind }}" data-launch-target="against" {{ setup.kind == kind ? 'checked' }}>
+                    <span class="against-icon">{{ icon(look[0], 22) }}</span>
+                    <span class="against-name">{{ look[1] }}</span>
+                    {% if kind == 'niveau' %}
+                        <span class="against-sub num" data-launch-target="rating" data-ratings="{{ (ratings[app.user.id] ?? {})|json_encode }}" data-none="sur Lichess">sur Lichess</span>
+                    {% elseif kind == 'ami' %}
+                        <span class="against-sub">{% if here_now %}<i class="online-dot is-inline" aria-hidden="true"></i>{{ here_now }} en ligne{% else %}{{ friends|length }} sur Lichess{% endif %}</span>
+                    {% else %}
+                        <span class="against-sub">n’importe qui</span>
+                    {% endif %}
+                </label>
             {% endfor %}
         </div>
 
@@ -43,13 +57,15 @@
                             <input class="sr-only" type="radio" name="ami" value="*" data-name="tes amis" data-launch-target="friend" {{ setup.against == 'amis' ? 'checked' }}>
                             <span class="avatar avatar-md friend-pick-all" aria-hidden="true">{{ icon('friends', 22) }}</span>
                             <span class="friend-pick-name">Tous</span>
+                            <span class="friend-pick-rating">le premier</span>
                         </label>
                     {% endif %}
                     {% for friend in friends %}
                         <label class="friend-pick">
                             <input class="sr-only" type="radio" name="ami" value="{{ friend.lichessUsername }}" data-name="{{ friend.username }}" data-launch-target="friend" {{ friend.lichessUsername == setup.friend ? 'checked' }}>
-                            {{ include('_ui/avatar.html.twig', {user: friend, size: 'md'}) }}
+                            <span class="avatar-presence {{ (statuses[friend.id].online ?? false) ? 'is-online' }}">{{ include('_ui/avatar.html.twig', {user: friend, size: 'md'}) }}</span>
                             <span class="friend-pick-name">{{ friend.username }}</span>
+                            <span class="friend-pick-rating num" data-launch-target="rating" data-ratings="{{ (ratings[friend.id] ?? {})|json_encode }}" data-none="—">—</span>
                         </label>
                     {% endfor %}
                     {% for friend in friends_offline %}
@@ -70,7 +86,7 @@
         </div>
     </fieldset>
 
-    {{ include('_ui/time_picker.html.twig', {times: times, chosen: setup.clock, only: families[setup.against]}) }}
+    {{ include('_ui/time_picker.html.twig', {times: times, chosen: setup.clock, only: families[setup.against], tucked: setup.against == 'niveau' ? ['bullet', 'blitz'] : []}) }}
 
     <div data-controller="dialog" data-launch-target="here">
         <button class="sheet fold" type="button" data-action="dialog#open" aria-haspopup="dialog">
@@ -108,6 +124,6 @@
             {% for situation, words in says|filter((words, situation) => situation != 'niveau-ailleurs') %}<span class="truncate" data-launch-target="say" data-situation="{{ situation }}" {{ situation != setup.situation ? 'hidden' }}>{{ words[0]|raw }}</span>{% endfor %}
         </button>
         {# Lichess searches as soon as this address opens; the cadence is set with the choice (launch_controller.ts). #}
-        <a class="btn btn-primary btn-lg w-full" href="https://lichess.org/" target="_blank" rel="noopener" data-launch-target="elsewhere" data-dock-action data-dock-icon="outside" data-dock-label="Lichess" data-dock-detail="Cette cadence se joue sur son site" hidden>{{ says['niveau-ailleurs'][0] }} {{ icon('outside', 20) }}</a>
+        <a class="btn btn-primary btn-lg w-full" href="https://lichess.org/" target="_blank" rel="noopener" data-launch-target="elsewhere" data-dock-action data-dock-icon="outside" data-dock-label="Lichess" hidden>{{ says['niveau-ailleurs'][0] }} {{ icon('outside', 20) }}</a>
     </div>
 </form>

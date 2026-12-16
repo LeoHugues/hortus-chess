@@ -19,6 +19,8 @@ final class Habits
     public const CLOCK_BOT = 'clock-bot';
     public const CLOCK_ONLINE = 'clock-online';
     public const CLOCK_AI = 'clock-ai';
+    /** When the cadence online was last asked for (a timestamp): a game played since says better what is played. */
+    public const CLOCK_ONLINE_AT = 'clock-online-at';
 
     /** The last bot played (Lichess's Stockfish: BotRoster::LICHESS, with its level) and the pieces taken. */
     public const BOT = 'bot';

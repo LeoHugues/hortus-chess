@@ -9,6 +9,8 @@ use App\Play\BotGameRecorder;
 use App\Play\BotRoster;
 use App\Play\OnlineSetup;
 use App\Play\TimeControl;
+use App\Player\Presence;
+use App\Player\Ratings;
 use App\Repository\FriendshipRepository;
 use App\Repository\GameRepository;
 use App\Settings\Habits;
@@ -26,10 +28,13 @@ final class PlayController extends AbstractController
     use JsonApi;
 
     #[Route('', name: 'play_index')]
-    public function index(#[CurrentUser] User $user, GameRepository $games, FriendshipRepository $friendships, Request $request): Response
+    public function index(#[CurrentUser] User $user, GameRepository $games, FriendshipRepository $friendships, Request $request, Ratings $ratings, Presence $presence): Response
     {
         $friends = $friendships->friendsOf($user);
         $online = array_values(array_filter($friends, fn (User $f) => null !== $f->getLichessUsername()));
+        // Those here now first, without waiting for Lichess: what it said last is enough.
+        $statuses = $presence->of($online, ask: false);
+        usort($online, static fn (User $a, User $b): int => $statuses[(int) $b->getId()]->online <=> $statuses[(int) $a->getId()]->online);
         $record = [];
         foreach (BotRoster::all() as $bot) {
             $record[$bot->id] = $games->record($user, $bot->name);
@@ -37,7 +42,7 @@ final class PlayController extends AbstractController
 
         // « Un ami », from the disc's shortcuts (templates/_ui/nav.html.twig): the first of them, unless one is named.
         $challenge = $request->query->getString('defi') ?: ('ami' === $request->query->getString('contre') ? (string) ($online[0] ?? null)?->getLichessUsername() : '');
-        $setup = OnlineSetup::of($user, $online, $challenge);
+        $setup = OnlineSetup::of($user, $online, $challenge, $games->lastOnline($user));
         $chosen = array_filter($online, static fn (User $friend): bool => $friend->getLichessUsername() === $setup->friend);
 
         return $this->render('play/index.html.twig', [
@@ -59,6 +64,9 @@ final class PlayController extends AbstractController
                 'ai' => Habits::get($user, Habits::CLOCK_AI) ?? '10+0',
             ],
             'friends' => $online,
+            // What each is worth at each cadence (the player too: « Mon niveau »), and who is here, without waiting for it.
+            'ratings' => $user->getLichessUsername() ? $ratings->of([$user, ...$online]) : [],
+            'statuses' => $statuses,
             // Seen, but not to be challenged.
             'friends_offline' => array_values(array_filter($friends, static fn (User $f): bool => null === $f->getLichessUsername())),
         ]);

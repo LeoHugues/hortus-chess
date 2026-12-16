@@ -8,14 +8,22 @@ import { closestFamily } from '../chess/domain/Launch.ts';
  *
  * [only]: the families offered for now, apart by spaces (none: all of them). The page changes it with the
  * opponent chosen (launch_controller.ts); a family no longer offered gives way to the closest one.
+ * [tucked]: the families folded behind the « + » key (the [more] target) until it is pressed, or one of them is
+ * the one chosen. They are marked as played elsewhere.
  */
 export default class extends Controller<HTMLElement> {
-    static targets = ['family', 'times'];
-    static values = { only: String };
+    static targets = ['family', 'times', 'more'];
+    static values = { only: String, tucked: String };
 
     declare readonly familyTargets: HTMLElement[];
     declare readonly timesTargets: HTMLElement[];
+    declare readonly moreTarget: HTMLElement;
+    declare readonly hasMoreTarget: boolean;
     declare readonly onlyValue: string;
+    declare readonly tuckedValue: string;
+
+    /** The « + » pressed: the folded families stay out for the rest of the visit. */
+    private unfolded = false;
 
     private readonly picked = new Map<string, string>();
     /** The page morphed puts the server's choice back: its family is shown again. */
@@ -37,13 +45,48 @@ export default class extends Controller<HTMLElement> {
         this.take((event.currentTarget as HTMLElement).dataset.speed ?? '');
     }
 
+    /** The « + »: the folded families come out, each in turn. */
+    unfold(): void {
+        const folded = this.familyTargets.filter((family) => family.classList.contains('is-tucked'));
+        this.unfolded = true;
+        this.fold();
+        folded.forEach((family, i) => {
+            family.style.animationDelay = `${i * 50}ms`;
+            family.classList.remove('is-arriving');
+            void family.offsetWidth;
+            family.classList.add('is-arriving');
+        });
+        folded.find((family) => !family.hidden)?.focus({ preventScroll: true });
+    }
+
     onlyValueChanged(): void {
         const allowed = this.onlyValue.split(' ').filter(Boolean);
         this.familyTargets.forEach((family) => (family.hidden = allowed.length > 0 && !allowed.includes(family.dataset.speed ?? '')));
         const current = this.checked()?.group.dataset.speed ?? '';
-        if (allowed.length === 0 || allowed.includes(current)) return;
-        const family = closestFamily(this.familyTargets.map((target) => target.dataset.speed ?? ''), allowed, current);
-        if (family) this.take(family);
+        if (allowed.length > 0 && !allowed.includes(current)) {
+            const family = closestFamily(this.familyTargets.map((target) => target.dataset.speed ?? ''), allowed, current);
+            if (family) this.take(family);
+        }
+        this.fold();
+    }
+
+    tuckedValueChanged(): void {
+        this.fold();
+    }
+
+    /** Which families hide behind the « + », and whether it is shown: only while one of them would be hidden. */
+    private fold(): void {
+        const tucked = this.tuckedValue.split(' ').filter(Boolean);
+        const current = this.checked()?.group.dataset.speed ?? '';
+        if (tucked.includes(current)) this.unfolded = true;
+        let folded = false;
+        this.familyTargets.forEach((family) => {
+            const away = tucked.includes(family.dataset.speed ?? '');
+            family.classList.toggle('is-away', away);
+            family.classList.toggle('is-tucked', away && !this.unfolded);
+            folded ||= away && !this.unfolded && !family.hidden;
+        });
+        if (this.hasMoreTarget) this.moreTarget.hidden = !folded;
     }
 
     private take(speed: string): void {
@@ -61,6 +104,7 @@ export default class extends Controller<HTMLElement> {
     private show(): void {
         const speed = this.checked()?.group.dataset.speed;
         if (!speed) return;
+        this.fold();
         this.timesTargets.forEach((group) => (group.hidden = group.dataset.speed !== speed));
         this.familyTargets.forEach((family) => {
             const active = family.dataset.speed === speed;

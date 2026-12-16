@@ -73,6 +73,22 @@ final readonly class TimeControl
         return self::fromString($value);
     }
 
+    /**
+     * The cadence of a game imported (App\Entity\Game::getTimeControl: "600+5", "600" on Chess.com, "1/259200" in
+     * correspondence), when it is one offered online. Null otherwise.
+     */
+    public static function fromRecorded(string $value): ?self
+    {
+        if (preg_match('/^1\/(\d+)$/', $value, $m)) {
+            $tc = 0 === (int) $m[1] % 86400 ? self::fromOnline(((int) $m[1] / 86400).'j') : null;
+        } elseif (preg_match('/^(\d+)(?:\+(\d+))?$/', $value, $m) && 0 === (int) $m[1] % 60) {
+            $tc = self::fromString(((int) $m[1] / 60).'+'.(int) ($m[2] ?? 0));
+        }
+        $offered = array_map(static fn (self $t): string => $t->key(), [...self::online(), ...self::correspondence()]);
+
+        return isset($tc) && \in_array($tc->key(), $offered, true) ? $tc : null;
+    }
+
     public function isCorrespondence(): bool
     {
         return null !== $this->days;

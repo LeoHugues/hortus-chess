@@ -47,6 +47,13 @@ class GameRepository extends ServiceEntityRepository
         return $qb->getQuery()->getResult();
     }
 
+    /** The last game played against someone, on a site (neither against a bot of the app nor against Lichess's). */
+    public function lastOnline(User $player): ?Game
+    {
+        return $this->from($player, null)->andWhere('g.source != :bot')->andWhere('g.bot IS NULL')->setParameter('bot', GameSource::Bot)
+            ->orderBy('g.playedAt', 'DESC')->addOrderBy('g.id', 'DESC')->setMaxResults(1)->getQuery()->getOneOrNullResult();
+    }
+
     /** @return list<GameSource> where the player has games: the sites, then the bots (see from()) */
     public function sources(User $player): array
     {

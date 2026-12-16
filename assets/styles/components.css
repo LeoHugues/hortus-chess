@@ -352,7 +352,7 @@
   .dock-cue-visual > .arch { width: 38px; height: 38px; border-radius: 19px 19px 8px 8px; }
   .dock-cue-text { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
   .dock-cue-title { font-size: 15px; font-weight: 800; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .dock-cue-detail { align-self: flex-start; margin-left: -4px; padding: 0 4px; border-radius: 6px; font-size: 12.5px; font-weight: 700; line-height: 18px; color: var(--color-clay-soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+  .dock-cue-detail { align-self: flex-start; margin-left: -4px; padding: 0 4px; border-radius: 6px; font-size: 12.5px; font-weight: 700; line-height: 18px; color: var(--color-clay-soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: calc(100% + 4px); }
   .dock-cue-detail:empty { display: none; }
   .dock-cue .is-lit { animation: cue-lit 900ms ease-out; }
   @keyframes cue-lit { 0%, 30% { background: color-mix(in srgb, var(--color-clay) 32%, transparent); color: var(--color-cream); } }
@@ -628,6 +628,46 @@
   /* The same cells as a choice of one (against whom one plays: templates/play/_online.html.twig). */
   .family-choice { position: relative; cursor: pointer; -webkit-tap-highlight-color: transparent; }
   .family-choice:has(input:focus-visible) { outline: 2px solid var(--color-text); outline-offset: 2px; }
+  /* The folded cadences (played on lichess.org against a stranger): a « + » key shows their two signs, fanned; out,
+     they come in one after the other and carry the arrow of the site where they are played. */
+  .family { position: relative; }
+  .family.is-tucked { display: none; }
+  .family.is-arriving { animation: family-arrive .42s var(--ease-spring) both; }
+  @keyframes family-arrive { from { opacity: 0; transform: translateX(18px) scale(.82); } }
+  .family-away { display: none; position: absolute; top: 5px; right: 6px; color: var(--color-faint); }
+  .family.is-away .family-away { display: block; }
+  .family.is-away.is-active .family-away { color: color-mix(in srgb, var(--tone) 80%, var(--color-text)); }
+  .family.family-more { --tone: var(--color-soft); }
+  .family-more-marks { position: relative; width: 36px; height: 24px; display: block; }
+  .family-more-marks .cadence-mark { position: absolute; top: 4px; opacity: .8; }
+  .family-more-marks .cadence-mark:first-child { left: 1px; rotate: -12deg; }
+  .family-more-marks .cadence-mark:nth-child(2) { left: 15px; rotate: 10deg; }
+  .family-more-plus { position: absolute; right: -6px; top: -4px; width: 16px; height: 16px; border-radius: 50%; display: grid; place-items: center; background: var(--color-float); color: var(--color-text); box-shadow: 0 0 0 2px var(--color-sheet); }
+  .family-more:active .family-more-plus { rotate: 90deg; transition: rotate var(--dur-base) var(--ease-spring); }
+
+  /* The times of the cadence chosen: the one picked takes the cadence's colour, like its key above. */
+  .time-picker .family-times[data-speed="bullet"] { --tone: #E9B13B; }
+  .time-picker .family-times[data-speed="blitz"] { --tone: #F6C744; }
+  .time-picker .family-times[data-speed="rapid"] { --tone: #86BE54; }
+  .time-picker .family-times[data-speed="classical"] { --tone: #D9A877; }
+  .time-picker .family-times[data-speed="correspondence"] { --tone: #F59A38; }
+  .time-picker .family-times .pill { border-color: color-mix(in srgb, var(--color-text) 12%, transparent); background: color-mix(in srgb, var(--color-sheet) 60%, transparent); }
+  .time-picker .family-times .pill:has(input:checked) { background: color-mix(in srgb, var(--tone, var(--color-text)) 20%, var(--color-raised)); border-color: color-mix(in srgb, var(--tone, var(--color-text)) 85%, transparent); color: var(--color-text); box-shadow: 0 6px 14px -9px var(--tone, transparent); }
+
+  /* Against whom: three keys, each its colour (a stranger the clay, a friend the sage, a name the lilac), a word
+     under its name: the player's rating at the cadence chosen, the friends here now, anyone. */
+  .family.against { --tone: var(--color-clay-soft); height: 86px; padding: 10px 4px 0; gap: 3px; }
+  .family.against[data-kind="ami"] { --tone: var(--color-sage); }
+  .family.against[data-kind="pseudo"] { --tone: var(--color-lilac); }
+  .against-icon { width: 34px; height: 34px; margin-bottom: 2px; border-radius: 11px; display: grid; place-items: center; background: color-mix(in srgb, var(--tone) 13%, transparent); color: color-mix(in srgb, var(--tone) 80%, var(--color-muted)); transition: background var(--dur-fast) ease, color var(--dur-fast) ease, transform var(--dur-base) var(--ease-spring); }
+  .family-choice:has(input:checked) .against-icon { background: var(--tone); color: var(--color-ink); transform: scale(1.06); }
+  .against-name { font-size: 13px; }
+  .against-sub { max-width: 100%; display: inline-flex; align-items: center; gap: 5px; font-size: 11px; font-weight: 600; line-height: 14px; color: var(--color-faint); white-space: nowrap; overflow: hidden; }
+  .against-sub.num:not(.is-none) { font-size: 12px; font-weight: 700; }
+  .family-choice:has(input:checked) .against-sub { color: color-mix(in srgb, var(--tone) 70%, var(--color-text)); }
+  .friend-pick-rating { margin-top: -5px; font-size: 12px; font-weight: 700; line-height: 14px; color: var(--color-faint); }
+  .friend-pick-rating.is-none, .friend-pick-all + .friend-pick-name + .friend-pick-rating { font-weight: 600; font-size: 11px; }
+  .friend-pick:has(input:checked) .friend-pick-rating { color: var(--color-soft); }
   .friend-picks { gap: 4px; padding-block: 6px; margin-bottom: 0; }
   .friend-pick { position: relative; width: 72px; display: flex; flex-direction: column; align-items: center; gap: 6px; padding-block: 4px; font-size: 12px; font-weight: 600; line-height: 16px; color: var(--color-muted); cursor: pointer; transition: var(--press); -webkit-tap-highlight-color: transparent; }
   .friend-pick:active { transform: scale(.95); transition-duration: var(--dur-press); }

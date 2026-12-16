@@ -6,7 +6,7 @@ import { ANYONE, isElsewhere, poolUrl, situationOf, type Against } from '../ches
  * decides the cadences offered; the button says what it will do, and to whom. The words are the template's.
  */
 export default class extends Controller<HTMLFormElement> {
-    static targets = ['against', 'panel', 'friend', 'name', 'who', 'say', 'rated', 'colors', 'color', 'options', 'here', 'elsewhere', 'go'];
+    static targets = ['against', 'panel', 'friend', 'name', 'who', 'say', 'rated', 'colors', 'color', 'options', 'here', 'elsewhere', 'go', 'rating'];
     static values = { families: Object, rated: Object };
 
     declare readonly againstTargets: HTMLInputElement[];
@@ -24,6 +24,8 @@ export default class extends Controller<HTMLFormElement> {
     declare readonly elsewhereTarget: HTMLAnchorElement;
     /** The button that starts: the disc of the tab bar presses it, and says what it will do (dock_controller.ts). */
     declare readonly goTarget: HTMLButtonElement;
+    /** A rating by cadence ([data-ratings], JSON), shown at the cadence chosen; [data-none] when none. */
+    declare readonly ratingTargets: HTMLElement[];
     declare readonly familiesValue: Record<Against, string[]>;
     /** Rated or not, against a stranger or against someone chosen: each keeps its own. */
     declare ratedValue: Record<Against, boolean>;
@@ -64,13 +66,26 @@ export default class extends Controller<HTMLFormElement> {
         const picker = this.element.querySelector<HTMLElement>('[data-controller~="time-picker"]');
         const only = this.familiesValue[against].join(' ');
         if (picker && picker.dataset.timePickerOnlyValue !== only) picker.dataset.timePickerOnlyValue = only;
+        // Against a stranger, what is played on Lichess's own site waits behind a « + ».
+        const tucked = against === 'niveau' ? 'bullet blitz' : '';
+        if (picker && picker.dataset.timePickerTuckedValue !== tucked) picker.dataset.timePickerTuckedValue = tucked;
 
         const cadence = this.element.querySelector<HTMLInputElement>('input[name="cadence"]:checked');
         const speed = cadence?.closest<HTMLElement>('[data-speed]')?.dataset.speed ?? '';
+        this.ratingTargets.forEach((place) => {
+            const ratings = JSON.parse(place.dataset.ratings || '{}') as Record<string, string>;
+            place.textContent = ratings[speed] ?? place.dataset.none ?? '';
+            place.classList.toggle('is-none', !(speed in ratings));
+        });
+
         const elsewhere = isElsewhere(against, speed);
         this.hereTargets.forEach((part) => (part.hidden = elsewhere));
         this.elsewhereTarget.hidden = !elsewhere;
-        if (elsewhere) this.elsewhereTarget.href = poolUrl(cadence?.value ?? '');
+        const clock = cadence?.closest('label')?.textContent?.replace(/\s+/g, ' ').trim() ?? '';
+        if (elsewhere) {
+            this.elsewhereTarget.href = poolUrl(cadence?.value ?? '');
+            this.elsewhereTarget.dataset.dockDetail = `${clock} · sur lichess.org`;
+        }
         const situation = situationOf(against, speed);
         this.sayTargets.forEach((line) => (line.hidden = line.dataset.situation !== situation));
         const friend = this.friendTargets.find((input) => input.checked)?.dataset.name;
@@ -83,7 +98,6 @@ export default class extends Controller<HTMLFormElement> {
         this.optionsTarget.textContent = [this.ratedTarget.checked ? 'Classée' : 'Amicale', this.colorsTarget.hidden ? '' : color].filter(Boolean).join(' · ');
 
         // What the disc says: its word, the cadence and the rated under the words, and with whom (a face) or at what.
-        const clock = cadence?.closest('label')?.textContent?.replace(/\s+/g, ' ').trim() ?? '';
         const go = this.goTarget.dataset;
         go.dockLabel = against === 'niveau' ? 'Lancer' : against === 'amis' ? 'Appeler' : 'Défier';
         go.dockDetail = [clock, this.ratedTarget.checked ? 'classée' : 'amicale', this.colorsTarget.hidden || color === 'au hasard' ? '' : `avec les ${color}`].filter(Boolean).join(' · ');
