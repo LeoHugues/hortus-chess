@@ -4,7 +4,7 @@ import { BoardView } from '../chess/ui/BoardView.ts';
 import { renderMoveList } from '../chess/ui/MoveList.ts';
 import { StockfishEngine } from '../chess/infrastructure/StockfishEngine.ts';
 import { BotPlayer, type BotSettings } from '../chess/domain/BotPlayer.ts';
-import { Clock, formatClock } from '../chess/domain/Clock.ts';
+import { Clock } from '../chess/domain/Clock.ts';
 import { agreedDraw, boardOutcome, describe, resignation, timeout, type Outcome } from '../chess/domain/Outcome.ts';
 import { opposite, type Color, type Uci } from '../chess/domain/types.ts';
 import { winPercent } from '../chess/domain/WinningChances.ts';
@@ -14,6 +14,7 @@ import { celebrate, type Reward } from '../chess/ui/Celebration.ts';
 import { toast } from '../chess/ui/Toast.ts';
 import { renderCaptured } from '../chess/ui/Captured.ts';
 import { boardPill } from '../chess/ui/BoardPill.ts';
+import { renderClocks, renderTurn, type StripSide } from '../chess/ui/PlayerStrips.ts';
 import { Coach } from '../chess/ui/Coach.ts';
 import { confetti } from '../chess/ui/Celebration.ts';
 import { gameOver } from '../chess/domain/Michel.ts';
@@ -21,6 +22,7 @@ import { gameOver } from '../chess/domain/Michel.ts';
 /**
  * A game against one of the app's bots, played in the browser. The game in progress survives leaving
  * the page (it is kept in localStorage); once over it is sent to the server and can be reviewed.
+ * The screen is the online game's (templates/_ui/game.html.twig), with a hint in the middle of its bar.
  */
 const STORAGE_KEY = 'hortus.bot-game';
 
@@ -33,7 +35,7 @@ interface SavedGame {
 }
 
 export default class extends Controller<HTMLElement> {
-    static targets = ['board', 'frame', 'moves', 'status', 'clockTop', 'clockBottom', 'result', 'resultLabel', 'resultTitle', 'resultText', 'reviewLink', 'thinking', 'takeback', 'hint', 'playerTop', 'playerBottom', 'stripTop', 'stripBottom', 'turnChip', 'coach', 'resignButton', 'drawButton'];
+    static targets = ['board', 'frame', 'moves', 'status', 'clockTop', 'clockBottom', 'result', 'resultLabel', 'resultTitle', 'resultText', 'reviewLink', 'thinking', 'takeback', 'hint', 'playerTop', 'playerBottom', 'stripTop', 'stripBottom', 'turnChip', 'coach', 'resignButton', 'drawButton', 'backButton', 'forwardButton', 'backToGame'];
     static values = { bot: String, botName: String, settings: Object, color: String, timeControl: String, saveUrl: String };
 
     declare readonly boardTarget: HTMLElement;
@@ -47,6 +49,9 @@ export default class extends Controller<HTMLElement> {
     declare readonly hintTarget: HTMLButtonElement;
     declare readonly resignButtonTarget: HTMLButtonElement;
     declare readonly drawButtonTarget: HTMLButtonElement;
+    declare readonly backButtonTarget: HTMLButtonElement;
+    declare readonly forwardButtonTarget: HTMLButtonElement;
+    declare readonly backToGameTarget: HTMLButtonElement;
     declare readonly movesTarget: HTMLElement;
     declare readonly statusTarget: HTMLElement;
     declare readonly clockTopTarget: HTMLElement;
@@ -117,7 +122,6 @@ export default class extends Controller<HTMLElement> {
 
     resign(): void {
         if (this.over) return;
-        if (playerSettings().confirmResign && !window.confirm('Abandonner la partie ?')) return;
         feedback().play('heavy');
         void this.finish(resignation(this.color));
     }
@@ -181,6 +185,13 @@ export default class extends Controller<HTMLElement> {
         this.renderMoves();
         this.renderControls();
         renderCaptured(this.element, fen);
+        this.renderStatus();
+    }
+
+    /** From a past position, back to the game as it stands. */
+    backToGame(): void {
+        feedback().play('select');
+        this.select(this.game.history().length);
     }
 
     previous(): void {
@@ -293,23 +304,30 @@ export default class extends Controller<HTMLElement> {
         this.renderClocks();
         this.renderControls();
         renderCaptured(this.element, this.game.fen());
-        if (!this.over) {
-            this.statusTarget.textContent = this.turn() === this.color ? (this.game.inCheck() ? 'Échec ! À toi de jouer' : 'À toi de jouer') : `${this.botNameValue} réfléchit…`;
-        }
+        this.renderStatus();
+    }
+
+    private renderStatus(): void {
+        if (this.over) return;
+        this.statusTarget.textContent = this.viewing !== null
+            ? this.viewing === 0 ? 'Tu revois le début de la partie' : `Tu revois le coup ${Math.ceil(this.viewing / 2)}`
+            : this.turn() === this.color ? (this.game.inCheck() ? 'Échec ! À toi de jouer' : 'À toi de jouer') : `${this.botNameValue} réfléchit`;
     }
 
     /** Whose turn it is around the board, and which buttons can be used now. */
     private renderControls(): void {
-        const top = opposite(this.board.orientation);
         const turn = this.over ? null : this.turn();
-        this.stripTopTarget.classList.toggle('is-turn', turn === top);
-        this.stripBottomTarget.classList.toggle('is-turn', turn === this.board.orientation);
+        renderTurn(this.topSide, this.bottomSide, this.board.orientation, turn);
         this.turnChipTarget.hidden = turn !== this.color || this.board.orientation !== this.color || this.viewing !== null;
         const myTurn = !this.over && turn === this.color;
         this.takebackTarget.disabled = !myTurn || this.game.history().length < 2;
         this.hintTarget.disabled = !myTurn;
-        this.resignButtonTarget.disabled = this.over;
-        this.drawButtonTarget.disabled = this.over;
+        this.resignButtonTarget.hidden = this.drawButtonTarget.hidden = this.over;
+        const shown = this.viewing ?? this.game.history().length;
+        this.backButtonTarget.disabled = shown === 0;
+        this.forwardButtonTarget.disabled = this.viewing === null;
+        this.hintTarget.hidden = this.takebackTarget.hidden = this.viewing !== null;
+        this.backToGameTarget.hidden = this.viewing === null;
     }
 
     private renderMoves(): void {
@@ -319,14 +337,15 @@ export default class extends Controller<HTMLElement> {
 
     private renderClocks(): void {
         if (!this.clock || !this.hasClockTopTarget) return;
-        const state = this.clock.state();
-        const top = opposite(this.board.orientation);
-        const bottom = this.board.orientation;
-        this.clockTopTarget.textContent = formatClock(state[top]);
-        this.clockBottomTarget.textContent = formatClock(state[bottom]);
-        this.clockTopTarget.classList.toggle('is-running', state.running === top);
-        this.clockBottomTarget.classList.toggle('is-running', state.running === bottom);
-        this.clockBottomTarget.classList.toggle('is-low', state[bottom] < 20_000);
+        renderClocks(this.topSide, this.bottomSide, this.board.orientation, this.clock, this.color);
+    }
+
+    private get topSide(): StripSide {
+        return { strip: this.stripTopTarget, clock: this.hasClockTopTarget ? this.clockTopTarget : null };
+    }
+
+    private get bottomSide(): StripSide {
+        return { strip: this.stripBottomTarget, clock: this.hasClockTopTarget ? this.clockBottomTarget : null };
     }
 
     private turn(): Color {

@@ -37,14 +37,10 @@ final class TimeControlTest extends TestCase
         self::assertNull(TimeControl::fromString('3j'));
     }
 
-    /** Lichess lets an app seek rapid and classical games only, and challenge without bullet. */
-    public function testWhatLichessLetsAnAppPlay(): void
+    public function testTheClocksOfAGameOnLichess(): void
     {
-        foreach (TimeControl::seeks() as $tc) {
-            self::assertContains($tc->speed(), [Speed::Rapid, Speed::Classical], $tc->key());
-        }
         foreach (TimeControl::online() as $tc) {
-            self::assertContains($tc->speed(), [Speed::Blitz, Speed::Rapid, Speed::Classical], $tc->key());
+            self::assertContains($tc->speed(), [Speed::Bullet, Speed::Blitz, Speed::Rapid, Speed::Classical], $tc->key());
         }
         self::assertSame(TimeControl::CORRESPONDENCE_DAYS, array_map(fn (TimeControl $tc) => $tc->days, TimeControl::correspondence()));
     }

@@ -1,9 +1,30 @@
-{# Loaded apart in the home page: the challenges received, the games in progress on Lichess. Each section
+{# Loaded apart in the home page: the friends who look for a game, for a few minutes (src/Play/GameCalls.php), the
+   challenges received, the games in progress on Lichess. Each section
    rises in when it arrives; the page's only clay button stays "Jouer". #}
 {% from '_ui/icons.html.twig' import icon %}
 {% import '_ui/player.html.twig' as player %}
 {% set speeds = ['ultraBullet', 'bullet', 'blitz', 'rapid', 'classical', 'correspondence'] %}
 <turbo-frame id="home-online" target="_top">
+    {% if calls %}
+        <section class="online-section flex flex-col gap-3" aria-labelledby="calls-title">
+            <h2 class="section-title" id="calls-title">Qui vient jouer ? <span class="count count-clay">{{ calls|length }}</span></h2>
+            <div class="sheet sheet-list">
+                {% for call in calls %}
+                    <div class="row">
+                        {{ include('_ui/avatar.html.twig', {user: call.player, size: 'sm'}) }}
+                        <div class="row-main">
+                            <span class="row-title">{{ call.player.username }}</span>
+                            <span class="meta row-meta">{{ include('_ui/cadence.html.twig', {speed: call.speed.value, size: 14, label: false}) }}&nbsp;{{ call.clock.label }} · {{ call.rated ? 'classée' : 'amicale' }}</span>
+                        </div>
+                        <form method="post" action="{{ path('online_call_take', {id: call.id}) }}">
+                            <input type="hidden" name="_token" value="{{ csrf_token('challenge') }}">
+                            <button class="btn btn-sheet btn-sm" aria-label="Jouer contre {{ call.player.username }}">J’y vais</button>
+                        </form>
+                    </div>
+                {% endfor %}
+            </div>
+        </section>
+    {% endif %}
     {% if challenges %}
         <section class="online-section flex flex-col gap-3" aria-labelledby="challenges-title">
             <h2 class="section-title" id="challenges-title">Défis reçus <span class="count count-clay">{{ challenges|length }}</span></h2>

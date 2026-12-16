@@ -1,59 +1,85 @@
 import { Controller } from '@hotwired/stimulus';
 import { visit } from '@hotwired/turbo';
 import { LichessBoard } from '../chess/infrastructure/LichessBoard.ts';
+import { goBack } from '../chess/ui/goBack.ts';
 import { feedback } from '../chess/ui/page.ts';
 import { RETURN } from '../chess/ui/news.ts';
 
-/** What is looked for, and the games under way when the search began: the one found is not among them. */
+/** The search under way, and the games already there when it began: the one found is not among them. */
 interface Search {
     board: LichessBoard;
-    minutes: number;
-    increment: number;
-    rated: boolean;
     known: Set<string>;
 }
 
-/** Looking for an opponent on Lichess: one tap on a cadence, a wait, then the game page. */
+/**
+ * Looking for an opponent on Lichess (templates/online/search.html.twig): the search starts with the page and lasts
+ * as long as it stays open, then the game page.
+ */
 export default class extends Controller<HTMLElement> {
-    static targets = ['choices', 'waiting', 'waitingLabel', 'error', 'rated', 'correspondence'];
-    static values = { gameUrl: String };
+    static targets = ['status', 'hint', 'retry', 'cancel'];
+    static values = {
+        minutes: Number,
+        increment: Number,
+        rated: Boolean,
+        gameUrl: String, // with "__ID__" for the game id
+        backUrl: String,
+    };
 
-    declare readonly choicesTarget: HTMLElement;
-    declare readonly waitingTarget: HTMLElement;
-    declare readonly waitingLabelTarget: HTMLElement;
-    declare readonly errorTarget: HTMLElement;
-    declare readonly ratedTarget: HTMLInputElement;
-    declare readonly hasCorrespondenceTarget: boolean;
-    declare readonly correspondenceTarget: HTMLElement;
-    declare readonly gameUrlValue: string; // with "__ID__" for the game id
+    declare readonly statusTarget: HTMLElement;
+    declare readonly hintTarget: HTMLElement;
+    declare readonly retryTarget: HTMLElement;
+    declare readonly cancelTarget: HTMLElement;
+    declare readonly minutesValue: number;
+    declare readonly incrementValue: number;
+    declare readonly ratedValue: boolean;
+    declare readonly gameUrlValue: string;
+    declare readonly backUrlValue: string;
 
     private controller: AbortController | null = null;
     private search: Search | null = null;
+    private waitingWords = '';
 
     connect(): void {
+        this.waitingWords = this.statusTarget.textContent ?? '';
         document.addEventListener(RETURN, this.lookAgain);
+        void this.start();
     }
 
-    async seek(event: Event): Promise<void> {
-        const button = event.currentTarget as HTMLElement;
-        const [minutes, increment] = (button.dataset.timeControl ?? '10+0').split('+').map(Number);
+    disconnect(): void {
+        document.removeEventListener(RETURN, this.lookAgain);
+        this.stop();
+    }
+
+    retry(): void {
+        this.statusTarget.textContent = this.waitingWords;
+        this.hintTarget.hidden = false;
+        this.retryTarget.hidden = true;
+        this.cancelTarget.textContent = 'Annuler';
+        void this.start();
+    }
+
+    cancel(): void {
+        this.stop();
+        if (!goBack(new URL(this.backUrlValue, window.location.href).href)) visit(this.backUrlValue, { action: 'replace' });
+    }
+
+    private async start(): Promise<void> {
         const token = document.querySelector<HTMLMetaElement>('meta[name="lichess-token"]')?.content;
-        if (!token) return;
-        this.errorTarget.hidden = true;
-        this.choicesTarget.hidden = true;
-        if (this.hasCorrespondenceTarget) this.correspondenceTarget.hidden = true;
-        this.waitingTarget.hidden = false;
-        this.waitingLabelTarget.textContent = `${button.dataset.label ?? ''} · ${this.ratedTarget.checked ? 'classée' : 'amicale'}`;
+        if (!token) {
+            this.fail('Relie ton compte Lichess pour chercher un adversaire.');
+            return;
+        }
+        this.stop();
         const controller = new AbortController();
         this.controller = controller;
         const board = new LichessBoard(token);
         const known = await board.ongoingGames();
-        if (controller.signal.aborted) return; // cancelled meanwhile
+        if (controller.signal.aborted) return; // given up meanwhile
         if (!known) {
             this.fail('Lichess ne répond pas : vérifie ta connexion.');
             return;
         }
-        this.search = { board, minutes: minutes!, increment: increment!, rated: this.ratedTarget.checked, known };
+        this.search = { board, known };
         await this.look();
     }
 
@@ -67,12 +93,11 @@ export default class extends Controller<HTMLElement> {
         this.controller?.abort();
         const controller = new AbortController();
         this.controller = controller;
-        const { board, minutes, increment, rated, known } = this.search;
+        const { board, known } = this.search;
         try {
-            const gameId = await board.seek(minutes, increment, rated, controller.signal, known);
+            const gameId = await board.seek(this.minutesValue, this.incrementValue, this.ratedValue, controller.signal, known);
             if (controller.signal.aborted) return;
-            this.search = null;
-            controller.abort();
+            this.stop();
             feedback().play('notify');
             // The game in place of the wait: going back from it leads to where one came from.
             visit(this.gameUrlValue.replace('__ID__', gameId), { action: 'replace' });
@@ -83,24 +108,17 @@ export default class extends Controller<HTMLElement> {
         }
     }
 
-    private fail(message: string): void {
-        this.errorTarget.textContent = message;
-        this.errorTarget.hidden = false;
-        this.cancel();
-    }
-
-    cancel(): void {
+    private stop(): void {
         this.search = null;
         this.controller?.abort();
         this.controller = null;
-        this.choicesTarget.hidden = false;
-        if (this.hasCorrespondenceTarget) this.correspondenceTarget.hidden = false;
-        this.waitingTarget.hidden = true;
     }
 
-    disconnect(): void {
-        document.removeEventListener(RETURN, this.lookAgain);
-        this.search = null;
-        this.controller?.abort();
+    private fail(message: string): void {
+        this.stop();
+        this.statusTarget.textContent = message;
+        this.hintTarget.hidden = true;
+        this.retryTarget.hidden = false;
+        this.cancelTarget.textContent = 'Retour';
     }
 }

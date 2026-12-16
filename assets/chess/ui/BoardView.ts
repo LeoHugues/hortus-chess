@@ -7,6 +7,7 @@ import { Chess, type Move } from 'chess.js';
 import { colorOfTurn, parseUci, type Color, type Uci } from '../domain/types.ts';
 import { choosePromotion } from './Promotion.ts';
 import { DragFeel } from './DragFeel.ts';
+import { effectOf, MOVE_MS, MoveEffects } from './MoveEffects.ts';
 
 /**
  * A board one can play on: Chessground draws it, chess.js knows the legal moves. The page decides who
@@ -57,6 +58,8 @@ export class BoardView {
     private readonly settings: BoardSettings;
     private readonly onMove: ((uci: Uci, move: Move) => void) | undefined;
     private readonly feel: DragFeel;
+    /** What a move leaves for a blink; null when the player wants no animation. */
+    private readonly effects: MoveEffects | null;
 
     constructor(private readonly element: HTMLElement, options: BoardOptions) {
         this.chess = new Chess(options.fen);
@@ -67,7 +70,7 @@ export class BoardView {
             fen: options.fen,
             orientation: options.orientation,
             coordinates: this.settings.coordinates,
-            animation: { enabled: this.settings.animation, duration: 180 },
+            animation: { enabled: this.settings.animation, duration: MOVE_MS },
             highlight: { lastMove: this.settings.lastMove, check: true },
             premovable: { enabled: this.settings.premove || Boolean(options.onPremove), events: { set: (orig, dest) => options.onPremove?.(`${orig}${dest}` as Uci) } },
             drawable: { enabled: true, visible: true, brushes: BRUSHES },
@@ -75,20 +78,26 @@ export class BoardView {
             movable: { free: false, showDests: this.settings.legalMoves, events: { after: (orig, dest) => void this.userMove(orig, dest) } },
         } satisfies Config);
         this.feel = new DragFeel(element, this.ground);
+        this.effects = this.settings.animation ? new MoveEffects(this.ground) : null;
         this.sync();
     }
 
     /** Shows a new position (a move of the opponent, of the solution, or the history browsed). */
     setPosition(fen: string, lastMove?: Uci | null): void {
+        const moved = fen.split(' ')[0] !== this.chess.fen().split(' ')[0];
+        const step = moved && lastMove && this.effects ? this.stepTo(fen, lastMove) : null;
         this.chess = new Chess(fen);
         this.ground.set({ fen, lastMove: lastMove ? ([lastMove.slice(0, 2), lastMove.slice(2, 4)] as Key[]) : undefined });
         this.sync();
+        if (step) this.effects?.show(effectOf(step));
+        else if (moved) this.effects?.clear();
     }
 
     /** Plays a move on the board (one not made by the hand), animated. Returns the chess.js move. */
     play(uci: Uci): Move {
         const move = this.chess.move(parseUci(uci));
         this.ground.move(move.from as Key, move.to as Key);
+        this.effects?.show(effectOf(move));
         if (move.promotion || move.flags.includes('e') || move.flags.includes('k') || move.flags.includes('q')) {
             // Promotion, en passant and castling change more than one square.
             this.ground.set({ fen: this.chess.fen() });
@@ -157,6 +166,7 @@ export class BoardView {
 
     destroy(): void {
         this.feel.destroy();
+        this.effects?.clear();
         this.ground.destroy();
     }
 
@@ -167,6 +177,8 @@ export class BoardView {
             this.sync();
             return;
         }
+        // Before a promotion is chosen: the piece is already there.
+        this.effects?.show(effectOf(candidates[0]!), this.feel.setDown(dest));
         let promotion: string | undefined;
         if (candidates.some((m) => m.promotion)) {
             promotion = this.settings.autoQueen ? 'q' : await choosePromotion(this.element, dest, colorOfTurn(this.chess.turn()), this.orientation);
@@ -182,6 +194,17 @@ export class BoardView {
         }
         this.sync();
         this.onMove?.(move.lan, move);
+    }
+
+    /** The move that leads from the position shown to this one, when it is one move ahead of it. */
+    private stepTo(fen: string, uci: Uci): Move | null {
+        const before = new Chess(this.chess.fen());
+        try {
+            const move = before.move(parseUci(uci));
+            return before.fen().split(' ')[0] === fen.split(' ')[0] ? move : null;
+        } catch {
+            return null;
+        }
     }
 
     /** Whose turn, which moves are legal, the check: told to Chessground after every change. */

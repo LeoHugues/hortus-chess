@@ -19,7 +19,7 @@ use Doctrine\ORM\EntityManagerInterface;
  *
  * At the player's turn, the move planned for that point of the game and that position is sent to Lichess,
  * which checks it (a move « whatever he plays » that has become illegal is refused, and forgotten). An
- * opponent who left the lines foreseen ends them: the player is told it is their turn, as usual.
+ * opponent who left the lines foreseen ends them all: the player is told it is their turn, as usual.
  */
 class PlannedMoves
 {
@@ -73,13 +73,19 @@ class PlannedMoves
                 continue; // Lichess out of reach: next round.
             }
             $ply = \count($moves);
+            // The list of games is a moment older than the moves: the player may have just played.
+            if (('white' === ($game['color'] ?? 'white')) !== (0 === $ply % 2)) {
+                continue;
+            }
             $placement = explode(' ', (string) ($game['fen'] ?? ''))[0];
             $due = array_values(array_filter($this->planned->forGame($player, $id), static fn (PlannedMove $move): bool => $move->answers($ply, $placement)));
             // A move answering this very position goes before the one « whatever he plays ».
             usort($due, static fn (PlannedMove $a, PlannedMove $b): int => (null === $a->getPosition()) <=> (null === $b->getPosition()));
+            $sent = false;
             if ([] !== $due) {
                 try {
                     $this->lichess->move($player, $id, $due[0]->getUci());
+                    $sent = true;
                     $played[] = $id;
                     $this->push->send($player, new Notice(
                         title: 'Coup prévu joué',
@@ -92,8 +98,9 @@ class PlannedMoves
                     // Refused (no longer legal, the game moved meanwhile): forgotten, the player plays as usual.
                 }
             }
-            // Whatever happened, the moves of this point of the game and before are of no more use.
-            $this->planned->forget($player, $id, $ply + 1);
+            // The moves up to here have served. With no planned move played, the rest followed from one that was
+            // not: the whole plan is forgotten, rather than a line coming back to life moves later.
+            $this->planned->forget($player, $id, $sent ? $ply + 1 : null);
         }
         // The games that ended keep no plan (an empty list may only be Lichess out of reach: nothing forgotten then).
         foreach ([] === $under ? [] : array_diff($games, $under) as $ended) {

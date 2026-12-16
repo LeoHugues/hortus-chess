@@ -22,4 +22,7 @@
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+  /* Chessground sets the board's size and reads it at once: the shortest transition gives it the old one, and the
+     taps then fall beside the squares. */
+  cg-container, cg-board { transition: none !important; }
 }

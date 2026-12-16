@@ -5,6 +5,8 @@ namespace App\Command;
 use App\Invitation\Invitations;
 use App\Notification\PushSender;
 use App\Notification\TurnWatcher;
+use App\Play\GameCalls;
+use App\Repository\GameCallRepository;
 use App\Repository\SentNotificationRepository;
 use Psr\Log\LoggerInterface;
 use Symfony\Component\Console\Attribute\AsCommand;
@@ -12,9 +14,10 @@ use Symfony\Component\Console\Attribute\Option;
 use Symfony\Component\Console\Style\SymfonyStyle;
 
 /**
- * The watch behind « À toi de jouer », the challenges received and the planned moves (src/Notification/TurnWatcher.php): a round every half minute, for
- * an hour, then it stops and is started again (docker/prod/entrypoint.sh), which keeps its memory fresh.
- * Each start also tidies up: the old notices, the sign-ups left without a passkey (Invitations::sweep).
+ * The watch behind « À toi de jouer », the challenges received and the planned moves (src/Notification/TurnWatcher.php),
+ * and the calls nobody took (src/Play/GameCalls.php): a round every half minute, for an hour, then it stops and is
+ * started again (docker/prod/entrypoint.sh), which keeps its memory fresh.
+ * Each start also tidies up: the old notices, the old calls, the sign-ups left without a passkey (Invitations::sweep).
  */
 #[AsCommand(name: 'app:notifications:watch', description: 'Notifies the players whose turn it is in their Lichess games')]
 final readonly class WatchTurnsCommand
@@ -24,6 +27,8 @@ final readonly class WatchTurnsCommand
         private PushSender $push,
         private SentNotificationRepository $sent,
         private Invitations $invitations,
+        private GameCalls $calls,
+        private GameCallRepository $callHistory,
         private LoggerInterface $logger,
     ) {
     }
@@ -41,6 +46,7 @@ final readonly class WatchTurnsCommand
         }
 
         $this->sent->forgetBefore(new \DateTimeImmutable('-60 days'));
+        $this->callHistory->forgetBefore(new \DateTimeImmutable('-2 days'));
         try {
             $this->invitations->sweep();
         } catch (\Throwable $e) {
@@ -49,6 +55,7 @@ final readonly class WatchTurnsCommand
         do {
             $started = time();
             try {
+                $this->calls->sweep();
                 $count = $this->watcher->round();
                 if ($count > 0) {
                     $io->writeln(\sprintf('[%s] %d notification(s) (tours, défis)', date('H:i:s'), $count));

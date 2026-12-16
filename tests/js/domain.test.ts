@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { Chess } from 'chess.js';
-import { Clock, formatClock } from '../../assets/chess/domain/Clock.ts';
+import { Clock, describePace, formatClock, formatDelay } from '../../assets/chess/domain/Clock.ts';
 import { PuzzleSession } from '../../assets/chess/domain/PuzzleSession.ts';
 import { classify, gameAccuracy, moveAccuracy, review, type PositionEval } from '../../assets/chess/domain/Review.ts';
 import { formatEvaluation, winPercentFromCp } from '../../assets/chess/domain/WinningChances.ts';
@@ -35,6 +35,23 @@ describe('Clock', () => {
         expect(formatClock(299_000)).toBe('4:59');
         expect(formatClock(7_300)).toBe('0:07.3');
         expect(formatClock(3_720_000)).toBe('1:02:00');
+    });
+
+    it('writes the time left for a move in correspondence', () => {
+        expect(formatDelay(190_000_000)).toBe('2 j 4 h');
+        expect(formatDelay(259_200_000)).toBe('3 j');
+        expect(formatDelay(18_720_000)).toBe('5 h 12');
+        expect(formatDelay(18_000_000)).toBe('5 h');
+        expect(formatDelay(2_580_000)).toBe('43 min');
+        expect(formatDelay(-5)).toBe('1 min');
+    });
+
+    it('writes the pace of a game', () => {
+        expect(describePace({ initial: 600_000, increment: 0 }, null)).toBe('10 + 0');
+        expect(describePace({ initial: 30_000, increment: 2_000 }, null)).toBe('½ + 2');
+        expect(describePace(null, 3)).toBe('3 jours par coup');
+        expect(describePace(null, 1)).toBe('1 jour par coup');
+        expect(describePace(null, null)).toBe('');
     });
 });
 

@@ -236,6 +236,21 @@ final class NotificationsTest extends WebTestCase
         self::assertSame('Contre Margot : Cf3 si e5, comme tu l’avais prévu.', $sent[0]->body);
         // The moves of this point of the game are gone; the one further on is kept.
         self::assertSame([4], array_map(static fn ($move) => $move->getPly(), $planned->forGame($demo, 'corresp1')));
+        $demo = $container->get(UserRepository::class)->findOneByUsername('demo'); // the watch let go of it
+        // The opponent plays something that was not foreseen: what was planned further on goes as well.
+        $plannedMoves->replace($demo, 'corresp1', [
+            ['ply' => 2, 'position' => 'rnbqkbnr/pppp1ppp/8/4p3/2B1P3/8/PPPP1PPP/RNBQK1NR', 'uci' => 'd1h5', 'label' => 'si 1…Cc6, 2.Dh5'],
+            ['ply' => 4, 'position' => 'r1bqkbnr/pppp1ppp/2n5/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R', 'uci' => 'f1b5', 'label' => 'si 2…Cc6, 3.Fb5'],
+        ]);
+        FakeLichess::$posted = [];
+        self::assertSame([], $plannedMoves->play($demo, [FakeLichess::PLAYING]));
+        self::assertSame([], FakeLichess::$posted);
+        self::assertSame([], $planned->forGame($demo, 'corresp1'));
+
+        // The player has just moved, and the list of games does not know it yet: the new plan is left alone.
+        $plannedMoves->replace($demo, 'corresp1', [['ply' => 3, 'position' => null, 'uci' => 'f1c4', 'label' => 'Fc4 quoi qu’il joue']]);
+        self::assertSame([], $plannedMoves->play($demo, [['color' => 'black'] + FakeLichess::PLAYING]));
+        self::assertCount(1, $planned->forGame($demo, 'corresp1'));
         $plannedMoves->replace($demo, 'corresp1', []);
     }
 

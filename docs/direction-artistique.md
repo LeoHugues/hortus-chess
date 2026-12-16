@@ -127,8 +127,22 @@ reste garde sa place dessous (lue une fois par mise en page : l’échiquier ne 
 - **Flèches** du moteur et des leçons plus épaisses et plus franches (vert, rouge, or), lisibles sur tous les damiers.
 - **Rush** en plein écran : barre de temps (terre cuite → soleil, rouge clignotant à la fin), score central qui
   grossit à chaque réussite, échiquier qui tremble à chaque erreur.
-- **Partie en ligne** : les offres de l’adversaire (nulle, reprise) apparaissent par-dessus l’échiquier ; un
-  voyant « en direct » dans l’en-tête.
+- **Jouer** (`templates/play/`) : des décisions dans leur ordre (contre qui, quelle cadence), les options dans une
+  feuille, et un seul bouton fixé en bas qui dit ce qu’il va faire, et à qui (« Défier Margot », « Appeler mes
+  amis »). Tout est déjà réglé comme la dernière fois. L’écran tient sans défiler, et le bouton ne bouge pas
+  quand on change d’adversaire. Ce qui ne se joue pas ici n’est pas masqué : le bouton y mène, avec sa flèche.
+- **Attendre quelqu’un** (recherche, défi, appel aux amis) : une feuille au centre, la cadence rappelée, une phrase
+  qui dit ce qui se passe si l’on quitte, et « Annuler » sans relief.
+- **Partie** (en ligne et contre un bot, `templates/_ui/game.html.twig`) : l’échiquier, les pendules, à qui de
+  jouer ; le reste vient quand on en a besoin. En haut, la vignette de la cadence (avec le voyant « en direct »)
+  et le titre qui dit l’essentiel, puis la liste des coups en ligne fine, sa hauteur réservée. En bas, **une seule
+  barre** sous le pouce : ‹ ›, l’action du moment (« Étudier », « Indice » contre un bot, « Revenir à la partie »
+  quand l’échiquier montre autre chose), et ⋯ pour la feuille **Options**, où l’abandon se confirme. Ce qui
+  attend une réponse (nulle, reprise, coup à confirmer, victoire à réclamer) vient par-dessus le pied de
+  l’échiquier ; le décompte d’un adversaire parti, par-dessus son haut. Contre un bot, on se sert des mêmes pièces.
+- **Coups prévus** (différé) : en couleur soleil. Sur la partie, leur nombre seulement ; la feuille les donne en
+  arbre (« Si 12…Cf6 › 13.Fg5 »), les variantes en retrait. Les lignes se préparent à l’étude, où la phrase sous
+  l’échiquier dit toujours quoi jouer ensuite.
 - **Analyse** : deux vues sous un même en-tête (« Bilan » | « Coup par coup ») et un même Michel. L’en-tête est
   une seule rangée de formes rondes de 40 px : le retour, le sélecteur des vues qui prend toute la place, puis la
   loupe et le retournement, qui se replient sur le bilan. Michel y est en buste, sur un halo terre cuite, comme
@@ -150,8 +164,11 @@ reste garde sa place dessous (lue une fois par mise en page : l’échiquier ne 
   dans le navigateur) : un joueur d’Hortus porte partout son **pseudo Hortus** et son avatar, qui mènent à son
   profil ; un inconnu garde son nom et ses initiales, qui mènent à sa page Lichess ou Chess.com. `App\Player\People`
   fait la correspondance, en une requête par liste (`knowOpponents`, `knowSides`). Dans une ligne qui mène
-  ailleurs, le bloc est `.covered` et son lien `.cover` ; le visage et le nom restent au-dessus. Pendant une partie
-  à pendule, le nom de l’adversaire n’est pas un lien : un pouce qui glisse ferait quitter la partie.
+  ailleurs, le bloc est `.covered` et son lien `.cover` ; le visage et le nom restent au-dessus. Pendant une partie,
+  le nom de l’adversaire n’est pas un lien : un pouce qui glisse ferait quitter l’échiquier.
+- **La fiche de l’adversaire** (`templates/online/_player_sheet.html.twig`, `player_sheet_controller.ts`) : toucher
+  son côté du bandeau l’ouvre par-dessus la partie. Le classement de la cadence jouée en grand, les autres à côté,
+  puis voir son profil, signaler, bloquer. Dessinée par le serveur, dans un cadre Turbo.
 - **Lichess ou Chess.com** (`templates/_ui/platform_picker.html.twig`) : deux monogrammes à nous (« Li », « Cc »),
   pas les logos des sites, dont l’usage n’est pas clairement ouvert aux applications. Lichess par défaut, choix
   retenu d’une page à l’autre (`App\Settings\Habits`) ; avec un seul compte relié, rien ne s’affiche.
@@ -195,6 +212,11 @@ humeur, sautille de joie (`cheer`) et secoue la tête quand ça rate (`oops`).
 Apparitions en « pop » (380 ms, léger rebond) et feuilles qui montent (520 ms). Les gains d’XP flottent au centre,
 les badges et niveaux s’affichent dans une carte de célébration. Sons courts synthétisés (Web Audio), vibrations
 dans l’application native, y compris dans les menus (onglets, choix, interrupteurs).
+
+**Un coup joué** (`assets/chess/ui/MoveEffects.ts`) laisse une traînée brève de la couleur de la pièce ; la pièce
+prise grandit un peu en s’effaçant. Sur tous les échiquiers, en moins de 250 ms, avec `transform` et `opacity`
+seulement : le coup suivant n’attend jamais. Pas de traînée pour une pièce posée à la main. Rien si l’animation est
+coupée dans les réglages, ou si le téléphone demande moins de mouvement.
 
 **Tirer pour rafraîchir** (`assets/chess/ui/PullToRefresh.ts`) : un pion descend avec le doigt en se balançant ;
 assez bas, la casquette de Michel lui tombe sur la tête (on peut lâcher) et il oscille pendant que la page se met

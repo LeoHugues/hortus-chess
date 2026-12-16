@@ -48,7 +48,7 @@ final class PagesTest extends WebTestCase
     {
         foreach (['/', '/jouer', '/jouer/bot/gaspard?cadence=5%2B3', '/problemes', '/problemes?difficulte=harder', '/problemes/entrainement',
             '/problemes/entrainement?difficulte=easiest', '/problemes/themes', '/problemes/themes/rookEndgame', '/problemes/du-jour',
-            '/problemes/a-refaire', '/problemes/rush', '/problemes/tableau-de-bord', '/problemes/jmoKJ', '/jouer/en-ligne',
+            '/problemes/a-refaire', '/problemes/rush', '/problemes/tableau-de-bord', '/problemes/jmoKJ', '/jouer/en-ligne/recherche?cadence=10%2B0',
             '/jouer/en-ligne/parties', '/erreurs', '/apprendre', '/apprendre/lecon/la-fourchette', '/apprendre/ouverture/italienne',
             '/apprendre/finale/le-carre-du-pion', '/apprendre/finale/le-fou-et-le-cavalier',
             '/regarder', '/regarder/tv/blitz', '/profil', '/joueur/margot_k', '/profil/modifier', '/reglages', '/comptes', '/amis',
@@ -245,9 +245,10 @@ final class PagesTest extends WebTestCase
     public function testACorrespondenceSeekWaitsOnLichess(): void
     {
         $this->signIn();
-        $crawler = $this->client->request('GET', '/jouer/en-ligne');
-        $form = $crawler->selectButton('Publier ma recherche')->form();
+        $form = $this->client->request('GET', '/jouer')->filter('form[action="/jouer/en-ligne/lancer"]')->form();
+        $form['contre']->select('niveau');
         $form['cadence']->select('7j');
+        $form['classee']->tick();
         FakeLichess::$posted = [];
         $this->client->submit($form);
         self::assertResponseRedirects('/jouer/en-ligne/parties');
@@ -255,12 +256,58 @@ final class PagesTest extends WebTestCase
         self::assertSame(['days' => '7', 'rated' => 'true', 'variant' => 'standard', 'color' => 'random'], FakeLichess::$posted[0]['body']);
     }
 
+    /** With a clock, the waiting page looks for the opponent itself, from the browser. */
+    public function testASearchWithAClockIsMadeByTheWaitingPage(): void
+    {
+        $this->signIn();
+        $form = $this->client->request('GET', '/jouer')->filter('form[action="/jouer/en-ligne/lancer"]')->form();
+        $form['contre']->select('niveau');
+        $form['cadence']->select('15+10');
+        $form['classee']->tick();
+        FakeLichess::$posted = [];
+        $this->client->submit($form);
+        self::assertSame([], FakeLichess::$posted);
+        self::assertResponseRedirects('/jouer/en-ligne/recherche?cadence=15%2B10&classee=1');
+        $this->client->followRedirect();
+        self::assertSelectorExists('[data-controller="seek"][data-seek-minutes-value="15"][data-seek-increment-value="10"][data-seek-rated-value="true"]');
+        self::assertSelectorExists('meta[name="lichess-token"]');
+
+        // The old address of the search leads to the « Jouer » page; a cadence Lichess refuses there too.
+        $this->client->request('GET', '/jouer/en-ligne');
+        self::assertResponseRedirects('/jouer');
+        $this->client->request('GET', '/jouer/en-ligne/recherche?cadence=3%2B2');
+        self::assertResponseRedirects('/jouer');
+    }
+
+    public function testTheLastGameAskedForIsChosenAgain(): void
+    {
+        $this->signIn();
+        $form = $this->client->request('GET', '/jouer')->filter('form[action="/jouer/en-ligne/lancer"]')->form();
+        $form['contre']->select('pseudo');
+        $form['pseudo'] = 'Zugzwang77';
+        $form['cadence']->select('3+2');
+        $form['classee']->tick();
+        $form['couleur']->select('black');
+        $this->client->submit($form);
+        self::assertResponseRedirects('/jouer/en-ligne/defi?adversaire=Zugzwang77&cadence=3%2B2&couleur=black&classee=1');
+
+        $this->client->request('GET', '/jouer');
+        $online = 'form[action="/jouer/en-ligne/lancer"] ';
+        self::assertSelectorExists($online.'input[name="contre"][value="pseudo"][checked]');
+        self::assertSelectorExists($online.'input[name="pseudo"][value="Zugzwang77"]');
+        self::assertSelectorExists($online.'input[name="cadence"][value="3+2"][checked]');
+        self::assertSelectorExists($online.'input[name="classee"][checked]');
+        self::assertSelectorExists($online.'input[name="couleur"][value="black"][checked]');
+        self::assertSelectorTextContains($online.'button [data-situation="pseudo"]:not([hidden])', 'Défier Zugzwang77');
+    }
+
     public function testACorrespondenceChallengeAndAgainstLichesssStockfish(): void
     {
         $this->signIn();
         $crawler = $this->client->request('GET', '/jouer');
-        $form = $crawler->selectButton('Envoyer le défi')->form();
-        $form['other'] = 'Nadia';
+        $form = $crawler->filter('form[action="/jouer/en-ligne/lancer"]')->form();
+        $form['contre']->select('pseudo');
+        $form['pseudo'] = 'Nadia';
         $form['cadence']->select('3j');
         FakeLichess::$posted = [];
         $this->client->submit($form);
@@ -269,11 +316,19 @@ final class PagesTest extends WebTestCase
         self::assertSame('3', FakeLichess::$posted[0]['body']['days']);
         self::assertArrayNotHasKey('clock.limit', FakeLichess::$posted[0]['body']);
 
-        $form = $crawler->selectButton('Lancer la partie')->form();
-        $form['cadence']->select('1j');
+        // Lichess's Stockfish is one of the bots, with its level.
+        $form = $crawler->filter('form[action="/jouer/bot"]')->form();
+        $form['bot']->select('lichess');
+        $form['niveau']->select('5');
+        $form['cadence_lichess']->select('1j');
         $this->client->submit($form);
         self::assertResponseRedirects('/jouer/en-ligne/partie/aigame01');
+        self::assertSame('/api/challenge/ai', FakeLichess::$posted[1]['path']);
         self::assertSame('1', FakeLichess::$posted[1]['body']['days']);
+        self::assertSame('5', FakeLichess::$posted[1]['body']['level']);
+        $this->client->request('GET', '/jouer');
+        self::assertSelectorExists('input[name="bot"][value="lichess"][checked]');
+        self::assertSelectorExists('input[name="niveau"][value="5"][checked]');
     }
 
     public function testAnEndgameDoneEarnsItsXpOnce(): void

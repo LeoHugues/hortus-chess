@@ -82,6 +82,10 @@
 
   /* —— Seek tiles (online): the cadence above, the clock in big —— */
   .seek-tile { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; text-align: left; min-height: 96px; }
+  /* A call to one's friends (templates/online/call.html.twig): the part of its state, the time left above all. */
+  .call-part { width: 100%; display: flex; flex-direction: column; align-items: center; gap: 14px; }
+  .call-part[hidden] { display: none; }
+  .call-left { font-size: 40px; line-height: 44px; font-weight: 800; letter-spacing: -.02em; }
   .seek-waiting .arch .piece-img { animation: seek-bob 1.4s ease-in-out infinite; }
   @keyframes seek-bob { 50% { transform: translateY(-6px); } }
 
@@ -107,6 +111,7 @@
   .btn-ghost { background: transparent; color: var(--color-muted); height: 44px; }
   .btn-ghost:active { background: rgba(255, 236, 214, .05); color: var(--color-text); }
   .btn-danger { color: var(--color-coral); }
+  .btn-coral { background: var(--color-coral); color: var(--color-ink); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .22), inset 0 -3px 0 rgba(46, 30, 20, .2); }
   .btn-icon { position: relative; width: 44px; height: 44px; padding: 0; border-radius: var(--radius-btn); background: var(--color-raised); color: var(--color-text); box-shadow: var(--depth-2); display: inline-flex; align-items: center; justify-content: center; border: 0; flex-shrink: 0; transition: var(--press); }
   .btn-icon.btn-icon-lg { width: 56px; height: 56px; border-radius: 16px; }
   .btn-icon-sm { position: relative; width: 40px; height: 40px; border-radius: var(--radius-control); background: var(--color-raised); color: var(--color-soft); box-shadow: var(--depth-2); display: inline-flex; align-items: center; justify-content: center; border: 0; flex-shrink: 0; transition: var(--press); }
@@ -198,6 +203,15 @@
   .is-locked .arch { filter: grayscale(1); opacity: .35; }
 
   /* —— Shortcut cards (home) —— */
+  /* A friend on the home page: the face, then the button that challenges them. */
+  .friend-tile { width: 88px; display: flex; flex-direction: column; align-items: center; gap: 8px; }
+  .friend-tile-face { width: 100%; display: flex; flex-direction: column; align-items: center; gap: 6px; transition: var(--press); -webkit-tap-highlight-color: transparent; }
+  .friend-tile-face:active { transform: scale(.95); transition-duration: var(--dur-press); }
+  .friend-tile-name { max-width: 100%; font-size: var(--text-meta); line-height: 18px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .friend-tile .btn { width: 100%; padding-inline: 0; }
+  .friend-tile.is-off .avatar { filter: grayscale(.9) brightness(.7); opacity: .6; }
+  .friend-tile.is-off .friend-tile-name { color: var(--color-muted); }
+  .friend-tile-why { height: 40px; display: flex; align-items: center; font-size: 12px; color: var(--color-muted); white-space: nowrap; }
   .shortcut { width: 156px; height: 176px; border-radius: var(--radius-sheet); background: var(--color-sheet); box-shadow: var(--depth-1); padding: 12px 12px 14px; display: flex; flex-direction: column; gap: 4px; transition: var(--press); }
   .shortcut .arch { margin-bottom: 8px; }
   .shortcut:active { transform: scale(.96); transition-duration: var(--dur-press); }
@@ -347,7 +361,7 @@
   dialog.sheet-dialog[open] { animation: sheet-up var(--dur-slow) var(--ease-out) both; }
   @keyframes sheet-up { from { transform: translateY(100%); } }
   dialog.sheet-dialog::backdrop { background: var(--scrim); animation: fade var(--dur-base) ease both; }
-  .dialog-handle { width: 40px; height: 5px; border-radius: 3px; background: var(--color-line); margin: -8px auto 16px; }
+  .dialog-handle { width: 40px; height: 5px; border-radius: 3px; background: rgba(255, 236, 214, .2); margin: -8px auto 16px; }
 
   /* —— Puzzle path —— */
   .path { position: relative; height: 640px; margin-inline: calc(var(--gutter) * -1); background-image: repeating-conic-gradient(color-mix(in srgb, var(--color-sheet) 38%, var(--color-ground)) 0 25%, var(--color-ground) 0 50%); background-size: 96px 96px; background-position: center top; }
@@ -449,7 +463,34 @@
   .family { min-width: 0; height: 60px; padding: 8px 2px 0; border: 1.5px solid var(--color-line); border-radius: var(--radius-control); background: transparent; display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 12px; font-weight: 600; line-height: 16px; color: var(--color-muted); transition: var(--press), border-color var(--dur-fast) ease; }
   .family:active { transform: scale(.95); transition-duration: var(--dur-press); }
   .family.is-active { background: var(--color-raised); border-color: var(--color-text); color: var(--color-text); font-weight: 700; }
+  .family[hidden] { display: none; }
+  /* The same cells as a choice of one (against whom one plays: templates/play/_online.html.twig). */
+  .family-choice { position: relative; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+  .family-choice:has(input:checked) { background: var(--color-raised); border-color: var(--color-text); color: var(--color-text); font-weight: 700; }
+  .family-choice:has(input:focus-visible) { outline: 2px solid var(--color-text); outline-offset: 2px; }
+  .friend-picks { gap: 4px; padding-block: 6px; margin-bottom: 0; }
+  .friend-pick { position: relative; width: 72px; display: flex; flex-direction: column; align-items: center; gap: 6px; padding-block: 4px; font-size: 12px; font-weight: 600; line-height: 16px; color: var(--color-muted); cursor: pointer; transition: var(--press); -webkit-tap-highlight-color: transparent; }
+  .friend-pick:active { transform: scale(.95); transition-duration: var(--dur-press); }
+  .friend-pick .avatar { transition: box-shadow var(--dur-fast) ease; }
+  .friend-pick:has(input:checked) { color: var(--color-text); font-weight: 700; }
+  .friend-pick:has(input:checked) .avatar { box-shadow: 0 0 0 2px var(--color-ground), 0 0 0 4px var(--color-text); }
+  .friend-pick:has(input:focus-visible) { outline: 2px solid var(--color-text); outline-offset: 2px; border-radius: var(--radius-control); }
+  .friend-pick-all { background: var(--color-sheet-2); color: var(--color-text); }
+  .friend-pick-name { max-width: 100%; padding-inline: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .friend-pick.is-off { cursor: default; }
+  .friend-pick.is-off:active { transform: none; }
+  .friend-pick.is-off .avatar { filter: grayscale(.9) brightness(.7); opacity: .6; }
+  .friend-pick-why { margin-top: -6px; font-size: 11px; line-height: 14px; white-space: nowrap; }
+  /* What is seldom changed, in a sheet; its value said on the line (templates/play/_online.html.twig). */
+  .fold { width: 100%; display: flex; align-items: center; gap: 12px; min-height: 52px; padding-block: 0; text-align: left; }
+  .fold-value { flex: 1; min-width: 0; text-align: right; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  /* As tall as the screen leaves it: the button stays at the bottom, whatever is chosen above (the header and the
+     tabs, 148 px; the foot of the page, 120 px). */
+  .launch { min-height: calc(100dvh - var(--safe-top) - var(--safe-bottom) - 268px); }
+  .launch-hint { margin-top: auto; min-height: 36px; display: flex; align-items: flex-end; justify-content: center; text-align: center; text-wrap: balance; line-height: 18px; }
   .family-times { min-height: 40px; align-items: center; }
+  /* Four times on a line, on a phone. */
+  .family-times .pill { padding-inline: 11px; min-width: 72px; }
   .family-times:has(> p) { display: flex; }
   .family-times[hidden] { display: none; }
 
@@ -488,6 +529,8 @@
   .choice-card:has(input:focus-visible) { outline: 2px solid var(--color-text); outline-offset: 4px; }
   .choice-check { position: absolute; top: 10px; right: 10px; width: 24px; height: 24px; border-radius: 12px; background: var(--color-clay); color: var(--color-ink); display: grid; place-items: center; box-shadow: 0 0 0 3px var(--color-sheet); transform: scale(0); opacity: 0; transition: transform var(--dur-base) var(--ease-spring), opacity var(--dur-fast) ease; }
   .choice-card:has(input:checked) .choice-check { transform: none; opacity: 1; }
+  /* What goes with the opponent: Lichess's Stockfish has levels, and cadences of its own (templates/play/_bots.html.twig). */
+  .bots-form:has(input[value="lichess"]:checked) .for-bots, .bots-form:not(:has(input[value="lichess"]:checked)) .for-lichess { display: none; }
   @keyframes hop { 40% { transform: translateY(-8px); } }
 
   turbo-frame { display: contents; }

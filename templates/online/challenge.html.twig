@@ -11,18 +11,19 @@
  # alive while it stays open (assets/controllers/challenge_wait_controller.ts), then opens the game.
  #}
 {% block body %}
-    {{ include('_ui/header.html.twig', {title: 'Défi', back: path('play_index') ~ '#en-ligne'}) }}
+    {{ include('_ui/header.html.twig', {title: 'Défi', back: path('play_index')}) }}
 
     <div class="sheet flex flex-col items-center gap-4 text-center py-8"
          data-controller="challenge-wait"
          data-challenge-wait-username-value="{{ opponent }}"
+         data-challenge-wait-name-value="{{ friend ? friend.username : opponent }}"
          data-challenge-wait-limit-value="{{ time_control.minutes * 60 }}"
          data-challenge-wait-increment-value="{{ time_control.increment }}"
          data-challenge-wait-color-value="{{ color }}"
          data-challenge-wait-rated-value="{{ rated ? 'true' : 'false' }}"
          data-challenge-wait-game-url-value="{{ path('online_game', {id: 'GAMEIDXX'})|replace({GAMEIDXX: '__ID__'}) }}"
          data-challenge-wait-sent-url-value="{{ path('online_challenge_sent', {id: 'CHALIDXX'})|replace({CHALIDXX: '__ID__'}) }}"
-         data-challenge-wait-back-url-value="{{ path('play_index') }}#en-ligne">
+         data-challenge-wait-back-url-value="{{ path('play_index') }}">
         {% if friend %}
             {{ include('_ui/avatar.html.twig', {user: friend, size: 'lg'}) }}
         {% else %}

@@ -1,6 +1,7 @@
 import { Controller } from '@hotwired/stimulus';
 import { visit } from '@hotwired/turbo';
 import { LichessBoard } from '../chess/infrastructure/LichessBoard.ts';
+import { goBack } from '../chess/ui/goBack.ts';
 import { feedback } from '../chess/ui/page.ts';
 import { postJson } from '../chess/ui/http.ts';
 import { RETURN } from '../chess/ui/news.ts';
@@ -16,7 +17,8 @@ const ASK_EVERY = 10_000;
 export default class extends Controller<HTMLElement> {
     static targets = ['status', 'hint', 'link', 'cancel'];
     static values = {
-        username: String,
+        username: String, // on Lichess
+        name: String, // as the player knows them here
         limit: Number,
         increment: Number,
         color: String,
@@ -31,6 +33,7 @@ export default class extends Controller<HTMLElement> {
     declare readonly linkTarget: HTMLElement;
     declare readonly cancelTarget: HTMLElement;
     declare readonly usernameValue: string;
+    declare readonly nameValue: string;
     declare readonly limitValue: number;
     declare readonly incrementValue: number;
     declare readonly colorValue: string;
@@ -68,7 +71,7 @@ export default class extends Controller<HTMLElement> {
             if (done === 'accepted') {
                 this.play();
             } else if (done === 'declined') {
-                this.fail(`${this.usernameValue} a refusé le défi.`);
+                this.fail(`${this.nameValue} a refusé le défi.`);
             } else if (done === 'canceled') {
                 this.fail('Le défi a été annulé.');
             } else {
@@ -94,7 +97,7 @@ export default class extends Controller<HTMLElement> {
         this.over = true;
         this.controller?.abort();
         if (this.challengeId) await this.board?.cancelChallenge(this.challengeId).catch(() => undefined);
-        visit(this.backUrlValue);
+        if (!goBack(new URL(this.backUrlValue, window.location.href).href)) visit(this.backUrlValue, { action: 'replace' });
     }
 
     private readonly onReturn = (): void => {
@@ -124,7 +127,7 @@ export default class extends Controller<HTMLElement> {
 
     private created(id: string): void {
         this.challengeId = id;
-        this.statusTarget.textContent = `En attente de ${this.usernameValue}…`;
+        this.statusTarget.textContent = `En attente de ${this.nameValue}…`;
         this.linkTarget.dataset.clipboardTextValue = `https://lichess.org/${id}`;
         this.linkTarget.hidden = false;
         // A player of Hortus is told at once; one who is not sees it on Lichess.

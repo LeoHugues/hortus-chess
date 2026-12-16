@@ -113,6 +113,10 @@ export class LichessBoard implements OnlineGameGateway, Seeker {
         await this.post(`/api/board/game/${gameId}/claim-victory`);
     }
 
+    async claimDraw(gameId: string): Promise<void> {
+        await this.post(`/api/board/game/${gameId}/claim-draw`);
+    }
+
     /** The players' chat of the game so far (the stream brings the lines that follow); null when Lichess does not say. */
     async chat(gameId: string): Promise<{ user: string; text: string }[] | null> {
         const response = await fetch(`${LICHESS}/api/board/game/${gameId}/chat`, { headers: this.headers() });

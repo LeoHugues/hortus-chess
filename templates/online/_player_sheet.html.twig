@@ -1,0 +1,111 @@
+{#
+ # The opponent's sheet (src/Controller/PlayerSheetController.php), in its frame over the game: who they are on
+ # Lichess, then what can be done about them. Blocking is asked in the sheet's own place.
+ # name: their Lichess name; person: as the app knows them; player: App\Lichess\LichessPlayer, or null.
+ #}
+{% from '_ui/icons.html.twig' import icon, flag %}
+{% import '_ui/game.html.twig' as sheet %}
+{% set blocked = player and player.blocked or done == 'bloque' %}
+{% if done == 'debloque' %}{% set blocked = false %}{% endif %}
+{% set url = 'https://lichess.org/@/' ~ name|url_encode %}
+{% set report = 'https://lichess.org/report?' ~ ({username: name, reason: 'stall'}|merge(game ? {postUrl: 'https://lichess.org/' ~ game} : {}))|url_encode %}
+{% set fields %}
+    <input type="hidden" name="_token" value="{{ csrf_token('player') }}">
+    <input type="hidden" name="cadence" value="{{ speed ? speed.value }}">
+    <input type="hidden" name="partie" value="{{ game }}">
+{% endset %}
+<turbo-frame id="player-sheet">
+    <div class="flex flex-col gap-4" data-player-sheet-target="card">
+        <div class="flex items-center gap-3">
+            {{ person.user ? include('_ui/avatar.html.twig', {user: person.user, size: 'md'}) : include('_ui/initials.html.twig', {name: person.name, size: 'md'}) }}
+            <div class="min-w-0 flex-1">
+                <h2 class="title flex items-center gap-2" id="player-sheet-title">
+                    {% if player and player.title %}<span class="tag tag-sun">{{ player.title }}</span>{% endif %}
+                    <span class="truncate">{{ person.name }}</span>
+                    {{ flag(person.user ? person.user.country : (player ? player.country : null)) }}
+                </h2>
+                <p class="meta truncate">{% if person.user %}{{ name }} sur Lichess{% else %}Sur Lichess{% endif %}{% if player and player.since %} depuis {{ player.since|format_date(pattern: 'MMM y', locale: 'fr') }}{% endif %}</p>
+            </div>
+            {% if blocked %}<span class="tag tag-coral">Bloqué</span>{% endif %}
+        </div>
+
+        {% if done == 'erreur' %}
+            <p class="sheet-alert" role="alert">{{ icon('info', 20) }}<span>Lichess n’a pas pris la demande. Réessaie dans un instant.</span></p>
+        {% endif %}
+        {% if player and (player.marked or player.closed) %}
+            <p class="sheet-alert" role="note">{{ icon('flag', 20) }}<span>{{ player.marked ? 'Lichess a marqué ce compte : il n’a pas respecté les règles du jeu.' : 'Ce compte Lichess est fermé.' }}</span></p>
+        {% endif %}
+
+        {% if player %}
+            {% set main = speed and player.ratings[speed.value] is defined ? speed.value : null %}
+            <div class="sheet-ratings">
+                {% if main %}
+                    <div class="sheet-rating-main">
+                        {{ include('_ui/cadence.html.twig', {speed: main, size: 36, label: false}) }}
+                        <strong class="num">{{ player.ratings[main].rating }}{% if player.ratings[main].provisional %}<span class="muted" title="Classement provisoire">?</span>{% endif %}</strong>
+                        <span class="meta">{{ speed.label }} · {{ player.ratings[main].games|fr_number }} partie{{ player.ratings[main].games > 1 ? 's' }}</span>
+                    </div>
+                {% endif %}
+                {% set others = player.ratings|filter((_, key) => key != main) %}
+                {% if others %}
+                    <ul class="sheet-rating-others">
+                        {% for key, rating in others %}
+                            <li>{{ include('_ui/cadence.html.twig', {speed: key, size: 18, label: false}) }}<span class="num">{{ rating.rating }}{{ rating.provisional ? '?' }}</span></li>
+                        {% endfor %}
+                    </ul>
+                {% endif %}
+            </div>
+            <div class="stat-row">
+                <div class="stat"><strong>{{ player.games|fr_number }}</strong><span class="meta">Parties</span></div>
+                <div class="stat"><strong>{{ player.winShare is null ? '—' : player.winShare ~ ' %' }}</strong><span class="meta">Gagnées</span></div>
+                {# My points first, then theirs; a draw gives half a point. #}
+                {% set decimals = player.crosstable and player.crosstable[0] != player.crosstable[0]|round ? 1 : 0 %}
+                <div class="stat"><strong>{{ player.crosstable ? player.crosstable[0]|fr_number(decimals) ~ ' – ' ~ player.crosstable[1]|fr_number(decimals) : '—' }}</strong><span class="meta truncate max-w-full">{{ player.crosstable ? 'Toi – ' ~ person.name : 'Entre vous' }}</span></div>
+            </div>
+        {% else %}
+            <p class="muted">Lichess ne répond pas : sa fiche n’a pas pu être lue.</p>
+        {% endif %}
+
+        <div class="options">
+            {% if person.user %}
+                <a class="option-row" href="{{ path('profile_show', {username: person.user.username}) }}" data-turbo-frame="_top">
+                    <span class="option-icon">{{ icon('user', 22) }}</span><span class="option-text"><span class="option-title">Voir son profil</span><span class="option-hint">Quitte l’échiquier, la partie continue</span></span>
+                </a>
+            {% endif %}
+            {{ sheet.option('link', 'Sa page Lichess', '', '', '', url) }}
+            {{ sheet.option('flag', 'Signaler', '', 'Sur lichess.org, où il faut être connecté', '', report) }}
+            {% if blocked %}
+                <form method="post" action="{{ path('player_block', {name: name}) }}">
+                    {{ fields }}
+                    <button class="option-row"><span class="option-icon">{{ icon('undo', 22) }}</span><span class="option-text"><span class="option-title">Débloquer</span></span></button>
+                </form>
+            {% else %}
+                {{ sheet.option('block', 'Bloquer', 'data-action="player-sheet#ask"', '', 'danger') }}
+            {% endif %}
+        </div>
+    </div>
+
+    {% if not blocked %}
+        <div class="option-confirm" data-player-sheet-target="confirm" hidden>
+            <h2 class="title">Bloquer {{ person.name }} ?</h2>
+            <p class="muted">Sur Lichess, ce joueur ne pourra plus te défier ni t’écrire, et tu ne devrais plus tomber sur lui. Une partie en cours continue. Tu peux le débloquer quand tu veux.</p>
+            {% if app.user.hasLichessScope('follow:write') %}
+                <form method="post" action="{{ path('player_block', {name: name}) }}" class="grid grid-cols-2 gap-2 mt-3">
+                    {{ fields }}<input type="hidden" name="bloquer" value="1">
+                    <button class="btn btn-sheet" type="button" data-action="player-sheet#cancel">Annuler</button>
+                    <button class="btn btn-coral" data-haptic="warning">Bloquer</button>
+                </form>
+            {% else %}
+                {# Asked only now, to those who want to block: Lichess gives this right with a new link. #}
+                <p class="muted">La première fois, Lichess te demande ton accord pour que Hortus Chess puisse bloquer des joueurs.</p>
+                <form method="post" action="{{ path('accounts_lichess_connect') }}" data-turbo="false" class="grid grid-cols-2 gap-2 mt-3">
+                    <input type="hidden" name="_token" value="{{ csrf_token('accounts') }}">
+                    <input type="hidden" name="droit" value="follow:write">
+                    <input type="hidden" name="back" value="{{ game ? path('online_game', {id: game, bloquer: 1}) : app.request.pathInfo }}">
+                    <button class="btn btn-sheet" type="button" data-action="player-sheet#cancel">Annuler</button>
+                    <button class="btn btn-primary">Continuer</button>
+                </form>
+            {% endif %}
+        </div>
+    {% endif %}
+</turbo-frame>

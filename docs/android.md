@@ -55,6 +55,9 @@ les économiseurs de batterie des fabricants.
   n’est plus au joueur de jouer. Elles quittent la cloche (`Notifier::gameSeen`, `turnPassed`) et le
   téléphone : par la page (événement `dismiss` de `NotificationsComponent.kt`), ou par un message `cancel`
   portant l’étiquette (`PushSender::withdraw`, `Push.dismiss`). Un APK plus ancien ignore les deux.
+- **Un ami cherche une partie** (`src/Play/GameCalls.php`) : tous ses amis sont prévenus d’un coup. Un nouvel appel
+  dans les dix minutes reste dans la cloche, sans faire sonner. Pris, retiré ou fini, il disparaît des téléphones
+  par le même message `cancel` (`Notifier::takeBack`).
 - **Profil › Notifications** : dit si elles sont autorisées ; un appui les demande (ou ouvre les réglages
   du téléphone), ou envoie une notification de test par tout le circuit.
 

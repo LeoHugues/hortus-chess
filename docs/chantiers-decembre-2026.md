@@ -128,7 +128,7 @@ moi / à lui, coup revu, offre reçue, adversaire parti, étude, coups prévus, 
 | Discussion | rare | en-tête, avec sa pastille |
 | Abandonner, nulle, reprendre, annuler, signaler, voir sur Lichess | rare | feuille « Options » (⋯) |
 
-### 2.1 L'écran
+### 2.1 L'écran (fait)
 
 - **Barre du bas unique** : `‹` `›`, **Étudier** large et mis en valeur, `⋯`. Elle remplace la rangée de 5 ou 6
   boutons et la bande de coups actuelle. Pendant qu'on revoit un coup, « Étudier » laisse la place à « Revenir
@@ -145,7 +145,7 @@ moi / à lui, coup revu, offre reçue, adversaire parti, étude, coups prévus, 
   temps restant pour jouer.
 - Même écran et mêmes composants pour la partie contre un bot, avec ses propres actions.
 
-### 2.2 Prévoir des coups (différé)
+### 2.2 Prévoir des coups (différé) (fait)
 
 Aujourd'hui, une ligne essayée à l'étude s'enregistre par « Prévoir », et un résumé de deux coups s'affiche sous
 l'échiquier. On ne peut ni revoir ni corriger ses lignes. Le serveur sait déjà jouer plusieurs lignes : c'est
@@ -160,7 +160,7 @@ surtout l'interface qui manque.
 - Technique : `PlannedMove` garde le coup à jouer et la position, mais pas la réponse attendue de l'adversaire.
   La retrouver par calcul, ou ajouter une colonne (migration sans perte).
 
-### 2.3 Adversaire parti : réclamer la victoire
+### 2.3 Adversaire parti : réclamer la victoire (fait)
 
 Vérifié : Lichess annonce le temps restant de loin en loin, et l'application l'affiche tel quel, dans la petite
 ligne de statut, qui peut aussi être effacée par un autre message. Le bouton n'apparaît que si Lichess envoie
@@ -170,7 +170,7 @@ exactement zéro.
 - Bandeau visible par-dessus l'échiquier : « Adversaire parti · victoire dans 0:42 », qui devient à zéro deux
   boutons, **Réclamer la victoire** et « Nulle » (Lichess permet les deux). S'il revient, le bandeau s'en va.
 
-### 2.4 Signaler, bloquer
+### 2.4 Signaler, bloquer (fait)
 
 - **Lichess n'a pas de signalement dans son API publique** (vérifié). Ouvrir son formulaire, prérempli :
   `https://lichess.org/report?username=<pseudo>&postUrl=<adresse de la partie>&reason=stall`. Le joueur doit
@@ -184,14 +184,14 @@ exactement zéro.
 l'adversaire a quitté la partie, et repart de zéro s'il revient. On ne peut donc pas forcer la victoire dans ce
 cas, seulement signaler et bloquer.
 
-### 2.5 La fiche de l'adversaire
+### 2.5 La fiche de l'adversaire (fait)
 
 Toucher un pseudo en partie ouvre une feuille, sans quitter l'échiquier : avatar, titre, pays, ancienneté,
 classement dans la cadence jouée (en grand) et dans les autres, nombre de parties et part de victoires, bilan
 face à toi, alerte si Lichess a marqué le compte. Puis : profil, page Lichess, signaler, bloquer.
 Sources : `/api/user/{pseudo}` (déjà dans `LichessApi::user`) et `/api/crosstable/{a}/{b}`.
 
-### 2.6 Sensations sur l'échiquier
+### 2.6 Sensations sur l'échiquier (fait)
 
 - Déplacement : légère traînée de la couleur de la pièce, brève.
 - Prise : la pièce mangée grandit un peu en devenant transparente.
@@ -213,7 +213,7 @@ se suppriment.
 `challenge.html.twig`, `seek_controller.ts`, `challenge_wait_controller.ts`, `TimeControl.php`,
 `PlayController`, `OnlineController`, `templates/home/`.
 
-### 3.1 La page Jouer
+### 3.1 La page Jouer (fait)
 
 Constat : l'onglet « En ligne » fait presque trois écrans de haut et aligne une cinquantaine de pastilles.
 
@@ -229,7 +229,9 @@ Attention : la page des parties en cours (`online_games`) reste, car « Tout voi
 le seul endroit où retrouver et annuler un défi envoyé. L'adresse `online_seek` doit rediriger vers l'onglet :
 plusieurs écrans y renvoient, dont la fin de partie.
 
-### 3.2 Blitz et bullet
+La recherche avec pendule a sa page d'attente (`templates/online/search.html.twig`) : elle dure tant qu'on y reste.
+
+### 3.2 Blitz et bullet (fait ; l'adresse de Lichess reste à essayer sur téléphone)
 
 Vérifié dans le code de Lichess : pour une application comme la nôtre, la règle dépend de l'adversaire.
 
@@ -254,11 +256,19 @@ Le bullet entre nous demanderait notre propre serveur de parties : hors périmè
 Lichess pour demander l'accès aux cadences rapides ; leur code montre une exception pour au moins une autre
 application.
 
-### 3.3 Les amis sur l'accueil
+Livré ainsi : dans « Un ami », la pastille « Tous » appelle tous les amis, en blitz, rapide ou classique, pour cinq
+minutes (`src/Play/GameCalls.php`). Quitter la page d'attente retire l'appel. Dans « Mon niveau », Bullet et Blitz
+changent le bouton en « Jouer sur Lichess ↗ ». `#pool/3+0` a été vérifié dans le code de Lichess : connecté, la
+recherche part seule ; sinon elle attend un toucher.
+
+### 3.3 Les amis sur l'accueil (fait)
 
 Petite section horizontale : avatars, pseudos, et un bouton pour défier, qui ouvre Jouer avec l'ami déjà choisi.
 Toucher l'avatar mène au profil. Les recherches de blitz en cours s'y affichent. Un ami sans compte Lichess
 relié est visible, mais pas défiable.
+
+Livré ainsi : les appels en cours sont au-dessus, avec ce qui attend le joueur (« Qui vient jouer ? »), parce qu'ils
+ne durent que quelques minutes.
 
 ### C'est fini quand
 

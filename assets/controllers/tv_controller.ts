@@ -2,6 +2,7 @@ import { Controller } from '@hotwired/stimulus';
 import { Chessground } from 'chessground';
 import type { Api } from 'chessground/api';
 import type { Key } from 'chessground/types';
+import { effectOn, MOVE_MS, MoveEffects } from '../chess/ui/MoveEffects.ts';
 import { LichessData } from '../chess/infrastructure/LichessData.ts';
 import { formatClock } from '../chess/domain/Clock.ts';
 import { RETURN } from '../chess/ui/news.ts';
@@ -20,13 +21,15 @@ export default class extends Controller<HTMLElement> {
     declare readonly channelValue: string;
 
     private ground: Api | null = null;
+    private effects: MoveEffects | null = null;
     private controller: AbortController | null = null;
     private clocks = { white: 0, black: 0, at: 0, turn: 'white' as 'white' | 'black' };
     private ticker = 0;
     private orientation: 'white' | 'black' = 'white';
 
     connect(): void {
-        this.ground = Chessground(this.boardTarget, { viewOnly: true, coordinates: false, animation: { duration: 220 } });
+        this.ground = Chessground(this.boardTarget, { viewOnly: true, coordinates: false, animation: { duration: MOVE_MS } });
+        this.effects = new MoveEffects(this.ground);
         this.tune();
         // Back in the app: the feed was cut meanwhile.
         document.addEventListener(RETURN, this.tune);
@@ -69,7 +72,9 @@ export default class extends Controller<HTMLElement> {
         } else if (event.t === 'fen') {
             const data = event.d;
             const lm: string = data.lm ?? '';
+            const effect = lm.length >= 4 ? effectOn(this.ground, lm.slice(0, 2), lm.slice(2, 4)) : null;
             this.ground.set({ fen: data.fen, ...(lm.length >= 4 ? { lastMove: [lm.slice(0, 2) as Key, lm.slice(2, 4) as Key] } : {}) });
+            if (effect) this.effects?.show(effect);
             this.clocks = { white: (data.wc ?? 0) * 1000, black: (data.bc ?? 0) * 1000, at: performance.now(), turn: String(data.fen).split(' ')[1] === 'b' ? 'black' : 'white' };
         }
     }

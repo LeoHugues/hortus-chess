@@ -87,15 +87,36 @@ class Notifier
             }
         }
         $this->entityManager->flush();
+        foreach (array_unique($tags) as $tag) {
+            $this->withdraw($player, $tag);
+        }
+    }
+
+    /**
+     * A notice is no longer news: read, and gone from the phones. For all those it was given to (a call to one's
+     * friends is over: src/Play/GameCalls.php), or for one of them who has seen what it led to.
+     */
+    public function takeBack(string $key, string $tag, ?User $player = null): void
+    {
+        $notices = $this->sent->findBy(['noticeKey' => $key, 'readAt' => null] + (null !== $player ? ['player' => $player] : []));
+        foreach ($notices as $notice) {
+            $notice->markRead();
+        }
+        $this->entityManager->flush();
+        foreach ($notices as $notice) {
+            $this->withdraw($notice->getPlayer(), $tag);
+        }
+    }
+
+    private function withdraw(User $player, string $tag): void
+    {
         if (!$this->push->isEnabled()) {
             return;
         }
-        foreach (array_unique($tags) as $tag) {
-            try {
-                $this->push->withdraw($player, $tag);
-            } catch (\Throwable $e) {
-                $this->logger->error('Push withdrawal failed: {message}', ['message' => $e->getMessage(), 'exception' => $e]);
-            }
+        try {
+            $this->push->withdraw($player, $tag);
+        } catch (\Throwable $e) {
+            $this->logger->error('Push withdrawal failed: {message}', ['message' => $e->getMessage(), 'exception' => $e]);
         }
     }
 

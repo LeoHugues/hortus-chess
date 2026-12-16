@@ -32,6 +32,8 @@ export class DragFeel {
     private size = 0;
     private scale = 1;
     private liftedAt = 0;
+    private orig: string | null = null;
+    private landed: { square: string; at: number } | null = null;
 
     constructor(private readonly host: HTMLElement, private readonly ground: Api) {
         host.addEventListener('pointerdown', this.onDown, { passive: true });
@@ -40,6 +42,11 @@ export class DragFeel {
     destroy(): void {
         this.host.removeEventListener('pointerdown', this.onDown);
         this.drop(false);
+    }
+
+    /** Whether the hand has just set a piece down there (rather than tapped the square). */
+    setDown(square: string): boolean {
+        return this.landed?.square === square && performance.now() - this.landed.at < 150;
     }
 
     private onDown = (event: PointerEvent): void => {
@@ -76,7 +83,7 @@ export class DragFeel {
         this.position = { x: start.x - box.left, y: start.y - box.top };
         this.velocity = { x: 0, y: 0 };
         this.aim(event.clientX, event.clientY);
-        this.square = orig;
+        this.square = this.orig = orig;
         this.placeShadow(orig, bounds);
         feedback().play('select');
 
@@ -100,6 +107,7 @@ export class DragFeel {
 
     private onUp = (event: PointerEvent): void => {
         if (event.pointerId !== this.pointerId) return;
+        this.landed = this.square && this.square !== this.orig ? { square: this.square, at: performance.now() } : null;
         this.drop(true);
     };
 

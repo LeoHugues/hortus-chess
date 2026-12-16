@@ -11,8 +11,8 @@ export function frenchSan(san: string): string {
 export interface MoveListItem {
     san: string;
     badge?: string | null; // a class of the review ("blunder"…)
-    /** A move of a line tried away from the game (the free board), or a move the puzzle refused. */
-    tone?: 'line' | 'wrong';
+    /** A move of a line tried away from the game (the free board), one planned ahead, or one the puzzle refused. */
+    tone?: 'line' | 'planned' | 'wrong' | undefined;
 }
 
 export function renderMoveList(container: HTMLElement, moves: MoveListItem[], current: number, onSelect: (ply: number) => void, startPly = 0): void {

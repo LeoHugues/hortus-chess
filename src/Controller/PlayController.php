@@ -3,8 +3,11 @@
 namespace App\Controller;
 
 use App\Entity\User;
+use App\Lichess\LichessApi;
+use App\Lichess\LichessException;
 use App\Play\BotGameRecorder;
 use App\Play\BotRoster;
+use App\Play\OnlineSetup;
 use App\Play\TimeControl;
 use App\Repository\FriendshipRepository;
 use App\Repository\GameRepository;
@@ -32,39 +35,75 @@ final class PlayController extends AbstractController
             $record[$bot->id] = $games->record($user, $bot->name);
         }
 
+        $setup = OnlineSetup::of($user, $online, $request->query->getString('defi'));
+        $chosen = array_filter($online, static fn (User $friend): bool => $friend->getLichessUsername() === $setup->friend);
+
         return $this->render('play/index.html.twig', [
+            'setup' => $setup,
+            'setup_friend' => reset($chosen) ?: null,
+            'families' => OnlineSetup::families(),
+            'times' => [...TimeControl::online(), ...TimeControl::correspondence()],
             'bots' => BotRoster::all(),
             'record' => $record,
             'presets' => TimeControl::presets(),
-            'online' => TimeControl::online(),
-            'correspondence' => TimeControl::correspondence(),
+            'last_bot' => [
+                'id' => Habits::get($user, Habits::BOT) ?? '',
+                'color' => Habits::get($user, Habits::BOT_COLOR) ?? 'random',
+                'level' => (int) (Habits::get($user, Habits::AI_LEVEL) ?? 3),
+            ],
             // The cadence played last, each way of playing having its own.
             'clocks' => [
                 'bot' => Habits::get($user, Habits::CLOCK_BOT) ?? '',
-                'online' => Habits::get($user, Habits::CLOCK_ONLINE) ?? '10+0',
                 'ai' => Habits::get($user, Habits::CLOCK_AI) ?? '10+0',
             ],
             'friends' => $online,
-            'friends_offline' => \count($friends) - \count($online),
-            // The friend to challenge, from their profile (« Défier »).
-            'challenge_to' => mb_strtolower($request->query->getString('defi')),
+            // Seen, but not to be challenged.
+            'friends_offline' => array_values(array_filter($friends, static fn (User $f): bool => null === $f->getLichessUsername())),
         ]);
     }
 
-    /** The form of the "Jouer" page: a bot, a colour, a cadence. */
-    #[Route('/bot', name: 'play_bot_start', methods: ['GET'])]
-    public function start(#[CurrentUser] User $user, Request $request, EntityManagerInterface $em): Response
+    /**
+     * The « Contre un bot » tab: an opponent, the pieces, a cadence, kept for the next time. Lichess's Stockfish is
+     * one more opponent (levels 1 to 8): its game is played online, and starts at once.
+     */
+    #[Route('/bot', name: 'play_bot_start', methods: ['POST'])]
+    public function start(#[CurrentUser] User $user, Request $request, EntityManagerInterface $em, LichessApi $lichess): Response
     {
-        $bot = BotRoster::find($request->query->getString('bot')) ?? throw $this->createNotFoundException();
-        $cadence = TimeControl::fromString($request->query->getString('cadence'))?->key();
-        Habits::keep($user, Habits::CLOCK_BOT, $cadence ?? '');
-        $em->flush();
+        $form = $request->request;
+        if (!$this->isCsrfTokenValid('challenge', $form->getString('_token'))) {
+            throw $this->createAccessDeniedException();
+        }
+        $online = BotRoster::LICHESS === $form->getString('bot');
+        $bot = BotRoster::find($form->getString('bot'));
+        if (null === $bot && !$online) {
+            throw $this->createNotFoundException();
+        }
+        $color = \in_array($form->getString('couleur'), ['white', 'black'], true) ? $form->getString('couleur') : 'random';
+        Habits::keep($user, Habits::BOT, $form->getString('bot'));
+        Habits::keep($user, Habits::BOT_COLOR, $color);
 
-        return $this->redirectToRoute('play_bot', array_filter([
-            'id' => $bot->id,
-            'couleur' => $request->query->getString('couleur', 'random'),
-            'cadence' => $cadence,
-        ]));
+        if (!$online) {
+            $cadence = TimeControl::fromString($form->getString('cadence'))?->key();
+            Habits::keep($user, Habits::CLOCK_BOT, $cadence ?? '');
+            $em->flush();
+
+            return $this->redirectToRoute('play_bot', array_filter(['id' => $bot->id, 'couleur' => $color, 'cadence' => $cadence]));
+        }
+
+        $level = max(1, min(8, $form->getInt('niveau', 3)));
+        $tc = TimeControl::fromOnline($form->getString('cadence_lichess')) ?? new TimeControl(10, 0);
+        Habits::keep($user, Habits::CLOCK_AI, $tc->key());
+        Habits::keep($user, Habits::AI_LEVEL, (string) $level);
+        $em->flush();
+        try {
+            $game = $lichess->challengeAi($user, $level, $tc->minutes, $tc->increment, $color, $tc->days);
+        } catch (LichessException $e) {
+            $this->addFlash('error', $e->getMessage());
+
+            return $this->redirectToRoute('play_index', ['_fragment' => 'bots']);
+        }
+
+        return $this->redirectToRoute('online_game', ['id' => $game['id'] ?? '']);
     }
 
     #[Route('/bot/{id}', name: 'play_bot', requirements: ['id' => '[a-z]+'], methods: ['GET'])]
