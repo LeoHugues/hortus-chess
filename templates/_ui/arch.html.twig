@@ -1,2 +1,3 @@
-{# A vignette in an arch, with a piece (as on the task cards of Companero). #}
-<span class="arch {{ class|default('') }} tone-{{ tone|default('sand') }}" aria-hidden="true"><span class="piece-img {{ piece_class(piece|default('N'), color|default('white')) }}"></span></span>
+{# A vignette in an arch, with a piece (as on the task cards of Companero). style: inline, as « --arch: #hex » with
+   tone 'friend' (a friend's own colour). #}
+<span class="arch {{ class|default('') }} tone-{{ tone|default('sand') }}" {% if style is defined and style %}style="{{ style }}" {% endif %}aria-hidden="true"><span class="piece-img {{ piece_class(piece|default('N'), color|default('white')) }}"></span></span>

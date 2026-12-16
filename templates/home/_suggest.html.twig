@@ -1,0 +1,25 @@
+{#
+ # The cards of the « Envie de… » row that depend on the friends (HomeController::suggest), loaded apart: a
+ # friend's game to watch live, a friend to challenge. A frame without a box (display: contents): its cards take
+ # their place at the head of the row.
+ #}
+{% from '_ui/icons.html.twig' import icon %}
+<turbo-frame id="home-suggest" target="_top">
+    {% for friend in watch %}
+        <a class="shortcut" href="{{ path('watch_game', {id: statuses[friend.id].playing, suivre: friend.lichessUsername}) }}">
+            {{ include('_ui/arch.html.twig', {piece: friend.avatarPiece, color: 'black', tone: 'friend', class: 'arch-card', style: '--arch: ' ~ friend.avatarColor}) }}
+            <span class="shortcut-badge is-live">{{ icon('tv', 14) }}</span>
+            <span class="shortcut-title">Regarder {{ friend.username }}</span>
+            <span class="shortcut-meta is-live"><span class="live-tag-dot" aria-hidden="true"></span>En direct</span>
+        </a>
+    {% endfor %}
+    {% if challenge %}
+        {% set status = statuses[challenge.id] %}
+        <a class="shortcut" href="{{ path('play_index', {defi: challenge.lichessUsername}) }}">
+            {{ include('_ui/arch.html.twig', {piece: challenge.avatarPiece, color: 'black', tone: 'friend', class: 'arch-card', style: '--arch: ' ~ challenge.avatarColor}) }}
+            <span class="shortcut-badge">{{ icon('swords', 14) }}</span>
+            <span class="shortcut-title">Défier {{ challenge.username }}</span>
+            <span class="shortcut-meta {{ status.online ? 'is-online' }}">{{ status.online ? 'Connecté en ce moment' : (status.seenAt ? 'Vu ' ~ status.seenAt|ago : 'Une partie entre amis') }}</span>
+        </a>
+    {% endif %}
+</turbo-frame>

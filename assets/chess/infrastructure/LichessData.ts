@@ -75,6 +75,16 @@ export class LichessData {
         await readNdjson(response, onEvent, signal);
     }
 
+    /**
+     * One game, live (/api/stream/game/{id}): the game first (players, position), then each move with the clocks
+     * (fen, lm, wc, bc). The stream ends with the game.
+     */
+    async game(id: string, onEvent: (event: Record<string, any>) => void, signal: AbortSignal): Promise<void> {
+        const response = await fetch(`https://lichess.org/api/stream/game/${encodeURIComponent(id)}`, { signal });
+        if (!response.ok) throw new Error(`Lichess: ${response.status}`);
+        await readNdjson(response, onEvent, signal);
+    }
+
     /** The current game of every TV channel. */
     tvChannels(): Promise<Record<string, { user: { name: string; title?: string }; rating: number; gameId: string; color: string }> | null> {
         return fetch('https://lichess.org/api/tv/channels').then((r) => (r.ok ? r.json() : null)).catch(() => null);

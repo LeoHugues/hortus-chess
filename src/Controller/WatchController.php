@@ -7,6 +7,7 @@ use App\Player\People;
 use App\Repository\FriendshipRepository;
 use App\Repository\GameRepository;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
+use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
 use Symfony\Component\Security\Http\Attribute\CurrentUser;
@@ -43,6 +44,20 @@ final class WatchController extends AbstractController
         return $this->render('watch/index.html.twig', [
             'channels' => self::CHANNELS,
             'friend_games' => $friendGames,
+        ]);
+    }
+
+    /** A Lichess game, live: a friend's, from the home page (the friend followed is seen from their side). */
+    #[Route('/partie/{id}', name: 'watch_game', requirements: ['id' => '[A-Za-z0-9]{8}'], methods: ['GET'])]
+    public function game(string $id, Request $request): Response
+    {
+        $follow = $request->query->getString('suivre');
+
+        return $this->render('watch/tv.html.twig', [
+            'game' => $id,
+            'follow' => preg_match('/^[\w-]{2,30}$/', $follow) ? $follow : '',
+            'channel' => null,
+            'channels' => self::CHANNELS,
         ]);
     }
 

@@ -51,7 +51,7 @@ final class PagesTest extends WebTestCase
             '/problemes/a-refaire', '/problemes/rush', '/problemes/tableau-de-bord', '/problemes/jmoKJ', '/jouer/en-ligne/recherche?cadence=10%2B0',
             '/jouer/en-ligne/parties', '/erreurs', '/apprendre', '/apprendre/lecon/la-fourchette', '/apprendre/ouverture/italienne',
             '/apprendre/finale/le-carre-du-pion', '/apprendre/finale/le-fou-et-le-cavalier',
-            '/regarder', '/regarder/tv/blitz', '/profil', '/joueur/margot_k', '/profil/modifier', '/reglages', '/reglages/theme', '/comptes', '/amis',
+            '/regarder', '/regarder/tv/blitz', '/regarder/partie/abcd1234?suivre=Margot_L', '/accueil/suggestions', '/profil', '/joueur/margot_k', '/profil/modifier', '/reglages', '/reglages/theme', '/comptes', '/amis',
             '/amis?q=ma', '/amis/inviter', '/notifications', '/bienvenue', '/parties', '/parties?source=bot&resultat=win', '/analyse', '/analyse?pgn=1.e4%20e5'] as $url) {
             yield $url => [$url];
         }

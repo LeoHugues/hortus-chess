@@ -80,7 +80,8 @@
   .notice-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--color-clay); flex-shrink: 0; }
   .scroller { display: flex; gap: 12px; overflow-x: auto; scroll-snap-type: x mandatory; margin-inline: calc(var(--gutter) * -1); padding: 4px var(--gutter) 16px; margin-bottom: -12px; scrollbar-width: none; scroll-padding-inline: var(--gutter); }
   .scroller::-webkit-scrollbar { display: none; }
-  .scroller > * { scroll-snap-align: start; flex-shrink: 0; }
+  /* A frame in the row has no box (display: contents): its cards are the row's own. */
+  .scroller > :not(turbo-frame), .scroller > turbo-frame > * { scroll-snap-align: start; flex-shrink: 0; }
 
   /* —— Seek tiles (online): the cadence above, the clock in big —— */
   .seek-tile { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; text-align: left; min-height: 96px; }
@@ -247,7 +248,12 @@
   .shortcut .arch .piece-img { transition: transform var(--dur-slow) var(--ease-spring); }
   .shortcut-title { font-weight: 700; font-size: var(--text-body); line-height: 1.2; padding-inline: 2px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
   .shortcut-meta { margin-top: auto; font-size: var(--text-meta); color: var(--color-muted); padding-inline: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
-  .shortcut-meta.is-done { color: var(--color-sage-soft); }
+  .shortcut-meta.is-done, .shortcut-meta.is-online { color: var(--color-sage-soft); }
+  /* What a suggestion is, in a corner of its arch (templates/home/_suggest.html.twig): live, a challenge, a review. */
+  .shortcut { position: relative; }
+  .shortcut-badge { position: absolute; top: 18px; right: 18px; height: 24px; min-width: 24px; padding: 0 6px; border-radius: 8px; display: inline-flex; align-items: center; justify-content: center; gap: 5px; background: rgba(26, 22, 19, .78); -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px); color: var(--color-text); font-size: 10px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; }
+  .shortcut-badge.is-live { color: var(--color-coral); }
+  .shortcut-meta.is-live { display: inline-flex; align-items: center; gap: 6px; font-weight: 700; color: var(--color-coral); }
 
   /* —— Mini boards —— */
   .mini-board { width: 152px; display: flex; flex-direction: column; gap: 10px; transition: var(--press); }
