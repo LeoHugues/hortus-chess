@@ -14,6 +14,11 @@ export default class extends Controller<HTMLElement> {
         this.dialogTarget.close();
     }
 
+    /** Closed without sending them, the choices go back to what the page shows. */
+    reset(): void {
+        this.dialogTarget.querySelectorAll('form').forEach((form) => form.reset());
+    }
+
     /** A tap on the backdrop closes it. */
     backdrop(event: MouseEvent): void {
         if (event.target === this.dialogTarget) this.dialogTarget.close();

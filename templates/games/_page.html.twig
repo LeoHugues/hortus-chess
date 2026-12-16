@@ -1,0 +1,23 @@
+{#
+ # Some of the player's games (App\Controller\GamesController): the rows, then the way to the older ones, which the
+ # list follows by itself (assets/controllers/load_more_controller.ts), or the end of it.
+ # The last element also says which address shows the list as far as it was read: the one to ask when the page is
+ # refreshed behind the player's back (assets/chess/ui/freshness.ts); empty when that is too long to be read again.
+ #}
+{% for game in games %}{{ include('games/_row.html.twig', {game: game, site: false}) }}{% endfor %}
+{% set again = not last ? path('games_index', filters) : (shown <= constant('App\\Controller\\GamesController::READ_AGAIN') ? path('games_index', filters|merge({jusqua: last})) : '') %}
+{% if more %}
+    <a class="list-more" href="{{ path('games_index', filters|merge({avant: last})) }}" data-turbo-prefetch="false" data-url="{{ path('games_more', filters|merge({avant: last, vues: shown})) }}" data-refresh-address="{{ again }}" data-load-more-target="next" data-action="load-more#load">
+        <span class="list-more-idle">Parties plus anciennes</span>
+        <span class="list-more-dots" role="status" aria-label="Chargement"><i></i><i></i><i></i></span>
+        <span class="list-more-failed">Pas de réponse · Réessayer</span>
+    </a>
+{% else %}
+    <p class="list-more" data-refresh-address="{{ again }}">
+        {%- if history and not speed and not result -%}
+            Parties importées depuis le {{ history.knownFrom|format_date(pattern: 'd MMMM y', locale: 'fr') }}{{ coming ? ' : les plus anciennes arrivent peu à peu' }}
+        {%- else -%}
+            {{ shown|fr_number }} partie{{ shown > 1 ? 's' }}, c’est tout
+        {%- endif -%}
+    </p>
+{% endif %}

@@ -101,6 +101,10 @@ class Game
     #[ORM\Column(nullable: true)]
     private ?array $analysis = null;
 
+    /** When it brought its XP: a game finished here does once, even if an import had already brought it. */
+    #[ORM\Column(nullable: true)]
+    private ?\DateTimeImmutable $rewardedAt = null;
+
     public function __construct(User $player, GameSource $source, string $externalId, string $color, string $opponent, GameResult $result, string $termination, Speed $speed, string $timeControl, bool $rated, string $pgn, string $finalFen, int $plies, \DateTimeImmutable $playedAt)
     {
         $this->player = $player;
@@ -282,6 +286,18 @@ class Game
     public function setAnalysis(?array $analysis): static
     {
         $this->analysis = $analysis;
+
+        return $this;
+    }
+
+    public function isRewarded(): bool
+    {
+        return null !== $this->rewardedAt;
+    }
+
+    public function markRewarded(): static
+    {
+        $this->rewardedAt ??= new \DateTimeImmutable();
 
         return $this;
     }

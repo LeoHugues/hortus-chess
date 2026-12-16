@@ -192,6 +192,10 @@ un fichier versionné. Sans cette variable, la veille « À toi de jouer » (`ap
 lancée par `docker/prod/entrypoint.sh` à côté du serveur web) attend sans rien faire, et le test du profil
 le dit. Ses messages sont dans les journaux de l’application Coolify.
 
+Une seconde tâche de fond tourne à côté, sans rien à régler : `app:games:import` ajoute chaque heure les nouvelles
+parties de chaque joueur, et remonte peu à peu leur historique Lichess et Chess.com jusqu’à un an. Les premières
+heures après la mise en ligne, le profil dit donc depuis quand il compte.
+
 ### 7. Les notifications de l’appli web (iPhone)
 
 Sur iPhone, l’appli est le site ajouté à l’écran d’accueil (`docs/iphone.md`) ; ses notifications passent

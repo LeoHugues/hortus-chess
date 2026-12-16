@@ -25,6 +25,13 @@ final class Habits
     public const BOT_COLOR = 'bot-color';
     public const AI_LEVEL = 'ai-level';
 
+    /** The figures of a profile (App\Stats): over which span, for which cadence. */
+    public const STATS_PERIOD = 'stats-period';
+    public const STATS_SPEED = 'stats-speed';
+
+    /** How hard the puzzles are (App\Puzzle\Difficulty), for the training and the themes. */
+    public const PUZZLE_DIFFICULTY = 'puzzle-difficulty';
+
     /** The last game asked for on Lichess (App\Play\OnlineSetup): against whom, rated or not, with which pieces. */
     public const OPPONENT = 'opponent';
     public const RATED_LEVEL = 'rated-level';

@@ -2,16 +2,17 @@
 {% from '_ui/icons.html.twig' import icon %}
 
 {% block fresh %}return{% endblock %}
-{% block title %}Problèmes · Hortus Chess{% endblock %}
+{% block title %}Entraînement · Hortus Chess{% endblock %}
 
 {#
- # The puzzle screen. The puzzles are Lichess's (PuzzleController): the training at the difficulty chosen
- # (relative to the player's Lichess puzzle rating, as on lichess.org), then the other ways to train.
+ # « Entraînement ». The puzzles are Lichess's (PuzzleController), at the difficulty chosen (relative to the
+ # player's Lichess puzzle rating, as on lichess.org): « Résoudre » stays at hand at the foot of the screen, over
+ # the other ways to train.
  #}
 {% block body %}
     {% set rating = overview.rating ?? null %}
     <header class="page-header">
-        <h1 class="page-title">Problèmes</h1>
+        <h1 class="page-title">Entraînement</h1>
         {% if rating %}
             <a class="chip" href="{{ path('puzzle_dashboard') }}" title="Classement problèmes sur Lichess" aria-label="Classement problèmes sur Lichess : {{ rating.rating }}{{ rating.provisional ? ', provisoire' }}">
                 {{ icon('puzzle', 18) }}{{ rating.rating|fr_number }}{{ rating.provisional ? ' ?' }}
@@ -29,29 +30,30 @@
             <p class="notice notice-sun">{{ icon('info', 20) }}<span>{{ error }}</span></p>
         {% endif %}
 
-        <section class="sheet flex flex-col gap-4">
-            <div class="flex items-center gap-4">
-                {{ include('_ui/arch.html.twig', {piece: 'B', tone: 'clay', class: 'arch-sm'}) }}
-                <div class="row-main">
-                    <span class="title">Entraînement</span>
-                    <span class="meta">Sans fin, jamais deux fois le même, classé sur Lichess</span>
+        {% set index = levels|map(l => l.value)|keys|filter(i => levels[i].value == difficulty.value)|first %}
+        <section class="flex flex-col gap-3">
+            <div class="section-head">
+                <h2 class="section-title">Problèmes</h2>
+                <span class="meta">Sans fin, classés sur Lichess</span>
+            </div>
+            <div class="sheet flex flex-col gap-4">
+                {{ include('puzzle/_level.html.twig', {level: level, streak: app.user.puzzleStreak, best: app.user.bestPuzzleStreak}) }}
+                {# One line: the level aimed at, and a step down or up (assets/controllers/difficulty_controller.ts). #}
+                <div class="stepper sheet-part" role="group" aria-label="Difficulté" data-controller="difficulty" data-difficulty-levels-value="{{ levels|json_encode }}" data-difficulty-index-value="{{ index }}" data-difficulty-url-value="{{ path('puzzle_difficulty') }}">
+                    <a class="btn-icon-sm" href="{{ path('puzzle_index', {difficulte: levels[max(index - 1, 0)].value}) }}" data-turbo-prefetch="false" data-difficulty-target="less" data-action="difficulty#less" aria-label="Plus facile" aria-disabled="{{ index == 0 ? 'true' : 'false' }}">{{ icon('minus', 20) }}</a>
+                    <span class="stepper-value" aria-live="polite">
+                        <span class="title" data-difficulty-target="label">{{ levels[index].label }}</span>
+                        <span class="meta num" data-difficulty-target="around">{{ levels[index].around }}</span>
+                        <span class="stepper-pips" aria-hidden="true">{% for l in levels %}<i class="{{ loop.index0 <= index ? 'is-on' }}" data-difficulty-target="pip"></i>{% endfor %}</span>
+                    </span>
+                    <a class="btn-icon-sm" href="{{ path('puzzle_index', {difficulte: levels[min(index + 1, levels|length - 1)].value}) }}" data-turbo-prefetch="false" data-difficulty-target="more" data-action="difficulty#more" aria-label="Plus difficile" aria-disabled="{{ index == levels|length - 1 ? 'true' : 'false' }}">{{ icon('plus', 20) }}</a>
                 </div>
             </div>
-            {{ include('puzzle/_level.html.twig', {level: level, streak: app.user.puzzleStreak, best: app.user.bestPuzzleStreak}) }}
-            <div class="field">
-                <span class="label mb-2">Difficulté</span>
-                <div class="pills">
-                    {% for d in difficulties %}
-                        <a class="pill {{ d == difficulty ? 'is-active' }}" href="{{ path('puzzle_index', {difficulte: d.value}) }}" {{ d == difficulty ? 'aria-current="true"' }}>{{ d.label }}</a>
-                    {% endfor %}
-                </div>
-            </div>
-            <a class="btn btn-primary btn-lg w-full" href="{{ path('puzzle_training', {difficulte: difficulty.value}) }}">{{ icon('puzzle', 22) }} S’entraîner</a>
         </section>
     {% endif %}
 
     <section class="flex flex-col gap-3">
-        <h2 class="section-title">S’entraîner autrement</h2>
+        <h2 class="section-title">Autres exercices</h2>
         <div class="sheet sheet-list">
             {% if app.user.canSolvePuzzles %}
                 {% if daily %}
@@ -95,4 +97,10 @@
             {% endif %}
         </div>
     </section>
+
+    {% if app.user.canSolvePuzzles %}
+        <div class="bottom-cta">
+            <a class="btn btn-primary btn-lg w-full" href="{{ path('puzzle_training', {difficulte: difficulty.value}) }}" data-turbo-prefetch="false" data-solve>{{ icon('puzzle', 22) }} Résoudre</a>
+        </div>
+    {% endif %}
 {% endblock %}

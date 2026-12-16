@@ -3,6 +3,8 @@
 namespace App\Controller;
 
 use App\Entity\User;
+use App\Enum\GameSource;
+use App\Enum\Speed;
 use App\Form\ProfileType;
 use App\Invitation\Invitations;
 use App\Player\People;
@@ -15,6 +17,9 @@ use App\Repository\LessonProgressRepository;
 use App\Repository\UserRepository;
 use App\Repository\XpEntryRepository;
 use App\Settings\Habits;
+use App\Stats\Period;
+use App\Stats\PlayerStats;
+use App\Stats\PlayerStatsReader;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\Form\FormError;
@@ -26,6 +31,9 @@ use Symfony\Component\Security\Http\Attribute\CurrentUser;
 
 final class ProfileController extends AbstractController
 {
+    /** The frame of the figures, asked for alone with another cadence or another span (profile/_stats.html.twig). */
+    private const FIGURES = 'statistiques';
+
     public function __construct(
         private readonly GameRepository $games,
         private readonly EarnedBadgeRepository $badges,
@@ -34,21 +42,31 @@ final class ProfileController extends AbstractController
         private readonly FriendshipRepository $friendships,
         private readonly Invitations $rules,
         private readonly People $people,
+        private readonly PlayerStatsReader $stats,
     ) {
     }
 
     #[Route('/profil', name: 'profile_me', methods: ['GET'])]
-    public function me(#[CurrentUser] User $user): Response
+    public function me(#[CurrentUser] User $user, Request $request, EntityManagerInterface $em): Response
     {
+        $this->keepChoices($user, $request, $em);
+        if (self::FIGURES === $request->headers->get('Turbo-Frame')) {
+            return $this->render('profile/_stats.html.twig', ['stats' => $this->figures($user, $user), 'mine' => true]);
+        }
+
         return $this->render('profile/show.html.twig', $this->profile($user, $user) + ['mine' => true, 'admin' => $this->rules->isAdmin($user)]);
     }
 
     #[Route('/joueur/{username}', name: 'profile_show', methods: ['GET'])]
-    public function show(#[CurrentUser] User $user, string $username, UserRepository $users): Response
+    public function show(#[CurrentUser] User $user, string $username, Request $request, UserRepository $users, EntityManagerInterface $em): Response
     {
         $player = $users->findOneByUsername($username) ?? throw $this->createNotFoundException();
         if ($player === $user) {
             return $this->redirectToRoute('profile_me');
+        }
+        $this->keepChoices($user, $request, $em);
+        if (self::FIGURES === $request->headers->get('Turbo-Frame')) {
+            return $this->render('profile/_stats.html.twig', ['stats' => $this->figures($player, $user), 'mine' => false]);
         }
 
         return $this->render('profile/show.html.twig', $this->profile($player, $user) + [
@@ -99,6 +117,31 @@ final class ProfileController extends AbstractController
         return $this->render('profile/edit.html.twig', ['form' => $form], new Response(status: $form->isSubmitted() ? 422 : 200));
     }
 
+    /** The span and the cadence just chosen, found again the next time, on any profile. */
+    private function keepChoices(User $viewer, Request $request, EntityManagerInterface $em): void
+    {
+        $period = Period::tryFrom($request->query->getString('periode'));
+        $speed = $request->query->getString('cadence');
+        if (null !== $period) {
+            Habits::keep($viewer, Habits::STATS_PERIOD, $period->value);
+        }
+        if (PlayerStatsReader::ALL === $speed || null !== Speed::tryFrom($speed)) {
+            Habits::keep($viewer, Habits::STATS_SPEED, $speed);
+        }
+        $em->flush();
+    }
+
+    /** On the site the viewer follows; against the bots for a player who is on none. */
+    private function figures(User $player, User $viewer): PlayerStats
+    {
+        return $this->stats->read(
+            $player,
+            Habits::platform($viewer, $player) ?? GameSource::Bot,
+            Period::tryFrom(Habits::get($viewer, Habits::STATS_PERIOD) ?? '') ?? Period::Quarter,
+            Habits::get($viewer, Habits::STATS_SPEED) ?? '',
+        );
+    }
+
     /** @return array<string, mixed> */
     private function profile(User $player, User $viewer): array
     {
@@ -114,15 +157,13 @@ final class ProfileController extends AbstractController
 
         $recent = $this->games->findRecent($player, 5);
         $this->people->knowOpponents($recent);
-        $platform = Habits::platform($viewer, $player);
 
         return [
             'player' => $player,
             'level' => Level::fromXp($player->getXp()),
             'platforms' => Habits::platforms($player),
-            'platform' => $platform,
-            'ratings' => $this->games->latestRatings($player, $platform),
-            'record' => $this->games->record($player),
+            'platform' => Habits::platform($viewer, $player),
+            'stats' => $this->figures($player, $viewer),
             'head_to_head' => $player !== $viewer ? $this->games->recordAgainst($viewer, $player) : null,
             'puzzles_solved' => $this->xp->countFor($player, ['puzzle_clean', 'puzzle_helped']),
             'recent' => $recent,

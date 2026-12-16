@@ -118,6 +118,30 @@ final class PagesTest extends WebTestCase
         self::assertGreaterThanOrEqual($before + 1, $answer['streak']['best']);
     }
 
+    /** One touch starts a puzzle; the difficulty chosen says the level aimed at, and is found again. */
+    public function testTheDifficultyOfThePuzzlesIsKept(): void
+    {
+        $this->signIn();
+        $crawler = $this->client->request('GET', '/problemes');
+        self::assertSelectorTextContains('h1', 'Entraînement');
+        self::assertSame('Entraînement', $crawler->filter('.tabbar [aria-current]')->attr('aria-label'));
+        $csrf = $crawler->filter('meta[name="csrf-token"]')->attr('content');
+        $server = ['HTTP_X_CSRF_TOKEN' => $csrf, 'CONTENT_TYPE' => 'application/json'];
+        $this->client->request('POST', '/problemes/difficulte', server: $server, content: '{"difficulty":"harder"}');
+        self::assertResponseIsSuccessful();
+        $this->client->request('POST', '/problemes/difficulte', server: $server, content: '{"difficulty":"impossible"}');
+        self::assertResponseStatusCodeSame(400);
+
+        $this->client->request('GET', '/problemes');
+        self::assertSelectorTextContains('.stepper-value', 'Difficile');
+        self::assertSelectorTextContains('.stepper-value', "autour de 1\u{202F}800");
+        self::assertSelectorExists('.bottom-cta a[href="/problemes/entrainement?difficulte=harder"]');
+        $this->client->request('GET', '/problemes/themes/rookEndgame');
+        self::assertSelectorTextContains('.screen-sub', 'Difficile');
+        $this->client->request('GET', '/problemes?difficulte=normal');
+        self::assertSelectorTextContains('.stepper-value', 'Normal');
+    }
+
     /** With a Chess.com account, its puzzle figures beside Lichess's, never mixed with them. */
     public function testChessComPuzzlesAreShownApart(): void
     {

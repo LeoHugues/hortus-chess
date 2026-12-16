@@ -54,9 +54,8 @@ final class AccountsController extends AbstractController
             return $this->back($request);
         }
         $user->setChesscomUsername((string) ($player['username'] ?? $username));
-        $user->setGamesImportedAt(null);
         $em->flush();
-        $this->addFlash('success', 'Compte Chess.com relié. Tes parties arrivent avec la prochaine importation.');
+        $this->addFlash('success', 'Compte Chess.com relié. Tes parties arrivent dans quelques minutes.');
 
         return $this->back($request);
     }
@@ -96,9 +95,6 @@ final class AccountsController extends AbstractController
             $this->addFlash('error', 'Lichess ne répond pas, réessaie dans un instant.');
 
             return $this->redirectToRoute('accounts_index');
-        }
-        if ($user->getLichessUsername() && 0 !== strcasecmp($user->getLichessUsername(), $account['username'])) {
-            $user->setGamesImportedAt(null);
         }
         $user->linkLichess($account['username'], $account['token'], $account['scopes']);
         $em->flush();

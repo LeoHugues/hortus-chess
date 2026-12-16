@@ -2,6 +2,7 @@
 
 namespace App\Entity;
 
+use App\Enum\GameSource;
 use App\Repository\UserRepository;
 use Doctrine\ORM\Mapping as ORM;
 use Symfony\Bridge\Doctrine\Validator\Constraints\UniqueEntity;
@@ -427,6 +428,16 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
         $this->chesscomUsername = $chesscomUsername ? trim($chesscomUsername) : null;
 
         return $this;
+    }
+
+    /** The name the player linked on a site; none on our own (the bots). */
+    public function accountOn(GameSource $site): ?string
+    {
+        return match ($site) {
+            GameSource::Lichess => $this->lichessUsername ?: null,
+            GameSource::ChessCom => $this->chesscomUsername ?: null,
+            GameSource::Bot => null,
+        };
     }
 
     public function getGamesImportedAt(): ?\DateTimeImmutable

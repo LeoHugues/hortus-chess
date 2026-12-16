@@ -4,12 +4,14 @@
  # choose, and nothing is shown.
  #   {{ include('_ui/platform_picker.html.twig', {platforms: platforms, platform: platform, back: path('profile_me')}) }}
  # platforms: the sites linked (list of App\Enum\GameSource); platform: the one shown; back: the page to come
- # back to; bots: an address that shows the games against the bots instead (a third choice), if any.
+ # back to; others: what else the page can show, each at its address (GameSource value => address): the games
+ # against the bots, those of a site unlinked since.
  #
  # The marks are monograms of ours, not the sites' logos: neither gives apps a clear right to them.
  #}
-{% if platforms|length > 1 %}
-    <form class="platforms" method="post" action="{{ path('settings_platform') }}" aria-label="Plateforme">
+{% set others = others|default({}) %}
+{% if platforms|length + others|length > 1 %}
+    <form class="platforms" method="post" data-turbo-action="replace" action="{{ path('settings_platform') }}" aria-label="Plateforme">
         <input type="hidden" name="_token" value="{{ csrf_token('platform') }}">
         <input type="hidden" name="back" value="{{ back }}">
         {% for site in platforms %}
@@ -17,11 +19,12 @@
                 <span class="platform-mark" data-platform="{{ site.value }}" aria-hidden="true">{{ {lichess: 'Li', chesscom: 'Cc'}[site.value] }}</span><span class="platform-name">{{ site.label }}</span>
             </button>
         {% endfor %}
-        {% if bots|default('') %}
-            {% set on = platform.value == 'bot' %}
-            <a class="platform {{ on ? 'is-active' }}" href="{{ bots }}" aria-label="Contre un bot" {% if on %}aria-current="true"{% endif %}>
-                <span class="platform-mark" data-platform="bot" aria-hidden="true">{{ include('_ui/cadence.html.twig', {speed: 'bot', size: 20, label: false}) }}</span><span class="platform-name">Bots</span>
+        {% for value, address in others %}
+            {% set on = platform and platform.value == value %}
+            {% set name = value == 'bot' ? 'Bots' : enum('App\\Enum\\GameSource').from(value).label %}
+            <a class="platform {{ on ? 'is-active' }}" href="{{ address }}" data-turbo-action="replace" aria-label="{{ value == 'bot' ? 'Contre un bot' : name }}" {% if on %}aria-current="true"{% endif %}>
+                <span class="platform-mark" data-platform="{{ value }}" aria-hidden="true">{% if value == 'bot' %}{{ include('_ui/cadence.html.twig', {speed: 'bot', size: 20, label: false}) }}{% else %}{{ {lichess: 'Li', chesscom: 'Cc'}[value] }}{% endif %}</span><span class="platform-name">{{ name }}</span>
             </a>
-        {% endif %}
+        {% endfor %}
     </form>
 {% endif %}

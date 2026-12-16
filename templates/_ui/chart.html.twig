@@ -1,29 +1,27 @@
-{# A small line chart of a list of numbers (a rating over time), with its range written underneath and the
-   last value marked by a dot. #}
-{% if values|length >= 2 %}
-    {% set lo = min(values) %}
-    {% set hi = max(values) %}
-    {% set span = max(hi - lo, 20) %}
-    {% set w = 300 %}
-    {% set h = 120 %}
-    {% set points = [] %}
-    {% for v in values %}
-        {% set points = points|merge([(loop.index0 / (values|length - 1) * w)|round(1) ~ ',' ~ (h - 10 - (v - lo) / span * (h - 20))|round(1)]) %}
-    {% endfor %}
-    {% set last_y = (h - 10 - (values|last - lo) / span * (h - 20)) / h * 100 %}
-    <div class="flex flex-col gap-2">
-        <div class="relative">
-            <svg class="chart" viewBox="0 0 {{ w }} {{ h }}" preserveAspectRatio="none" role="img" aria-label="De {{ values|first }} à {{ values|last }}">
-                <polygon class="chart-area" points="0,{{ h }} {{ points|join(' ') }} {{ w }},{{ h }}"/>
-                <polyline class="chart-line" vector-effect="non-scaling-stroke" points="{{ points|join(' ') }}"/>
+{#
+ # A rating over time (App\Stats\Curve): the line, its scale on the right, and what it was on a given day under
+ # the finger or the mouse (assets/controllers/chart_controller.ts).
+ #   {{ include('_ui/chart.html.twig', {curve: curve, name: 'Classement blitz', empty: '…'}) }}
+ # curve: null, or a single point: the words of « empty » instead.
+ #}
+{% if curve and curve.points|length > 1 %}
+    {% set line = curve.points|map(p => p.x ~ ',' ~ p.y)|join(' ') %}
+    {% set end = curve.points|last %}
+    {% set read = curve.points|map(p => [p.x, p.y, p.date|format_date(pattern: 'EEE d MMMM y', locale: 'fr'), p.rating|fr_number]) %}
+    <figure class="plot-figure">
+        <div class="plot plot-curve" data-controller="chart" data-chart-points-value="{{ read|json_encode }}" data-action="pointerdown->chart#read pointermove->chart#read pointerleave->chart#leave">
+            {% for tick in curve.ticks %}<span class="plot-rule" style="top: {{ tick.y }}%"><span class="num">{{ tick.rating|fr_number }}</span></span>{% endfor %}
+            <svg class="chart" viewBox="0 0 100 100" preserveAspectRatio="none" role="img" aria-label="{{ name }} : de {{ curve.first|fr_number }} à {{ curve.last|fr_number }}, entre {{ curve.lowest|fr_number }} et {{ curve.highest|fr_number }}">
+                <polygon class="chart-area" points="{{ (curve.points|first).x }},100 {{ line }} {{ end.x }},100"/>
+                <polyline class="chart-line" vector-effect="non-scaling-stroke" points="{{ line }}"/>
             </svg>
-            <span class="chart-dot" style="top: {{ last_y|round(1) }}%"></span>
+            <span class="chart-dot" style="left: {{ end.x }}%; top: {{ end.y }}%"></span>
+            <span class="plot-cursor" data-chart-target="cursor" hidden></span>
+            <span class="chart-dot" data-chart-target="dot" hidden></span>
+            <span class="plot-tip" data-chart-target="tip" hidden aria-hidden="true"></span>
         </div>
-        <div class="flex justify-between meta">
-            <span>Plus bas {{ lo|round|fr_number }}</span>
-            <span>Plus haut {{ hi|round|fr_number }}</span>
-        </div>
-    </div>
+        <figcaption class="plot-ends meta num"><span>{{ curve.from|format_date(pattern: 'd MMM y', locale: 'fr') }}</span><span>Aujourd’hui</span></figcaption>
+    </figure>
 {% else %}
     <p class="meta">{{ empty|default('Pas encore assez de données.') }}</p>
 {% endif %}

@@ -1,7 +1,7 @@
 {% extends 'base.html.twig' %}
 {% from '_ui/icons.html.twig' import icon %}
 
-{% block title %}Rush · Problèmes{% endblock %}
+{% block title %}Rush · Entraînement{% endblock %}
 {% block keep_awake %}true{% endblock %}
 
 {% block body %}
@@ -117,7 +117,7 @@
                 <p class="font-bold text-[var(--color-sun)]" data-rush-target="endRecord"></p>
                 {{ include('_ui/coach.html.twig', {class: 'coach-lg w-full text-left', attrs: 'data-rush-target="endCoach"'}) }}
                 <a class="btn btn-primary btn-lg w-full mt-2" href="{{ path('puzzle_rush', {minutes: minutes}) }}">{{ icon('bolt', 20) }} Recommencer</a>
-                <a class="btn btn-ghost w-full" href="{{ path('puzzle_index') }}">Retour aux problèmes</a>
+                <a class="btn btn-ghost w-full" href="{{ path('puzzle_index') }}">Retour à l’entraînement</a>
             </div>
         </dialog>
     </div>

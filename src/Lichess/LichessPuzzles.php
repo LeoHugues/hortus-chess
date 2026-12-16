@@ -167,7 +167,7 @@ final readonly class LichessPuzzles
      *
      * @return array{
      *     rating: array{rating: int, games: int, provisional: bool}|null,
-     *     history: list<int>,
+     *     history: list<array{date: \DateTimeImmutable, rating: int}>,
      *     month: array{nb: int, firstWins: int, performance: int}|null,
      *     week: array{nb: int, firstWins: int, performance: int}|null,
      *     themes: array<string, array{nb: int, firstWins: int, performance: int}>,
@@ -189,8 +189,8 @@ final readonly class LichessPuzzles
 
         $points = [];
         foreach ($history ?? [] as $series) {
-            if (\is_array($series) && 'Puzzles' === ($series['name'] ?? null)) {
-                $points = array_map(fn ($p) => (int) ($p[3] ?? 0), \array_slice((array) ($series['points'] ?? []), -120));
+            if (\is_array($series) && 'puzzle' === ($series['name'] ?? null)) {
+                $points = \array_slice(RatingHistory::points($series), -120);
             }
         }
         $recent = [];

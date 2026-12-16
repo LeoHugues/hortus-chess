@@ -60,7 +60,7 @@ final readonly class BotGameRecorder
         $game->setBot($bot->id);
         $game->setRatings(null, $bot->elo);
         $game->setOpening($read['tags']['ECO'] ?? null, $read['tags']['Opening'] ?? null);
-        $this->em->persist($game);
+        $this->em->persist($game->markRewarded());
 
         $reward = $this->rewarder->grant($player, match ($result) {
             GameResult::Win => 'game_win',

@@ -32,6 +32,16 @@ final readonly class LichessApi
     }
 
     /**
+     * The ratings of an account over time, cadence by cadence (read by RatingHistory). A page waits for it: not for long.
+     *
+     * @return list<array<string, mixed>>|null null when Lichess does not answer
+     */
+    public function ratingHistory(string $username): ?array
+    {
+        return $this->getJson('/api/user/'.rawurlencode($username).'/rating-history', timeout: 4);
+    }
+
+    /**
      * What two accounts scored against each other.
      *
      * @return array<string, mixed>|null « users » (the points of each, by id) and « nbGames »
@@ -205,15 +215,22 @@ final readonly class LichessApi
     }
 
     /**
-     * The player's games, newest first, as JSON lines.
+     * The player's games, newest first, as JSON lines. [$since] and [$until] are about the day a game was created,
+     * not the day it ended.
      *
      * @return iterable<array<string, mixed>>
      */
-    public function games(string $username, ?\DateTimeImmutable $since = null, int $max = 300): iterable
+    public function games(string $username, ?\DateTimeImmutable $since = null, int $max = 300, ?\DateTimeImmutable $until = null, ?string $perfType = null): iterable
     {
         $query = ['max' => $max, 'pgnInJson' => 'true', 'opening' => 'true', 'clocks' => 'false', 'evals' => 'false', 'lastFen' => 'true', 'finished' => 'true'];
         if ($since) {
             $query['since'] = $since->getTimestamp() * 1000;
+        }
+        if ($until) {
+            $query['until'] = $until->getTimestamp() * 1000;
+        }
+        if ($perfType) {
+            $query['perfType'] = $perfType;
         }
         $response = $this->lichess->request('GET', '/api/games/user/'.rawurlencode($username), [
             'query' => $query,
@@ -270,11 +287,11 @@ final readonly class LichessApi
         }
     }
 
-    /** @return array<string, mixed>|null */
-    private function getJson(string $path, ?string $token = null): ?array
+    /** @return array<mixed>|null */
+    private function getJson(string $path, ?string $token = null, ?int $timeout = null): ?array
     {
         try {
-            $response = $this->lichess->request('GET', $path, array_filter(['auth_bearer' => $token, 'headers' => ['Accept' => 'application/json']]));
+            $response = $this->lichess->request('GET', $path, array_filter(['auth_bearer' => $token, 'timeout' => $timeout, 'max_duration' => $timeout, 'headers' => ['Accept' => 'application/json']]));
             if (200 !== $response->getStatusCode()) {
                 return null;
             }
