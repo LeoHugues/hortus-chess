@@ -50,7 +50,11 @@ export default class extends Controller<HTMLElement> {
         this.moreTarget.setAttribute('aria-disabled', String(this.indexValue === this.levelsValue.length - 1));
         // The button is at the foot of the page, apart from the setting.
         const solve = document.querySelector<HTMLAnchorElement>('a[data-solve]');
-        if (solve) solve.search = `?difficulte=${level.value}`;
+        if (solve) {
+            solve.search = `?difficulte=${level.value}`;
+            // What the disc of the tab bar says (dock_controller.ts).
+            solve.dataset.dockDetail = `${level.label} · ${level.around}`;
+        }
     }
 
     private move(step: number): void {

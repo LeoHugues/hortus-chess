@@ -1,25 +1,34 @@
 {% extends 'base.html.twig' %}
 {% from '_ui/icons.html.twig' import icon %}
 
-{% block title %}{{ channels[channel][0] }} · Lichess TV{% endblock %}
+{# A channel of Lichess TV, or one game (game: its id; follow: the Lichess name of the friend seen from their side). #}
+{% set game = game|default(null) %}
+{% block title %}{{ game ? (follow ? follow ~ ' en direct' : 'En direct') : channels[channel][0] ~ ' · Lichess TV' }}{% endblock %}
 {% block body_class %}is-screen{% endblock %}
 
 {% block main %}
-    <main class="screen" data-controller="tv" data-tv-channel-value="{{ channel }}">
+    <main class="screen" data-controller="tv" {% if game %}data-tv-game-value="{{ game }}" data-tv-follow-value="{{ follow }}"{% else %}data-tv-channel-value="{{ channel }}"{% endif %}>
         <header class="screen-header">
-            <a class="back" href="{{ path('watch_index') }}" aria-label="Retour">{{ icon('back', 20) }}</a>
+            <a class="back" href="{{ game ? path('app_home') : path('watch_index') }}" aria-label="Retour">{{ icon('back', 20) }}</a>
             <div class="min-w-0">
-                <p class="screen-title">{{ channels[channel][0] }}</p>
-                <p class="screen-sub">Lichess TV · {{ channels[channel][1] }}</p>
+                {% if game %}
+                    <p class="screen-title">{{ follow ? 'La partie de ' ~ follow : 'Partie en direct' }}</p>
+                    <p class="screen-sub">En direct sur Lichess</p>
+                {% else %}
+                    <p class="screen-title">{{ channels[channel][0] }}</p>
+                    <p class="screen-sub">Lichess TV · {{ channels[channel][1] }}</p>
+                {% endif %}
             </div>
             <span class="live-dot" aria-hidden="true"></span>
         </header>
 
+        {% if not game %}
         <nav class="pills tv-channels" aria-label="Chaînes">
             {% for id, c in channels %}
                 <a class="pill {{ id == channel ? 'is-active' }}" href="{{ path('watch_tv', {channel: id}) }}" {{ id == channel ? 'aria-current="page"' }}>{{ c[0] }}</a>
             {% endfor %}
         </nav>
+        {% endif %}
 
         <div class="board-area" style="--rest-min: 20px">
             <div class="board-stage has-strips">

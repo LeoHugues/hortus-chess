@@ -1,0 +1,14 @@
+{#
+ # The pieces one takes: three keys, each its sign (a white disc, a disc split in two, a black one).
+ #   {{ include('_ui/sides.html.twig', {chosen: 'random'}) }}
+ # chosen: white, random or black. name: the field (« couleur »). target: attributes for each input (a Stimulus target).
+ #}
+{% set field = name|default('couleur') %}
+<div class="sides" role="radiogroup">
+    {% for value, label in {white: 'Blancs', random: 'Au hasard', black: 'Noirs'} %}
+        <label class="side" data-side="{{ value }}">
+            <input class="sr-only" type="radio" name="{{ field }}" value="{{ value }}" {{ target|default('')|raw }} {{ value == chosen ? 'checked' }}>
+            <span class="side-sign" aria-hidden="true"></span><span>{{ label }}</span>
+        </label>
+    {% endfor %}
+</div>

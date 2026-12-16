@@ -51,7 +51,7 @@ final class PagesTest extends WebTestCase
             '/problemes/a-refaire', '/problemes/rush', '/problemes/tableau-de-bord', '/problemes/jmoKJ', '/jouer/en-ligne/recherche?cadence=10%2B0',
             '/jouer/en-ligne/parties', '/erreurs', '/apprendre', '/apprendre/lecon/la-fourchette', '/apprendre/ouverture/italienne',
             '/apprendre/finale/le-carre-du-pion', '/apprendre/finale/le-fou-et-le-cavalier',
-            '/regarder', '/regarder/tv/blitz', '/profil', '/joueur/margot_k', '/profil/modifier', '/reglages', '/comptes', '/amis',
+            '/regarder', '/regarder/tv/blitz', '/regarder/partie/abcd1234?suivre=Margot_L', '/accueil/suggestions', '/profil', '/joueur/margot_k', '/profil/modifier', '/reglages', '/reglages/theme', '/comptes', '/amis',
             '/amis?q=ma', '/amis/inviter', '/notifications', '/bienvenue', '/parties', '/parties?source=bot&resultat=win', '/analyse', '/analyse?pgn=1.e4%20e5'] as $url) {
             yield $url => [$url];
         }
@@ -135,8 +135,8 @@ final class PagesTest extends WebTestCase
         $this->client->request('GET', '/problemes');
         self::assertSelectorTextContains('.stepper-value', 'Difficile');
         self::assertSelectorTextContains('.stepper-value', "autour de 1\u{202F}800");
-        // « Résoudre » is the round button of the tab bar, at the difficulty chosen.
-        self::assertSelectorExists('.tabbar a.tab-action[data-solve][href="/problemes/entrainement?difficulte=harder"]');
+        // « Résoudre », under the difficulty, at the difficulty chosen.
+        self::assertSelectorExists('.page a[data-solve][href="/problemes/entrainement?difficulte=harder"]');
         $this->client->request('GET', '/problemes/themes/rookEndgame');
         self::assertSelectorTextContains('.screen-sub', 'Difficile');
         $this->client->request('GET', '/problemes?difficulte=normal');
@@ -318,12 +318,30 @@ final class PagesTest extends WebTestCase
 
         $this->client->request('GET', '/jouer');
         $online = 'form[action="/jouer/en-ligne/lancer"] ';
-        self::assertSelectorExists($online.'input[name="contre"][value="pseudo"][checked]');
+        // Against whom and the rated are the page's keys, tied to the form.
+        self::assertSelectorExists('input[form="online-launch"][name="contre"][value="pseudo"][checked]');
         self::assertSelectorExists($online.'input[name="pseudo"][value="Zugzwang77"]');
         self::assertSelectorExists($online.'input[name="cadence"][value="3+2"][checked]');
-        self::assertSelectorExists($online.'input[name="classee"][checked]');
+        self::assertSelectorExists('input[form="online-launch"][name="classee"][checked]');
         self::assertSelectorExists($online.'input[name="couleur"][value="black"][checked]');
         self::assertSelectorTextContains($online.'button [data-situation="pseudo"]:not([hidden])', 'Défier Zugzwang77');
+    }
+
+    public function testTheBotsAreAKeyOfThePage(): void
+    {
+        $this->signIn();
+        $crawler = $this->client->request('GET', '/jouer?contre=bot');
+        self::assertSelectorExists('input[name="contre"][value="bot"][checked]');
+        self::assertSelectorExists('[data-kinds="bot"]:not([hidden]) form[action="/jouer/bot"]');
+        self::assertSelectorExists('[data-kinds="niveau ami pseudo"][hidden] form[action="/jouer/en-ligne/lancer"]');
+
+        // A game against a bot asked for: the bots come first the next time; a game online asked for, Lichess.
+        $this->client->submit($crawler->filter('form[action="/jouer/bot"]')->form());
+        $this->client->request('GET', '/jouer');
+        self::assertSelectorExists('input[name="contre"][value="bot"][checked]');
+        $this->client->request('GET', '/jouer?contre=ami');
+        self::assertSelectorExists('input[name="contre"][value="ami"][checked]');
+        self::assertSelectorExists('[data-kinds="bot"][hidden]');
     }
 
     public function testACorrespondenceChallengeAndAgainstLichesssStockfish(): void
@@ -420,14 +438,19 @@ final class PagesTest extends WebTestCase
     public function testSettingsAreSaved(): void
     {
         $this->signIn();
-        $crawler = $this->client->request('GET', '/reglages');
+        // The theme, on its own page: the switches of the settings are left as they are.
+        $crawler = $this->client->request('GET', '/reglages/theme');
         $form = $crawler->filter('form[data-controller="autosubmit"]')->form();
         $form['settings[board]']->select('ardoise');
+        $this->client->submit($form);
+        $crawler = $this->client->request('GET', '/reglages');
+        $form = $crawler->filter('form[data-controller="autosubmit"]')->form();
         $form['settings[sound]']->untick();
         $this->client->submit($form);
         $user = self::getContainer()->get(UserRepository::class)->findOneByUsername('demo');
         self::assertSame('ardoise', $user->getSettings()['board']);
         self::assertFalse($user->getSettings()['sound']);
+        self::assertTrue($user->getSettings()['coordinates']);
     }
 
     public function testWhenLichessRefusesTheAccountThePuzzlePagesSayWhy(): void

@@ -9,6 +9,7 @@ use App\Lichess\LichessPuzzles;
 use App\Play\BotRoster;
 use App\Play\GameCalls;
 use App\Player\People;
+use App\Player\Presence;
 use App\Repository\FriendshipRepository;
 use App\Repository\GameRepository;
 use App\Repository\MistakeRepository;
@@ -59,6 +60,29 @@ final class HomeController extends AbstractController
             'daily_solved' => $daily && $xp->countFor($user, ['daily_puzzle'], $today) > 0,
             'recent' => $recent,
             'friends' => $friends,
+            // The last game, while it waits for its review (within two days).
+            'to_review' => array_find($recent, static fn ($game): bool => null === $game->getAccuracy() && $game->getPlayedAt() > $today->modify('-2 days')),
+        ]);
+    }
+
+    /**
+     * The suggestions that depend on the friends, loaded apart (Lichess is asked where they are): a friend's game to
+     * watch live, a friend to challenge (one who is here first, else the last seen). Cards of the « Envie de… » row.
+     */
+    #[Route('/accueil/suggestions', name: 'app_home_suggest')]
+    public function suggest(#[CurrentUser] User $user, FriendshipRepository $friendships, Presence $presence): Response
+    {
+        $friends = array_values(array_filter($friendships->friendsOf($user), static fn (User $f): bool => null !== $f->getLichessUsername()));
+        $statuses = $presence->of($friends);
+        $watch = array_values(array_filter($friends, static fn (User $f): bool => null !== $statuses[(int) $f->getId()]->playing));
+        $free = array_values(array_filter($friends, static fn (User $f): bool => null === $statuses[(int) $f->getId()]->playing));
+        usort($free, static fn (User $a, User $b): int => [(int) !$statuses[(int) $a->getId()]->online, -($a->getSeenAt()?->getTimestamp() ?? 0)]
+            <=> [(int) !$statuses[(int) $b->getId()]->online, -($b->getSeenAt()?->getTimestamp() ?? 0)]);
+
+        return $this->render('home/_suggest.html.twig', [
+            'watch' => \array_slice($watch, 0, 2),
+            'challenge' => $user->canPlayOnline() ? ($free[0] ?? null) : null,
+            'statuses' => $statuses,
         ]);
     }
 

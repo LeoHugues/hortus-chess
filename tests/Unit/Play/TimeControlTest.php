@@ -44,4 +44,14 @@ final class TimeControlTest extends TestCase
         }
         self::assertSame(TimeControl::CORRESPONDENCE_DAYS, array_map(fn (TimeControl $tc) => $tc->days, TimeControl::correspondence()));
     }
+
+    public function testTheCadenceOfAGameImported(): void
+    {
+        self::assertSame('3+2', TimeControl::fromRecorded('180+2')?->key());
+        self::assertSame('10+0', TimeControl::fromRecorded('600')?->key(), 'Chess.com writes no increment');
+        self::assertSame('3j', TimeControl::fromRecorded('1/259200')?->key());
+        self::assertNull(TimeControl::fromRecorded('30+0'), 'half a minute is not offered');
+        self::assertNull(TimeControl::fromRecorded('420+0'), 'nor 7 minutes');
+        self::assertNull(TimeControl::fromRecorded('-'));
+    }
 }

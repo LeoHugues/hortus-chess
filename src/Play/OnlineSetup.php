@@ -2,6 +2,7 @@
 
 namespace App\Play;
 
+use App\Entity\Game;
 use App\Entity\User;
 use App\Enum\Speed;
 use App\Settings\Habits;
@@ -9,6 +10,7 @@ use App\Settings\Habits;
 /**
  * What the « En ligne » tab of the « Jouer » page proposes on arrival: against whom, at which cadence, rated or
  * not, with which pieces. It is the last game asked for (App\Settings\Habits): playing the same again is one tap.
+ * The cadence is that of the last game played, when it came after (on Lichess's own site, say); 10 minutes else.
  */
 final readonly class OnlineSetup
 {
@@ -52,8 +54,9 @@ final readonly class OnlineSetup
     /**
      * @param list<User> $friends   the friends who linked Lichess
      * @param string     $challenge the one to challenge, from their profile or the home page (a Lichess name)
+     * @param Game|null  $last      the last game played against someone (GameRepository::lastOnline)
      */
-    public static function of(User $player, array $friends, string $challenge = ''): self
+    public static function of(User $player, array $friends, string $challenge = '', ?Game $last = null): self
     {
         [$against, $who] = explode(':', Habits::get($player, Habits::OPPONENT) ?? self::LEVEL, 2) + [1 => ''];
         if ('' !== $challenge) {
@@ -73,14 +76,18 @@ final readonly class OnlineSetup
         if (!isset(self::FAMILIES[$against])) {
             $against = self::LEVEL;
         }
-        $clock = TimeControl::fromOnline(Habits::get($player, Habits::CLOCK_ONLINE) ?? '');
+        $asked = TimeControl::fromOnline(Habits::get($player, Habits::CLOCK_ONLINE) ?? '');
+        $played = null !== $last ? TimeControl::fromRecorded($last->getTimeControl()) : null;
+        $playedSince = null !== $played && $last->getPlayedAt()->getTimestamp() > (int) Habits::get($player, Habits::CLOCK_ONLINE_AT);
+        $clocks = array_filter($playedSince ? [$played, $asked] : [$asked, $played]);
+        $clock = array_find($clocks, static fn (TimeControl $tc): bool => self::offers($against, $tc));
         $color = Habits::get($player, Habits::COLOR);
 
         return new self(
             against: $against,
             friend: self::FRIENDS === $against ? self::ANYONE : ($friend ?? $names[0] ?? ''),
             name: self::NAME === $against ? $who : '',
-            clock: null !== $clock && self::allows($against, $clock) ? $clock->key() : self::USUAL_CLOCK,
+            clock: $clock?->key() ?? self::USUAL_CLOCK,
             ratedLevel: '0' !== Habits::get($player, Habits::RATED_LEVEL),
             ratedChosen: '1' === Habits::get($player, Habits::RATED_CHOSEN),
             color: \in_array($color, ['white', 'black'], true) ? $color : 'random',
@@ -90,8 +97,10 @@ final readonly class OnlineSetup
     /** Kept for the next time; to be flushed by the caller. */
     public static function keep(User $player, string $against, string $who, TimeControl $clock, bool $rated, string $color): void
     {
+        Habits::keep($player, Habits::PLAYS, 'online');
         Habits::keep($player, Habits::OPPONENT, \in_array($against, [self::LEVEL, self::FRIENDS], true) ? $against : $against.':'.$who);
         Habits::keep($player, Habits::CLOCK_ONLINE, $clock->key());
+        Habits::keep($player, Habits::CLOCK_ONLINE_AT, (string) time());
         Habits::keep($player, self::LEVEL === $against ? Habits::RATED_LEVEL : Habits::RATED_CHOSEN, $rated ? '1' : '0');
         Habits::keep($player, Habits::COLOR, $color);
     }
@@ -99,6 +108,12 @@ final readonly class OnlineSetup
     public static function allows(string $against, TimeControl $clock): bool
     {
         return \in_array($clock->speed(), self::FAMILIES[$against] ?? [], true);
+    }
+
+    /** Offered on the page: played here, or, against a stranger, on lichess.org. */
+    public static function offers(string $against, TimeControl $clock): bool
+    {
+        return self::allows($against, $clock) || (self::LEVEL === $against && \in_array($clock->speed(), self::ELSEWHERE, true));
     }
 
     /** @return array<string, list<string>> the families of cadences by kind of opponent, for the page */

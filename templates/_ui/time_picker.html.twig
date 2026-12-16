@@ -6,8 +6,10 @@
  # times: the App\Play\TimeControl offered; the families are theirs. chosen: the key selected on arrival (the
  # last one played, App\Settings\Habits). clockless: true to offer « Sans pendule » first (its value is empty).
  # The field sent is « cadence », unless name says otherwise. only: the families offered for now, among those of
- # times (the page may change them: time_picker_controller.ts).
+ # times (the page may change them: time_picker_controller.ts). tucked: the families folded behind a « + » key
+ # until it is pressed, or one of them chosen (those played elsewhere: against a stranger, the bullet and the blitz).
  #}
+{% from '_ui/icons.html.twig' import icon %}
 {% set speeds = enum('App\\Enum\\Speed').cases()|filter(s => s.value != 'ultraBullet') %}
 {% set free = clockless|default(false) %}
 {% set usual = {bullet: '1+0', blitz: '5+0', rapid: '10+0', classical: '30+0', correspondence: '3j'} %}
@@ -16,7 +18,8 @@
 {% set current = (times|filter(t => t.key == chosen)|first).speed.value|default('none') %}
 {% set field = name|default('cadence') %}
 {% set only = only|default([]) %}
-<fieldset class="time-picker" data-controller="time-picker" data-time-picker-only-value="{{ only|join(' ') }}">
+{% set tucked = tucked|default([]) %}
+<fieldset class="time-picker" data-controller="time-picker" data-time-picker-only-value="{{ only|join(' ') }}" data-time-picker-tucked-value="{{ tucked|join(' ') }}">
     <legend class="label mb-2">Cadence</legend>
     <div class="families">
         {% if free %}
@@ -25,10 +28,19 @@
             </button>
         {% endif %}
         {% for s in speeds|filter(s => times|filter(t => t.speed == s)|length > 0) %}
-            <button type="button" class="family {{ current == s.value ? 'is-active' }}" data-time-picker-target="family" data-speed="{{ s.value }}" data-action="time-picker#choose" aria-pressed="{{ current == s.value ? 'true' : 'false' }}" {{ only and s.value not in only ? 'hidden' }}>
+            {% set away = s.value in tucked %}
+            <button type="button" class="family {{ current == s.value ? 'is-active' }} {{ away ? 'is-away' }} {{ away and current not in tucked ? 'is-tucked' }}" data-time-picker-target="family" data-speed="{{ s.value }}" data-action="time-picker#choose" aria-pressed="{{ current == s.value ? 'true' : 'false' }}" {{ only and s.value not in only ? 'hidden' }}>
                 {{ include('_ui/cadence.html.twig', {speed: s.value, size: 24, label: false})|replace({'role="img"': 'aria-hidden="true"'})|raw }}<span>{{ s.label }}</span>
+                <span class="family-away" title="Sur le site de Lichess">{{ icon('outside', 11) }}</span>
             </button>
         {% endfor %}
+        {# The quicker cadences, folded: their two signs, fanned, and a « + ». #}
+        <button type="button" class="family family-more" data-time-picker-target="more" data-action="time-picker#unfold" aria-label="Plus de cadences : bullet et blitz" {{ not tucked or current in tucked ? 'hidden' }}>
+            <span class="family-more-marks" aria-hidden="true">
+                {{ include('_ui/cadence.html.twig', {speed: 'bullet', size: 17, label: false})|raw }}{{ include('_ui/cadence.html.twig', {speed: 'blitz', size: 17, label: false})|raw }}
+                <span class="family-more-plus">{{ icon('plus', 11) }}</span>
+            </span><span>Plus vite</span>
+        </button>
     </div>
     {% if free %}
         <div class="family-times" data-time-picker-target="times" data-speed="none" {{ current != 'none' ? 'hidden' }}>

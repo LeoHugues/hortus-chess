@@ -7,10 +7,13 @@ import { LichessData } from '../chess/infrastructure/LichessData.ts';
 import { formatClock } from '../chess/domain/Clock.ts';
 import { RETURN } from '../chess/ui/news.ts';
 
-/** Lichess TV: the featured game of a channel, live, with the players and their clocks. */
+/**
+ * Lichess TV: the featured game of a channel, live, with the players and their clocks. Or, with a game's id, that
+ * game alone (a friend's, from the home page), seen from the side of the player followed.
+ */
 export default class extends Controller<HTMLElement> {
     static targets = ['board', 'top', 'bottom', 'topClock', 'bottomClock', 'status'];
-    static values = { channel: { type: String, default: 'best' } };
+    static values = { channel: { type: String, default: 'best' }, game: { type: String, default: '' }, follow: { type: String, default: '' } };
 
     declare readonly boardTarget: HTMLElement;
     declare readonly topTarget: HTMLElement;
@@ -19,6 +22,8 @@ export default class extends Controller<HTMLElement> {
     declare readonly bottomClockTarget: HTMLElement;
     declare readonly statusTarget: HTMLElement;
     declare readonly channelValue: string;
+    declare readonly gameValue: string;
+    declare readonly followValue: string;
 
     private ground: Api | null = null;
     private effects: MoveEffects | null = null;
@@ -48,13 +53,56 @@ export default class extends Controller<HTMLElement> {
         this.controller?.abort();
         const controller = new AbortController();
         this.controller = controller;
+        const data = new LichessData();
+        if (this.gameValue) {
+            this.statusTarget.textContent = 'Connexion à la partie…';
+            data.game(this.gameValue, (event) => {
+                if (!controller.signal.aborted) this.onGameEvent(event);
+            }, controller.signal).then(() => {
+                if (!controller.signal.aborted) this.over();
+            }).catch(() => {
+                if (!controller.signal.aborted) this.statusTarget.textContent = 'Lichess ne répond pas.';
+            });
+            return;
+        }
         this.statusTarget.textContent = 'Connexion à Lichess TV…';
-        new LichessData().tv(this.channelValue, (event) => {
+        data.tv(this.channelValue, (event) => {
             if (!controller.signal.aborted) this.onEvent(event);
         }, controller.signal).catch(() => {
             if (!controller.signal.aborted) this.statusTarget.textContent = 'Lichess TV ne répond pas.';
         });
     };
+
+    /** A game's stream: the game first, as the TV's « featured » (the followed player at the bottom), then its moves. */
+    private onGameEvent(event: Record<string, any>): void {
+        if (event.players) {
+            const players = event.players as Record<'white' | 'black', any>;
+            const follow = this.followValue.toLowerCase();
+            const orientation = players.black?.user?.id === follow || players.black?.user?.name?.toLowerCase() === follow ? 'black' : 'white';
+            const fen = event.fen ?? 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
+            this.onEvent({ t: 'featured', d: {
+                orientation, fen,
+                players: (['white', 'black'] as const).map((color) => ({ color, user: players[color]?.user, rating: players[color]?.rating, seconds: color === 'white' ? event.wc : event.bc })),
+            } });
+            // No clock yet (none before the first move, none by correspondence): none shown.
+            if (event.wc == null) {
+                this.clocks.at = 0;
+                this.topClockTarget.textContent = this.bottomClockTarget.textContent = '–:––';
+            }
+            if (event.lastMove) this.ground?.set({ lastMove: [event.lastMove.slice(0, 2) as Key, event.lastMove.slice(2, 4) as Key] });
+            if (event.status && !['created', 'started'].includes(event.status.name ?? event.status)) this.over();
+        } else if (event.fen) {
+            this.onEvent({ t: 'fen', d: event });
+        }
+    }
+
+    /** The game is over: the clocks stop. */
+    private over(): void {
+        this.clocks.at = 0;
+        this.topClockTarget.classList.remove('is-running');
+        this.bottomClockTarget.classList.remove('is-running');
+        this.statusTarget.textContent = 'La partie est terminée.';
+    }
 
     private onEvent(event: Record<string, any>): void {
         if (!this.ground) return;

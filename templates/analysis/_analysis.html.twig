@@ -7,6 +7,7 @@
    the evaluation and the engine's lines over the board, the score sheet and a toolbar under it.
    The board never moves: header, Michel and every strip around it have fixed heights. #}
 {% from '_ui/icons.html.twig' import icon %}
+{% import '_ui/game.html.twig' as game_ui %}
 {% set game = game|default(null) %}
 {% set is_game = game is not null %}
 {% set analysis = is_game ? (game.analysis ?? []) : [] %}
@@ -60,14 +61,15 @@
     {% endif %}
 
     {% if is_game %}
-        {# Michel, at the top as everywhere, in his dock of fixed height: the same for the report and the review. #}
+        {# Michel, his bubble of fixed height, his longer lines in pieces (« › »): over the board in the review, at the
+           top of the report's page, which scrolls him away (analysis_controller.ts, placeCoach). #}
         {{ include('_ui/coach.html.twig', {
             size: 'dock',
             text: analysis is empty ? 'On regarde ta partie ensemble ? J’ai mes lunettes !' : 'Voici le bilan de ta partie.',
             mood: 'happy',
             lines: 3,
             heading: analysis is empty ? 'Analyse de la partie' : 'Le bilan',
-            class: 'coach-review',
+            class: 'coach-review coach-paged',
             attrs: 'data-analysis-target="coach"',
         }) }}
     {% endif %}
@@ -174,17 +176,15 @@
 
                         {{ panel }}
 
-                        {# The toolbar: Options (engine, openings, tools), the explorer, the engine's best line in the
-                           middle, then a move back and a move forward (a long press runs). #}
-                        <nav class="review-toolbar" aria-label="Actions de l’analyse">
-                            <button class="tool-button nav-options" type="button" data-action="analysis#openPanel" aria-label="Options : moteur, ouvertures et outils">{{ icon('list', 24) }}<span>Options</span></button>
-                            <button class="tool-button" type="button" data-action="analysis#openExplorer">{{ icon('search', 24) }}<span>Explorateur</span></button>
-                            <button class="tool-main" type="button" data-action="analysis#playBest" data-analysis-target="bestButton">
-                                <span class="tool-main-face">{{ icon('star', 26) }}</span>
-                                <span class="tool-main-label">Meilleur</span>
-                            </button>
-                            <button class="tool-button" type="button" data-step="-1" data-action="pointerdown->analysis#holdStart pointerup->analysis#holdEnd pointerleave->analysis#holdEnd pointercancel->analysis#holdEnd click->analysis#previous" aria-label="Coup précédent (appui long : défiler)">{{ icon('prev', 24) }}<span>Précédent</span></button>
-                            <button class="tool-button is-next" type="button" data-step="1" data-action="pointerdown->analysis#holdStart pointerup->analysis#holdEnd pointerleave->analysis#holdEnd pointercancel->analysis#holdEnd click->analysis#next" data-analysis-target="nextButton" aria-label="Coup suivant (appui long : défiler)">{{ icon('next', 24) }}<span>Suivant</span></button>
+                        {# The bar, as on every board: the keys on the left (Options: engine, openings, tools; the
+                           explorer), the engine's best line in the middle, the arrows on the right (a long press runs). #}
+                        <nav class="review-toolbar game-bar" aria-label="Actions de l’analyse">
+                            {{ game_ui.key('menu', 'Options', 'data-action="analysis#openPanel" aria-label="Options : moteur, ouvertures et outils"') }}
+                            {{ game_ui.key('search', 'Explorateur', 'data-action="analysis#openExplorer"') }}
+                            <div class="bar-center">
+                                <button class="bar-main bar-round is-sage" type="button" data-action="analysis#playBest" data-analysis-target="bestButton" aria-label="Meilleur coup" title="La meilleure suite depuis ici">{{ icon('star', 26) }}</button>
+                            </div>
+                            {{ game_ui.steps('data-step="-1" data-analysis-target="previousButton" data-action="pointerdown->analysis#holdStart pointerup->analysis#holdEnd pointerleave->analysis#holdEnd pointercancel->analysis#holdEnd click->analysis#previous"', 'data-step="1" data-analysis-target="nextButton" data-action="pointerdown->analysis#holdStart pointerup->analysis#holdEnd pointerleave->analysis#holdEnd pointercancel->analysis#holdEnd click->analysis#next"') }}
                         </nav>
                     </div>
                 {% endif %}

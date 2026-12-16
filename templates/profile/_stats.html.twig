@@ -35,13 +35,18 @@
         </form>
 
         <div class="sheet flex flex-col gap-5">
+            {# What is read, at a glance: the cadence and the site, and how many games, over which span. #}
+            <div class="stats-scope">
+                <span class="stats-scope-what">
+                    {% if stats.speed %}{{ include('_ui/cadence.html.twig', {speed: stats.speed.speed.value, size: 18, label: false})|replace({'role="img"': 'aria-hidden="true"'})|raw }}{% else %}<span class="family-all" aria-hidden="true">{{ icon('chart', 18) }}</span>{% endif %}
+                    <span class="label">{{ stats.speed ? stats.speed.speed.label : 'Toutes cadences' }} · {{ bots ? 'Bots' : site }}</span>
+                </span>
+                <span class="stats-scope-count num"><strong>{{ stats.total|fr_number }}</strong> partie{{ stats.total > 1 ? 's' }} <span>{{ stats.period.within }}</span></span>
+            </div>
             {% if rated %}
                 <div class="flex flex-col gap-4">
                     <div class="flex items-end justify-between gap-3">
-                        <div class="flex flex-col gap-2">
-                            <span class="label">{{ stats.speed.speed.label }} · {{ site }}</span>
-                            <span class="figure">{{ stats.speed.rating ? stats.speed.rating|fr_number : '—' }}</span>
-                        </div>
+                        <span class="figure">{{ stats.speed.rating ? stats.speed.rating|fr_number : '—' }}</span>
                         {% if stats.curve and stats.curve.points|length > 1 %}
                             {% set change = stats.curve.change %}
                             <span class="change num" data-way="{{ change > 0 ? 'up' : (change < 0 ? 'down' : 'flat') }}"><strong>{{ change > 0 ? '+' : (change < 0 ? '−') }}{{ change|abs }}</strong> <span class="meta">{{ stats.period.within }}</span></span>
@@ -50,21 +55,21 @@
                     {{ include('_ui/chart.html.twig', {curve: stats.curve, name: 'Classement ' ~ stats.speed.speed.label|lower, empty: 'Le classement se dessinera avec les parties classées.'}, with_context = false) }}
                 </div>
             {% endif %}
+            {% if stats.total or stats.countedFrom %}
             <div class="flex flex-col gap-4 {{ rated ? 'sheet-part' }}">
                 {% if stats.total %}
                     <div class="flex items-baseline justify-between gap-3">
-                        <span class="title num">{{ stats.total|fr_number }} partie{{ stats.total > 1 ? 's' }}{% if not rated %} <span class="muted font-semibold">· {{ site }}</span>{% endif %}</span>
+                        <span class="title">Résultats</span>
                         <span class="meta num shrink-0">{{ (stats.record.win / stats.total * 100)|round }} % gagnées</span>
                     </div>
                     {{ include('_ui/results_chart.html.twig', {stats: stats}, with_context = false) }}
                     {{ include('_ui/record.html.twig', {record: stats.record, bar: false}, with_context = false) }}
-                {% else %}
-                    <p class="meta">Aucune partie {{ stats.period.within }}.</p>
                 {% endif %}
                 {% if stats.countedFrom %}
                     <p class="meta">Parties comptées depuis le {{ stats.countedFrom|format_date(pattern: 'd MMMM y', locale: 'fr') }}{{ stats.coming ? ' : les plus anciennes arrivent peu à peu' }}.</p>
                 {% endif %}
             </div>
+            {% endif %}
         </div>
     {% else %}
         <div class="sheet empty">

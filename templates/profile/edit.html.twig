@@ -3,7 +3,7 @@
 {% block title %}Modifier le profil · Hortus Chess{% endblock %}
 
 {% block body %}
-    {{ include('_ui/header.html.twig', {title: 'Modifier le profil', back: path('profile_me')}) }}
+    {{ include('_ui/header.html.twig', {title: 'Modifier le profil', back: path('settings_index')}) }}
     {{ form_start(form, {attr: {class: 'flex flex-col gap-6', novalidate: 'novalidate'}}) }}
         <section class="flex flex-col gap-3">
             <h2 class="section-title">Ton avatar</h2>

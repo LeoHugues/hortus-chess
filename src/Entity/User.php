@@ -79,6 +79,10 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
     #[ORM\Column(type: 'date_immutable', nullable: true)]
     private ?\DateTimeImmutable $lastActiveOn = null;
 
+    /** The last time the player opened a page, to the minute or so (App\Player\Presence): who is here now. */
+    #[ORM\Column(nullable: true)]
+    private ?\DateTimeImmutable $seenAt = null;
+
     #[ORM\Column]
     private int $bestRush = 0;
 
@@ -278,6 +282,19 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
     public function getLastActiveOn(): ?\DateTimeImmutable
     {
         return $this->lastActiveOn;
+    }
+
+    public function getSeenAt(): ?\DateTimeImmutable
+    {
+        return $this->seenAt;
+    }
+
+    /** Set by Presence only. */
+    public function setSeenAt(?\DateTimeImmutable $seenAt): static
+    {
+        $this->seenAt = $seenAt;
+
+        return $this;
     }
 
     /** Set by StreakKeeper only. */

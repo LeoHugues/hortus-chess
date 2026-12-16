@@ -120,6 +120,18 @@
 .coach.coach-home { --coach-head: 15px; --coach-pad: 9px; width: 100%; text-align: left; padding: 0; background: none; border: 0; color: inherit; cursor: pointer; transition: var(--press); }
 .coach-home:active { transform: scale(.98); }
 
+/* A paged bubble (Coach.ts): a line in pieces, each its whole room; a tap on the bubble shows the next one. In its
+   bottom corner, a dot for each piece; only the end of the last line leaves them room (a float shaped to it). */
+.coach-bubble.has-pages { cursor: pointer; -webkit-tap-highlight-color: transparent; transition: background-color var(--coach-dur, 240ms) ease, transform var(--dur-press) ease; }
+.coach-bubble.has-pages:active { transform: scale(.985); }
+.coach-pages { position: absolute; right: 12px; bottom: calc(var(--coach-pad) + 7px); display: inline-flex; gap: 4px; color: #5C4D40; pointer-events: none; }
+.coach-pages[hidden] { display: none; }
+.coach-pages > i { width: 5px; height: 5px; border-radius: 50%; background: currentColor; opacity: .25; transition: opacity var(--dur-fast) ease, transform var(--dur-base) var(--ease-spring); }
+.coach-pages > i.is-on { opacity: .8; transform: scale(1.25); }
+.coach-bubble.has-pages .coach-text::before { content: ""; float: right; width: 34px; height: 100%; shape-outside: inset(calc(100% - var(--coach-lh)) 0 0 0); }
+.coach-bubble.is-turned .coach-text { animation: coach-turn .28s var(--ease-out); }
+@keyframes coach-turn { from { opacity: 0; transform: translateX(8px); } }
+
 /* A line too long: « … », and a tap opens the bubble over what lies below. */
 .coach-bubble.is-overflowing { cursor: pointer; }
 .coach-bubble.is-overflowing:not(.is-open) .coach-text { mask-image: linear-gradient(#000 calc(100% - var(--coach-lh)), rgba(0, 0, 0, .25)); }

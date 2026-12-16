@@ -22,12 +22,12 @@
             </span>
         </a>
         <div class="home-top-actions">
-            {% if friends %}
-                <a class="home-friends" href="{{ path('friends_index') }}" aria-label="Mes amis : {{ friends|length }}">
-                    <span class="home-friends-faces">{% for friend in friends|slice(0, 3) %}{{ include('_ui/avatar.html.twig', {user: friend, size: 'xs'}) }}{% endfor %}</span>
-                    <span class="num">{{ friends|length }}</span>
-                </a>
-            {% endif %}
+            {# My friends: a green dot when one of them is here now (Presence). #}
+            {% set here = online_now(friends) %}
+            <a class="btn-icon-sm" href="{{ path('friends_index') }}" aria-label="Mes amis{{ here ? ' : ' ~ here|length ~ ' connecté' ~ (here|length > 1 ? 's') }}">
+                {{ icon('friends', 20) }}
+                {% if here %}<span class="online-dot" aria-hidden="true"></span>{% endif %}
+            </a>
             {# The notifications: the challenges, the friend requests (until answered), the turns. #}
             {% set waiting = unread_notifications() %}
             <a class="btn-icon-sm" href="{{ path('notifications_index') }}" aria-label="Notifications{{ waiting ? ', ' ~ waiting ~ ' nouvelle' ~ (waiting > 1 ? 's') }}">
@@ -51,9 +51,25 @@
         <turbo-frame id="home-online" src="{{ path('app_home_online') }}" target="_top" refresh="morph"></turbo-frame>
     {% endif %}
 
+    {#
+     # What could be done now, in one swipe: first what the friends bring (a game to watch live, a friend to
+     # challenge: home/_suggest.html.twig, loaded apart), the last game to review, then the day's things.
+     #}
     <section class="flex flex-col gap-3" aria-labelledby="today-title">
-        <h2 class="section-title" id="today-title">Pour aujourd’hui</h2>
-        <div class="scroller">
+        <h2 class="section-title" id="today-title">Envie de…</h2>
+        <div class="scroller" data-controller="scroller-start">
+            {% if app.user.canPlayOnline or friends|filter(f => f.lichessUsername)|length %}
+                <turbo-frame id="home-suggest" src="{{ path('app_home_suggest') }}" target="_top" refresh="morph"></turbo-frame>
+            {% endif %}
+            {% if to_review %}
+                {% set opponent = opponent_of(to_review) %}
+                <a class="shortcut" href="{{ path('games_show', {id: to_review.id, revoir: 1}) }}">
+                    {{ include('_ui/arch.html.twig', {piece: 'B', tone: 'teal', class: 'arch-card'}) }}
+                    <span class="shortcut-badge">{{ icon('chart', 14) }}</span>
+                    <span class="shortcut-title">Analyser ta partie contre {{ opponent.name }}</span>
+                    <span class="shortcut-meta">{{ to_review.result.label }} · {{ to_review.playedAt|ago }}</span>
+                </a>
+            {% endif %}
             {% if daily %}
                 <a class="shortcut" href="{{ path('puzzle_daily') }}">
                     {{ include('_ui/arch.html.twig', {piece: 'Q', tone: 'sun', class: 'arch-card'}) }}

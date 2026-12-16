@@ -6,11 +6,10 @@ use App\Entity\Friendship;
 use App\Entity\User;
 use App\Notification\FriendNotices;
 use App\Notification\Notifier;
+use App\Player\Presence;
 use App\Progress\BadgeAwarder;
 use App\Repository\FriendshipRepository;
-use App\Repository\RushRunRepository;
 use App\Repository\UserRepository;
-use App\Repository\XpEntryRepository;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\RedirectResponse;
@@ -19,7 +18,7 @@ use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
 use Symfony\Component\Security\Http\Attribute\CurrentUser;
 
-/** Friends: requests, the list, and the league of the week (the XP earned since Monday). */
+/** Friends: requests, and the list, those here now first. */
 #[Route('/amis')]
 final class FriendsController extends AbstractController
 {
@@ -31,21 +30,25 @@ final class FriendsController extends AbstractController
     }
 
     #[Route('', name: 'friends_index', methods: ['GET'])]
-    public function index(#[CurrentUser] User $user, Request $request, UserRepository $users, XpEntryRepository $xp, RushRunRepository $rushes): Response
+    public function index(#[CurrentUser] User $user, Request $request, UserRepository $users, Presence $presence): Response
     {
         $friends = $this->friendships->friendsOf($user);
         $query = trim($request->query->getString('q'));
-        $monday = new \DateTimeImmutable('monday this week');
+        // Those here now first (playing, then online), then the others, the last seen first.
+        $statuses = $presence->of($friends);
+        usort($friends, static function (User $a, User $b) use ($statuses): int {
+            $rank = static fn (User $f): int => null !== $statuses[(int) $f->getId()]->playing ? 0 : ($statuses[(int) $f->getId()]->online ? 1 : 2);
+
+            return [$rank($a), -($a->getSeenAt()?->getTimestamp() ?? 0)] <=> [$rank($b), -($b->getSeenAt()?->getTimestamp() ?? 0)];
+        });
 
         return $this->render('friends/index.html.twig', [
             'friends' => $friends,
+            'statuses' => $statuses,
             'incoming' => $this->friendships->incoming($user),
             'outgoing' => $this->friendships->outgoing($user),
             'query' => $query,
             'results' => mb_strlen($query) >= 2 ? $users->search($query, $user) : [],
-            'league' => $xp->ranking([$user, ...$friends], $monday),
-            'rush' => $rushes->leaderboard([$user, ...$friends], 3),
-            'week_ends' => $monday->modify('+7 days'),
         ]);
     }
 

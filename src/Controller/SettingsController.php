@@ -14,36 +14,58 @@ use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
 use Symfony\Component\Security\Http\Attribute\CurrentUser;
 
-/** The settings: the board, the sounds, the play aids. Each switch saves at once. */
+/** The settings (the display, the play aids, the sounds) and, apart, the theme (the board, the pieces). Each choice saves at once. */
 final class SettingsController extends AbstractController
 {
     #[Route('/reglages', name: 'settings_index', methods: ['GET', 'POST'])]
     public function index(#[CurrentUser] User $user, Request $request, EntityManagerInterface $em): Response
     {
         if ($request->isMethod('POST')) {
-            if (!$this->isCsrfTokenValid('settings', $request->request->getString('_token'))) {
-                throw $this->createAccessDeniedException();
-            }
-            $input = $request->request->all('settings');
-            // Unchecked boxes are not sent: every switch the form shows is false unless present.
-            foreach (Settings::DEFAULTS as $key => $default) {
-                if (\is_bool($default)) {
-                    $input[$key] = isset($input[$key]);
-                }
-            }
-            // What the form does not know (the last choices, src/Settings/Habits.php) stays.
-            $user->setSettings(Settings::applyChange(Settings::of($user), $input) + $user->getSettings());
-            $em->flush();
-
-            return $this->redirectToRoute('settings_index', status: Response::HTTP_SEE_OTHER);
+            return $this->save($user, $request, $em, 'settings_index', switches: true);
         }
 
-        return $this->render('settings/index.html.twig', [
+        return $this->render('settings/index.html.twig', ['settings' => Settings::of($user)]);
+    }
+
+    /** The look of the app, apart from the settings: the table, the board and the pieces. */
+    #[Route('/reglages/theme', name: 'settings_theme', methods: ['GET', 'POST'])]
+    public function theme(#[CurrentUser] User $user, Request $request, EntityManagerInterface $em): Response
+    {
+        if ($request->isMethod('POST')) {
+            return $this->save($user, $request, $em, 'settings_theme', switches: false);
+        }
+
+        return $this->render('settings/theme.html.twig', [
             'settings' => Settings::of($user),
             'boards' => Settings::BOARDS,
             'pieces' => Settings::PIECES,
             'tables' => Settings::TABLES,
         ]);
+    }
+
+    /**
+     * Saves what a page of settings sent. $switches: the page shows every switch, so a switch not sent is off;
+     * a page without them (the theme) leaves them as they are.
+     */
+    private function save(User $user, Request $request, EntityManagerInterface $em, string $back, bool $switches): Response
+    {
+        if (!$this->isCsrfTokenValid('settings', $request->request->getString('_token'))) {
+            throw $this->createAccessDeniedException();
+        }
+        $input = $request->request->all('settings');
+        // Unchecked boxes are not sent: every switch the form shows is false unless present.
+        foreach (Settings::DEFAULTS as $key => $default) {
+            if (\is_bool($default) && $switches) {
+                $input[$key] = isset($input[$key]);
+            }
+        }
+        // What this page does not show keeps its value (sanitize() would put back the defaults).
+        $input += Settings::of($user);
+        // What the form does not know (the last choices, src/Settings/Habits.php) stays.
+        $user->setSettings(Settings::applyChange(Settings::of($user), $input) + $user->getSettings());
+        $em->flush();
+
+        return $this->redirectToRoute($back, status: Response::HTTP_SEE_OTHER);
     }
 
     /** The site whose figures to show (templates/_ui/platform_picker.html.twig): kept, then back to the page. */

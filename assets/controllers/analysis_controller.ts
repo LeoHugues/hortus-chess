@@ -1,3 +1,4 @@
+import { showSteps } from '../chess/ui/steps.ts';
 import { Controller } from '@hotwired/stimulus';
 import { visit } from '@hotwired/turbo';
 import { Chess, type Move } from 'chess.js';
@@ -73,7 +74,7 @@ type View = 'summary' | 'review';
 type State = 'offer' | 'progress' | 'done' | 'error';
 
 export default class extends Controller<HTMLElement> {
-    static targets = ['board', 'frame', 'badges', 'arrows', 'bestButton', 'explainButton', 'retryButton', 'nextHint', 'evalBar', 'moves', 'lines', 'topLines', 'engineToggle', 'engineStatus', 'explorer', 'explorerTab', 'tablebase',
+    static targets = ['board', 'frame', 'badges', 'arrows', 'bestButton', 'previousButton', 'explainButton', 'retryButton', 'nextHint', 'evalBar', 'moves', 'lines', 'topLines', 'engineToggle', 'engineStatus', 'explorer', 'explorerTab', 'tablebase',
         'panelTab', 'panelBody', 'panelArea', 'panelCard', 'moveCard', 'miniGraph', 'coach', 'viewTab', 'reviewView', 'summaryView', 'summaryScroll',
         'graph', 'readout', 'readoutText', 'readoutGo', 'phases', 'accuracyHint', 'moments', 'momentsHint', 'classBars', 'classTable',
         'nextMistakes', 'nextMistakesText', 'nextTheme', 'nextThemeTitle', 'nextThemeText', 'rerunButton', 'nextButton',
@@ -86,6 +87,9 @@ export default class extends Controller<HTMLElement> {
     declare readonly arrowsTarget: HTMLElement;
     declare readonly bestButtonTarget: HTMLButtonElement;
     declare readonly nextButtonTarget: HTMLButtonElement;
+    /** The free analysis's arrow back, beside « next » in the bar (templates/_ui/game.html.twig, « steps »). */
+    declare readonly previousButtonTarget: HTMLButtonElement;
+    declare readonly hasPreviousButtonTarget: boolean;
     declare readonly nextHintTarget: HTMLElement;
     declare readonly hasNextHintTarget: boolean;
     declare readonly explainButtonTarget: HTMLButtonElement;
@@ -116,6 +120,7 @@ export default class extends Controller<HTMLElement> {
     declare readonly hasSummaryViewTarget: boolean;
     declare readonly summaryViewTarget: HTMLElement;
     declare readonly summaryScrollTarget: HTMLElement;
+    declare readonly hasSummaryScrollTarget: boolean;
     declare readonly graphTarget: HTMLElement;
     declare readonly readoutTextTarget: HTMLElement;
     declare readonly readoutGoTarget: HTMLButtonElement;
@@ -203,6 +208,8 @@ export default class extends Controller<HTMLElement> {
     private resizeObserver: ResizeObserver | null = null;
     private verdictSaid = false;
     private verdict: ReturnType<typeof reviewSummary> | null = null;
+    /** Where Michel stands in the review, over the board: the report takes him into its page (placeCoach()). */
+    private coachSlot: Comment | null = null;
 
     connect(): void {
         this.address = pageAddress();
@@ -210,7 +217,11 @@ export default class extends Controller<HTMLElement> {
         this.lichessData = new LichessData(token);
         this.load(this.pgnValue, this.fenValue);
         this.gameMoves = this.moves;
-        if (this.hasCoachTarget) this.coach = new Coach(this.coachTarget);
+        if (this.hasCoachTarget) {
+            this.coachSlot = document.createComment(' Michel ');
+            this.coachTarget.before(this.coachSlot);
+            this.coach = new Coach(this.coachTarget);
+        }
         this.board = new BoardView(this.boardTarget, {
             fen: this.fenAt(this.current),
             orientation: this.orientationValue || 'white',
@@ -275,6 +286,16 @@ export default class extends Controller<HTMLElement> {
         this.element.removeEventListener('keydown', this.onKey);
     }
 
+    /**
+     * Michel at the top of the report, a part of its page that scrolls away with it; in the review, in his place
+     * over the board, which never moves.
+     */
+    private placeCoach(view: View): void {
+        if (!this.hasCoachTarget || !this.hasSummaryScrollTarget || !this.coachSlot) return;
+        if (view === 'summary') this.summaryScrollTarget.prepend(this.coachTarget);
+        else this.coachSlot.after(this.coachTarget);
+    }
+
     /** The free analysis's layout (eval bar and engine lines over the board, score sheet, toolbar). */
     private get isBoardLayout(): boolean {
         return this.element.dataset.layout === 'board';
@@ -327,8 +348,7 @@ export default class extends Controller<HTMLElement> {
         this.viewShown = view;
         this.element.dataset.view = view;
         this.viewTabTargets.forEach((tab) => tab.setAttribute('aria-selected', String(tab.dataset.view === view)));
-        // The report makes room under Michel for a longer bubble; the review keeps the board where it is.
-        if (this.hasSummaryViewTarget) this.summaryViewTarget.toggleAttribute('data-coach-room', view === 'summary');
+        this.placeCoach(view);
         if (view === 'review') {
             this.closePanel();
             this.element.focus({ preventScroll: true });
@@ -573,7 +593,8 @@ export default class extends Controller<HTMLElement> {
         }
         if (!this.hasNextHintTarget) {
             // The free analysis: « Suivant » is the next move.
-            this.nextButtonTarget.disabled = this.current >= this.moves.length;
+            if (this.hasPreviousButtonTarget) showSteps(this.previousButtonTarget, this.nextButtonTarget, this.current, this.moves.length);
+            else this.nextButtonTarget.disabled = this.current >= this.moves.length;
             return;
         }
         if (this.playTarget !== null) {
@@ -1447,7 +1468,6 @@ export default class extends Controller<HTMLElement> {
         const opponent: Color = player === 'white' ? 'black' : 'white';
         this.element.style.setProperty('--reveal', mode === 'full' ? '1' : '0');
         this.element.classList.toggle('is-revealing', mode === 'full');
-        this.summaryViewTarget.toggleAttribute('data-coach-room', this.viewShown === 'summary');
         this.accuracyHintTarget.textContent = '';
         // Michel's verdict.
         this.sayVerdict(false);

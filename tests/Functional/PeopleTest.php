@@ -184,11 +184,13 @@ final class PeopleTest extends WebTestCase
         self::assertSame('annee', Habits::get($this->player('demo'), Habits::STATS_PERIOD));
     }
 
-    public function testWithOneSiteLinkedThereIsNothingToChoose(): void
+    public function testWithOneSiteLinkedTheProfileStillSaysWhich(): void
     {
         $this->bothSites(false);
         $this->client->request('GET', '/profil');
-        self::assertSelectorNotExists('.platforms');
+        // Nothing to choose, but whose figures these are is seen at a glance.
+        self::assertSelectorNotExists('.platforms button');
+        self::assertSelectorTextContains('.platforms .platform.is-active', 'Lichess');
         $this->client->request('GET', '/parties');
         // Their site first, the games against the bots beside it.
         self::assertSelectorCount(1, 'button.platform');
@@ -222,8 +224,10 @@ final class PeopleTest extends WebTestCase
         self::assertSelectorTextContains($bots.' .family.is-active', 'Bullet');
         self::assertSelectorExists($bots.' .family-times[data-speed="bullet"]:not([hidden]) input[value="2+1"][checked]');
         self::assertSelectorExists($bots.' .family-times[data-speed="blitz"][hidden]');
-        // Each way of playing keeps its own; the cadences are no setting sent to the boards.
-        self::assertSelectorExists('form[action="/jouer/en-ligne/lancer"] input[value="10+0"][checked]');
+        // Each way of playing keeps its own (online, that of the last game played there); the cadences are no
+        // setting sent to the boards.
+        self::assertSelectorExists('form[action="/jouer/en-ligne/lancer"] input[name="cadence"][checked]');
+        self::assertSelectorNotExists('form[action="/jouer/en-ligne/lancer"] input[value="2+1"][checked]');
         self::assertArrayNotHasKey('habits', Settings::of($this->player('demo')));
     }
 

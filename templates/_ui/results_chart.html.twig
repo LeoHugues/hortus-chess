@@ -27,11 +27,14 @@
     <div class="plot-ticks meta num" aria-hidden="true">
         {% for bucket in stats.buckets %}<span>{% if (count - loop.index) % every == 0 %}<span>{{ bucket.tick }}</span>{% endif %}</span>{% endfor %}
     </div>
-    <table class="sr-only">
-        <caption>Résultats {{ stats.period.within }}</caption>
-        <tr><th scope="col">Période</th><th scope="col">Victoires</th><th scope="col">Nulles</th><th scope="col">Défaites</th></tr>
-        {% for bucket in stats.buckets|filter(b => b.total > 0) %}
-            <tr><th scope="row">{{ bucket.label }}</th><td>{{ bucket.record.win }}</td><td>{{ bucket.record.draw }}</td><td>{{ bucket.record.loss }}</td></tr>
-        {% endfor %}
-    </table>
+    {# In a box: a table ignores the 1px width of .sr-only, and its width made the page slide sideways on a phone. #}
+    <div class="sr-only">
+        <table>
+            <caption>Résultats {{ stats.period.within }}</caption>
+            <tr><th scope="col">Période</th><th scope="col">Victoires</th><th scope="col">Nulles</th><th scope="col">Défaites</th></tr>
+            {% for bucket in stats.buckets|filter(b => b.total > 0) %}
+                <tr><th scope="row">{{ bucket.label }}</th><td>{{ bucket.record.win }}</td><td>{{ bucket.record.draw }}</td><td>{{ bucket.record.loss }}</td></tr>
+            {% endfor %}
+        </table>
+    </div>
 </figure>

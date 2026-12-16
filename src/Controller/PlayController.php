@@ -9,6 +9,8 @@ use App\Play\BotGameRecorder;
 use App\Play\BotRoster;
 use App\Play\OnlineSetup;
 use App\Play\TimeControl;
+use App\Player\Presence;
+use App\Player\Ratings;
 use App\Repository\FriendshipRepository;
 use App\Repository\GameRepository;
 use App\Settings\Habits;
@@ -26,20 +28,29 @@ final class PlayController extends AbstractController
     use JsonApi;
 
     #[Route('', name: 'play_index')]
-    public function index(#[CurrentUser] User $user, GameRepository $games, FriendshipRepository $friendships, Request $request): Response
+    public function index(#[CurrentUser] User $user, GameRepository $games, FriendshipRepository $friendships, Request $request, Ratings $ratings, Presence $presence): Response
     {
         $friends = $friendships->friendsOf($user);
         $online = array_values(array_filter($friends, fn (User $f) => null !== $f->getLichessUsername()));
+        // Those here now first, without waiting for Lichess: what it said last is enough.
+        $statuses = $presence->of($online, ask: false);
+        usort($online, static fn (User $a, User $b): int => $statuses[(int) $b->getId()]->online <=> $statuses[(int) $a->getId()]->online);
         $record = [];
         foreach (BotRoster::all() as $bot) {
             $record[$bot->id] = $games->record($user, $bot->name);
         }
 
-        $setup = OnlineSetup::of($user, $online, $request->query->getString('defi'));
+        // « Un ami », from the disc's shortcuts (templates/_ui/nav.html.twig): the first of them, unless one is named.
+        $challenge = $request->query->getString('defi') ?: ('ami' === $request->query->getString('contre') ? (string) ($online[0] ?? null)?->getLichessUsername() : '');
+        $setup = OnlineSetup::of($user, $online, $challenge, $games->lastOnline($user));
         $chosen = array_filter($online, static fn (User $friend): bool => $friend->getLichessUsername() === $setup->friend);
+        // The key chosen on arrival: a bot when asked for (the disc's shortcut), when it was the last, or without Lichess.
+        $wanted = $request->query->getString('contre');
+        $bot = 'bot' === $wanted || !$user->canPlayOnline() || ('' === $wanted && '' === $challenge && 'bot' === Habits::get($user, Habits::PLAYS));
 
         return $this->render('play/index.html.twig', [
             'setup' => $setup,
+            'opponent' => $bot ? 'bot' : (\in_array($wanted, [OnlineSetup::LEVEL, OnlineSetup::FRIEND, OnlineSetup::NAME], true) ? $wanted : $setup->kind()),
             'setup_friend' => reset($chosen) ?: null,
             'families' => OnlineSetup::families(),
             'times' => [...TimeControl::online(), ...TimeControl::correspondence()],
@@ -57,13 +68,16 @@ final class PlayController extends AbstractController
                 'ai' => Habits::get($user, Habits::CLOCK_AI) ?? '10+0',
             ],
             'friends' => $online,
+            // What each is worth at each cadence (the player too: « Mon niveau »), and who is here, without waiting for it.
+            'ratings' => $user->getLichessUsername() ? $ratings->of([$user, ...$online]) : [],
+            'statuses' => $statuses,
             // Seen, but not to be challenged.
             'friends_offline' => array_values(array_filter($friends, static fn (User $f): bool => null === $f->getLichessUsername())),
         ]);
     }
 
     /**
-     * The « Contre un bot » tab: an opponent, the pieces, a cadence, kept for the next time. Lichess's Stockfish is
+     * Against a bot (the « bot » key of the « Jouer » page): an opponent, the pieces, a cadence, kept for the next time. Lichess's Stockfish is
      * one more opponent (levels 1 to 8): its game is played online, and starts at once.
      */
     #[Route('/bot', name: 'play_bot_start', methods: ['POST'])]
@@ -79,6 +93,7 @@ final class PlayController extends AbstractController
             throw $this->createNotFoundException();
         }
         $color = \in_array($form->getString('couleur'), ['white', 'black'], true) ? $form->getString('couleur') : 'random';
+        Habits::keep($user, Habits::PLAYS, 'bot');
         Habits::keep($user, Habits::BOT, $form->getString('bot'));
         Habits::keep($user, Habits::BOT_COLOR, $color);
 
@@ -100,7 +115,7 @@ final class PlayController extends AbstractController
         } catch (LichessException $e) {
             $this->addFlash('error', $e->getMessage());
 
-            return $this->redirectToRoute('play_index', ['_fragment' => 'bots']);
+            return $this->redirectToRoute('play_index', ['contre' => 'bot']);
         }
 
         return $this->redirectToRoute('online_game', ['id' => $game['id'] ?? '']);
