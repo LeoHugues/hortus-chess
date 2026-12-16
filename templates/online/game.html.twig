@@ -30,19 +30,17 @@
                 </div>
             </div>
         </header>
-        {# On the study board, its own header: its tools, and a « Retour » that leads to the game. #}
+        {# On the study board, its own header: the way back to the game, what it is, and the board turned round. #}
         <header class="screen-header game-header" data-online-game-target="studyHeader" hidden>
             <button class="back" type="button" data-action="online-game#backToGame" aria-label="Revenir à la partie">{{ icon('back', 20) }}</button>
             <div class="game-title">
-                <span class="cadence-tile is-study">{{ icon('board', 22) }}</span>
+                <span class="cadence-tile is-study">{{ icon('analyse', 22) }}</span>
                 <div class="min-w-0">
                     <p class="screen-title">Analyse</p>
                     <p class="screen-sub">Hors partie</p>
                 </div>
             </div>
             <div class="screen-actions">
-                <button class="btn-icon-sm has-dot" type="button" data-action="online-game#openPlan" data-online-game-target="planStudyButton" aria-label="Coups prévus" title="Coups prévus" hidden>{{ icon('branch', 20) }}<span class="icon-count" data-online-game-target="planCount" hidden></span></button>
-                <button class="btn-icon-sm" type="button" data-action="online-game#studyReset" aria-label="Recommencer" title="Recommencer">{{ icon('refresh', 20) }}</button>
                 <button class="btn-icon-sm" type="button" data-action="online-game#flip" aria-label="Retourner l’échiquier" title="Retourner l’échiquier">{{ icon('flip', 20) }}</button>
             </div>
         </header>
@@ -127,12 +125,17 @@
             <div class="game-bar">
                 {{ game.key('menu', 'Partie', 'data-action="game-options#open" data-online-game-target="more" aria-haspopup="dialog" aria-label="Options de la partie"') }}
                 {{ game.key('chat', 'Messages', 'data-action="online-game#openChat" data-online-game-target="chatButton" hidden', '<i class="action-dot" data-online-game-target="chatDot" hidden></i>') }}
-                {{ game.key('branch', 'Prévoir', 'data-tone="sun" data-action="online-game#planStudy" data-online-game-target="studyPlan" hidden') }}
+                {# On the study board, the moves planned ahead: the lines kept (how many), and « Prévoir », which keeps
+                   the line just played. #}
+                {{ game.key('list', 'Lignes', 'data-action="online-game#openPlan" data-online-game-target="planStudyButton" aria-label="Coups prévus" hidden', '<span class="key-count" data-online-game-target="planCount" hidden></span>') }}
+                {{ game.key('branch', 'Prévoir', 'data-tone="sun" data-action="online-game#planStudy" data-online-game-target="studyPlan" aria-label="Prévoir cette ligne" hidden') }}
                 {# The middle: one button, which says by its sign what it does. On the last position, the study board;
-                   anywhere else (a past move, the study board), the way back to the game. #}
+                   away from it, the way back (two arrows in a circle): to the last move from a past one, to the game's
+                   position from a line tried on the study board. #}
                 <div class="bar-center">
+                    <button class="bar-main bar-round is-primary" type="button" data-action="online-game#studyReset" data-online-game-target="studyResetButton" aria-label="Revenir à la position de la partie" title="Revenir à la position de la partie" hidden>{{ icon('refresh', 26) }}</button>
                     <button class="bar-main bar-round" type="button" data-action="online-game#openStudy" data-online-game-target="studyButton" aria-label="Analyser la position" title="Analyser la position" disabled>{{ icon('analyse', 26) }}</button>
-                    <button class="bar-main bar-round is-primary" type="button" data-online-game-target="backToGame" data-action="online-game#backToGame" aria-label="Revenir à la partie" title="Revenir à la partie" hidden>{{ icon('return', 26) }}<span class="sr-only" data-online-game-target="backToGameText">Revenir</span></button>
+                    <button class="bar-main bar-round is-primary" type="button" data-online-game-target="backToGame" data-action="online-game#backToGame" aria-label="Revenir au dernier coup" title="Revenir au dernier coup" hidden>{{ icon('refresh', 26) }}<span class="sr-only" data-online-game-target="backToGameText">Revenir</span></button>
                 </div>
                 {{ game.steps('data-action="online-game#back" data-online-game-target="backButton" disabled', 'data-action="online-game#forward" data-online-game-target="forwardButton" disabled') }}
             </div>

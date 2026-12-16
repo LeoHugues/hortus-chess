@@ -254,6 +254,14 @@ cg-board square.insight-square.is-still { animation: none; }
 .analysis-screen.is-playing .tool-button.is-next { color: var(--color-clay-soft); }
 .analysis-screen.is-playing .tool-button.is-next svg { animation: waiting 1s ease-in-out infinite; }
 .analysis-screen.is-panel-open .nav-options { color: var(--color-text); background: rgba(255, 255, 255, .08); }
+/* The free analysis's bar is that of every board (game.css): keys, the round middle, the arrows. */
+.review-toolbar.game-bar { display: flex; align-items: center; gap: 4px; padding-inline: 12px; }
+.bar-main.bar-round.is-sage { border-color: transparent; background: linear-gradient(180deg, color-mix(in srgb, var(--color-sage) 88%, #fff), var(--color-sage)); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .35), inset 0 -3px 0 color-mix(in srgb, var(--color-sage) 65%, #000), 0 6px 16px -6px color-mix(in srgb, var(--color-sage) 70%, transparent); }
+.bar-main.bar-round.is-sage > svg { color: var(--color-ink); }
+.bar-main.bar-round.is-sage:disabled { filter: grayscale(.8) brightness(.6); opacity: 1; }
+.analysis-screen.is-searching .bar-round.is-sage svg { animation: waiting 1s ease-in-out infinite; }
+.analysis-screen.is-playing .bar-forward { color: var(--color-clay-soft); }
+.analysis-screen.is-playing .bar-forward svg { animation: waiting 1s ease-in-out infinite; }
 .tool-main { --tone: var(--color-sage); --tone-deep: color-mix(in srgb, var(--color-sage) 70%, #000); justify-self: center; align-self: start; width: min(100%, 76px); height: calc(var(--nav-h) - 2px); margin-top: -14px; border: 0; border-radius: 20px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; background: linear-gradient(180deg, color-mix(in srgb, var(--tone) 88%, #fff), var(--tone)); color: var(--color-ink); font-size: 12px; font-weight: 800; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .35), inset 0 -4px 0 var(--tone-deep), 0 8px 18px rgba(0, 0, 0, .4); transition: transform var(--dur-press, 90ms) ease, filter var(--dur-fast, 160ms) ease, background var(--dur-base, 240ms) ease; }
 .tool-main:active { transform: translateY(2px) scale(.95); }
 .tool-main:disabled { filter: grayscale(.8) brightness(.6); pointer-events: none; }

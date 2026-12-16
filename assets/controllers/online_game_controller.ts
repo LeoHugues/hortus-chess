@@ -69,7 +69,7 @@ const PIECE_LETTER: Record<string, string> = { k: 'R', q: 'D', r: 'T', b: 'F', n
 
 export default class extends Controller<HTMLElement> {
     static targets = ['board', 'frame', 'moves', 'status', 'clockTop', 'clockBottom', 'nameTop', 'nameBottom', 'ratingTop', 'ratingBottom', 'capturedTop', 'capturedBottom', 'stripTop', 'stripBottom', 'turnChip', 'live', 'drawOffer', 'takebackOffer', 'abort', 'resign', 'drawButton', 'takebackButton', 'result', 'resultTitle', 'resultText', 'reviewLink', 'coach', 'cadence', 'title', 'rated', 'header', 'studyHeader',
-        'confirm', 'confirmText', 'confirmButton', 'backToGame', 'backToGameText', 'gone', 'goneTime', 'claim', 'studyButton', 'studyHere', 'more', 'backButton', 'forwardButton', 'chatButton', 'chatDot', 'chat', 'chatLines', 'chatInput', 'chatEmpty', 'plan', 'planText', 'studyPlan', 'planOption', 'planSheet', 'planList', 'planRow', 'planEmpty', 'planUndo', 'planStudyButton', 'planCount', 'portraitTop', 'portraitBottom'];
+        'confirm', 'confirmText', 'confirmButton', 'backToGame', 'backToGameText', 'gone', 'goneTime', 'claim', 'studyButton', 'studyHere', 'more', 'backButton', 'forwardButton', 'chatButton', 'chatDot', 'chat', 'chatLines', 'chatInput', 'chatEmpty', 'plan', 'planText', 'studyPlan', 'planOption', 'planSheet', 'planList', 'planRow', 'planEmpty', 'planUndo', 'planStudyButton', 'planCount', 'studyResetButton', 'portraitTop', 'portraitBottom'];
     static values = { gameId: String, username: String, pseudo: String, finishedUrl: String, planUrl: String, seenUrl: String };
 
     declare readonly cadenceTarget: HTMLElement;
@@ -134,6 +134,7 @@ export default class extends Controller<HTMLElement> {
     declare readonly planUndoTarget: HTMLElement;
     declare readonly planStudyButtonTarget: HTMLButtonElement;
     declare readonly planCountTarget: HTMLElement;
+    declare readonly studyResetButtonTarget: HTMLButtonElement;
     declare readonly planTextTarget: HTMLElement;
     declare readonly studyPlanTarget: HTMLButtonElement;
     declare readonly planUrlValue: string;
@@ -180,6 +181,8 @@ export default class extends Controller<HTMLElement> {
     /** The two faces of the page as it came, the opponent's a nameless one. */
     private faces: { mine: ChildNode[]; theirs: ChildNode[] } | null = null;
     private chatLoaded = false;
+    /** Not against Lichess's Stockfish, which has nothing to say. */
+    private chatAvailable = false;
     /** The lines that come while the chat so far is being fetched. */
     private chatMeanwhile: { user: string; text: string }[] | null = null;
     /** My own lines sent, until Lichess echoes them in the stream. */
@@ -482,7 +485,8 @@ export default class extends Controller<HTMLElement> {
         // In correspondence, the delay for each move runs as a clock does.
         this.clock = game.clock ? new Clock(game.clock.initial, game.clock.increment) : game.daysPerTurn ? new Clock(game.daysPerTurn * 86_400_000, 0) : null;
         // No chat with Lichess's Stockfish.
-        this.chatButtonTarget.hidden = game[opposite(this.color)].aiLevel !== null;
+        this.chatAvailable = game[opposite(this.color)].aiLevel === null;
+        this.chatButtonTarget.hidden = !this.chatAvailable || this.mode === 'study';
         this.board?.destroy();
         this.board = new BoardView(this.boardTarget, {
             fen: game.initialFen,
@@ -494,7 +498,7 @@ export default class extends Controller<HTMLElement> {
             ...(this.isCorrespondence ? { onPremove: (uci: Uci) => this.onPremove(uci) } : {}),
         });
         this.moves = [];
-        this.planStudyButtonTarget.hidden = !this.isCorrespondence;
+        this.planStudyButtonTarget.hidden = !this.isCorrespondence || this.mode !== 'study';
         this.mode = 'live';
         this.study = null;
         this.confirmAction = this.cancelAction = null;
@@ -994,14 +998,15 @@ export default class extends Controller<HTMLElement> {
         this.studyButtonTarget.hidden = this.mode !== 'live';
         this.studyButtonTarget.disabled = false;
         this.studyHereTarget.hidden = this.mode !== 'history';
-        this.backToGameTarget.hidden = this.mode === 'live';
+        this.backToGameTarget.hidden = this.mode !== 'history';
         this.moreTarget.hidden = study;
+        if (!study) this.studyResetButtonTarget.hidden = true;
+        // On the study board of a correspondence game, its lines take the place of the messages.
+        this.chatButtonTarget.hidden = !this.chatAvailable || (study && this.isCorrespondence);
+        this.planStudyButtonTarget.hidden = !study || !this.isCorrespondence;
         const canPlan = study && this.canPlan;
         this.studyPlanTarget.hidden = !canPlan;
-        const back = study ? 'Revenir à la partie' : 'Revenir au dernier coup';
-        this.backToGameTextTarget.textContent = back;
-        this.backToGameTarget.setAttribute('aria-label', back);
-        this.backToGameTarget.title = back;
+        this.backToGameTextTarget.textContent = 'Revenir au dernier coup';
         if (study && this.study) {
             // The game's moves, then the line tried (in clay, what is planned in sun): a tap on any of them shows it.
             const chess = new Chess(this.game?.initialFen);
@@ -1014,6 +1019,9 @@ export default class extends Controller<HTMLElement> {
                 this.stepStudy(ply);
             });
             showSteps(this.backButtonTarget, this.forwardButtonTarget, this.study.cursor, this.study.moves.length);
+            // The way back to the game's position, as soon as the board has left it.
+            const untouched = this.study.cursor === Math.min(this.study.from, this.moves.length) && this.study.moves.length === this.moves.length && this.study.moves.every((uci, i) => uci === this.moves[i]);
+            this.studyResetButtonTarget.hidden = untouched;
             const line = this.studyLine();
             this.studyPlanTarget.disabled = !line?.added.length;
             this.statusTarget.textContent = this.studyGuide(line);

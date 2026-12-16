@@ -24,8 +24,8 @@
 {% macro steps(back, forward) %}
     {%- from '_ui/icons.html.twig' import icon as draw -%}
     <div class="bar-steps" style="--at: 1">
-        <button class="bar-step" type="button" aria-label="Coup précédent" title="Coup précédent" {{ back|raw }}>{{ draw('prev', 22) }}</button>
-        <button class="bar-step" type="button" aria-label="Coup suivant" title="Coup suivant" {{ forward|raw }}>{{ draw('next', 22) }}</button>
+        <button class="bar-step bar-back" type="button" aria-label="Coup précédent" title="Coup précédent" {{ back|raw }}>{{ draw('prev', 22) }}</button>
+        <button class="bar-step bar-forward" type="button" aria-label="Coup suivant" title="Coup suivant" {{ forward|raw }}>{{ draw('next', 22) }}</button>
         {# Where the board is in the game: the thread fills up to the last move (assets/chess/ui/steps.ts). #}
         <i class="bar-steps-thread" aria-hidden="true"><i></i></i>
     </div>

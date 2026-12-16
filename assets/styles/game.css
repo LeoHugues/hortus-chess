@@ -108,6 +108,7 @@ body.is-screen {
 }
 .screen > * { flex-shrink: 0; }
 .screen-header { position: relative; height: var(--header-h); display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 0 16px; }
+.screen-header:not(:has(> .back)) { grid-template-columns: minmax(0, 1fr) auto; }
 .screen-title { font-weight: 800; font-size: 17px; line-height: 22px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .screen-sub { font-size: 13px; line-height: 17px; color: var(--color-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
 .screen-actions { display: flex; gap: 8px; }
@@ -245,19 +246,28 @@ body.is-screen {
 @keyframes round-in { from { transform: scale(.82); opacity: .4; } }
 @keyframes round-sign { from { transform: rotate(-70deg) scale(.6); opacity: 0; } }
 .bar-round:active { transform: scale(.92); }
+.bar-main.bar-round[data-tone="sun"] > svg { color: var(--color-sun); }
 
 /* The arrows: two fine chevrons in a capsule set into the bar, a hair between them; under them a thread, filled in
    clay up to where the board is in the game. */
 .bar-steps { position: relative; flex: none; height: 52px; display: flex; align-items: stretch; border-radius: 26px; background: rgba(0, 0, 0, .22); box-shadow: inset 0 1px 2px rgba(0, 0, 0, .45), inset 0 0 0 1px rgba(255, 255, 255, .035), 0 1px 0 rgba(255, 255, 255, .04); }
 .bar-step { position: relative; width: 58px; padding: 0 0 4px; border: 0; background: transparent; color: var(--color-text); display: grid; place-items: center; border-radius: 26px; -webkit-tap-highlight-color: transparent; transition: color var(--dur-fast) ease, background var(--dur-fast) ease; }
 .bar-step svg { transition: transform var(--dur-base) var(--ease-spring); }
-.bar-step:first-child:active svg { transform: translateX(-3px); }
-.bar-step:nth-child(2):active svg { transform: translateX(3px); }
+.bar-back:active svg { transform: translateX(-3px); }
+.bar-forward:active svg { transform: translateX(3px); }
 .bar-step:active { background: rgba(255, 255, 255, .05); }
-.bar-step:nth-child(2)::before { content: ""; position: absolute; left: 0; top: 15px; bottom: 19px; width: 1px; background: rgba(255, 255, 255, .09); }
+.bar-forward::before { content: ""; position: absolute; left: 0; top: 15px; bottom: 19px; width: 1px; background: rgba(255, 255, 255, .09); }
 .bar-step:disabled { color: var(--color-faint); opacity: .45; pointer-events: none; }
 .bar-steps-thread { position: absolute; left: 22px; right: 22px; bottom: 9px; height: 2px; border-radius: 1px; background: rgba(255, 255, 255, .08); pointer-events: none; overflow: hidden; }
 .bar-steps-thread > i { position: absolute; inset: 0; transform-origin: left; transform: scaleX(var(--at, 1)); border-radius: inherit; background: var(--color-clay-soft); transition: transform .28s var(--ease-out); }
+
+/* Out of the game, on the study board: no « À toi », no clocks; they belong to the game. */
+.screen[data-mode="study"] :is(.turn-chip, .clock) { visibility: hidden; }
+
+/* A count on a key (the lines planned). The way back turns a little under the finger. */
+.key-count { position: absolute; top: -6px; right: -10px; min-width: 17px; height: 17px; padding: 0 4px; border-radius: 9px; display: grid; place-items: center; font-size: 10.5px; font-weight: 800; font-variant-numeric: tabular-nums; background: var(--color-sun); color: var(--color-ink); box-shadow: 0 0 0 2px var(--room, var(--color-ground)); animation: var(--animate-pop); }
+.key-count[hidden] { display: none; }
+.bar-round.is-primary:active > svg { transform: rotate(-60deg); transition: transform var(--dur-base) var(--ease-spring); }
 
 /* The « Options » sheet: what is seldom needed, in words. */
 .options { display: flex; flex-direction: column; }

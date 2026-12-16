@@ -1,3 +1,4 @@
+import { showSteps } from '../chess/ui/steps.ts';
 import { Controller } from '@hotwired/stimulus';
 import { Chess } from 'chess.js';
 import { BoardView } from '../chess/ui/BoardView.ts';
@@ -320,13 +321,12 @@ export default class extends Controller<HTMLElement> {
         renderTurn(this.topSide, this.bottomSide, this.board.orientation, turn);
         this.turnChipTarget.hidden = turn !== this.color || this.board.orientation !== this.color || this.viewing !== null;
         const myTurn = !this.over && turn === this.color;
-        this.takebackTarget.disabled = !myTurn || this.game.history().length < 2;
+        this.takebackTarget.disabled = !myTurn || this.game.history().length < 2 || this.viewing !== null;
         this.hintTarget.disabled = !myTurn;
         this.resignButtonTarget.hidden = this.drawButtonTarget.hidden = this.over;
         const shown = this.viewing ?? this.game.history().length;
-        this.backButtonTarget.disabled = shown === 0;
-        this.forwardButtonTarget.disabled = this.viewing === null;
-        this.hintTarget.hidden = this.takebackTarget.hidden = this.viewing !== null;
+        showSteps(this.backButtonTarget, this.forwardButtonTarget, shown, this.game.history().length);
+        this.hintTarget.hidden = this.viewing !== null;
         this.backToGameTarget.hidden = this.viewing === null;
     }
 

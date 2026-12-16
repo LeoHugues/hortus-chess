@@ -67,13 +67,16 @@
 
         {# The same bar as online; in its middle, what one asks a bot's game for: a hint, and the last move back. #}
         <div class="board-dock">
+            {# As on every board: the keys on the left, the middle button (a hint during the game, the way back from a
+               past move), the arrows on the right. #}
             <div class="game-bar">
-                {{ game.tool('prev', 'Coup précédent', 'data-action="bot-game#previous" data-bot-game-target="backButton" disabled') }}
-                {{ game.tool('next', 'Coup suivant', 'data-action="bot-game#next" data-bot-game-target="forwardButton" disabled') }}
-                <button class="bar-main" type="button" data-tone="sun" data-action="bot-game#hint" data-bot-game-target="hint">{{ icon('bulb', 22) }}<span>Indice</span></button>
-                <button class="bar-main is-primary" type="button" data-action="bot-game#backToGame" data-bot-game-target="backToGame" hidden><span>Revenir à la partie</span></button>
-                {{ game.tool('undo', 'Reprendre mon coup', 'data-action="bot-game#takeback" data-bot-game-target="takeback"') }}
-                {{ game.tool('more', 'Options', 'data-action="game-options#open" aria-haspopup="dialog"') }}
+                {{ game.key('menu', 'Partie', 'data-action="game-options#open" aria-haspopup="dialog" aria-label="Options de la partie"') }}
+                {{ game.key('undo', 'Reprendre', 'data-action="bot-game#takeback" data-bot-game-target="takeback" aria-label="Reprendre mon coup"') }}
+                <div class="bar-center">
+                    <button class="bar-main bar-round" type="button" data-tone="sun" data-action="bot-game#hint" data-bot-game-target="hint" aria-label="Indice" title="Indice">{{ icon('bulb', 26) }}</button>
+                    <button class="bar-main bar-round is-primary" type="button" data-action="bot-game#backToGame" data-bot-game-target="backToGame" aria-label="Revenir au dernier coup" title="Revenir au dernier coup" hidden>{{ icon('refresh', 26) }}</button>
+                </div>
+                {{ game.steps('data-action="bot-game#previous" data-bot-game-target="backButton" disabled', 'data-action="bot-game#next" data-bot-game-target="forwardButton" disabled') }}
             </div>
         </div>
 
