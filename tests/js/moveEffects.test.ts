@@ -9,8 +9,9 @@ const after = (moves: string[]) => {
 };
 
 describe('What a move leaves on the board', () => {
-    it('is only a streak for a quiet move', () => {
-        expect(after(['e4', 'e5'])).toEqual({ from: 'e7', to: 'e5', color: 'black', taken: null });
+    it('is only the wake of the piece that moves, for a quiet move', () => {
+        expect(after(['e4', 'e5'])).toEqual({ from: 'e7', to: 'e5', color: 'black', role: 'pawn', taken: null });
+        expect(after(['Nf3']).role).toBe('knight');
     });
 
     it('is also the piece taken, where it stood', () => {
@@ -18,6 +19,6 @@ describe('What a move leaves on the board', () => {
     });
 
     it('is the pawn beside, en passant', () => {
-        expect(after(['e4', 'a6', 'e5', 'd5', 'exd6'])).toEqual({ from: 'e5', to: 'd6', color: 'white', taken: { square: 'd5', role: 'pawn', color: 'black' } });
+        expect(after(['e4', 'a6', 'e5', 'd5', 'exd6'])).toEqual({ from: 'e5', to: 'd6', color: 'white', role: 'pawn', taken: { square: 'd5', role: 'pawn', color: 'black' } });
     });
 });

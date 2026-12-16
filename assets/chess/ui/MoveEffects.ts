@@ -4,21 +4,32 @@ import type { Move } from 'chess.js';
 import type { Color, Square } from '../domain/types.ts';
 
 /**
- * What a move leaves on the board for a blink: a faint streak of the piece's colour behind it, and the piece
- * taken, which grows a little as it fades. Drawn in Chessground's own board, under the moving piece, by the
- * compositor alone (transform, opacity) and for less than 250 ms: the next move never waits for them.
- * Nothing when the player turned the animations off, or when the phone asks for less motion.
+ * What a move leaves on the board for a blink. Behind the piece, its own silhouette a few times over, each a little
+ * later and fainter than the one before: a wake in the piece's shape, which keeps up with it and melts away. The
+ * piece taken, when the other reaches it: it jumps, turns and fades, a ring goes out from the square, a few chips
+ * fly off. Drawn in Chessground's own board by the compositor alone (transform, opacity), and short: the next move
+ * never waits for them. Nothing when the player turned the animations off, or when the phone asks for less motion.
  */
 const ROLES = { p: 'pawn', n: 'knight', b: 'bishop', r: 'rook', q: 'queen', k: 'king' } as const;
-/** Chessground's own animation of a move lasts this long (BoardView): the streak keeps up with the piece. */
+/** Chessground's own animation of a move lasts this long (BoardView): the wake keeps up with the piece. */
 export const MOVE_MS = 180;
-const TRAIL_MS = 240;
-const TAKEN_MS = 230;
+/** Chessground's pace for a move: slow, fast, slow. */
+const MOVE_EASING = 'cubic-bezier(.65, 0, .35, 1)';
+/** The wake: so many silhouettes, each this much later than the one before. */
+const ECHOES = 5;
+const ECHO_LAG_MS = 26;
+/** A capture: the piece taken, the ring, the chips. */
+const TAKEN_MS = 420;
+const RING_MS = 460;
+const CHIP_MS = 560;
+const CHIPS = 8;
 
 export interface MoveEffect {
     from: Square;
     to: Square;
     color: Color;
+    /** The piece that moves (a pawn that promotes is still a pawn on its way). */
+    role: string;
     /** The piece taken, where it stood (elsewhere than `to` en passant). */
     taken: { square: Square; role: string; color: Color } | null;
 }
@@ -27,7 +38,7 @@ export interface MoveEffect {
 export function effectOf(move: Move): MoveEffect {
     const color = move.color === 'w' ? 'white' : 'black';
     const square = move.flags.includes('e') ? `${move.to[0]}${move.from[1]}` : move.to;
-    return { from: move.from, to: move.to, color, taken: move.captured ? { square, role: ROLES[move.captured], color: color === 'white' ? 'black' : 'white' } : null };
+    return { from: move.from, to: move.to, color, role: ROLES[move.piece], taken: move.captured ? { square, role: ROLES[move.captured], color: color === 'white' ? 'black' : 'white' } : null };
 }
 
 /** What a move shows on a board known only by its pieces (the TV). */
@@ -35,7 +46,7 @@ export function effectOn(ground: Api, from: Square, to: Square): MoveEffect | nu
     const piece = ground.state.pieces.get(from as Key);
     const taken = ground.state.pieces.get(to as Key);
     if (!piece || taken?.color === piece.color) return null; // castling is written « king takes rook » there
-    return { from, to, color: piece.color, taken: taken ? { square: to, role: taken.role, color: taken.color } : null };
+    return { from, to, color: piece.color, role: piece.role, taken: taken ? { square: to, role: taken.role, color: taken.color } : null };
 }
 
 export class MoveEffects {
@@ -43,14 +54,14 @@ export class MoveEffects {
 
     constructor(private readonly ground: Api) {}
 
-    /** @param byHand the piece was carried there: no streak, it was seen all the way */
-    show({ from, to, color, taken }: MoveEffect, byHand = false): void {
+    /** @param byHand the piece was carried there: no wake, it was seen all the way, and the capture is at once */
+    show({ from, to, color, role, taken }: MoveEffect, byHand = false): void {
         this.clear();
         if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
         const size = this.ground.state.dom.bounds().width / 8;
         if (!size) return;
-        if (!byHand) this.trail(this.centre(from, size), this.centre(to, size), color, size);
-        if (taken) this.take(this.centre(taken.square, size), taken.role, taken.color, size, byHand);
+        if (!byHand) this.wake(this.centre(from, size), this.centre(to, size), role, color, size);
+        if (taken) this.take(this.centre(taken.square, size), taken.role, taken.color, size, byHand ? 0 : MOVE_MS * 0.8);
     }
 
     clear(): void {
@@ -59,27 +70,65 @@ export class MoveEffects {
         this.ground.state.dom.elements.wrap.classList.remove('is-taking');
     }
 
-    private trail(a: [number, number], b: [number, number], color: Color, size: number): void {
-        const element = this.add(`fx-trail ${color}`);
-        const length = Math.hypot(b[0] - a[0], b[1] - a[1]);
-        const place = `translate3d(${a[0]}px, ${a[1] - size / 4}px, 0) rotate(${Math.atan2(b[1] - a[1], b[0] - a[0])}rad)`;
-        element.style.width = `${length}px`;
-        element.style.height = `${size / 2}px`;
-        // The same pace as the piece, Chessground's: slow, fast, slow.
-        element.animate([{ transform: `${place} scaleX(0)` }, { transform: `${place} scaleX(1)` }], { duration: MOVE_MS, easing: 'cubic-bezier(.65, 0, .35, 1)', fill: 'both' });
-        this.leave(element, element.animate([{ opacity: 0 }, { opacity: 1, offset: 0.35 }, { opacity: 1, offset: 0.6 }, { opacity: 0 }], { duration: TRAIL_MS, fill: 'both' }));
+    /** The piece's silhouette a few times over, each later and fainter, on the piece's own path and pace. */
+    private wake(a: [number, number], b: [number, number], role: string, color: Color, size: number): void {
+        const at = ([x, y]: [number, number], scale: number): string => `translate3d(${x - size / 2}px, ${y - size / 2}px, 0) scale(${scale})`;
+        for (let i = 1; i <= ECHOES; i++) {
+            const element = this.add(`fx-echo piece-img ${role} ${color}`);
+            element.style.width = element.style.height = `${size}px`;
+            const shrink = 1 - i * 0.045;
+            const glow = 0.46 * (1 - (i - 1) / ECHOES);
+            const delay = i * ECHO_LAG_MS;
+            element.animate([{ transform: at(a, 1) }, { transform: at(b, shrink) }], { duration: MOVE_MS, delay, easing: MOVE_EASING, fill: 'both' });
+            // Seen only on the way: born as the piece leaves, gone as it lands.
+            this.leave(element, element.animate([{ opacity: 0 }, { opacity: glow, offset: 0.18 }, { opacity: glow * 0.7, offset: 0.62 }, { opacity: 0 }], { duration: MOVE_MS + ECHO_LAG_MS, delay, easing: 'ease-out', fill: 'both' }));
+        }
     }
 
-    private take(centre: [number, number], role: string, color: Color, size: number, under: boolean): void {
-        // Under a piece already set down on the square; above, while the one that takes it is still coming.
-        const element = this.add(`fx-taken piece-img ${role} ${color}${under ? ' is-under' : ''}`);
+    /** The piece taken jumps, turns and fades; a ring goes out from its square and chips fly off. */
+    private take(centre: [number, number], role: string, color: Color, size: number, impact: number): void {
+        const element = this.add(`fx-taken piece-img ${role} ${color}`);
         const place = `translate3d(${centre[0] - size / 2}px, ${centre[1] - size / 2}px, 0)`;
         element.style.width = element.style.height = `${size}px`;
-        // Chessground fades the piece taken as well, in place: ours is the one seen.
+        // Chessground fades the piece taken as well, in place: ours is the one seen, still until it is hit.
         const { wrap } = this.ground.state.dom.elements;
         wrap.classList.add('is-taking');
-        const animation = element.animate([{ transform: `${place} scale(1)`, opacity: 0.95 }, { transform: `${place} scale(1.4)`, opacity: 0 }], { duration: TAKEN_MS, easing: 'cubic-bezier(.2, .6, .4, 1)', fill: 'both' });
+        const turn = (centre[0] / size) % 2 < 1 ? -1 : 1;
+        const hit = impact / (impact + TAKEN_MS);
+        // Knocked out of its square, to one side, over the piece that takes it; then it falls away.
+        const out = (x: number, y: number): string => `translate3d(${centre[0] - size / 2 + x * size}px, ${centre[1] - size / 2 + y * size}px, 0)`;
+        const animation = element.animate([
+            { transform: `${place} scale(1)`, opacity: 1, zIndex: 7 },
+            { transform: `${place} scale(1)`, opacity: 1, zIndex: 7, offset: hit, easing: 'cubic-bezier(.15, .8, .35, 1)' },
+            { transform: `${out(turn * 0.26, -0.46)} rotate(${turn * 22}deg) scale(1.06)`, opacity: 1, zIndex: 9, offset: hit + (1 - hit) * 0.4, easing: 'cubic-bezier(.5, 0, .9, .5)' },
+            { transform: `${out(turn * 0.46, -0.12)} rotate(${turn * 54}deg) scale(.6)`, opacity: 0, zIndex: 9 },
+        ], { duration: impact + TAKEN_MS, fill: 'both' });
         this.leave(element, animation, () => wrap.classList.remove('is-taking'));
+
+        // Unseen (board.css) until the hit.
+        const ring = this.add('fx-ring');
+        ring.style.width = ring.style.height = `${size}px`;
+        this.leave(ring, ring.animate([
+            { transform: `${place} scale(.3)`, opacity: 1 },
+            { transform: `${place} scale(1.15)`, opacity: 0.8, offset: 0.35 },
+            { transform: `${place} scale(1.75)`, opacity: 0 },
+        ], { duration: RING_MS, delay: impact, easing: 'cubic-bezier(.15, .7, .3, 1)', fill: 'forwards' }));
+
+        for (let i = 0; i < CHIPS; i++) {
+            // Unseen (board.css) until the hit.
+            const chip = this.add(`fx-chip ${i % 2 ? color : 'spark'}`);
+            chip.style.width = chip.style.height = `${size * 0.16}px`;
+            chip.style.margin = `${-size * 0.08}px 0 0 ${-size * 0.08}px`;
+            const angle = (i / CHIPS) * Math.PI * 2 + turn * 0.4;
+            const reach = size * (0.72 + (i % 3) * 0.16);
+            const [x, y] = [centre[0] + Math.cos(angle) * reach, centre[1] + Math.sin(angle) * reach];
+            const from = `translate3d(${centre[0]}px, ${centre[1]}px, 0)`;
+            this.leave(chip, chip.animate([
+                { transform: `${from} rotate(0deg) scale(1.3)`, opacity: 1 },
+                { opacity: 1, offset: 0.45 },
+                { transform: `translate3d(${x}px, ${y + size * 0.14}px, 0) rotate(${turn * 200}deg) scale(.35)`, opacity: 0 },
+            ], { duration: CHIP_MS - (i % 3) * 60, delay: impact, easing: 'cubic-bezier(.1, .8, .3, 1)', fill: 'forwards' }));
+        }
     }
 
     private add(className: string): HTMLElement {
