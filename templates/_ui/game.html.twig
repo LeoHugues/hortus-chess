@@ -13,6 +13,24 @@
     <button class="bar-tool" type="button" aria-label="{{ label }}" title="{{ label }}" {{ attrs|raw }}>{{ draw(icon, 22) }}</button>
 {% endmacro %}
 
+{# A key of the bar, its word under it: « Partie », « Messages », « Analyser ». extra: drawn over the icon (a dot). #}
+{% macro key(icon, label, attrs, extra = '') %}
+    {%- from '_ui/icons.html.twig' import icon as draw -%}
+    <button class="bar-key" type="button" {{ attrs|raw }}><span class="bar-key-icon">{{ draw(icon, 21) }}{{ extra|raw }}</span><span class="bar-key-label">{{ label }}</span></button>
+{% endmacro %}
+
+{# The two arrows through the moves, side by side at the right end of the bar, where the thumb rests: the same on
+   every board. back, forward: their Stimulus attributes. #}
+{% macro steps(back, forward) %}
+    {%- from '_ui/icons.html.twig' import icon as draw -%}
+    <div class="bar-steps" style="--at: 1">
+        <button class="bar-step" type="button" aria-label="Coup précédent" title="Coup précédent" {{ back|raw }}>{{ draw('prev', 22) }}</button>
+        <button class="bar-step" type="button" aria-label="Coup suivant" title="Coup suivant" {{ forward|raw }}>{{ draw('next', 22) }}</button>
+        {# Where the board is in the game: the thread fills up to the last move (assets/chess/ui/steps.ts). #}
+        <i class="bar-steps-thread" aria-hidden="true"><i></i></i>
+    </div>
+{% endmacro %}
+
 {# A line of the « Options » sheet; with href, a page of lichess.org, opened beside the app. tone: danger. #}
 {% macro option(icon, label, attrs = '', hint = '', tone = '', href = '') %}
     {%- from '_ui/icons.html.twig' import icon as draw -%}

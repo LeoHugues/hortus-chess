@@ -29,9 +29,6 @@
                     <p class="screen-sub"><span class="platform-mark is-tiny" aria-hidden="true">Li</span> <span data-online-game-target="rated">Sur Lichess</span></p>
                 </div>
             </div>
-            <div class="screen-actions">
-                <button class="btn-icon-sm has-dot" type="button" data-action="online-game#openChat" data-online-game-target="chatButton" aria-label="Discuter" hidden>{{ icon('chat', 20) }}<i class="action-dot" data-online-game-target="chatDot" hidden></i></button>
-            </div>
         </header>
         {# On the study board, its own header: its tools, and a « Retour » that leads to the game. #}
         <header class="screen-header game-header" data-online-game-target="studyHeader" hidden>
@@ -39,7 +36,7 @@
             <div class="game-title">
                 <span class="cadence-tile is-study">{{ icon('board', 22) }}</span>
                 <div class="min-w-0">
-                    <p class="screen-title">Étude</p>
+                    <p class="screen-title">Analyse</p>
                     <p class="screen-sub">Hors partie</p>
                 </div>
             </div>
@@ -123,15 +120,21 @@
             </div>
         </div>
 
-        {# One bar, under the thumb. Its middle follows what the board shows: the game, a past move, the study board. #}
+        {# One bar, under the thumb: on the left what one does besides playing, each its word; on the right the arrows,
+           where they are on every board. Its middle follows what the board shows: nothing during the game, the way
+           back from a past move or from the study board. #}
         <div class="board-dock">
             <div class="game-bar">
-                {{ game.tool('prev', 'Coup précédent', 'data-action="online-game#back" data-online-game-target="backButton" disabled') }}
-                {{ game.tool('next', 'Coup suivant', 'data-action="online-game#forward" data-online-game-target="forwardButton" disabled') }}
-                <button class="bar-main" type="button" data-action="online-game#openStudy" data-online-game-target="studyButton" disabled>{{ icon('board', 22) }}<span>Étudier</span></button>
-                <button class="bar-main" type="button" data-tone="sun" data-action="online-game#planStudy" data-online-game-target="studyPlan" hidden>{{ icon('branch', 20) }}<span>Prévoir</span></button>
-                <button class="bar-main is-primary" type="button" data-online-game-target="backToGame" data-action="online-game#backToGame" hidden><span data-online-game-target="backToGameText">Revenir à la partie</span></button>
-                {{ game.tool('more', 'Options', 'data-action="game-options#open" data-online-game-target="more" aria-haspopup="dialog"') }}
+                {{ game.key('menu', 'Partie', 'data-action="game-options#open" data-online-game-target="more" aria-haspopup="dialog" aria-label="Options de la partie"') }}
+                {{ game.key('chat', 'Messages', 'data-action="online-game#openChat" data-online-game-target="chatButton" hidden', '<i class="action-dot" data-online-game-target="chatDot" hidden></i>') }}
+                {{ game.key('branch', 'Prévoir', 'data-tone="sun" data-action="online-game#planStudy" data-online-game-target="studyPlan" hidden') }}
+                {# The middle: one button, which says by its sign what it does. On the last position, the study board;
+                   anywhere else (a past move, the study board), the way back to the game. #}
+                <div class="bar-center">
+                    <button class="bar-main bar-round" type="button" data-action="online-game#openStudy" data-online-game-target="studyButton" aria-label="Analyser la position" title="Analyser la position" disabled>{{ icon('analyse', 26) }}</button>
+                    <button class="bar-main bar-round is-primary" type="button" data-online-game-target="backToGame" data-action="online-game#backToGame" aria-label="Revenir à la partie" title="Revenir à la partie" hidden>{{ icon('return', 26) }}<span class="sr-only" data-online-game-target="backToGameText">Revenir</span></button>
+                </div>
+                {{ game.steps('data-action="online-game#back" data-online-game-target="backButton" disabled', 'data-action="online-game#forward" data-online-game-target="forwardButton" disabled') }}
             </div>
         </div>
 

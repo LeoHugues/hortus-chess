@@ -1,3 +1,4 @@
+import { showSteps } from '../chess/ui/steps.ts';
 import { Controller } from '@hotwired/stimulus';
 import { Chess } from 'chess.js';
 import { BoardView } from '../chess/ui/BoardView.ts';
@@ -997,7 +998,10 @@ export default class extends Controller<HTMLElement> {
         this.moreTarget.hidden = study;
         const canPlan = study && this.canPlan;
         this.studyPlanTarget.hidden = !canPlan;
-        this.backToGameTextTarget.textContent = canPlan ? 'Revenir' : 'Revenir à la partie';
+        const back = study ? 'Revenir à la partie' : 'Revenir au dernier coup';
+        this.backToGameTextTarget.textContent = back;
+        this.backToGameTarget.setAttribute('aria-label', back);
+        this.backToGameTarget.title = back;
         if (study && this.study) {
             // The game's moves, then the line tried (in clay, what is planned in sun): a tap on any of them shows it.
             const chess = new Chess(this.game?.initialFen);
@@ -1009,8 +1013,7 @@ export default class extends Controller<HTMLElement> {
                 this.stopUnrolling();
                 this.stepStudy(ply);
             });
-            this.backButtonTarget.disabled = this.study.cursor === 0;
-            this.forwardButtonTarget.disabled = this.study.cursor >= this.study.moves.length;
+            showSteps(this.backButtonTarget, this.forwardButtonTarget, this.study.cursor, this.study.moves.length);
             const line = this.studyLine();
             this.studyPlanTarget.disabled = !line?.added.length;
             this.statusTarget.textContent = this.studyGuide(line);
@@ -1018,8 +1021,7 @@ export default class extends Controller<HTMLElement> {
         }
         const shown = this.shownPly();
         renderMoveList(this.movesTarget, this.chess.history().map((san) => ({ san })), shown, (ply) => this.viewPly(ply));
-        this.backButtonTarget.disabled = shown === 0;
-        this.forwardButtonTarget.disabled = shown >= this.moves.length;
+        showSteps(this.backButtonTarget, this.forwardButtonTarget, shown, this.moves.length);
         if (this.finished) return;
         if (this.mode === 'history') {
             this.statusTarget.textContent = this.viewedPly === 0 ? 'Tu revois le début de la partie' : `Tu revois le coup ${Math.ceil(this.viewedPly / 2)}`;
