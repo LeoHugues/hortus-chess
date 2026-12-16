@@ -2,6 +2,9 @@
    the accuracies, the curve, the key moments, the moves by class, and what to do next.
    Its state (offer, progress, done, error) is the screen's data-state: every block keeps its place. #}
 {% from '_ui/icons.html.twig' import icon %}
+{% import '_ui/player.html.twig' as player %}
+{% set opponent = opponent_of(game) %}
+{% set owner = person(game.player) %}
 {% set opponent_color = game.color == 'white' ? 'black' : 'white' %}
 {% set me_name = mine ? 'Toi' : game.player.username %}
 {% set how = {
@@ -30,16 +33,16 @@
             </div>
             <div class="hero-players">
                 <div class="hero-player">
-                    {{ include('_ui/avatar.html.twig', {user: game.player, size: 'md'}) }}
-                    <span class="hero-player-text"><strong>{{ me_name }}</strong><span>{{ game.playerRating ?? '' }}{{ game.playerRating ? ' · ' }}{{ game.color == 'white' ? 'Blancs' : 'Noirs' }}</span></span>
+                    {{ player.avatar(owner, 'md') }}
+                    <span class="hero-player-text"><strong>{{ mine ? me_name : player.name(owner) }}</strong><span>{{ game.playerRating ?? '' }}{{ game.playerRating ? ' · ' }}{{ game.color == 'white' ? 'Blancs' : 'Noirs' }}</span></span>
                 </div>
                 <span class="hero-score" aria-label="Score">{{ score }}</span>
                 <div class="hero-player is-opponent">
-                    <span class="hero-player-text"><strong>{{ game.opponent }}</strong><span>{{ game.opponentRating ?? '' }}{{ game.opponentRating ? ' · ' }}{{ opponent_color == 'white' ? 'Blancs' : 'Noirs' }}</span></span>
+                    <span class="hero-player-text"><strong>{{ player.name(opponent) }}</strong><span>{{ game.opponentRating ?? '' }}{{ game.opponentRating ? ' · ' }}{{ opponent_color == 'white' ? 'Blancs' : 'Noirs' }}</span></span>
                     {% if bot %}
                         {{ include('_ui/arch.html.twig', {piece: bot.piece, tone: bot.tone, class: 'hero-arch'}) }}
                     {% else %}
-                        {{ include('_ui/initials.html.twig', {name: game.opponent, size: 'md'}) }}
+                        {{ player.avatar(opponent, 'md') }}
                     {% endif %}
                 </div>
             </div>
@@ -70,7 +73,7 @@
             <section class="sheet report-accuracy" aria-label="Précision">
                 <div class="report-head"><h2 class="label">Précision</h2><span class="report-hint" data-analysis-target="accuracyHint"></span></div>
                 <div class="accuracy-duo">
-                    {% for side in [{color: game.color, name: me_name, mine: true}, {color: opponent_color, name: game.opponent, mine: false}] %}
+                    {% for side in [{color: game.color, name: me_name, mine: true}, {color: opponent_color, name: opponent.name, mine: false}] %}
                         {% if not loop.first %}<span class="versus" aria-hidden="true">vs</span>{% endif %}
                         <div class="acc {{ side.mine ? 'is-mine' }}">
                             <div class="acc-ring is-empty" data-side="{{ side.color }}">

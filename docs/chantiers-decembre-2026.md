@@ -35,7 +35,7 @@ propositions de départ : l'agent peut faire mieux, à condition de répondre au
 Livré avec ce document : fusionner dans `main` ne met plus rien en ligne, la mise en production se lance à la
 main (`docs/deploiement.md`, « Le circuit »). L'APK suit la même règle.
 
-### 1.2 Notifications
+### 1.2 Notifications (fait)
 
 **Plus de notification pour les parties à pendule.** Vérifié : `TurnWatcher::SPEEDS` contient `rapid` et
 `classical`. Ne garder que `correspondence`. Les défis reçus et acceptés continuent d'être notifiés.
@@ -51,7 +51,7 @@ La cloche et la pastille de l'accueil doivent être à jour au retour sur la pag
 du téléphone : `registration.getNotifications({tag})` puis `close()` sur le web ; sur Android, une commande
 d'annulation par étiquette (`game-<id>`) à ajouter à `Push.kt`, donc un nouvel APK.
 
-### 1.3 Bugs
+### 1.3 Bugs (fait)
 
 - **L'échiquier saute vers la gauche quand on pose une pièce au bord droit.** Reproduit et mesuré. La pièce
   agrandie tenue en main (`DragFeel`) dépasse à droite et élargit `.screen` (375 → 395 px) ; au même moment,
@@ -68,7 +68,7 @@ d'annulation par étiquette (`game-<id>`) à ajouter à `Push.kt`, donc un nouve
 - **Coordonnées de l'échiquier** : lettres en minuscules, plus petites, plus effacées, dans le coin le plus
   discret de la case, sans perdre leur lisibilité sur les différents damiers.
 
-### 1.4 Finitions dans toute l'appli
+### 1.4 Finitions dans toute l'appli (fait)
 
 - **Barre de défilement** : la masquer partout, en CSS. Si Android dessine encore la sienne, la couper dans
   `WebFragment.kt`.
@@ -77,7 +77,11 @@ d'annulation par étiquette (`game-<id>`) à ajouter à `Push.kt`, donc un nouve
   couper celle d'Android par `pull_to_refresh_enabled` : `NativeConfiguration` est lue depuis le serveur, sans
   nouvel APK. Jamais sur un écran de jeu.
 
-### 1.5 Composants partagés
+### 1.5 Composants partagés (fait)
+
+Mode d'emploi : `docs/direction-artistique.md`, « Composants partagés ». Restent aux chantiers suivants :
+la page « Trouver un adversaire » garde ses tuiles de cadence (chantier 3), et le bilan victoires / nulles /
+défaites du profil compte encore toutes les parties ensemble (chantier 4).
 
 **Le joueur : nom, avatar, lien** (`_ui/player.html.twig` et son équivalent côté page de partie).
 

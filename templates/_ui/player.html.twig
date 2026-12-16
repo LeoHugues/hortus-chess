@@ -1,0 +1,37 @@
+{#
+ # A player named in a page (App\Player\Person): the same everywhere. A player of Hortus shows their avatar and
+ # their pseudo here, both leading to their profile; someone met on Lichess or Chess.com, their initials and
+ # their name there, leading to their page on that site; a bot or no one known leads nowhere.
+ #
+ #   {% import '_ui/player.html.twig' as player %}
+ #   {% set them = opponent_of(game) %}     or person(user), person(challenge.challenger)
+ #   {{ player.avatar(them, 'sm') }} … {{ player.name(them, game.opponentRating) }}
+ #
+ # In a row that leads somewhere else (a list of games), the row is « covered » by its own link and these two
+ # stay above it:  <div class="row covered"> … <a class="cover" href="the game">
+ #}
+{% macro avatar(person, size = 'sm', linked = true) %}
+    {%- set href = linked ? _self.href(person)|trim : '' -%}
+    {%- set face = person.user
+        ? include('_ui/avatar.html.twig', {user: person.user, size: size})
+        : include('_ui/initials.html.twig', {name: person.name, size: size}) -%}
+    {%- if href -%}
+        {# The name beside says the same to a screen reader, and to the keyboard. #}
+        <a class="player-face" href="{{ href }}" tabindex="-1" aria-hidden="true"{% if not person.user %} target="_blank" rel="noopener"{% endif %}>{{ face }}</a>
+    {%- else -%}
+        {{ face }}
+    {%- endif -%}
+{% endmacro %}
+
+{% macro name(person, rating = null, linked = true) %}
+    {%- set href = linked ? _self.href(person)|trim : '' -%}
+    {%- if href -%}
+        <a class="player-link" href="{{ href }}"{% if not person.user %} target="_blank" rel="noopener"{% endif %}>{{ person.name }}</a>
+    {%- else -%}
+        {{ person.name }}
+    {%- endif -%}
+    {%- if rating %} <span class="player-rating num">{{ rating }}</span>{% endif -%}
+{% endmacro %}
+
+{# Where they lead: nowhere is the empty string. #}
+{% macro href(person) %}{{ person.user ? path('profile_show', {username: person.user.username}) : person.url }}{% endmacro %}

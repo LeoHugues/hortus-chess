@@ -10,7 +10,7 @@
 {# The tab bar: icons alone, their names for screen readers only. The current tab's icon is filled, in clay,
    on a soft pill that glides from one tab to the next on a page change (view transition « tab-pill », theme.css). #}
 {% set unread = unread_notifications() %}
-<nav class="tabbar" aria-label="Navigation principale">
+<nav class="tabbar" aria-label="Navigation principale" data-unread="{{ unread }}">
     {% for tab in tabs %}
         {% set current = tab.match|filter(prefix => route starts with prefix)|length > 0 %}
         {% set dot = tab.route == 'app_home' and unread > 0 %}

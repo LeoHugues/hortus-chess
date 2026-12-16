@@ -63,6 +63,27 @@ final class PushSenderTest extends TestCase
         self::assertArrayNotHasKey('notification', $message, 'Data only: the app shows it itself.');
     }
 
+    public function testANoticeTakenBackGoesToAndroidAloneWithoutAWord(): void
+    {
+        $messages = [];
+        $http = new MockHttpClient(static function (string $method, string $url, array $options) use (&$messages) {
+            if (str_contains($url, 'oauth2')) {
+                return new JsonMockResponse(['access_token' => 'acces-google', 'expires_in' => 3599]);
+            }
+            $messages[] = json_decode((string) $options['body'], true)['message'];
+
+            return new JsonMockResponse(['name' => 'projects/hortus/messages/1']);
+        });
+        $player = new User();
+        $devices = self::createStub(PushDeviceRepository::class);
+        $devices->method('ofPlayer')->willReturn([(new PushDevice($player, 'https://web.push.apple.com/QGabc'))->withKeys('cle', 'secret'), new PushDevice($player, 'telephone-android')]);
+        (new PushSender($http, new ArrayAdapter(), $devices, new NullLogger(), $this->serviceAccount(), $this->web()))->withdraw($player, 'game-abcdefgh');
+
+        self::assertSame(['telephone-android'], array_column($messages, 'token'), 'A web push must always show something.');
+        self::assertSame(['cancel' => 'game-abcdefgh'], $messages[0]['data']);
+        self::assertSame('normal', $messages[0]['android']['priority']);
+    }
+
     public function testAnUninstalledAppsPhoneIsForgotten(): void
     {
         $http = new MockHttpClient(static fn (string $method, string $url) => str_contains($url, 'oauth2')

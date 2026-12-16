@@ -68,6 +68,43 @@ class SentNotificationRepository extends ServiceEntityRepository
             ->getQuery()->execute();
     }
 
+    /**
+     * The notices not seen yet, of a kind (the notice's channel) or leading to a page.
+     *
+     * @return list<SentNotification>
+     */
+    public function unread(User $player, ?string $kind = null, ?string $path = null): array
+    {
+        return $this->findBy(['player' => $player, 'readAt' => null] + array_filter(['kind' => $kind, 'path' => $path]));
+    }
+
+    /**
+     * A position of a game the player has had on their screen: one line per game, without words (it never shows
+     * in the inbox).
+     */
+    public function rememberSeen(User $player, string $gameId, string $position): void
+    {
+        if ($this->wasSeen($player, $gameId, $position)) {
+            return;
+        }
+        $this->createQueryBuilder('s')->delete()
+            ->where('s.player = :player')->andWhere('s.noticeKey LIKE :game')
+            ->setParameter('player', $player)->setParameter('game', 'seen:'.$gameId.':%')
+            ->getQuery()->execute();
+        $this->remember($player, self::seenKey($gameId, $position));
+    }
+
+    public function wasSeen(User $player, string $gameId, string $position): bool
+    {
+        return $this->wasSent($player, self::seenKey($gameId, $position));
+    }
+
+    /** The pieces' places alone (the first field of a FEN): what the page and Lichess both know of a position. */
+    private static function seenKey(string $gameId, string $position): string
+    {
+        return 'seen:'.$gameId.':'.substr(md5(explode(' ', $position)[0]), 0, 12);
+    }
+
     /** Old keys are of no use: a game does not wait two months on the same position. */
     public function forgetBefore(\DateTimeImmutable $date): int
     {

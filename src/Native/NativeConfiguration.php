@@ -9,7 +9,8 @@ use Symfony\UX\Native\Configuration\Rule;
 
 /**
  * The path configuration of the Hotwire Native apps: the pages that open as sheets (modals), the ones
- * that replace the screen, and pull-to-refresh where it makes sense (never on a board being played).
+ * that replace the screen. Android's own pull-to-refresh is off everywhere: the pages draw theirs, the same on
+ * an iPhone (assets/chess/ui/PullToRefresh.ts).
  */
 #[AsNativeConfigurationProvider]
 final class NativeConfiguration
@@ -37,9 +38,8 @@ final class NativeConfiguration
                 ['title' => 'Profil', 'path' => '/profil'],
             ]],
             rules: [
-                new Rule(patterns: ['.*'], properties: ['context' => 'default', 'pull_to_refresh_enabled' => true]),
-                new Rule(patterns: ['/nouveau$', '/modifier$', '/reglages$', '/comptes$'], properties: ['context' => 'modal', 'pull_to_refresh_enabled' => false]),
-                new Rule(patterns: ['/jouer/bot/', '/jouer/en-ligne', '/problemes/', '/erreurs/entrainement', '/apprendre/', '/analyse', '/parties/\\d+', '/regarder/tv/'], properties: ['pull_to_refresh_enabled' => false]),
+                new Rule(patterns: ['.*'], properties: ['context' => 'default', 'pull_to_refresh_enabled' => false]),
+                new Rule(patterns: ['/nouveau$', '/modifier$', '/reglages$', '/comptes$'], properties: ['context' => 'modal']),
                 new Rule(patterns: ['/connexion$'], properties: ['context' => 'default', 'presentation' => 'replace_root']),
             ],
         );

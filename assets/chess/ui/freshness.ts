@@ -1,5 +1,5 @@
 import { PageSnapshot, session, visit } from '@hotwired/turbo';
-import { NEWS, RETURN } from './news.ts';
+import { NEWS, RETURN, tellNews } from './news.ts';
 
 /**
  * Pages that stay true to the server.
@@ -52,7 +52,7 @@ export function keepPagesFresh(): void {
     // A notification arrived while the app is open (public/sw.js).
     if ('serviceWorker' in navigator) {
         navigator.serviceWorker.addEventListener('message', (event) => {
-            if ((event.data as { type?: string } | null)?.type === NEWS) void refreshPage();
+            if ((event.data as { type?: string } | null)?.type === NEWS) tellNews();
         });
     }
 
@@ -87,9 +87,13 @@ export function keepPagesFresh(): void {
     }, 5_000);
 }
 
-/** The page asked for again behind the one shown, and morphed in place. Nothing is said when it fails. */
-export async function refreshPage(): Promise<void> {
-    if (!document.body.dataset.fresh || document.visibilityState === 'hidden' || isBusy()) return;
+/**
+ * The page asked for again behind the one shown, and morphed in place. Nothing is said when it fails; the
+ * answer tells whether the page is up to date. [asked]: by the player themselves (chess/ui/PullToRefresh.ts),
+ * even with a form begun.
+ */
+export async function refreshPage(asked = false): Promise<boolean> {
+    if (!document.body.dataset.fresh || document.visibilityState === 'hidden' || (!asked && isBusy())) return false;
     giveUp();
     const request = new AbortController();
     running = request;
@@ -103,16 +107,23 @@ export async function refreshPage(): Promise<void> {
         });
         const html = await response.text();
         // Meanwhile the player went elsewhere, or started something here.
-        if (request.signal.aborted || address !== pageAddress() || isBusy()) return;
+        if (request.signal.aborted || address !== pageAddress()) return true;
+        if (!asked && isBusy()) return false;
         if (response.redirected && new URL(response.url).pathname !== window.location.pathname) {
             // Signed out, most often: the page the server wants instead.
             visit(response.url, { action: 'replace' });
         } else if (response.ok) {
             // Without a visit, for Turbo, a page rendered is the same one refreshed: it morphs it.
             await session.view.renderPage(PageSnapshot.fromHTMLString(html));
+        } else {
+            return false;
         }
+        return true;
     } catch {
+        // Left for another page, or asked again meanwhile: nothing failed.
+        if (request.signal.aborted) return true;
         // No network, no answer: the page stays as it is, the next occasion will do.
+        return false;
     } finally {
         if (running === request) running = null;
     }

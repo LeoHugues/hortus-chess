@@ -79,7 +79,7 @@ class ChallengeNotifier
         }
         $name = $player->getUsername();
         $notice = $accepted
-            ? new Notice('Défi accepté', \sprintf('%s a accepté ton défi (%s) : la partie commence.', $name, self::cadence($challenge)), '/jouer/en-ligne/partie/'.$id, 'challenge', 'challenge-'.$id)
+            ? new Notice('Défi accepté', \sprintf('%s a accepté ton défi (%s) : la partie commence.', $name, self::cadence($challenge)), Notifier::gamePath($id), 'challenge', 'challenge-'.$id)
             : new Notice('Défi refusé', \sprintf('%s a refusé ton défi (%s).', $name, self::cadence($challenge)), '/notifications', 'challenge', 'challenge-'.$id);
 
         return $this->notifier->notify($challenger, 'challenge-answer:'.$id, $notice, $correspondence);

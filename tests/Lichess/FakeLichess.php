@@ -38,6 +38,9 @@ final class FakeLichess
     /** @var list<array{path: string, body: array<string, string>}> the other POSTs (seeks, challenges), their form decoded */
     public static array $posted = [];
 
+    /** Lichess refuses the player's token (revoked, expired): every request made with one answers 401. */
+    public static bool $refuses = false;
+
     /** A correspondence game where it is the player's turn, as /api/account/playing lists it. */
     public const PLAYING = [
         'gameId' => 'corresp1', 'fullId' => 'corresp1abcd', 'color' => 'white', 'fen' => 'rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2',
@@ -66,6 +69,10 @@ final class FakeLichess
         }
         if (!str_contains($url, 'lichess.org')) {
             return new MockResponse('', ['http_code' => 404]);
+        }
+
+        if (self::$refuses && isset($options['normalized_headers']['authorization'])) {
+            return new JsonMockResponse(['error' => 'No such token'], ['http_code' => 401]);
         }
 
         return match (true) {

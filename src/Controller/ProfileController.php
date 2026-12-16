@@ -5,6 +5,7 @@ namespace App\Controller;
 use App\Entity\User;
 use App\Form\ProfileType;
 use App\Invitation\Invitations;
+use App\Player\People;
 use App\Progress\Badge;
 use App\Progress\Level;
 use App\Repository\EarnedBadgeRepository;
@@ -13,9 +14,11 @@ use App\Repository\GameRepository;
 use App\Repository\LessonProgressRepository;
 use App\Repository\UserRepository;
 use App\Repository\XpEntryRepository;
+use App\Settings\Habits;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\Form\FormError;
+use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
@@ -30,6 +33,7 @@ final class ProfileController extends AbstractController
         private readonly LessonProgressRepository $lessons,
         private readonly FriendshipRepository $friendships,
         private readonly Invitations $rules,
+        private readonly People $people,
     ) {
     }
 
@@ -50,6 +54,25 @@ final class ProfileController extends AbstractController
         return $this->render('profile/show.html.twig', $this->profile($player, $user) + [
             'mine' => false,
             'friendship' => $this->friendships->between($user, $player),
+        ]);
+    }
+
+    /**
+     * Who is behind a Lichess name, for the page of a game, which learns it from Lichess in the browser
+     * (assets/chess/ui/whoIs.ts): the same name, face and link as templates/_ui/player.html.twig draws.
+     */
+    #[Route('/joueur-lichess/{name}', name: 'profile_by_lichess', requirements: ['name' => '[A-Za-z0-9_-]{2,30}'], methods: ['GET'])]
+    public function byLichess(string $name): JsonResponse
+    {
+        $person = $this->people->person($name);
+
+        return new JsonResponse([
+            'name' => $person->name,
+            'url' => $person->user ? $this->generateUrl('profile_show', ['username' => $person->name]) : $person->url,
+            'outside' => null === $person->user,
+            'avatar' => $person->user
+                ? $this->renderView('_ui/avatar.html.twig', ['user' => $person->user, 'size' => 'sm'])
+                : $this->renderView('_ui/initials.html.twig', ['name' => $person->name, 'size' => 'sm']),
         ]);
     }
 
@@ -89,14 +112,20 @@ final class ProfileController extends AbstractController
             $heat[] = ['day' => $day, 'xp' => $xp, 'level' => 0 === $xp ? 0 : (int) ceil(3 * $xp / $max)];
         }
 
+        $recent = $this->games->findRecent($player, 5);
+        $this->people->knowOpponents($recent);
+        $platform = Habits::platform($viewer, $player);
+
         return [
             'player' => $player,
             'level' => Level::fromXp($player->getXp()),
-            'ratings' => $this->games->latestRatings($player),
+            'platforms' => Habits::platforms($player),
+            'platform' => $platform,
+            'ratings' => $this->games->latestRatings($player, $platform),
             'record' => $this->games->record($player),
-            'head_to_head' => $player !== $viewer ? $this->games->record($viewer, $player->getUsername()) : null,
+            'head_to_head' => $player !== $viewer ? $this->games->recordAgainst($viewer, $player) : null,
             'puzzles_solved' => $this->xp->countFor($player, ['puzzle_clean', 'puzzle_helped']),
-            'recent' => $this->games->findRecent($player, 5),
+            'recent' => $recent,
             'badges' => Badge::cases(),
             'earned' => $earned,
             'heat' => $heat,

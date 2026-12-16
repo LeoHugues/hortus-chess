@@ -27,14 +27,16 @@ Côté Symfony, Symfony UX Native sert les règles de navigation (`/native/andro
   version est plus récente, elle la télécharge, vérifie sa somme SHA-256 et l’installe par-dessus
   (`Updater.kt`). La première fois, Android demande d’autoriser l’installation ; ensuite (Android 12+), les
   mises à jour s’installent seules quand on quitte l’appli.
+- **Tirer pour rafraîchir, barres de défilement** : la page dessine elle-même le premier, comme sur iPhone
+  (`assets/chess/ui/PullToRefresh.ts`) ; celui d’Android est coupé par les règles de navigation du serveur
+  (`pull_to_refresh_enabled`). Les barres de défilement sont coupées dans `WebFragment.kt`.
 - **Téléchargement** : https://github.com/LeoHugues/hortus-chess/releases/latest/download/hortus-chess.apk,
   aussi proposé dans le profil (ligne « Appli Android », masquée dans l’appli).
 
 ## Les notifications
 
-« À toi de jouer » : quand l’adversaire a joué dans une partie Lichess (rapide, classique ou par
-correspondance ; pas le blitz ni le bullet, où l’on est devant l’échiquier), le téléphone sonne même appli
-fermée. Le serveur pousse la notification par **Firebase Cloud Messaging** : c’est la seule façon pour
+« À toi de jouer » : quand l’adversaire a joué dans une partie Lichess par correspondance (pas dans une partie
+à pendule, où l’on est devant l’échiquier), le téléphone sonne même appli fermée. Le serveur pousse la notification par **Firebase Cloud Messaging** : c’est la seule façon pour
 qu’Android réveille l’appli aussitôt. Une tâche de fond qui interroge le serveur (WorkManager, comme dans
 Companero) est repoussée de plusieurs heures par Android dès qu’on ouvre peu l’appli, et coupée par
 les économiseurs de batterie des fabricants.
@@ -48,6 +50,11 @@ les économiseurs de batterie des fabricants.
   `assets/controllers/notifications_controller.ts`, table `push_device`). Les messages ne portent que des
   données : l’appli les affiche elle-même (`Push.kt`), sauf si la partie est déjà à l’écran, et un appui
   ouvre la partie. Se déconnecter oublie le téléphone.
+- **Vue ou dépassée, elle disparaît** : la page d’une partie dit au serveur qu’elle est à l’écran, et quelle
+  position elle montre (`/jouer/en-ligne/partie/{id}/vue`) ; le guet marque lues celles des parties où ce
+  n’est plus au joueur de jouer. Elles quittent la cloche (`Notifier::gameSeen`, `turnPassed`) et le
+  téléphone : par la page (événement `dismiss` de `NotificationsComponent.kt`), ou par un message `cancel`
+  portant l’étiquette (`PushSender::withdraw`, `Push.dismiss`). Un APK plus ancien ignore les deux.
 - **Profil › Notifications** : dit si elles sont autorisées ; un appui les demande (ou ouvre les réglages
   du téléphone), ou envoie une notification de test par tout le circuit.
 

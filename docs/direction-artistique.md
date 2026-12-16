@@ -11,7 +11,7 @@ en bas, cartes de raccourcis, échiquier pleine largeur) sans leur identité, et
   Le reste en boutons de feuille (`.btn-sheet`) ou fantômes.
 - **Une table plutôt qu’un échiquier** : le joueur choisit une ambiance (damier, jeu de pièces et couleur de la
   pièce autour), voir « Tables » plus bas. Par défaut, la table Hortus : nos pièces sur notre damier (lin
-  `#F2E3CA`, terre `#B97B58`). Coordonnées dans la couleur de la case opposée.
+  `#F2E3CA`, terre `#B97B58`). Coordonnées dans la couleur de la case opposée, minuscules et discrètes (8 px).
 - **Des écrans de jeu fixes** : là où l’on joue, rien ne défile et l’échiquier ne bouge jamais (voir « Écrans »).
 - **Michel, le coach** : un vieil amateur moustachu en casquette de tweed qui parle au joueur (voir « Michel »).
 - **Des arches** : chaque vignette (bots, leçons, badges, raccourcis) est une pièce dans une arche colorée,
@@ -142,6 +142,23 @@ reste garde sa place dessous (lue une fois par mise en page : l’échiquier ne 
   bien `#5FA2E6`, marron clair pour la théorie `#C9A27A`, puis l’orange et le rouge quand ça se gâte
   (imprécision `#F2B13F`, erreur `#EC7A2F`, occasion manquée `#F47A6C`, gaffe `#DC3B2E`).
 
+## Composants partagés
+
+À reprendre tels quels plutôt que de les redessiner ; chacun explique son emploi en tête de fichier.
+
+- **Le joueur** (`templates/_ui/player.html.twig`, et `assets/chess/ui/whoIs.ts` quand le nom arrive de Lichess
+  dans le navigateur) : un joueur d’Hortus porte partout son **pseudo Hortus** et son avatar, qui mènent à son
+  profil ; un inconnu garde son nom et ses initiales, qui mènent à sa page Lichess ou Chess.com. `App\Player\People`
+  fait la correspondance, en une requête par liste (`knowOpponents`, `knowSides`). Dans une ligne qui mène
+  ailleurs, le bloc est `.covered` et son lien `.cover` ; le visage et le nom restent au-dessus. Pendant une partie
+  à pendule, le nom de l’adversaire n’est pas un lien : un pouce qui glisse ferait quitter la partie.
+- **Lichess ou Chess.com** (`templates/_ui/platform_picker.html.twig`) : deux monogrammes à nous (« Li », « Cc »),
+  pas les logos des sites, dont l’usage n’est pas clairement ouvert aux applications. Lichess par défaut, choix
+  retenu d’une page à l’autre (`App\Settings\Habits`) ; avec un seul compte relié, rien ne s’affiche.
+- **La cadence** (`templates/_ui/time_picker.html.twig`) : une rangée de familles avec leur signe, puis seulement les
+  durées de la famille choisie. Choisir une famille choisit déjà sa durée habituelle ; la dernière cadence jouée
+  revient la fois suivante. En filtre, les familles seules : toucher celle qui est choisie la retire.
+
 ## Michel
 
 Le coach de l’application, dessiné en SVG (`templates/_ui/michel.html.twig`) en aplats à deux tons, sans
@@ -178,5 +195,10 @@ humeur, sautille de joie (`cheer`) et secoue la tête quand ça rate (`oops`).
 Apparitions en « pop » (380 ms, léger rebond) et feuilles qui montent (520 ms). Les gains d’XP flottent au centre,
 les badges et niveaux s’affichent dans une carte de célébration. Sons courts synthétisés (Web Audio), vibrations
 dans l’application native, y compris dans les menus (onglets, choix, interrupteurs).
+
+**Tirer pour rafraîchir** (`assets/chess/ui/PullToRefresh.ts`) : un pion descend avec le doigt en se balançant ;
+assez bas, la casquette de Michel lui tombe sur la tête (on peut lâcher) et il oscille pendant que la page se met
+à jour. Seulement en haut des pages qui peuvent être en retard (bloc Twig `fresh`), jamais sur un écran de jeu.
+Aucune **barre de défilement** nulle part (`theme.css`).
 
 Tout est défini dans `assets/styles/app.css` (jetons `@theme` et couche `components`).

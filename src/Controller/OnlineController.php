@@ -6,11 +6,15 @@ use App\Entity\User;
 use App\Lichess\LichessApi;
 use App\Lichess\LichessException;
 use App\Notification\ChallengeNotifier;
+use App\Notification\Notifier;
 use App\Play\OnlineGameRecorder;
 use App\Play\PlannedMoves;
+use App\Player\People;
 use App\Repository\PlannedMoveRepository;
 use App\Repository\UserRepository;
 use App\Play\TimeControl;
+use App\Settings\Habits;
+use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\RedirectResponse;
@@ -28,6 +32,9 @@ use Symfony\Component\Security\Http\Attribute\CurrentUser;
 final class OnlineController extends AbstractController
 {
     use JsonApi;
+
+    /** Where the pieces stand: the first field of a FEN. */
+    private const POSITION = '#^[1-8pnbrqkPNBRQK/]{15,90}$#';
 
     #[Route('', name: 'online_seek', methods: ['GET'])]
     public function seek(#[CurrentUser] User $user): Response
@@ -73,16 +80,17 @@ final class OnlineController extends AbstractController
 
     /** The games under way on Lichess, correspondence ones included: those where it is the player's turn first. */
     #[Route('/parties', name: 'online_games', methods: ['GET'])]
-    public function games(#[CurrentUser] User $user, LichessApi $lichess): Response
+    public function games(#[CurrentUser] User $user, LichessApi $lichess, People $people): Response
     {
         if (!$user->canPlayOnline()) {
             return $this->redirectToRoute('accounts_index', ['besoin' => 'lichess']);
         }
 
-        return $this->render('online/games.html.twig', [
-            'playing' => $lichess->playing($user, 50),
-            'challenges' => $lichess->challenges($user),
-        ]);
+        $playing = $lichess->playing($user, 50);
+        $challenges = $lichess->challenges($user);
+        $people->knowSides([...array_column($playing, 'opponent'), ...array_column($challenges['in'], 'challenger'), ...array_column($challenges['out'], 'destUser')]);
+
+        return $this->render('online/games.html.twig', ['playing' => $playing, 'challenges' => $challenges]);
     }
 
     #[Route('/partie/{id}', name: 'online_game', requirements: ['id' => '[A-Za-z0-9]{8,12}'], methods: ['GET'])]
@@ -93,6 +101,22 @@ final class OnlineController extends AbstractController
         }
 
         return $this->render('online/game.html.twig', ['game_id' => substr($id, 0, 8), 'include_lichess_token' => true]);
+    }
+
+    /**
+     * The game's page is on the player's screen (assets/controllers/online_game_controller.ts): its notices are
+     * read. With « position », the one shown: the move that led there needs no notice.
+     */
+    #[Route('/partie/{id}/vue', name: 'online_seen', requirements: ['id' => '[A-Za-z0-9]{8}'], methods: ['POST'])]
+    public function seen(#[CurrentUser] User $user, string $id, Request $request, Notifier $notifier): JsonResponse
+    {
+        $position = $this->readJson($request)['position'] ?? null;
+        if (null !== $position && (!\is_string($position) || !preg_match(self::POSITION, $position))) {
+            return $this->jsonError('Position illisible.');
+        }
+        $notifier->gameSeen($user, $id, $position);
+
+        return new JsonResponse(['ok' => true]);
     }
 
     /** The moves the player planned in the game (correspondence), as the page shows them. */
@@ -119,7 +143,7 @@ final class OnlineController extends AbstractController
             $position = $move['position'] ?? null;
             $uci = (string) ($move['uci'] ?? '');
             if (!\is_int($ply) || $ply < 1 || $ply > 1000 || !preg_match('/^[a-h][1-8][a-h][1-8][qrbn]?$/', $uci)
-                || (null !== $position && (!\is_string($position) || !preg_match('#^[1-8pnbrqkPNBRQK/]{15,90}$#', $position)))) {
+                || (null !== $position && (!\is_string($position) || !preg_match(self::POSITION, $position)))) {
                 return $this->jsonError('Coup prévu illisible.');
             }
             $moves[] = ['ply' => $ply, 'position' => $position, 'uci' => $uci, 'label' => mb_substr(trim((string) ($move['label'] ?? $uci)), 0, 60)];
@@ -149,7 +173,7 @@ final class OnlineController extends AbstractController
      * correspondence one waits as long as it takes: sent from here, and the player need not wait.
      */
     #[Route('/defi', name: 'online_challenge', methods: ['POST'])]
-    public function challenge(#[CurrentUser] User $user, Request $request, LichessApi $lichess, ChallengeNotifier $notifier): RedirectResponse
+    public function challenge(#[CurrentUser] User $user, Request $request, LichessApi $lichess, ChallengeNotifier $notifier, People $people, EntityManagerInterface $em): RedirectResponse
     {
         if (!$this->isCsrfTokenValid('challenge', $request->request->getString('_token'))) {
             throw $this->createAccessDeniedException();
@@ -169,6 +193,9 @@ final class OnlineController extends AbstractController
             return $this->redirectToRoute('play_index', ['_fragment' => 'en-ligne']);
         }
 
+        Habits::keep($user, Habits::CLOCK_ONLINE, $tc->key());
+        $em->flush();
+
         if (!$tc->isCorrespondence()) {
             return $this->redirectToRoute('online_challenge_wait', array_filter([
                 'adversaire' => $username,
@@ -187,7 +214,7 @@ final class OnlineController extends AbstractController
         }
         $id = (string) ($challenge['id'] ?? '');
         $told = '' !== $id && $notifier->sent($user, $id);
-        $this->addFlash('success', \sprintf('Défi en différé envoyé à %s%s : la partie apparaîtra ici dès qu’il l’acceptera.', $username, $told ? ', qui vient d’être prévenu' : ''));
+        $this->addFlash('success', \sprintf('Défi en différé envoyé à %s%s : la partie apparaîtra ici dès qu’il l’acceptera.', $people->person($username)->name, $told ? ', qui vient d’être prévenu' : ''));
 
         return $this->redirectToRoute('online_games');
     }
@@ -230,7 +257,7 @@ final class OnlineController extends AbstractController
 
     /** A game against Lichess's own Stockfish (levels 1 to 8): it starts at once. */
     #[Route('/ordinateur', name: 'online_ai', methods: ['POST'])]
-    public function ai(#[CurrentUser] User $user, Request $request, LichessApi $lichess): RedirectResponse
+    public function ai(#[CurrentUser] User $user, Request $request, LichessApi $lichess, EntityManagerInterface $em): RedirectResponse
     {
         if (!$this->isCsrfTokenValid('challenge', $request->request->getString('_token'))) {
             throw $this->createAccessDeniedException();
@@ -238,6 +265,8 @@ final class OnlineController extends AbstractController
         $level = max(1, min(8, $request->request->getInt('level', 3)));
         $tc = TimeControl::fromOnline($request->request->getString('cadence')) ?? new TimeControl(10, 0);
         $color = \in_array($request->request->getString('couleur'), ['white', 'black'], true) ? $request->request->getString('couleur') : 'random';
+        Habits::keep($user, Habits::CLOCK_AI, $tc->key());
+        $em->flush();
         try {
             $game = $lichess->challengeAi($user, $level, $tc->minutes, $tc->increment, $color, $tc->days);
         } catch (LichessException $e) {

@@ -4,6 +4,8 @@ import { feedback } from './chess/ui/page.ts';
 import { centreBoards } from './chess/ui/BoardCentring.ts';
 import { trackVisits } from './chess/ui/history.ts';
 import { keepPagesFresh } from './chess/ui/freshness.ts';
+import { keepNoticesTrue } from './chess/ui/phoneNotices.ts';
+import { installPullToRefresh } from './chess/ui/PullToRefresh.ts';
 
 /*
  * Hortus Chess. The pages are rendered by Symfony and navigated with Turbo; the boards come alive with
@@ -17,7 +19,7 @@ document.addEventListener('click', (event) => {
     if (!target || target.closest('[disabled], .cg-wrap, [data-haptic="none"]')) return;
     if (target.matches('label') && target.querySelector('input')) return; // the input inside answers
     const cue = target.matches('input[type=checkbox]') ? 'toggle'
-        : target.matches('input[type=radio], .tabbar a, .segmented > *, .pill, [role=tab], .panel-tabs button') ? 'select'
+        : target.matches('input[type=radio], .tabbar a, .segmented > *, .pill, .family, .platform, [role=tab], .panel-tabs button') ? 'select'
         : target.dataset.haptic || 'tick';
     feedback().play(cue);
 }, true);
@@ -27,6 +29,12 @@ trackVisits();
 
 // …and up to date: asked for again behind what is shown, as when the app comes back to the foreground.
 keepPagesFresh();
+
+// …or pulled down by the finger, with a pawn and Michel's cap.
+installPullToRefresh();
+
+// What has been seen in the app leaves the phone's notifications too.
+keepNoticesTrue();
 
 // The board in the middle of the screen, wherever one plays.
 centreBoards();

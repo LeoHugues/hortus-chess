@@ -14,7 +14,8 @@ import org.json.JSONObject
  * - « register », on every page of a signed-in player: the first time, asks for the right to notify
  *   (Android 13+), then gives the phone's Firebase token, which the page sends to the server;
  * - « status »: whether the phone lets the app notify (the profile's « Notifications »);
- * - « allow »: asks again if Android still may, or opens the app's notification settings.
+ * - « allow »: asks again if Android still may, or opens the app's notification settings;
+ * - « dismiss »: takes away the notice with a tag, or all of them (assets/chess/ui/phoneNotices.ts).
  */
 class NotificationsComponent(
     name: String,
@@ -31,6 +32,10 @@ class NotificationsComponent(
                 replyWithToken()
             }
             "status" -> replyStatus("status")
+            "dismiss" -> {
+                val tag = runCatching { JSONObject(message.jsonData).optString("tag") }.getOrDefault("")
+                Push.dismiss(activity.applicationContext, tag.ifEmpty { null })
+            }
             "allow" -> if (Push.canAsk(activity)) {
                 Push.markAsked(activity)
                 activity.askNotificationPermission { replyStatus("allow") }

@@ -48,9 +48,9 @@
 .cg-wrap piece.knight.black, .piece-img.knight.black, .promotion-piece.knight.black { background-image: var(--piece-bN); }
 .cg-wrap piece.pawn.black, .piece-img.pawn.black, .promotion-piece.pawn.black { background-image: var(--piece-bP); }
 /* The arches, avatars and path milestones always show the Hortus set, whatever the board's: they are the
-   app's characters, framed for them (scripts/hortus/vignettes.mjs: centred, the foot on the arch's shadow). Black pieces off the board (captured, on a dark ground) get a thin light edge. */
+   app's characters, framed for them (scripts/hortus/vignettes.mjs: centred, the foot on the arch's shadow). Black pieces off the board (captured, on a dark ground) get a thin white outline: a hair's breadth of shadow laid five times over is sharp and even, where a wider one glowed. */
 .arch .piece-img, .avatar .piece-img, .path-node .piece-img { --piece-wK: url("/pieces/_vignettes/wK.svg"); --piece-wQ: url("/pieces/_vignettes/wQ.svg"); --piece-wR: url("/pieces/_vignettes/wR.svg"); --piece-wB: url("/pieces/_vignettes/wB.svg"); --piece-wN: url("/pieces/_vignettes/wN.svg"); --piece-wP: url("/pieces/_vignettes/wP.svg"); --piece-bK: url("/pieces/_vignettes/bK.svg"); --piece-bQ: url("/pieces/_vignettes/bQ.svg"); --piece-bR: url("/pieces/_vignettes/bR.svg"); --piece-bB: url("/pieces/_vignettes/bB.svg"); --piece-bN: url("/pieces/_vignettes/bN.svg"); --piece-bP: url("/pieces/_vignettes/bP.svg"); }
-.captured .piece-img.black { filter: drop-shadow(0 0 1px rgba(245, 230, 205, .9)); }
+.captured .piece-img.black { --edge: drop-shadow(0 0 .25px rgba(255, 250, 242, .95)); filter: var(--edge) var(--edge) var(--edge) var(--edge) var(--edge); }
 
 /* —— Boards (Settings::BOARDS), drawn without images, with a texture laid over —— */
 :root {
@@ -109,11 +109,12 @@ cg-board piece.dragging { filter: drop-shadow(0 12px 9px rgba(20, 12, 6, .42)); 
 .lift-shadow::before { content: ""; position: absolute; inset: -50%; border-radius: 50%; background: radial-gradient(circle, rgba(18, 10, 4, .26) 0 58%, rgba(18, 10, 4, .14) 59% 70%, transparent 71%); }
 .lift-shadow.is-off, .lift-shadow.is-dropped { opacity: 0; }
 .cg-wrap piece.ghost { opacity: .35; }
-coords { font-family: var(--font-sans); font-weight: 700; font-size: 10px; opacity: 1 !important; }
-.cg-wrap coords.ranks { left: auto; right: 3px; top: 0; height: 100%; }
+/* Small, lower case and faint, in the corners the pieces leave free: there for whoever looks for them. */
+.cg-wrap coords { font-family: var(--font-sans); font-weight: 700; font-size: 8px; line-height: 8px; opacity: .8; }
+.cg-wrap coords.ranks { left: auto; right: 2px; top: 0; height: 100%; }
 .cg-wrap coords.ranks coord { transform: none; padding-top: 2px; text-align: right; }
-.cg-wrap coords.files { left: 0; bottom: 0; width: 100%; }
-.cg-wrap coords.files coord { text-align: left; padding-left: 3px; }
+.cg-wrap coords.files { left: 0; bottom: 0; width: 100%; height: 10px; text-transform: none; }
+.cg-wrap coords.files coord { text-align: left; padding-left: 2px; }
 /* Each coordinate takes the colour of the other squares: h1 is light, a1 dark (and the other way flipped). */
 .cg-wrap coords.ranks:not(.black) coord:nth-child(odd), .cg-wrap coords.ranks.black coord:nth-child(even),
 .cg-wrap coords.files:not(.black) coord:nth-child(even), .cg-wrap coords.files.black coord:nth-child(odd) { color: var(--board-dark); }

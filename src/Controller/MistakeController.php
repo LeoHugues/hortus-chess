@@ -4,6 +4,7 @@ namespace App\Controller;
 
 use App\Entity\Mistake;
 use App\Entity\User;
+use App\Player\People;
 use App\Progress\Reward;
 use App\Progress\Rewarder;
 use App\Repository\GameRepository;
@@ -23,22 +24,27 @@ final class MistakeController extends AbstractController
     use JsonApi;
 
     #[Route('', name: 'mistake_index', methods: ['GET'])]
-    public function index(#[CurrentUser] User $user, MistakeRepository $mistakes, GameRepository $games): Response
+    public function index(#[CurrentUser] User $user, MistakeRepository $mistakes, GameRepository $games, People $people): Response
     {
+        $pending = $mistakes->findPending($user, 30);
+        $unreviewed = $games->findUnreviewed($user, 5);
+        $people->knowOpponents([...array_map(static fn (Mistake $m) => $m->getGame(), $pending), ...$unreviewed]);
+
         return $this->render('mistake/index.html.twig', [
-            'mistakes' => $mistakes->findPending($user, 30),
+            'mistakes' => $pending,
             'pending' => $mistakes->countPending($user),
-            'unreviewed' => $games->findUnreviewed($user, 5),
+            'unreviewed' => $unreviewed,
         ]);
     }
 
     #[Route('/entrainement', name: 'mistake_train', methods: ['GET'])]
-    public function train(#[CurrentUser] User $user, MistakeRepository $mistakes): Response
+    public function train(#[CurrentUser] User $user, MistakeRepository $mistakes, People $people): Response
     {
         $list = $mistakes->findPending($user, 10);
         if (!$list) {
             return $this->redirectToRoute('mistake_index');
         }
+        $people->knowOpponents(array_map(static fn (Mistake $m) => $m->getGame(), $list));
 
         return $this->render('mistake/train.html.twig', [
             'mistakes' => array_map(fn (Mistake $m) => [
@@ -47,7 +53,7 @@ final class MistakeController extends AbstractController
                 'played' => $m->getPlayed(),
                 'best' => $m->getBest(),
                 'resultUrl' => $this->generateUrl('mistake_result', ['id' => $m->getId()]),
-                'opponent' => $m->getGame()->getOpponent(),
+                'opponent' => $people->opponentOf($m->getGame())->name,
                 'moveLabel' => $m->getMoveLabel(),
             ], $list),
         ]);

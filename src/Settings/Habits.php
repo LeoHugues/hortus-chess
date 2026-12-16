@@ -1,0 +1,63 @@
+<?php
+
+namespace App\Settings;
+
+use App\Entity\User;
+use App\Enum\GameSource;
+
+/**
+ * The last choices of the player, found again the next time: the site whose figures they look at, the cadence
+ * they play. Kept with their settings (User::getSettings), under a key of their own: nothing to show in the
+ * settings page, nor to send to the boards.
+ */
+final class Habits
+{
+    private const KEY = 'habits';
+    private const PLATFORM = 'platform';
+
+    /** The cadences, one per way of playing: they do not offer the same ones. */
+    public const CLOCK_BOT = 'clock-bot';
+    public const CLOCK_ONLINE = 'clock-online';
+    public const CLOCK_AI = 'clock-ai';
+
+    public static function get(User $user, string $habit): ?string
+    {
+        $value = $user->getSettings()[self::KEY][$habit] ?? null;
+
+        return \is_string($value) ? $value : null;
+    }
+
+    /** To be flushed by the caller. */
+    public static function keep(User $user, string $habit, string $value): void
+    {
+        $settings = $user->getSettings();
+        $settings[self::KEY] = [$habit => $value] + (\is_array($settings[self::KEY] ?? null) ? $settings[self::KEY] : []);
+        $user->setSettings($settings);
+    }
+
+    /** @return list<GameSource> the sites the player linked, Lichess first */
+    public static function platforms(User $player): array
+    {
+        return array_values(array_filter([
+            $player->getLichessUsername() ? GameSource::Lichess : null,
+            $player->getChesscomUsername() ? GameSource::ChessCom : null,
+        ]));
+    }
+
+    /**
+     * The site whose figures to show of [$player]: the one [$viewer] looked at last, when the player is on it;
+     * Lichess otherwise. None when no site is linked.
+     */
+    public static function platform(User $viewer, User $player): ?GameSource
+    {
+        $linked = self::platforms($player);
+        $last = GameSource::tryFrom(self::get($viewer, self::PLATFORM) ?? '');
+
+        return \in_array($last, $linked, true) ? $last : ($linked[0] ?? null);
+    }
+
+    public static function keepPlatform(User $viewer, GameSource $platform): void
+    {
+        self::keep($viewer, self::PLATFORM, $platform->value);
+    }
+}

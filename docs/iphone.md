@@ -45,6 +45,9 @@ Le même « À toi de jouer » que sur Android (`src/Notification/TurnWatcher.ph
    RFC 8291 octet pour octet.
 3. Un abonnement que le service ne connaît plus (404, 410 : autorisation retirée, appli retirée de l’écran
    d’accueil) est oublié. Se déconnecter oublie aussi l’abonnement.
+4. Une notification vue ou dépassée est fermée par les pages elles-mêmes (`assets/chess/ui/phoneNotices.ts`) :
+   à l’ouverture de sa partie, et toutes quand il n’y a plus rien de neuf dans la cloche. Le serveur ne peut
+   pas la retirer à distance : Safari exige que chaque message reçu affiche quelque chose.
 
 Il suffit d’une variable, `VAPID_PRIVATE_KEY` (voir `docs/deploiement.md`). Ni Firebase ni compte Apple. Les
 ordinateurs en profitent aussi : Chrome, Firefox et Edge reçoivent les mêmes notifications.

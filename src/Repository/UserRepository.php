@@ -74,6 +74,28 @@ class UserRepository extends ServiceEntityRepository implements PasswordUpgrader
         return $found;
     }
 
+    /**
+     * The players who linked these Chess.com accounts, by name in lower case. Chess.com links are declared, not
+     * proven: a name two players claim is nobody's.
+     *
+     * @param list<string> $names
+     *
+     * @return array<string, User>
+     */
+    public function byChesscomNames(array $names): array
+    {
+        $names = array_values(array_unique(array_map('mb_strtolower', array_filter($names))));
+        if ([] === $names) {
+            return [];
+        }
+        $found = [];
+        foreach ($this->createQueryBuilder('u')->where('LOWER(u.chesscomUsername) IN (:names)')->setParameter('names', $names)->getQuery()->getResult() as $user) {
+            $found[mb_strtolower((string) $user->getChesscomUsername())][] = $user;
+        }
+
+        return array_map(static fn (array $users) => $users[0], array_filter($found, static fn (array $users) => 1 === \count($users)));
+    }
+
     /** @return list<User> players whose name starts with (or contains) the search, the closest first */
     public function search(string $query, User $except, int $limit = 20): array
     {

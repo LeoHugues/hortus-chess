@@ -61,7 +61,10 @@
     </section>
 
     <section class="flex flex-col gap-3">
-        <h2 class="section-title">Classements</h2>
+        <div class="section-head">
+            <h2 class="section-title">Classements</h2>
+            {{ include('_ui/platform_picker.html.twig', {platforms: platforms, platform: platform, back: app.request.pathInfo}) }}
+        </div>
         {# The ratings: the cadence's glyph first, the rating under it, the cadence's name last. #}
         <div class="rating-grid">
             {% for speed, rating in ratings %}

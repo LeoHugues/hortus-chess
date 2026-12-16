@@ -33,12 +33,17 @@ class WebFragment : HotwireWebFragment() {
     override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View =
         inflater.inflate(R.layout.fragment_web, container, false)
 
-    /** No zoom, by pinch or double tap: the pages are laid out for the phone (their viewport forbids it too). */
+    /**
+     * No zoom, by pinch or double tap: the pages are laid out for the phone (their viewport forbids it too).
+     * No scroll bar either, which Android draws over the page whatever its styles say.
+     */
     override fun onWebViewAttached(webView: HotwireWebView) {
         super.onWebViewAttached(webView)
         webView.settings.setSupportZoom(false)
         webView.settings.builtInZoomControls = false
         webView.settings.displayZoomControls = false
+        webView.isVerticalScrollBarEnabled = false
+        webView.isHorizontalScrollBarEnabled = false
     }
 
     override fun onWebViewDetached(webView: HotwireWebView) {

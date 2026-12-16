@@ -36,12 +36,22 @@ final readonly class LichessApi
      */
     public function playing(User $player, int $max = 20): array
     {
+        return $this->playingIfKnown($player, $max) ?? [];
+    }
+
+    /**
+     * The same, null when Lichess does not say (out of reach, account refused): not to be taken for « no game ».
+     *
+     * @return list<array<string, mixed>>|null
+     */
+    public function playingIfKnown(User $player, int $max = 20): ?array
+    {
         if (!$player->canPlayOnline()) {
-            return [];
+            return null;
         }
         $answer = $this->getJson('/api/account/playing?nb='.max(1, min(50, $max)), $player->getLichessToken());
 
-        return array_values($answer['nowPlaying'] ?? []);
+        return \is_array($answer['nowPlaying'] ?? null) ? array_values($answer['nowPlaying']) : null;
     }
 
     /**

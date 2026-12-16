@@ -228,7 +228,8 @@ export class Coach {
         const duration = Math.min(1000, Math.max(260, total * 15));
         const started = performance.now();
         const step = (now: number) => {
-            const said = Math.round(((now - started) / duration) * total);
+            // The frame's own time may be a little before the start: nothing said yet.
+            const said = Math.round((Math.max(0, now - started) / duration) * total);
             if (said >= total) {
                 this.stopTyping();
                 return;
