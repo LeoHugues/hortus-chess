@@ -173,17 +173,15 @@ final class CallsTest extends WebTestCase
         }
     }
 
-    public function testTheHomePageShowsTheFriendsAndWhomToChallenge(): void
+    public function testTheHomePageLeadsToTheFriends(): void
     {
         $this->signIn('demo');
         $crawler = $this->client->request('GET', '/');
-        self::assertSelectorExists('.friend-tile a[href="/joueur/nadia"]');
-        self::assertSelectorExists('.friend-tile a[href="/jouer?defi=Nadia"]');
-        // Without Lichess: seen, after the others, but not to be challenged.
-        $off = $crawler->filter('.friend-tile.is-off');
-        self::assertGreaterThan(0, $off->count());
-        self::assertCount(0, $off->filter('a[href*="defi"]'));
-        self::assertStringContainsString('is-off', (string) $crawler->filter('.friend-tile')->last()->attr('class'));
+        // At the top: their faces and how many they are, leading to the page of the friends.
+        $friends = $crawler->filter('.home-top a.home-friends[href="/amis"]');
+        self::assertCount(1, $friends);
+        self::assertGreaterThan(0, $friends->filter('.avatar')->count());
+        self::assertMatchesRegularExpression('/^Mes amis : \d+$/', (string) $friends->attr('aria-label'));
     }
 
     public function testBlitzAgainstAStrangerIsNotPlayedHere(): void

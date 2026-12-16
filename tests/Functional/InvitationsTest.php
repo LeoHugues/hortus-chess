@@ -351,7 +351,8 @@ final class InvitationsTest extends WebTestCase
         self::assertResponseRedirects('/');
         $this->client->followRedirect();
         self::assertResponseIsSuccessful();
-        self::assertSelectorTextContains('h1', 'Bonjour, '.$newcomer->getUsername());
+        self::assertSelectorTextContains('h1', 'Accueil');
+        self::assertSelectorExists('.home-top .home-me');
     }
 
     private function player(bool $onboarded = true): User

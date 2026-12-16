@@ -41,10 +41,10 @@
   .figure { font-size: var(--text-hero); font-weight: 800; line-height: 1; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
   .stat-value { font-size: var(--text-page); font-weight: 800; line-height: 1.05; letter-spacing: -0.01em; font-variant-numeric: tabular-nums; }
   .num { font-variant-numeric: tabular-nums; }
-  .count { height: 22px; min-width: 22px; padding: 0 7px; border-radius: 11px; background: var(--color-line); color: var(--color-soft); font-size: var(--text-label); font-weight: 800; letter-spacing: 0; font-variant-numeric: tabular-nums; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; }
-  .count-clay { background: var(--color-clay); color: var(--color-ink); }
+  .count { height: 22px; min-width: 22px; padding: 0 7px; border-radius: 6px; background: var(--color-line); color: var(--color-soft); font-size: var(--text-label); font-weight: 800; letter-spacing: 0; font-variant-numeric: tabular-nums; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; }
+  .count-clay { background: var(--fill-clay); color: var(--color-cream); box-shadow: inset 0 1px 0 rgba(255, 226, 200, .45); }
   /* A number over an icon (friend requests): clay, with a ring of the ground to detach it. */
-  .dot-count { position: absolute; top: -5px; right: -5px; height: 18px; min-width: 18px; padding: 0 5px; border-radius: 9px; background: var(--color-clay); color: var(--color-ink); font-size: var(--text-label); font-weight: 800; font-variant-numeric: tabular-nums; display: inline-flex; align-items: center; justify-content: center; box-shadow: 0 0 0 2px var(--color-ground); pointer-events: none; animation: var(--animate-pop); }
+  .dot-count { position: absolute; top: -5px; right: -5px; height: 18px; min-width: 18px; padding: 0 5px; border-radius: 6px; background: var(--color-clay); color: var(--color-cream); font-size: var(--text-label); font-weight: 800; font-variant-numeric: tabular-nums; display: inline-flex; align-items: center; justify-content: center; box-shadow: 0 0 0 2px var(--color-ground); pointer-events: none; animation: var(--animate-pop); }
 
   /* —— Back button (plane 2 on the ground) —— */
   .back { position: relative; width: 40px; height: 40px; border-radius: var(--radius-control); background: var(--color-raised); box-shadow: var(--depth-2); display: inline-flex; align-items: center; justify-content: center; color: var(--color-soft); flex-shrink: 0; transition: var(--press); }
@@ -99,9 +99,10 @@
   .btn { position: relative; height: 48px; padding: 0 20px; border-radius: var(--radius-btn); border: 0; display: inline-flex; align-items: center; justify-content: center; gap: 8px; font-weight: 700; font-size: 16px; line-height: 1; white-space: nowrap; transition: var(--press); }
   .btn:active { transform: scale(.97); transition-duration: var(--dur-press); }
   .btn[disabled], .btn.is-disabled { opacity: .4; pointer-events: none; box-shadow: none; }
-  .btn-primary { background: var(--color-clay); color: var(--color-ink); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .22), inset 0 -3px 0 rgba(46, 30, 20, .22), var(--shadow-clay); }
-  .btn-primary:active { background: var(--color-clay-press); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .12), inset 0 -1px 0 rgba(46, 30, 20, .22), 0 2px 6px -2px rgba(232, 105, 44, .4); }
-  .btn-lg { height: 56px; padding: 0 24px; font-size: 18px; font-weight: 800; border-radius: 16px; }
+  /* The main action: the lit clay of the round button, cream letters, a little glow. */
+  .btn-primary { background: var(--fill-clay); color: var(--color-cream); text-shadow: 0 1px 1px rgba(122, 40, 4, .35); box-shadow: inset 0 1px 0 rgba(255, 226, 200, .55), inset 0 -1px 0 rgba(122, 40, 4, .25), var(--glow-clay); }
+  .btn-primary:active { background: var(--fill-clay-press); box-shadow: inset 0 1px 0 rgba(255, 226, 200, .3), 0 3px 10px -4px rgba(240, 110, 45, .6); }
+  .btn-lg { height: 56px; padding: 0 24px; font-size: 18px; font-weight: 800; border-radius: 14px; }
   .btn-sm { height: 40px; padding: 0 14px; font-size: 15px; border-radius: var(--radius-control); }
   .btn-sm::before { content: ""; position: absolute; inset: -2px 0; }
   .btn-secondary { background: var(--color-line); color: var(--color-text); }
@@ -113,7 +114,7 @@
   .btn-danger { color: var(--color-coral); }
   .btn-coral { background: var(--color-coral); color: var(--color-ink); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .22), inset 0 -3px 0 rgba(46, 30, 20, .2); }
   .btn-icon { position: relative; width: 44px; height: 44px; padding: 0; border-radius: var(--radius-btn); background: var(--color-raised); color: var(--color-text); box-shadow: var(--depth-2); display: inline-flex; align-items: center; justify-content: center; border: 0; flex-shrink: 0; transition: var(--press); }
-  .btn-icon.btn-icon-lg { width: 56px; height: 56px; border-radius: 16px; }
+  .btn-icon.btn-icon-lg { width: 56px; height: 56px; border-radius: 14px; }
   .btn-icon-sm { position: relative; width: 40px; height: 40px; border-radius: var(--radius-control); background: var(--color-raised); color: var(--color-soft); box-shadow: var(--depth-2); display: inline-flex; align-items: center; justify-content: center; border: 0; flex-shrink: 0; transition: var(--press); }
   .btn-icon-sm::before { content: ""; position: absolute; inset: -2px; }
   .btn-icon:active, .btn-icon-sm:active { transform: scale(.9); transition-duration: var(--dur-press); }
@@ -121,7 +122,7 @@
   /* Loading: the label gives way to a spinner (a form Turbo is sending, or .is-loading), the size stays. */
   .btn.is-loading, form[aria-busy="true"]:not([data-turbo-submits-with]) .btn:disabled { color: transparent; opacity: 1; pointer-events: none; }
   .btn.is-loading::after, form[aria-busy="true"]:not([data-turbo-submits-with]) .btn:disabled::after { content: ""; position: absolute; left: 50%; top: 50%; width: 20px; height: 20px; margin: -10px 0 0 -10px; border-radius: 50%; border: 2.5px solid var(--color-text); border-right-color: transparent; animation: spin .7s linear infinite; }
-  .btn-primary.is-loading::after, form[aria-busy="true"]:not([data-turbo-submits-with]) .btn-primary:disabled::after { border-color: var(--color-ink); border-right-color: transparent; }
+  .btn-primary.is-loading::after, form[aria-busy="true"]:not([data-turbo-submits-with]) .btn-primary:disabled::after { border-color: var(--color-cream); border-right-color: transparent; }
   form[aria-busy="true"][data-turbo-submits-with] .btn:disabled { opacity: .75; }
   form[aria-busy="true"] .btn-icon-sm:disabled { opacity: 1; animation: busy 1s ease-in-out infinite; }
   @keyframes spin { to { transform: rotate(1turn); } }
@@ -146,7 +147,7 @@
 
   /* —— Pills: a choice among a few (colour, cadence, filter) —— */
   .pills { display: flex; flex-wrap: wrap; gap: 8px; }
-  .pill { position: relative; height: 40px; padding: 0 16px; border-radius: 20px; border: 1.5px solid var(--color-line); display: inline-flex; align-items: center; justify-content: center; gap: 6px; font-weight: 600; font-size: var(--text-body); color: var(--color-soft); background: transparent; white-space: nowrap; flex-shrink: 0; cursor: pointer; transition: var(--press), border-color var(--dur-fast) ease; }
+  .pill { position: relative; height: 40px; padding: 0 16px; border-radius: 10px; border: 1.5px solid var(--color-line); display: inline-flex; align-items: center; justify-content: center; gap: 6px; font-weight: 600; font-size: var(--text-body); color: var(--color-soft); background: transparent; white-space: nowrap; flex-shrink: 0; cursor: pointer; transition: var(--press), border-color var(--dur-fast) ease; }
   .pill::before { content: ""; position: absolute; inset: -3px -1px; }
   .pill:active { transform: scale(.94); transition-duration: var(--dur-press); }
   .pill.is-active, .pill:has(input:checked) { background: var(--color-text); border-color: var(--color-text); color: var(--color-ink); }
@@ -167,14 +168,14 @@
   .segmented > :focus-visible { outline-offset: -2px; }
 
   /* —— Avatars & arches —— */
-  .avatar { width: 42px; height: 42px; border-radius: 14px; display: inline-flex; align-items: center; justify-content: center; color: var(--color-ink); font-weight: 800; flex-shrink: 0; overflow: hidden; box-shadow: inset 0 -1.5px 0 rgba(0, 0, 0, .1); }
+  .avatar { width: 42px; height: 42px; border-radius: 12px; display: inline-flex; align-items: center; justify-content: center; color: var(--color-ink); font-weight: 800; flex-shrink: 0; overflow: hidden; box-shadow: inset 0 -1.5px 0 rgba(0, 0, 0, .1); }
   /* The vignette stands its foot high, for the arches' shadow: here, with no shadow, the piece is centred. */
   .avatar .piece-img { width: 78%; height: 78%; translate: 0 4%; }
-  .avatar-xs { width: 28px; height: 28px; border-radius: 9px; font-size: 11px; }
-  .avatar-sm { width: 36px; height: 36px; border-radius: 11px; font-size: var(--text-meta); }
-  .avatar-md { width: 52px; height: 52px; border-radius: 16px; font-size: var(--text-title); }
+  .avatar-xs { width: 28px; height: 28px; border-radius: 8px; font-size: 11px; }
+  .avatar-sm { width: 36px; height: 36px; border-radius: 10px; font-size: var(--text-meta); }
+  .avatar-md { width: 52px; height: 52px; border-radius: 14px; font-size: var(--text-title); }
   .sheet .avatar-lg { box-shadow: var(--shadow-2); }
-  .avatar-lg { width: 96px; height: 96px; border-radius: 28px; font-size: 32px; box-shadow: 0 0 0 5px var(--color-ground), var(--shadow-2); }
+  .avatar-lg { width: 96px; height: 96px; border-radius: 22px; font-size: 32px; box-shadow: 0 0 0 5px var(--color-ground), var(--shadow-2); }
   .piece-img { display: inline-block; background-size: contain; background-repeat: no-repeat; background-position: center bottom; }
   .arch { border-radius: 60px 60px 14px 14px; display: flex; align-items: flex-end; justify-content: center; overflow: hidden; }
   .arch .piece-img { width: 76%; height: 86%; }
@@ -201,6 +202,25 @@
   .tone-coral { background: var(--color-coral-tint); color: var(--color-coral); }
   .tone-sand { background: var(--color-sand-tint); color: var(--color-sand); }
   .is-locked .arch { filter: grayscale(1); opacity: .35; }
+
+  /* —— Home: the top bar —— */
+  /* My face, my level with its gauge and my streak (the profile); my friends and the notifications on the right. */
+  .home-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 48px; padding-top: calc(var(--safe-top) + 16px); }
+  .home-me { display: flex; align-items: center; gap: 12px; min-width: 0; color: inherit; transition: var(--press); }
+  .home-me:active { transform: scale(.97); }
+  .home-me .avatar { width: 44px; height: 44px; border-radius: 12px; box-shadow: var(--edge-2), var(--shadow-2); }
+  .home-me-text { display: flex; flex-direction: column; gap: 7px; min-width: 0; }
+  .home-me-level { display: flex; align-items: center; gap: 8px; font-size: 16px; font-weight: 800; line-height: 1; white-space: nowrap; }
+  .home-me-streak { display: inline-flex; align-items: center; gap: 2px; font-size: 14px; font-weight: 800; color: var(--color-faint); font-variant-numeric: tabular-nums; }
+  .home-me-streak.is-lit { color: var(--color-sun); }
+  .home-me-bar { width: 96px; }
+  .home-top-actions { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+  /* My friends: their faces stacked, and how many they are. */
+  .home-friends { height: 40px; padding: 0 12px 0 5px; border-radius: var(--radius-control); display: inline-flex; align-items: center; gap: 8px; background: var(--color-raised); box-shadow: var(--depth-2); color: var(--color-text); font-size: 15px; font-weight: 800; transition: var(--press); }
+  .home-friends:active { transform: scale(.95); }
+  .home-friends-faces { display: flex; }
+  .home-friends-faces .avatar { border-radius: 8px; box-shadow: 0 0 0 2px var(--color-raised); }
+  .home-friends-faces .avatar + .avatar { margin-left: -8px; }
 
   /* —— Shortcut cards (home) —— */
   /* A friend on the home page: the face, then the button that challenges them. */
@@ -235,19 +255,26 @@
   .cadence { display: inline-flex; align-items: center; gap: 6px; vertical-align: middle; }
 
   /* —— Bottom navigation —— */
-  /* The tab bar: icons alone; the current tab opens into a pill that holds its icon and its name. */
-  .tabbar { position: fixed; inset: auto 0 0; z-index: 30; padding: 8px 10px calc(8px + var(--safe-bottom)); display: flex; gap: 4px; background: color-mix(in srgb, var(--color-nav) 92%, transparent); backdrop-filter: blur(16px) saturate(1.2); -webkit-backdrop-filter: blur(16px) saturate(1.2); border-top: 1px solid var(--color-line-soft); view-transition-name: tabbar; }
-  .tabbar a { position: relative; flex: 1 1 0; min-width: 0; height: 50px; display: flex; align-items: center; justify-content: center; color: var(--color-muted); transition: color var(--dur-fast) ease, transform var(--dur-base) var(--ease-spring); }
+  /* The tab bar: a dock floating over the page, four tabs with their icons alone and, in the middle, the round
+     button of the open tab's main action (nav.html.twig). */
+  .tabbar { position: fixed; left: 12px; right: 12px; bottom: calc(10px + var(--safe-bottom)); z-index: 30; padding: 6px; display: flex; gap: 2px; border-radius: 999px; background: color-mix(in srgb, var(--color-nav) 92%, transparent); backdrop-filter: blur(16px) saturate(1.2); -webkit-backdrop-filter: blur(16px) saturate(1.2); border: 1px solid var(--color-line-soft); box-shadow: var(--depth-3); view-transition-name: tabbar; }
+  .tabbar a { position: relative; flex: 1 1 0; min-width: 0; height: 50px; border-radius: 999px; display: flex; align-items: center; justify-content: center; color: var(--color-muted); transition: color var(--dur-fast) ease, transform var(--dur-base) var(--ease-spring); }
   .tabbar a:active { transform: scale(.88); transition-duration: var(--dur-press); }
   .tab-icon { position: relative; z-index: 1; display: grid; place-items: center; flex: none; transition: transform var(--dur-base) var(--ease-spring); }
   .tabbar a[aria-current="page"] { color: var(--color-clay-soft); }
-  .tabbar a[aria-current="page"]::before { content: ""; position: absolute; left: 50%; top: 50%; width: 58px; height: 40px; margin: -20px 0 0 -29px; border-radius: 20px; background: color-mix(in srgb, var(--color-clay) 17%, var(--color-nav)); box-shadow: inset 0 1px 0 rgba(255, 220, 190, .08); view-transition-name: tab-pill; }
+  .tabbar a[aria-current="page"]::before { content: ""; position: absolute; left: 50%; top: 50%; width: 52px; height: 40px; margin: -20px 0 0 -26px; border-radius: 999px; background: color-mix(in srgb, var(--color-clay) 17%, var(--color-nav)); box-shadow: inset 0 1px 0 rgba(255, 220, 190, .08); view-transition-name: tab-pill; }
   .tabbar a[aria-current="page"] .tab-icon { transform: translateY(-1px); }
   .tabbar a:focus-visible { outline-offset: -2px; }
   /* Something new in the notifications: a clay dot on the home tab's icon. */
   .tab-dot { position: absolute; top: -2px; right: -4px; width: 9px; height: 9px; border-radius: 50%; background: var(--color-clay); box-shadow: 0 0 0 2px var(--color-nav); animation: var(--animate-pop); }
+  /* The round button: the open tab's main action, standing out of the bar on a ring of the ground, lit from above
+     and glowing like the primary buttons. */
+  .tabbar a.tab-action { flex: 0 0 72px; color: var(--color-cream); }
+  .tab-action-disc { position: absolute; left: 50%; top: 50%; width: 62px; height: 62px; margin: -43px 0 0 -31px; border-radius: 50%; display: grid; place-items: center; background: var(--fill-clay); box-shadow: 0 0 0 5px var(--color-ground), var(--glow-clay), inset 0 1px 0 rgba(255, 226, 200, .6), inset 0 -3px 8px rgba(150, 52, 10, .28); transition: transform var(--dur-base) var(--ease-spring), box-shadow var(--dur-fast) ease; }
+  .tabbar a.tab-action:active { transform: none; }
+  .tabbar a.tab-action:active .tab-action-disc { transform: scale(.92); box-shadow: 0 0 0 5px var(--color-ground), 0 4px 12px -4px rgba(232, 105, 44, .6), inset 0 1px 0 rgba(255, 226, 200, .4), inset 0 -2px 6px rgba(150, 52, 10, .3); }
   /* The screen's one action, held above the tab bar; what scrolls under it fades into the ground. */
-  .bottom-cta { position: sticky; bottom: calc(76px + var(--safe-bottom)); z-index: 20; margin-top: 4px; }
+  .bottom-cta { position: sticky; bottom: calc(100px + var(--safe-bottom)); z-index: 20; margin-top: 4px; }
   .bottom-cta::before { content: ""; position: absolute; z-index: -1; inset: -28px calc(var(--gutter) * -1) -16px; background: linear-gradient(to bottom, transparent, var(--color-ground) 55%); pointer-events: none; }
 
   /* —— Progress —— */
@@ -303,7 +330,7 @@
   .divider::before, .divider::after { content: ""; flex: 1; height: 1px; background: var(--color-line-soft); }
 
   /* —— Notices: a sentence in the page, tinted by its tone —— */
-  .notice { display: flex; align-items: flex-start; gap: 10px; padding: 12px 14px; border-radius: 16px; background: var(--color-sheet); color: var(--color-soft); font-weight: 600; font-size: var(--text-body); line-height: 1.4; box-shadow: var(--edge-1); }
+  .notice { display: flex; align-items: flex-start; gap: 10px; padding: 12px 14px; border-radius: 12px; background: var(--color-sheet); color: var(--color-soft); font-weight: 600; font-size: var(--text-body); line-height: 1.4; box-shadow: var(--edge-1); }
   .notice > svg { flex-shrink: 0; margin-top: 1px; }
   .notice-sun { background: var(--color-sun-tint); color: var(--color-text); }
   .notice-sun > svg { color: var(--color-sun); }
@@ -327,14 +354,14 @@
   @keyframes pull-sway { from { transform: rotate(-13deg); } to { transform: rotate(13deg); } }
 
   .flashes { position: fixed; z-index: 60; top: calc(var(--safe-top) + 12px); left: 50%; width: min(28rem, calc(100% - 2 * var(--gutter))); transform: translateX(-50%); display: flex; flex-direction: column; gap: 8px; pointer-events: none; }
-  .flash { display: flex; align-items: center; gap: 10px; border-radius: 16px; background: var(--color-float); color: var(--color-text); padding: 12px 16px; font-weight: 600; box-shadow: var(--depth-3); pointer-events: auto; animation: flash-in var(--dur-slow) var(--ease-spring) both; transition: opacity var(--dur-base) ease, transform var(--dur-base) var(--ease-in); }
+  .flash { display: flex; align-items: center; gap: 10px; border-radius: 12px; background: var(--color-float); color: var(--color-text); padding: 12px 16px; font-weight: 600; box-shadow: var(--depth-3); pointer-events: auto; animation: flash-in var(--dur-slow) var(--ease-spring) both; transition: opacity var(--dur-base) ease, transform var(--dur-base) var(--ease-in); }
   .flash::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--color-sage); flex-shrink: 0; box-shadow: 0 0 0 4px var(--color-sage-tint); }
   .flash-error::before { background: var(--color-coral); box-shadow: 0 0 0 4px var(--color-coral-tint); }
   .flash.is-leaving { opacity: 0; transform: translateY(-8px); }
   @keyframes flash-in { from { opacity: 0; transform: translateY(-12px) scale(.97); } }
-  .toast { position: fixed; left: 50%; bottom: calc(92px + var(--safe-bottom)); transform: translateX(-50%); z-index: 60; width: max-content; max-width: min(28rem, calc(100% - 2 * var(--gutter))); padding: 12px 16px; border-radius: 16px; background: var(--color-float); color: var(--color-text); font-weight: 600; line-height: 1.35; box-shadow: var(--depth-3); animation: toast-in var(--dur-slow) var(--ease-spring) both; transition: opacity var(--dur-base) ease, transform var(--dur-base) var(--ease-in); }
+  .toast { position: fixed; left: 50%; bottom: calc(104px + var(--safe-bottom)); transform: translateX(-50%); z-index: 60; width: max-content; max-width: min(28rem, calc(100% - 2 * var(--gutter))); padding: 12px 16px; border-radius: 16px; background: var(--color-float); color: var(--color-text); font-weight: 600; line-height: 1.35; box-shadow: var(--depth-3); animation: toast-in var(--dur-slow) var(--ease-spring) both; transition: opacity var(--dur-base) ease, transform var(--dur-base) var(--ease-in); }
   @keyframes toast-in { from { opacity: 0; transform: translate(-50%, 16px) scale(.96); } }
-  body:has(.bottom-cta) .toast { bottom: calc(156px + var(--safe-bottom)); }
+  body:has(.bottom-cta) .toast { bottom: calc(176px + var(--safe-bottom)); }
   .is-screen .toast { bottom: calc(96px + var(--safe-bottom)); }
   .toast-error { background: var(--color-coral); color: var(--color-ink); }
   .toast.is-leaving { opacity: 0; transform: translate(-50%, 8px); }
@@ -492,7 +519,7 @@
   .game-row { gap: 10px; }
   .game-row-cadence { flex: none; width: 34px; display: flex; align-items: center; justify-content: center; }
 
-  .game-row-review { position: relative; z-index: 1; flex: none; width: 48px; height: 40px; border-radius: 12px; display: inline-flex; align-items: center; justify-content: center; gap: 1px; background: var(--color-raised); color: var(--color-soft); box-shadow: var(--edge-2), var(--hem); transition: var(--press); }
+  .game-row-review { position: relative; z-index: 1; flex: none; width: 48px; height: 40px; border-radius: 10px; display: inline-flex; align-items: center; justify-content: center; gap: 1px; background: var(--color-raised); color: var(--color-soft); box-shadow: var(--edge-2), var(--hem); transition: var(--press); }
   .game-row-review:active { transform: scale(.92); transition-duration: var(--dur-press); }
   .game-row-review.is-done { background: var(--tone-bg, var(--color-raised)); color: var(--tone-fg, var(--color-text)); }
   .game-row-review.is-done strong { font-size: 16px; font-weight: 800; line-height: 1; }
@@ -527,7 +554,7 @@
   /* The three choices and the button, on one line at 375 px. */
   .filter-bar .platforms { gap: 1px; }
   .filter-open { height: 44px; margin-left: auto; padding-inline: 10px 12px; gap: 6px; font-size: 14px; }
-  .filter-chip { position: relative; height: 36px; padding: 0 10px 0 12px; border-radius: 18px; background: var(--color-raised); box-shadow: inset 0 0 0 1.5px var(--color-text); display: inline-flex; align-items: center; gap: 7px; font-size: 14px; font-weight: 700; white-space: nowrap; transition: var(--press); }
+  .filter-chip { position: relative; height: 36px; padding: 0 10px 0 12px; border-radius: 8px; background: var(--color-raised); box-shadow: inset 0 0 0 1.5px var(--color-text); display: inline-flex; align-items: center; gap: 7px; font-size: 14px; font-weight: 700; white-space: nowrap; transition: var(--press); }
   .filter-chip::before { content: ""; position: absolute; inset: -4px; }
   .filter-chip:active { transform: scale(.94); transition-duration: var(--dur-press); }
   .pills-tight { gap: 6px; }
@@ -609,7 +636,7 @@
 
   /* —— Hover, on devices that have it: a notch of light, never a jump —— */
   @media (hover: hover) and (pointer: fine) {
-    .btn-primary:hover { background: var(--color-clay-hover); }
+    .btn-primary:hover { filter: brightness(1.06); }
     .btn-sheet:hover, .btn-icon:hover, .btn-icon-sm:hover, .back:hover, a.chip:hover { background: color-mix(in srgb, var(--color-raised) 88%, var(--color-text)); }
     .btn-ghost:hover { background: rgba(255, 236, 214, .05); color: var(--color-text); }
     a.sheet:hover, button.sheet:hover, .shortcut:hover, label.sheet:hover { background: color-mix(in srgb, var(--color-sheet) 94%, var(--color-text)); }
@@ -629,9 +656,8 @@
     .page { max-width: 32rem; gap: 28px; padding-bottom: calc(140px + var(--safe-bottom)); }
     .page-header { padding-top: 40px; }
     .scroller { -webkit-mask-image: linear-gradient(to right, transparent, #000 var(--gutter), #000 calc(100% - var(--gutter)), transparent); mask-image: linear-gradient(to right, transparent, #000 var(--gutter), #000 calc(100% - var(--gutter)), transparent); }
-    .tabbar { left: 50%; right: auto; bottom: 16px; width: min(30rem, calc(100% - 40px)); transform: translateX(-50%); padding: 6px; border: 1px solid var(--color-line-soft); border-radius: 26px; box-shadow: var(--depth-3); }
-    .tabbar a { border-radius: 20px; }
-    .bottom-cta { bottom: calc(96px + var(--safe-bottom)); }
+    .tabbar { left: 50%; right: auto; bottom: 16px; width: min(30rem, calc(100% - 40px)); transform: translateX(-50%); }
+    .bottom-cta { bottom: calc(106px + var(--safe-bottom)); }
     .bottom-cta::before { inset-block: -28px -110px; }
     .toast { bottom: 108px; }
     body:has(.bottom-cta) .toast { bottom: 172px; }
