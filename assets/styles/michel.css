@@ -70,6 +70,7 @@
   --coach-head: 0px;
   --coach-pad: 8px;
   --coach-gap-y: 8px;
+  --coach-action: 0px;
   position: relative; display: flex; align-items: flex-end; gap: 4px;
   min-height: calc(var(--bust-bubble) + var(--coach-gap-y));
 }
@@ -105,7 +106,7 @@
 /* —— Fixed heights: a dock on the screens, the large coach (dialogs), the home page ——
    The bubble keeps room for its lines and its headline, never less than Michel's height; the text takes
    what the headline leaves, and fits in it. */
-.coach:is(.coach-dock, .coach-lg, .coach-home) { height: calc(max(var(--coach-box) + var(--coach-head) + 2 * var(--coach-pad), var(--bust-bubble)) + var(--coach-gap-y)); }
+.coach:is(.coach-dock, .coach-lg, .coach-home) { height: calc(max(var(--coach-box) + var(--coach-head) + var(--coach-action) + 2 * var(--coach-pad), var(--bust-bubble)) + var(--coach-gap-y)); }
 .coach:is(.coach-dock, .coach-lg, .coach-home) .coach-text { flex: 1 1 0; min-height: 0; overflow: hidden; }
 .coach-bubble[data-fit="1"] .coach-text { font-size: 14px; }
 .coach-bubble[data-fit="2"] .coach-text { font-size: 13px; line-height: calc(var(--coach-box) / (var(--coach-lines) + 1)); }
@@ -119,6 +120,14 @@
 /* The home page: Michel greets, and gives a tip at each tap. */
 .coach.coach-home { --coach-head: 15px; --coach-pad: 9px; width: 100%; text-align: left; padding: 0; background: none; border: 0; color: inherit; cursor: pointer; transition: var(--press); }
 .coach-home:active { transform: scale(.98); }
+/* On the home page Michel suggests one thing: its button sits in his bubble, under two lines; his face, a
+   button of its own, gives a tip. */
+.coach.coach-home.has-action { --coach-lines: 2; --coach-action: 50px; --coach-pad: 10px; cursor: default; }
+.coach-home.has-action:active { transform: none; }
+.coach-home .coach-face { padding: 0; border: 0; background: none; cursor: pointer; transition: var(--press); }
+.coach-home .coach-face:active { transform: scale(.95); }
+.coach-action { display: flex; align-items: flex-end; height: var(--coach-action); flex-shrink: 0; }
+.coach-action .btn { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
 
 /* A line too long: « … », and a tap opens the bubble over what lies below. */
 .coach-bubble.is-overflowing { cursor: pointer; }

@@ -24,6 +24,7 @@
   --color-muted: #B3A797;    /* 4,5:1 et plus jusqu'au plan flottant */
   --color-faint: #8F8374;    /* 3:1 sur le relief : numéros, séparateurs, chevrons */
   --color-ink: #2A1B11;      /* l'encre, sur les aplats clairs */
+  --color-cream: #FFF6EC;    /* le texte des boutons terre cuite, comme le loup du logo */
 
   /* —— Colours —— */
   --color-clay: #E8692C;
@@ -92,10 +93,10 @@
   --text-hero--line-height: 1;
 
   /* —— Radii —— */
-  --radius-sheet: 22px;
-  --radius-btn: 14px;
-  --radius-control: 12px;
-  --radius-float: 28px;
+  --radius-sheet: 16px;
+  --radius-btn: 12px;
+  --radius-control: 10px;
+  --radius-float: 22px;
 
   /* —— Motion —— */
   --ease-spring: cubic-bezier(.2, 1.4, .4, 1);
@@ -128,11 +129,17 @@
   --shadow-2: 0 1px 2px rgba(0, 0, 0, .3), 0 4px 10px -4px rgba(0, 0, 0, .45);
   --shadow-3: 0 2px 6px rgba(0, 0, 0, .3), 0 22px 48px -10px rgba(0, 0, 0, .7);
   --depth-1: var(--edge-1), var(--shadow-1);
-  --depth-2: var(--edge-2), var(--hem), var(--shadow-2);
+  --depth-2: var(--edge-2), inset 0 0 0 1px rgba(255, 236, 214, .04), var(--shadow-2);
+  --fill-raised: linear-gradient(180deg, rgba(255, 236, 214, .05), rgba(255, 236, 214, 0) 70%), var(--color-raised);
   --depth-3: var(--edge-3), var(--shadow-3);
   --shadow-sheet: var(--shadow-1);
   --shadow-board: 0 18px 44px rgba(0, 0, 0, .45), 0 2px 6px rgba(0, 0, 0, .35);
   --shadow-clay: 0 6px 18px -4px rgba(232, 105, 44, .45);
+  /* The lit clay of the main actions (the round button of the tab bar, the primary buttons): a light from above,
+     a little glow around. */
+  --fill-clay: linear-gradient(180deg, #F57B38 0%, #E8692C 52%, #DC5B1E 100%);
+  --fill-clay-press: linear-gradient(180deg, #E5682B 0%, #DA5C20 100%);
+  --glow-clay: 0 8px 22px -6px rgba(240, 110, 45, .65), 0 0 0 1px rgba(255, 140, 80, .12);
   --scrim: rgba(13, 10, 8, .68);
 
   /* Space: a 4 px grid. Page gutter 20, sheet padding 16, touch target 44. */

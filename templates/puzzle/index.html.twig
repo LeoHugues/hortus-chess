@@ -6,9 +6,12 @@
 
 {#
  # « Entraînement ». The puzzles are Lichess's (PuzzleController), at the difficulty chosen (relative to the
- # player's Lichess puzzle rating, as on lichess.org): « Résoudre » stays at hand at the foot of the screen, over
- # the other ways to train.
+ # player's Lichess puzzle rating, as on lichess.org): « Résoudre » is the round button of the tab bar
+ # (nav.html.twig), its link kept at the difficulty chosen by difficulty_controller.ts (data-solve).
  #}
+{% if app.user.canSolvePuzzles %}
+    {% set fab = {href: path('puzzle_training', {difficulte: difficulty.value}), label: 'Résoudre', icon: 'puzzle-fill', solve: true} %}
+{% endif %}
 {% block body %}
     {% set rating = overview.rating ?? null %}
     <header class="page-header">
@@ -98,9 +101,4 @@
         </div>
     </section>
 
-    {% if app.user.canSolvePuzzles %}
-        <div class="bottom-cta">
-            <a class="btn btn-primary btn-lg w-full" href="{{ path('puzzle_training', {difficulte: difficulty.value}) }}" data-turbo-prefetch="false" data-solve>{{ icon('puzzle', 22) }} Résoudre</a>
-        </div>
-    {% endif %}
 {% endblock %}

@@ -4,6 +4,8 @@
 {% block fresh %}return{% endblock %}
 {% block title %}Apprendre · Hortus Chess{% endblock %}
 
+{# The round button of the tab bar resumes the first lesson not finished (the lesson of the day once all are). #}
+{% set fab = {href: path('learn_lesson', {slug: (resume ?? lesson_of_the_day).slug}), label: 'Reprendre la leçon', icon: 'learn-fill'} %}
 {% block body %}
     <header class="page-header">
         <h1 class="page-title">Apprendre</h1>
@@ -125,4 +127,13 @@
             </div>
         {% endfor %}
     </section>
+
+    {# Lichess TV: out of the tab bar, a quiet way in at the end of « Apprendre ». #}
+    <a class="sheet row" href="{{ path('watch_index') }}">
+        <span class="row-main">
+            <span class="row-title">Regarder</span>
+            <span class="meta">Lichess TV en direct, et les parties de tes amis</span>
+        </span>
+        <span class="chevron">{{ icon('chevron', 18) }}</span>
+    </a>
 {% endblock %}

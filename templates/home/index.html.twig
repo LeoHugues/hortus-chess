@@ -1,21 +1,34 @@
 {% extends 'base.html.twig' %}
 {% from '_ui/icons.html.twig' import icon, flame %}
 
-{# The home page: where one comes back each day. Say hello (Michel), show where one stands (level, streak),
-   bring what waits for the player (friends who look for a game, challenges, games in progress), the friends to
-   challenge, offer today's things in one swipe, then the last games. One action in clay, held above the tab bar: Jouer. #}
+{# The home page: where one comes back each day. Where one stands (level, streak) and the friends at the top, Michel
+   and what he suggests, what waits for the player (friends who look for a game, challenges, games in progress),
+   today's things in one swipe, then the last games. « Jouer » is the round button of the tab bar. #}
 {% block fresh %}live{% endblock %}
 {% block body %}
     {% set streak = streak(app.user) %}
-    <header class="page-header">
-        <div class="min-w-0">
-            <p class="label">{{ today|format_date(pattern: 'EEEE d MMMM', locale: 'fr')|capitalize }}</p>
-            <h1 class="page-title mt-1 truncate">Bonjour, {{ app.user.username }}</h1>
-        </div>
-        <div class="flex items-center gap-2 shrink-0">
-            <span class="chip" title="Série : {{ streak }} jour{{ streak > 1 ? 's' }}" aria-label="Série de {{ streak }} jour{{ streak > 1 ? 's' }}">{{ flame(streak_lit(app.user), 18) }}{{ streak }}</span>
-            {# The notifications: the challenges, the friend requests (until answered), the turns. The friends
-               themselves are on the profile. #}
+    {% set level = level(app.user) %}
+    {#
+     # The top of the page: who I am (my face, my level and its gauge, my streak: the profile), then my friends and
+     # the notifications. The day's date and a hello are gone: Michel says hello.
+     #}
+    <header class="home-top">
+        <h1 class="sr-only">Accueil</h1>
+        <a class="home-me" href="{{ path('profile_me') }}" aria-label="Mon profil : niveau {{ level.number }}, {{ level.xpIntoLevel }} XP sur {{ level.xpForLevel }}, série de {{ streak }} jour{{ streak > 1 ? 's' }}">
+            {{ include('_ui/avatar.html.twig', {user: app.user, size: 'sm'}) }}
+            <span class="home-me-text">
+                <span class="home-me-level">Niveau {{ level.number }}<span class="home-me-streak {{ streak_lit(app.user) ? 'is-lit' }}">{{ flame(streak_lit(app.user), 16) }}{{ streak }}</span></span>
+                <span class="bar bar-thin home-me-bar"><span style="width: {{ (level.progress * 100)|round }}%"></span></span>
+            </span>
+        </a>
+        <div class="home-top-actions">
+            {% if friends %}
+                <a class="home-friends" href="{{ path('friends_index') }}" aria-label="Mes amis : {{ friends|length }}">
+                    <span class="home-friends-faces">{% for friend in friends|slice(0, 3) %}{{ include('_ui/avatar.html.twig', {user: friend, size: 'xs'}) }}{% endfor %}</span>
+                    <span class="num">{{ friends|length }}</span>
+                </a>
+            {% endif %}
+            {# The notifications: the challenges, the friend requests (until answered), the turns. #}
             {% set waiting = unread_notifications() %}
             <a class="btn-icon-sm" href="{{ path('notifications_index') }}" aria-label="Notifications{{ waiting ? ', ' ~ waiting ~ ' nouvelle' ~ (waiting > 1 ? 's') }}">
                 {{ icon('bell', 20) }}
@@ -24,22 +37,24 @@
         </div>
     </header>
 
-    <button class="coach coach-home" type="button" data-controller="michel" data-keep data-michel-name-value="{{ app.user.username }}" data-action="michel#next" aria-label="Un conseil de Michel">
-        <span class="coach-face">{{ include('_ui/michel.html.twig', {mood: 'happy'}) }}</span>
-        <span class="coach-bubble" aria-live="polite"><span class="coach-name">Michel · ton coach</span><span class="coach-text">Bonjour {{ app.user.username }} !</span></span>
-    </button>
-
-    {% set level = level(app.user) %}
-    <a href="{{ path('profile_me') }}" class="sheet flex items-center gap-4" aria-label="Niveau {{ level.number }}, {{ level.xpIntoLevel }} sur {{ level.xpForLevel }} XP : voir mon profil">
-        {{ include('_ui/avatar.html.twig', {user: app.user, size: 'md'}) }}
-        <div class="flex-1 min-w-0 flex flex-col gap-2">
-            <div class="flex items-baseline justify-between gap-3">
-                <span class="title truncate">Niveau {{ level.number }} <span class="muted font-semibold">· {{ level.title }}</span></span>
-                <span class="meta num shrink-0">{{ level.xpIntoLevel|fr_number }} / {{ level.xpForLevel|fr_number }} XP</span>
-            </div>
-            <div class="bar"><span style="width: {{ (level.progress * 100)|round }}%"></span></div>
+    {#
+     # Michel, as he is everywhere, and in his bubble the one thing he suggests now (a separate chantier will make
+     # him choose it among many): the daily puzzle while it is not solved, else a game against a bot at one's
+     # measure. Tapping his face gives one of his tips.
+     #}
+    {% if daily and not daily_solved %}
+        {% set suggestion = {line: 'Le problème du jour t’attend, classé ' ~ daily.rating|fr_number ~ '. Tu le tentes ?', label: 'Problème du jour', href: path('puzzle_daily'), icon: 'puzzle'} %}
+    {% else %}
+        {% set suggestion = {line: 'Une partie contre ' ~ bot.name ~ ' ? Il joue à ta mesure.', label: 'Jouer contre ' ~ bot.name, href: path('play_bot', {id: bot.id, cadence: '10+0'}), icon: 'swords'} %}
+    {% endif %}
+    <div class="coach coach-home has-action" data-controller="michel" data-keep data-michel-name-value="{{ app.user.username }}" data-michel-line-value="{{ suggestion.line }}">
+        <button class="coach-face" type="button" data-action="michel#next" aria-label="Un conseil de Michel">{{ include('_ui/michel.html.twig', {mood: 'happy'}) }}</button>
+        <div class="coach-bubble">
+            <span class="coach-name">Michel · ton coach</span>
+            <span class="coach-text" aria-live="polite">{{ suggestion.line }}</span>
+            <span class="coach-action"><a class="btn btn-primary btn-sm" href="{{ suggestion.href }}">{{ icon(suggestion.icon, 18) }} {{ suggestion.label }}</a></span>
         </div>
-    </a>
+    </div>
 
     {# What waits for the player comes first: the challenges, the games where it is their turn (lit). #}
     {% if app.user.canPlayOnline %}
@@ -48,31 +63,6 @@
            without it, a game opened from here is looked for inside the frame (« Content missing »).
            refresh="morph": asked for again when the page is refreshed, and updated in place. #}
         <turbo-frame id="home-online" src="{{ path('app_home_online') }}" target="_top" refresh="morph"></turbo-frame>
-    {% endif %}
-
-    {# The friends: the face leads to their profile, the button to the « Jouer » page with them already chosen. #}
-    {% if friends %}
-        <section class="flex flex-col gap-3" aria-labelledby="friends-title">
-            <div class="section-head">
-                <h2 class="section-title" id="friends-title">Tes amis</h2>
-                <a class="section-link" href="{{ path('friends_index') }}">Tout voir</a>
-            </div>
-            <div class="scroller">
-                {% for friend in friends %}
-                    <div class="friend-tile {{ friend.lichessUsername ? '' : 'is-off' }}">
-                        <a class="friend-tile-face" href="{{ path('profile_show', {username: friend.username}) }}">
-                            {{ include('_ui/avatar.html.twig', {user: friend, size: 'md'}) }}
-                            <span class="friend-tile-name">{{ friend.username }}</span>
-                        </a>
-                        {% if friend.lichessUsername %}
-                            <a class="btn btn-sheet btn-sm" href="{{ path('play_index', {defi: friend.lichessUsername}) }}" aria-label="Défier {{ friend.username }}">Défier</a>
-                        {% else %}
-                            <span class="friend-tile-why">sans Lichess</span>
-                        {% endif %}
-                    </div>
-                {% endfor %}
-            </div>
-        </section>
     {% endif %}
 
     <section class="flex flex-col gap-3" aria-labelledby="today-title">
@@ -132,7 +122,4 @@
         {% endif %}
     </section>
 
-    <div class="bottom-cta">
-        <a class="btn btn-primary btn-lg w-full" href="{{ path('play_index') }}">{{ icon('swords', 22) }} Jouer</a>
-    </div>
 {% endblock %}
