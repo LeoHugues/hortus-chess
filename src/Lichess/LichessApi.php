@@ -51,6 +51,19 @@ final readonly class LichessApi
         return $this->getJson('/api/crosstable/'.rawurlencode($one).'/'.rawurlencode($other));
     }
 
+    /**
+     * Whether these accounts are online, and playing (the game's id): /api/users/status, a hundred at most. A page
+     * waits for it: not for long.
+     *
+     * @param list<string> $names
+     *
+     * @return list<array<string, mixed>>|null null when Lichess does not answer
+     */
+    public function statuses(array $names): ?array
+    {
+        return $this->getJson('/api/users/status?withGameIds=true&ids='.rawurlencode(implode(',', \array_slice($names, 0, 100))), timeout: 3);
+    }
+
     /** Blocks an account on Lichess, or no longer (the scope follow:write). */
     public function block(User $player, string $username, bool $block = true): void
     {

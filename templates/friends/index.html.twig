@@ -69,35 +69,27 @@
         </section>
     {% endif %}
 
-    {% if league|length > 1 %}
-        <section class="flex flex-col gap-3">
-            <div class="section-head">
-                <h2 class="section-title">Ligue de la semaine</h2>
-                <span class="meta">Jusqu’à dimanche soir</span>
-            </div>
-            <div class="sheet sheet-list">
-                {% for entry in league %}
-                    <a class="row" href="{{ entry.player == app.user ? path('profile_me') : path('profile_show', {username: entry.player.username}) }}">
-                        <span class="league-rank {{ loop.index == 1 ? 'is-first' }}">{{ loop.index }}</span>
-                        {{ include('_ui/avatar.html.twig', {user: entry.player, size: 'sm'}) }}
-                        <span class="row-main"><span class="row-title">{{ entry.player.username }}{% if entry.player == app.user %} <span class="muted font-semibold">(toi)</span>{% endif %}</span></span>
-                        <span class="row-value">{{ entry.xp|fr_number }} <span class="meta font-semibold">XP</span></span>
-                    </a>
-                {% endfor %}
-            </div>
-        </section>
-    {% endif %}
-
     <section class="flex flex-col gap-3">
-        <h2 class="section-title">Mes amis <span class="count">{{ friends|length }}</span></h2>
+        {% set here = statuses|filter(st => st.online)|length %}
+        <div class="section-head">
+            <h2 class="section-title">Mes amis <span class="count">{{ friends|length }}</span></h2>
+            {% if here %}<span class="presence-count"><span class="online-dot is-inline" aria-hidden="true"></span>{{ here }} connecté{{ here > 1 ? 's' }}</span>{% endif %}
+        </div>
         {% if friends %}
             <div class="sheet sheet-list">
                 {% for friend in friends %}
+                    {% set status = statuses[friend.id] %}
                     <a class="row" href="{{ path('profile_show', {username: friend.username}) }}">
-                        {{ include('_ui/avatar.html.twig', {user: friend, size: 'sm'}) }}
+                        <span class="avatar-presence {{ status.online ? 'is-online' }}">{{ include('_ui/avatar.html.twig', {user: friend, size: 'sm'}) }}</span>
                         <span class="row-main">
                             <span class="row-title">{{ friend.username }}</span>
-                            <span class="meta num">Niveau {{ level(friend).number }} · série {{ streak(friend) }}{{ friend.lichessUsername ? ' · Lichess' }}</span>
+                            {% if status.playing is not null %}
+                                <span class="meta presence-line is-playing">{{ icon('swords', 14) }} En partie</span>
+                            {% elseif status.online %}
+                                <span class="meta presence-line is-online">Connecté</span>
+                            {% else %}
+                                <span class="meta num">Niveau {{ level(friend).number }}{{ status.seenAt ? ' · vu ' ~ status.seenAt|ago }}</span>
+                            {% endif %}
                         </span>
                         <span class="chevron">{{ icon('chevron', 18) }}</span>
                     </a>
@@ -106,7 +98,7 @@
         {% else %}
             <div class="sheet empty">
                 <p class="empty-title">Pas encore d’amis</p>
-                <p class="meta">Invite un ami avec un lien : vous comparerez vos progrès chaque semaine.</p>
+                <p class="meta">Invite un ami avec un lien : vous pourrez vous défier et suivre vos progrès.</p>
             </div>
         {% endif %}
     </section>

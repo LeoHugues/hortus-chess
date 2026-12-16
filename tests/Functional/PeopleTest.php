@@ -184,11 +184,13 @@ final class PeopleTest extends WebTestCase
         self::assertSame('annee', Habits::get($this->player('demo'), Habits::STATS_PERIOD));
     }
 
-    public function testWithOneSiteLinkedThereIsNothingToChoose(): void
+    public function testWithOneSiteLinkedTheProfileStillSaysWhich(): void
     {
         $this->bothSites(false);
         $this->client->request('GET', '/profil');
-        self::assertSelectorNotExists('.platforms');
+        // Nothing to choose, but whose figures these are is seen at a glance.
+        self::assertSelectorNotExists('.platforms button');
+        self::assertSelectorTextContains('.platforms .platform.is-active', 'Lichess');
         $this->client->request('GET', '/parties');
         // Their site first, the games against the bots beside it.
         self::assertSelectorCount(1, 'button.platform');

@@ -218,11 +218,18 @@
   .home-me-bar { width: 96px; }
   .home-top-actions { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
   /* My friends: their faces stacked, and how many they are. */
-  .home-friends { height: 40px; padding: 0 12px 0 5px; border-radius: var(--radius-control); display: inline-flex; align-items: center; gap: 8px; background: var(--color-raised); box-shadow: var(--depth-2); color: var(--color-text); font-size: 15px; font-weight: 800; transition: var(--press); }
-  .home-friends:active { transform: scale(.95); }
-  .home-friends-faces { display: flex; }
-  .home-friends-faces .avatar { border-radius: 8px; box-shadow: 0 0 0 2px var(--color-raised); }
-  .home-friends-faces .avatar + .avatar { margin-left: -8px; }
+  /* Someone here now (App\Player\Presence): a green dot, on the friends' icon, on a face, before a count. */
+  .online-dot { position: absolute; top: 5px; right: 5px; width: 10px; height: 10px; border-radius: 50%; background: var(--color-sage); box-shadow: 0 0 0 2px var(--color-raised); animation: var(--animate-pop); }
+  .online-dot::after { content: ""; position: absolute; inset: 0; border-radius: 50%; background: var(--color-sage); animation: online-ping 2.4s var(--ease-out) infinite; }
+  .online-dot.is-inline { position: relative; top: auto; right: auto; width: 8px; height: 8px; box-shadow: none; }
+  @keyframes online-ping { 0% { transform: scale(1); opacity: .55; } 70%, 100% { transform: scale(2.4); opacity: 0; } }
+  .avatar-presence { position: relative; flex: none; display: inline-flex; }
+  .avatar-presence.is-online::after { content: ""; position: absolute; right: -3px; bottom: -3px; width: 12px; height: 12px; border-radius: 50%; background: var(--color-sage); box-shadow: 0 0 0 2.5px var(--color-sheet); }
+  .avatar-presence:not(.is-online) .avatar { filter: saturate(.55) brightness(.9); }
+  .presence-line { display: inline-flex; align-items: center; gap: 4px; font-weight: 700; }
+  .presence-line.is-online { color: var(--color-sage-soft); }
+  .presence-line.is-playing { color: var(--color-sun); }
+  .presence-count { display: inline-flex; align-items: center; gap: 7px; font-size: var(--text-meta); font-weight: 700; color: var(--color-sage-soft); }
 
   /* —— Shortcut cards (home) —— */
   /* A friend on the home page: the face, then the button that challenges them. */

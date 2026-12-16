@@ -22,12 +22,12 @@
             </span>
         </a>
         <div class="home-top-actions">
-            {% if friends %}
-                <a class="home-friends" href="{{ path('friends_index') }}" aria-label="Mes amis : {{ friends|length }}">
-                    <span class="home-friends-faces">{% for friend in friends|slice(0, 3) %}{{ include('_ui/avatar.html.twig', {user: friend, size: 'xs'}) }}{% endfor %}</span>
-                    <span class="num">{{ friends|length }}</span>
-                </a>
-            {% endif %}
+            {# My friends: a green dot when one of them is here now (Presence). #}
+            {% set here = online_now(friends) %}
+            <a class="btn-icon-sm" href="{{ path('friends_index') }}" aria-label="Mes amis{{ here ? ' : ' ~ here|length ~ ' connecté' ~ (here|length > 1 ? 's') }}">
+                {{ icon('friends', 20) }}
+                {% if here %}<span class="online-dot" aria-hidden="true"></span>{% endif %}
+            </a>
             {# The notifications: the challenges, the friend requests (until answered), the turns. #}
             {% set waiting = unread_notifications() %}
             <a class="btn-icon-sm" href="{{ path('notifications_index') }}" aria-label="Notifications{{ waiting ? ', ' ~ waiting ~ ' nouvelle' ~ (waiting > 1 ? 's') }}">
