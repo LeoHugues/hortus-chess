@@ -5,12 +5,18 @@
  #   {{ include('_ui/platform_picker.html.twig', {platforms: platforms, platform: platform, back: path('profile_me')}) }}
  # platforms: the sites linked (list of App\Enum\GameSource); platform: the one shown; back: the page to come
  # back to; others: what else the page can show, each at its address (GameSource value => address): the games
- # against the bots, those of a site unlinked since.
+ # against the bots, those of a site unlinked since; always: shown with one site too (the profile, where one must
+ # see at a glance whose figures these are).
  #
  # The marks are monograms of ours, not the sites' logos: neither gives apps a clear right to them.
  #}
 {% set others = others|default({}) %}
-{% if platforms|length + others|length > 1 %}
+{% if platforms|length + others|length == 1 and always|default(false) and platform %}
+    <span class="platforms" aria-label="Plateforme"><span class="platform is-active"><span class="platform-mark" data-platform="{{ platform.value }}" aria-hidden="true">{{ {lichess: 'Li', chesscom: 'Cc'}[platform.value] }}</span><span class="platform-name">{{ platform.label }}</span></span></span>
+{% elseif platforms|length + others|length == 0 and always|default(false) %}
+    {# No site linked: the figures are those of the games against the bots. #}
+    <span class="platforms" aria-label="Plateforme"><span class="platform is-active"><span class="platform-mark" data-platform="bot" aria-hidden="true">{{ include('_ui/cadence.html.twig', {speed: 'bot', size: 20, label: false}) }}</span><span class="platform-name">Bots</span></span></span>
+{% elseif platforms|length + others|length > 1 %}
     <form class="platforms" method="post" data-turbo-action="replace" action="{{ path('settings_platform') }}" aria-label="Plateforme">
         <input type="hidden" name="_token" value="{{ csrf_token('platform') }}">
         <input type="hidden" name="back" value="{{ back }}">

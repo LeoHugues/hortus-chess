@@ -51,7 +51,7 @@ final class PagesTest extends WebTestCase
             '/problemes/a-refaire', '/problemes/rush', '/problemes/tableau-de-bord', '/problemes/jmoKJ', '/jouer/en-ligne/recherche?cadence=10%2B0',
             '/jouer/en-ligne/parties', '/erreurs', '/apprendre', '/apprendre/lecon/la-fourchette', '/apprendre/ouverture/italienne',
             '/apprendre/finale/le-carre-du-pion', '/apprendre/finale/le-fou-et-le-cavalier',
-            '/regarder', '/regarder/tv/blitz', '/profil', '/joueur/margot_k', '/profil/modifier', '/reglages', '/comptes', '/amis',
+            '/regarder', '/regarder/tv/blitz', '/profil', '/joueur/margot_k', '/profil/modifier', '/reglages', '/reglages/theme', '/comptes', '/amis',
             '/amis?q=ma', '/amis/inviter', '/notifications', '/bienvenue', '/parties', '/parties?source=bot&resultat=win', '/analyse', '/analyse?pgn=1.e4%20e5'] as $url) {
             yield $url => [$url];
         }
@@ -420,14 +420,19 @@ final class PagesTest extends WebTestCase
     public function testSettingsAreSaved(): void
     {
         $this->signIn();
-        $crawler = $this->client->request('GET', '/reglages');
+        // The theme, on its own page: the switches of the settings are left as they are.
+        $crawler = $this->client->request('GET', '/reglages/theme');
         $form = $crawler->filter('form[data-controller="autosubmit"]')->form();
         $form['settings[board]']->select('ardoise');
+        $this->client->submit($form);
+        $crawler = $this->client->request('GET', '/reglages');
+        $form = $crawler->filter('form[data-controller="autosubmit"]')->form();
         $form['settings[sound]']->untick();
         $this->client->submit($form);
         $user = self::getContainer()->get(UserRepository::class)->findOneByUsername('demo');
         self::assertSame('ardoise', $user->getSettings()['board']);
         self::assertFalse($user->getSettings()['sound']);
+        self::assertTrue($user->getSettings()['coordinates']);
     }
 
     public function testWhenLichessRefusesTheAccountThePuzzlePagesSayWhy(): void
