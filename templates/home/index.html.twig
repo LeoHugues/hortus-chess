@@ -2,7 +2,7 @@
 {% from '_ui/icons.html.twig' import icon, flame %}
 
 {# The home page: where one comes back each day. Where one stands (level, streak) and the friends at the top, Michel
-   and what he suggests, what waits for the player (friends who look for a game, challenges, games in progress),
+   who says hello, what waits for the player (friends who look for a game, challenges, games in progress),
    today's things in one swipe, then the last games. « Jouer » is the round button of the tab bar. #}
 {% block fresh %}live{% endblock %}
 {% block body %}
@@ -10,7 +10,7 @@
     {% set level = level(app.user) %}
     {#
      # The top of the page: who I am (my face, my level and its gauge, my streak: the profile), then my friends and
-     # the notifications. The day's date and a hello are gone: Michel says hello.
+     # the notifications. No date nor hello here: Michel says hello.
      #}
     <header class="home-top">
         <h1 class="sr-only">Accueil</h1>
@@ -37,24 +37,10 @@
         </div>
     </header>
 
-    {#
-     # Michel, as he is everywhere, and in his bubble the one thing he suggests now (a separate chantier will make
-     # him choose it among many): the daily puzzle while it is not solved, else a game against a bot at one's
-     # measure. Tapping his face gives one of his tips.
-     #}
-    {% if daily and not daily_solved %}
-        {% set suggestion = {line: 'Le problème du jour t’attend, classé ' ~ daily.rating|fr_number ~ '. Tu le tentes ?', label: 'Problème du jour', href: path('puzzle_daily'), icon: 'puzzle'} %}
-    {% else %}
-        {% set suggestion = {line: 'Une partie contre ' ~ bot.name ~ ' ? Il joue à ta mesure.', label: 'Jouer contre ' ~ bot.name, href: path('play_bot', {id: bot.id, cadence: '10+0'}), icon: 'swords'} %}
-    {% endif %}
-    <div class="coach coach-home has-action" data-controller="michel" data-keep data-michel-name-value="{{ app.user.username }}" data-michel-line-value="{{ suggestion.line }}">
-        <button class="coach-face" type="button" data-action="michel#next" aria-label="Un conseil de Michel">{{ include('_ui/michel.html.twig', {mood: 'happy'}) }}</button>
-        <div class="coach-bubble">
-            <span class="coach-name">Michel · ton coach</span>
-            <span class="coach-text" aria-live="polite">{{ suggestion.line }}</span>
-            <span class="coach-action"><a class="btn btn-primary btn-sm" href="{{ suggestion.href }}">{{ icon(suggestion.icon, 18) }} {{ suggestion.label }}</a></span>
-        </div>
-    </div>
+    <button class="coach coach-home" type="button" data-controller="michel" data-keep data-michel-name-value="{{ app.user.username }}" data-action="michel#next" aria-label="Un conseil de Michel">
+        <span class="coach-face">{{ include('_ui/michel.html.twig', {mood: 'happy'}) }}</span>
+        <span class="coach-bubble" aria-live="polite"><span class="coach-name">Michel · ton coach</span><span class="coach-text">Bonjour {{ app.user.username }} !</span></span>
+    </button>
 
     {# What waits for the player comes first: the challenges, the games where it is their turn (lit). #}
     {% if app.user.canPlayOnline %}

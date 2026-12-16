@@ -24,7 +24,7 @@
   --color-muted: #B3A797;    /* 4,5:1 et plus jusqu'au plan flottant */
   --color-faint: #8F8374;    /* 3:1 sur le relief : numéros, séparateurs, chevrons */
   --color-ink: #2A1B11;      /* l'encre, sur les aplats clairs */
-  --color-cream: #FFF6EC;    /* le texte des boutons terre cuite, comme le loup du logo */
+  --color-cream: #FFF6EC;    /* les lettres sur le terre cuite, comme le loup du logo */
 
   /* —— Colours —— */
   --color-clay: #E8692C;
@@ -129,8 +129,7 @@
   --shadow-2: 0 1px 2px rgba(0, 0, 0, .3), 0 4px 10px -4px rgba(0, 0, 0, .45);
   --shadow-3: 0 2px 6px rgba(0, 0, 0, .3), 0 22px 48px -10px rgba(0, 0, 0, .7);
   --depth-1: var(--edge-1), var(--shadow-1);
-  --depth-2: var(--edge-2), inset 0 0 0 1px rgba(255, 236, 214, .04), var(--shadow-2);
-  --fill-raised: linear-gradient(180deg, rgba(255, 236, 214, .05), rgba(255, 236, 214, 0) 70%), var(--color-raised);
+  --depth-2: var(--edge-2), var(--hem), var(--shadow-2);
   --depth-3: var(--edge-3), var(--shadow-3);
   --shadow-sheet: var(--shadow-1);
   --shadow-board: 0 18px 44px rgba(0, 0, 0, .45), 0 2px 6px rgba(0, 0, 0, .35);

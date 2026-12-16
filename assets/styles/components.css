@@ -107,16 +107,15 @@
   .btn-sm::before { content: ""; position: absolute; inset: -2px 0; }
   .btn-secondary { background: var(--color-line); color: var(--color-text); }
   /* On a sheet or on the ground: plane 2, a light edge on top, a hem under. */
-  /* The other buttons: the relief, lit a little from above, with a hairline all around rather than a lip. */
-  .btn-sheet { background: var(--fill-raised); color: var(--color-text); box-shadow: var(--depth-2); }
+  .btn-sheet { background: var(--color-raised); color: var(--color-text); box-shadow: var(--depth-2); }
   .btn-sheet:active { box-shadow: var(--edge-2), inset 0 -1px 0 rgba(0, 0, 0, .2); }
   .btn-ghost { background: transparent; color: var(--color-muted); height: 44px; }
   .btn-ghost:active { background: rgba(255, 236, 214, .05); color: var(--color-text); }
   .btn-danger { color: var(--color-coral); }
   .btn-coral { background: var(--color-coral); color: var(--color-ink); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .22), inset 0 -3px 0 rgba(46, 30, 20, .2); }
-  .btn-icon { position: relative; width: 44px; height: 44px; padding: 0; border-radius: var(--radius-btn); background: var(--fill-raised); color: var(--color-text); box-shadow: var(--depth-2); display: inline-flex; align-items: center; justify-content: center; border: 0; flex-shrink: 0; transition: var(--press); }
+  .btn-icon { position: relative; width: 44px; height: 44px; padding: 0; border-radius: var(--radius-btn); background: var(--color-raised); color: var(--color-text); box-shadow: var(--depth-2); display: inline-flex; align-items: center; justify-content: center; border: 0; flex-shrink: 0; transition: var(--press); }
   .btn-icon.btn-icon-lg { width: 56px; height: 56px; border-radius: 14px; }
-  .btn-icon-sm { position: relative; width: 40px; height: 40px; border-radius: var(--radius-control); background: var(--fill-raised); color: var(--color-soft); box-shadow: var(--depth-2); display: inline-flex; align-items: center; justify-content: center; border: 0; flex-shrink: 0; transition: var(--press); }
+  .btn-icon-sm { position: relative; width: 40px; height: 40px; border-radius: var(--radius-control); background: var(--color-raised); color: var(--color-soft); box-shadow: var(--depth-2); display: inline-flex; align-items: center; justify-content: center; border: 0; flex-shrink: 0; transition: var(--press); }
   .btn-icon-sm::before { content: ""; position: absolute; inset: -2px; }
   .btn-icon:active, .btn-icon-sm:active { transform: scale(.9); transition-duration: var(--dur-press); }
   .btn-icon[disabled], .btn-icon-sm[disabled] { opacity: .35; pointer-events: none; }
@@ -133,7 +132,7 @@
 
   /* —— Chips (a figure with its icon), tags (a word in capitals) —— */
   .chip { position: relative; height: 40px; padding: 0 12px; border-radius: var(--radius-control); background: var(--color-sheet); box-shadow: var(--depth-1); display: inline-flex; align-items: center; gap: 6px; font-weight: 800; font-size: var(--text-body); font-variant-numeric: tabular-nums; white-space: nowrap; transition: var(--press); }
-  a.chip, button.chip { background: var(--fill-raised); box-shadow: var(--depth-2); }
+  a.chip, button.chip { background: var(--color-raised); box-shadow: var(--depth-2); }
   a.chip::before, button.chip::before { content: ""; position: absolute; inset: -2px; }
   a.chip:active, button.chip:active { transform: scale(.94); transition-duration: var(--dur-press); }
   .chip svg { flex-shrink: 0; }
@@ -217,7 +216,7 @@
   .home-me-bar { width: 96px; }
   .home-top-actions { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
   /* My friends: their faces stacked, and how many they are. */
-  .home-friends { height: 40px; padding: 0 12px 0 5px; border-radius: var(--radius-control); display: inline-flex; align-items: center; gap: 8px; background: var(--fill-raised); box-shadow: var(--depth-2); color: var(--color-text); font-size: 15px; font-weight: 800; transition: var(--press); }
+  .home-friends { height: 40px; padding: 0 12px 0 5px; border-radius: var(--radius-control); display: inline-flex; align-items: center; gap: 8px; background: var(--color-raised); box-shadow: var(--depth-2); color: var(--color-text); font-size: 15px; font-weight: 800; transition: var(--press); }
   .home-friends:active { transform: scale(.95); }
   .home-friends-faces { display: flex; }
   .home-friends-faces .avatar { border-radius: 8px; box-shadow: 0 0 0 2px var(--color-raised); }
