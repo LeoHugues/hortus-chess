@@ -318,12 +318,30 @@ final class PagesTest extends WebTestCase
 
         $this->client->request('GET', '/jouer');
         $online = 'form[action="/jouer/en-ligne/lancer"] ';
-        self::assertSelectorExists($online.'input[name="contre"][value="pseudo"][checked]');
+        // Against whom and the rated are the page's keys, tied to the form.
+        self::assertSelectorExists('input[form="online-launch"][name="contre"][value="pseudo"][checked]');
         self::assertSelectorExists($online.'input[name="pseudo"][value="Zugzwang77"]');
         self::assertSelectorExists($online.'input[name="cadence"][value="3+2"][checked]');
-        self::assertSelectorExists($online.'input[name="classee"][checked]');
+        self::assertSelectorExists('input[form="online-launch"][name="classee"][checked]');
         self::assertSelectorExists($online.'input[name="couleur"][value="black"][checked]');
         self::assertSelectorTextContains($online.'button [data-situation="pseudo"]:not([hidden])', 'Défier Zugzwang77');
+    }
+
+    public function testTheBotsAreAKeyOfThePage(): void
+    {
+        $this->signIn();
+        $crawler = $this->client->request('GET', '/jouer?contre=bot');
+        self::assertSelectorExists('input[name="contre"][value="bot"][checked]');
+        self::assertSelectorExists('[data-kinds="bot"]:not([hidden]) form[action="/jouer/bot"]');
+        self::assertSelectorExists('[data-kinds="niveau ami pseudo"][hidden] form[action="/jouer/en-ligne/lancer"]');
+
+        // A game against a bot asked for: the bots come first the next time; a game online asked for, Lichess.
+        $this->client->submit($crawler->filter('form[action="/jouer/bot"]')->form());
+        $this->client->request('GET', '/jouer');
+        self::assertSelectorExists('input[name="contre"][value="bot"][checked]');
+        $this->client->request('GET', '/jouer?contre=ami');
+        self::assertSelectorExists('input[name="contre"][value="ami"][checked]');
+        self::assertSelectorExists('[data-kinds="bot"][hidden]');
     }
 
     public function testACorrespondenceChallengeAndAgainstLichesssStockfish(): void

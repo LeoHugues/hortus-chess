@@ -17,7 +17,7 @@
           data-bot-game-save-url-value="{{ path('play_bot_save') }}">
 
         <header class="screen-header game-header">
-            <a class="back" href="{{ path('play_index') }}#bots" aria-label="Retour">{{ icon('back', 20) }}</a>
+            <a class="back" href="{{ path('play_index', {contre: 'bot'}) }}" aria-label="Retour">{{ icon('back', 20) }}</a>
             <div class="game-title">
                 <span class="cadence-tile">{{ include('_ui/cadence.html.twig', {speed: time_control ? time_control.speed : 'bot', size: 24, label: false}) }}</span>
                 <div class="min-w-0">
@@ -96,7 +96,7 @@
                 {{ include('_ui/coach.html.twig', {class: 'coach-lg w-full text-left mt-1', attrs: 'data-bot-game-target="coach"'}) }}
                 <a class="btn btn-primary btn-lg w-full mt-2" data-bot-game-target="reviewLink" href="#" hidden>{{ icon('chart', 20) }} Analyser avec Michel</a>
                 <button class="btn btn-sheet w-full" type="button" data-action="bot-game#newGame">{{ icon('undo', 18) }} Rejouer contre {{ bot.name }}</button>
-                <a class="btn btn-ghost w-full" href="{{ path('play_index') }}#bots">Choisir un autre adversaire</a>
+                <a class="btn btn-ghost w-full" href="{{ path('play_index', {contre: 'bot'}) }}">Choisir un autre adversaire</a>
             </div>
         </dialog>
     </main>

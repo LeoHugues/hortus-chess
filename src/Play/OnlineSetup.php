@@ -97,6 +97,7 @@ final readonly class OnlineSetup
     /** Kept for the next time; to be flushed by the caller. */
     public static function keep(User $player, string $against, string $who, TimeControl $clock, bool $rated, string $color): void
     {
+        Habits::keep($player, Habits::PLAYS, 'online');
         Habits::keep($player, Habits::OPPONENT, \in_array($against, [self::LEVEL, self::FRIENDS], true) ? $against : $against.':'.$who);
         Habits::keep($player, Habits::CLOCK_ONLINE, $clock->key());
         Habits::keep($player, Habits::CLOCK_ONLINE_AT, (string) time());

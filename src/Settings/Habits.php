@@ -24,6 +24,8 @@ final class Habits
 
     /** The last bot played (Lichess's Stockfish: BotRoster::LICHESS, with its level) and the pieces taken. */
     public const BOT = 'bot';
+    /** Against what the last game was asked for, on the « Jouer » page: « bot », or « online » (Lichess). */
+    public const PLAYS = 'plays';
     public const BOT_COLOR = 'bot-color';
     public const AI_LEVEL = 'ai-level';
 

@@ -80,7 +80,7 @@
             call
                 ? {x: 62, y: -170, href: path('app_home'), icon: 'swords', label: call.player.username, sub: 't’appelle', alert: true, face: call.player}
                 : {x: 62, y: -170, href: path('watch_index'), icon: 'tv', label: 'Regarder', sub: 'en direct'},
-            {x: 140, y: -96, href: path('play_index') ~ '#bots', icon: 'engine', label: 'Un bot', sub: 'à ta mesure'},
+            {x: 140, y: -96, href: path('play_index', {contre: 'bot'}), icon: 'engine', label: 'Un bot', sub: 'à ta mesure'},
         ] %}
         {% for s in shortcuts %}
             <a class="dock-shortcut {{ s.alert ?? false ? 'is-alert' }}" href="{{ s.href }}" data-dock-target="shortcut" style="--x: {{ s.x }}px; --y: {{ s.y }}px; --i: {{ loop.index0 }}">

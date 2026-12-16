@@ -4,21 +4,20 @@ import { ANYONE, isElsewhere, poolUrl, situationOf, type Against } from '../ches
 /**
  * Starting a game online (templates/play/_online.html.twig): what is shown follows what is chosen. The opponent
  * decides the cadences offered; the button says what it will do, and to whom. The words are the template's.
+ * Against whom (« contre ») and the rated (« classee ») are the page's, tied to this form: read through its
+ * elements, and listened to on the document. The « bot » key leaves it alone (opponent_controller.ts hides it).
  */
 export default class extends Controller<HTMLFormElement> {
-    static targets = ['against', 'panel', 'friend', 'name', 'who', 'say', 'rated', 'colors', 'color', 'options', 'here', 'elsewhere', 'go', 'rating'];
+    static targets = ['panel', 'friend', 'name', 'who', 'say', 'colors', 'color', 'here', 'elsewhere', 'go', 'rating'];
     static values = { families: Object, rated: Object };
 
-    declare readonly againstTargets: HTMLInputElement[];
     declare readonly panelTargets: HTMLElement[];
     declare readonly friendTargets: HTMLInputElement[];
     declare readonly nameTarget: HTMLInputElement;
     declare readonly whoTargets: HTMLElement[];
     declare readonly sayTargets: HTMLElement[];
-    declare readonly ratedTarget: HTMLInputElement;
     declare readonly colorsTarget: HTMLElement;
     declare readonly colorTargets: HTMLInputElement[];
-    declare readonly optionsTarget: HTMLElement;
     /** What a game played here needs, and the link that takes their place when it is played on lichess.org. */
     declare readonly hereTargets: HTMLElement[];
     declare readonly elsewhereTarget: HTMLAnchorElement;
@@ -33,7 +32,7 @@ export default class extends Controller<HTMLFormElement> {
     private against: Against = 'niveau';
     /** The page morphed, or brought back by the browser, has its fields set without a word. */
     private readonly onMorph = (): void => {
-        this.against = this.chosen();
+        this.against = this.chosen() ?? this.against;
         this.sync();
     };
 
@@ -50,12 +49,14 @@ export default class extends Controller<HTMLFormElement> {
 
     sync(event?: Event): void {
         const against = this.chosen();
+        if (against === null) return;
         const changed = against !== this.against;
+        const ratedField = this.rated;
         if (changed) {
             this.against = against;
-            this.ratedTarget.checked = this.ratedValue[against];
-        } else if (event?.target === this.ratedTarget) {
-            const rated = this.ratedTarget.checked;
+            if (ratedField) ratedField.checked = this.ratedValue[against];
+        } else if (ratedField && event?.target === ratedField) {
+            const rated = ratedField.checked;
             this.ratedValue = { ...this.ratedValue, ...(against === 'niveau' ? { niveau: rated } : { ami: rated, amis: rated, pseudo: rated }) };
         }
         this.panelTargets.forEach((panel) => (panel.hidden = panel.dataset.kind !== (against === 'amis' ? 'ami' : against)));
@@ -95,27 +96,39 @@ export default class extends Controller<HTMLFormElement> {
         // Against a stranger, Lichess draws the colours.
         this.colorsTarget.hidden = against === 'niveau';
         const color = this.colorTargets.find((input) => input.checked)?.closest('label')?.textContent?.trim().toLowerCase();
-        this.optionsTarget.textContent = [this.ratedTarget.checked ? 'Classée' : 'Amicale', this.colorsTarget.hidden ? '' : color].filter(Boolean).join(' · ');
+        const rated = ratedField?.checked ?? false;
 
         // What the disc says: its word, the cadence and the rated under the words, and with whom (a face) or at what.
         const go = this.goTarget.dataset;
         go.dockLabel = against === 'niveau' ? 'Lancer' : against === 'amis' ? 'Appeler' : 'Défier';
-        go.dockDetail = [clock, this.ratedTarget.checked ? 'classée' : 'amicale', this.colorsTarget.hidden || color === 'au hasard' ? '' : `avec les ${color}`].filter(Boolean).join(' · ');
+        go.dockDetail = [clock, rated ? 'classée' : 'amicale', this.colorsTarget.hidden || color === 'au hasard' ? '' : `avec les ${color}`].filter(Boolean).join(' · ');
         go.dockVisual = against === 'ami' || against === 'amis' ? '.friend-pick:has(input:checked) .avatar' : '.time-picker .family.is-active .cadence-mark';
     }
 
     /** From the line that says the game is played elsewhere: the same, between friends, in the app. */
     withFriends(): void {
         const friend = this.friendTargets.find((input) => input.value === ANYONE) ?? this.friendTargets[0];
-        const kind = this.againstTargets.find((input) => input.value === 'ami');
+        const kind = this.kinds().find((input) => input.value === 'ami');
         if (!friend || !kind) return;
         friend.checked = true;
         kind.checked = true;
         kind.dispatchEvent(new Event('change', { bubbles: true }));
     }
 
-    private chosen(): Against {
-        const kind = (this.againstTargets.find((input) => input.checked)?.value ?? 'niveau') as Against;
-        return kind === 'ami' && this.friendTargets.find((input) => input.checked)?.value === ANYONE ? 'amis' : kind;
+    /** Against whom; null against a bot, which is not this form's. */
+    private chosen(): Against | null {
+        const kind = this.kinds().find((input) => input.checked)?.value ?? 'niveau';
+        if (kind === 'bot') return null;
+        return kind === 'ami' && this.friendTargets.find((input) => input.checked)?.value === ANYONE ? 'amis' : (kind as Against);
+    }
+
+    /** The keys of the page, tied to this form. */
+    private kinds(): HTMLInputElement[] {
+        return [...this.element.elements].filter((field): field is HTMLInputElement => field instanceof HTMLInputElement && field.name === 'contre');
+    }
+
+    private get rated(): HTMLInputElement | null {
+        const field = this.element.elements.namedItem('classee');
+        return field instanceof HTMLInputElement ? field : null;
     }
 }

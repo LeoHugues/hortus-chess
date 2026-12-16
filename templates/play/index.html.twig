@@ -4,19 +4,51 @@
 {% block fresh %}return{% endblock %}
 {% block title %}Jouer · Hortus Chess{% endblock %}
 
-{# Starting a game: online first, against real people (through Lichess), or against a bot. Each tab is one form with
-   one clay button, held above the tab bar; what was played last is already chosen. #}
+{# Starting a game, on one page: against whom first (four keys, each its mark: a stranger of one's level, a friend,
+   anyone by name, a bot), then what goes with it. A game on Lichess (play/_online.html.twig) and a game against a bot
+   (play/_bots.html.twig) are two forms: the key chosen shows one (opponent_controller.ts). Rated or not sits at the
+   top, by the keys, for the games on Lichess. What was played last is already chosen. #}
 {% block body %}
     {{ include('_ui/header.html.twig', {title: 'Jouer'}) }}
 
-    <div class="flex flex-col gap-5" data-controller="segmented">
-        <div class="segmented" role="tablist" aria-label="Type de partie">
-            <button type="button" role="tab" class="is-active" aria-selected="true" data-segmented-target="tab" data-panel="en-ligne" data-action="segmented#choose">En ligne</button>
-            <button type="button" role="tab" aria-selected="false" data-segmented-target="tab" data-panel="bots" data-action="segmented#choose">Contre un bot</button>
-        </div>
+    {% set online = app.user.canPlayOnline %}
+    {% set kinds = {niveau: 'Un joueur de mon niveau', ami: 'Un ami', pseudo: 'Un pseudo', bot: 'Un bot'} %}
+    {% set here_now = friends|filter(f => statuses[f.id].online ?? false)|length %}
+    {% set playing_now = friends|filter(f => (statuses[f.id].playing ?? null) is not null)|length %}
+    <div class="flex flex-col gap-5" data-controller="opponent" data-action="change->opponent#show">
+        <fieldset class="flex flex-col gap-3 min-w-0">
+            <legend class="sr-only">Contre qui</legend>
+            <div class="flex items-center justify-between gap-3 min-h-9">
+                <span class="label" aria-hidden="true">Contre qui</span>
+                {% if online %}
+                    {# The rated, for a game on Lichess: a switch whose knob says it, a handshake or a cup. #}
+                    <label class="stake" data-opponent-target="section" data-kinds="niveau ami pseudo" {{ opponent == 'bot' ? 'hidden' }}>
+                        <input class="sr-only" type="checkbox" name="classee" value="1" form="online-launch" {{ setup.rated ? 'checked' }}>
+                        <span class="stake-word" aria-hidden="true"><span class="stake-on">Classée</span><span class="stake-off">Amicale</span></span>
+                        <span class="sr-only">Partie classée</span>
+                        <span class="stake-track" aria-hidden="true"><span class="stake-knob">{{ icon('handshake', 16, 'class="stake-friendly"') }}{{ icon('trophy', 16, 'class="stake-rated"') }}</span></span>
+                    </label>
+                {% endif %}
+            </div>
+            <div class="families">
+                {% for kind, name in kinds %}
+                    <label class="family family-choice against" data-kind="{{ kind }}" title="{{ name }}">
+                        <input class="sr-only" type="radio" name="contre" value="{{ kind }}" form="online-launch" {{ opponent == kind ? 'checked' }}>
+                        {{ include('_ui/opponent_mark.html.twig', {kind: kind, size: 32}) }}
+                        <span class="sr-only">{{ name }}</span>
+                        {% if kind == 'ami' and (here_now or playing_now) %}
+                            {# Who is here: how many, and a game going on among them. #}
+                            <span class="against-badge {{ playing_now ? 'is-playing' }}" title="{{ here_now }} en ligne{{ playing_now ? ', ' ~ playing_now ~ ' en partie' }}">
+                                {% if playing_now %}{{ icon('swords', 10) }}{% endif %}{{ here_now }}
+                            </span>
+                        {% endif %}
+                    </label>
+                {% endfor %}
+            </div>
+        </fieldset>
 
-        <div data-segmented-target="panel" data-panel="en-ligne">
-            {% if app.user.canPlayOnline %}
+        <div data-opponent-target="section" data-kinds="niveau ami pseudo" {{ opponent == 'bot' ? 'hidden' }}>
+            {% if online %}
                 {{ include('play/_online.html.twig') }}
             {% else %}
                 <div class="sheet empty">
@@ -28,7 +60,7 @@
             {% endif %}
         </div>
 
-        <div data-segmented-target="panel" data-panel="bots" hidden>
+        <div data-opponent-target="section" data-kinds="bot" {{ opponent != 'bot' ? 'hidden' }}>
             {{ include('play/_bots.html.twig') }}
         </div>
     </div>
