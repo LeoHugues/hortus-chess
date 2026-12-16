@@ -36,10 +36,17 @@
     {# The bar: two flat sides and, between them, the cradle, drawn (its edge follows the hollow). #}
     <div class="dock-bar" aria-hidden="true">
         <span class="dock-side"></span>
-        <svg class="dock-cradle" width="104" height="200" viewBox="0 0 104 200">
-            <circle class="dock-socket" cx="52" cy="0" r="38"/>
-            <path class="dock-cradle-fill" d="M0 0H6.7A8 8 0 0 1 14.58 6.61A38 38 0 0 0 89.42 6.61A8 8 0 0 1 97.3 0H104V200H0Z"/>
-            <path class="dock-cradle-edge" d="M0 .5H6.7A7.5 7.5 0 0 1 14.16 6.86A38.5 38.5 0 0 0 89.84 6.86A7.5 7.5 0 0 1 97.3 .5H104"/>
+        {# The hollow: a circle of 43 around the disc's centre, 4 px above the edge; corners rounded by 9. #}
+        <svg class="dock-cradle" width="120" height="200" viewBox="0 0 120 200">
+            <defs>
+                <radialGradient id="dock-socket-shade" cx="60" cy="-4" r="43" gradientUnits="userSpaceOnUse">
+                    <stop offset=".78" stop-color="#110E0B"/>
+                    <stop offset="1" stop-color="#0B0907"/>
+                </radialGradient>
+            </defs>
+            <circle class="dock-socket" cx="60" cy="-4" r="43" fill="url(#dock-socket-shade)"/>
+            <path class="dock-cradle-fill" d="M0 0H9.65A9 9 0 0 1 18.36 6.75A43 43 0 0 0 101.64 6.75A9 9 0 0 1 110.35 0H120V200H0Z"/>
+            <path class="dock-cradle-edge" d="M0 .5H9.65A8.5 8.5 0 0 1 17.95 7.05A43.5 43.5 0 0 0 102.05 7.05A8.5 8.5 0 0 1 110.35 .5H120"/>
         </svg>
         <span class="dock-side"></span>
     </div>
@@ -66,14 +73,14 @@
     <div class="dock-fan" data-dock-target="fan" hidden>
         {% set call = signals.call %}
         {% set shortcuts = [
-            {x: -132, y: -90, href: path('play_index', {contre: 'ami'}), icon: 'friends', label: 'Un ami', sub: 'à défier'},
+            {x: -140, y: -96, href: path('play_index', {contre: 'ami'}), icon: 'friends', label: 'Un ami', sub: 'à défier'},
             signals.turn
-                ? {x: -58, y: -160, href: signals.turn, icon: 'board', label: 'Ta partie', sub: 'à toi de jouer', alert: true}
-                : {x: -58, y: -160, href: path('online_games'), icon: 'board', label: 'Mes parties', sub: 'en cours'},
+                ? {x: -62, y: -170, href: signals.turn, icon: 'board', label: 'Ta partie', sub: 'à toi de jouer', alert: true}
+                : {x: -62, y: -170, href: path('online_games'), icon: 'board', label: 'Mes parties', sub: 'en cours'},
             call
-                ? {x: 58, y: -160, href: path('app_home'), icon: 'swords', label: call.player.username, sub: 't’appelle', alert: true, face: call.player}
-                : {x: 58, y: -160, href: path('watch_index'), icon: 'tv', label: 'Regarder', sub: 'en direct'},
-            {x: 132, y: -90, href: path('play_index') ~ '#bots', icon: 'engine', label: 'Un bot', sub: 'à ta mesure'},
+                ? {x: 62, y: -170, href: path('app_home'), icon: 'swords', label: call.player.username, sub: 't’appelle', alert: true, face: call.player}
+                : {x: 62, y: -170, href: path('watch_index'), icon: 'tv', label: 'Regarder', sub: 'en direct'},
+            {x: 140, y: -96, href: path('play_index') ~ '#bots', icon: 'engine', label: 'Un bot', sub: 'à ta mesure'},
         ] %}
         {% for s in shortcuts %}
             <a class="dock-shortcut {{ s.alert ?? false ? 'is-alert' }}" href="{{ s.href }}" data-dock-target="shortcut" style="--x: {{ s.x }}px; --y: {{ s.y }}px; --i: {{ loop.index0 }}">
@@ -93,11 +100,11 @@
            aria-label="Jouer{{ signals.turns ? ' : à toi de jouer dans ' ~ signals.turns ~ ' partie' ~ (signals.turns > 1 ? 's') }}">
             <span class="dock-wave" aria-hidden="true"></span><span class="dock-wave" aria-hidden="true"></span>
             <span class="dock-disc-face" aria-hidden="true">
-                <span class="dock-icon" data-icon="wolf">{{ wolf(40) }}</span>
-                <span class="dock-icon" data-icon="swords" hidden>{{ icon('swords', 32) }}</span>
-                <span class="dock-icon" data-icon="puzzle" hidden>{{ icon('puzzle-fill', 32) }}</span>
-                <span class="dock-icon" data-icon="learn" hidden>{{ icon('learn-fill', 32) }}</span>
-                <span class="dock-icon" data-icon="outside" hidden>{{ icon('outside', 30) }}</span>
+                <span class="dock-icon" data-icon="wolf">{{ wolf(46) }}</span>
+                <span class="dock-icon" data-icon="swords" hidden>{{ icon('swords', 34) }}</span>
+                <span class="dock-icon" data-icon="puzzle" hidden>{{ icon('puzzle-fill', 34) }}</span>
+                <span class="dock-icon" data-icon="learn" hidden>{{ icon('learn-fill', 34) }}</span>
+                <span class="dock-icon" data-icon="outside" hidden>{{ icon('outside', 32) }}</span>
             </span>
             {% if signals.turns %}<span class="dock-count num" aria-hidden="true">{{ signals.turns }}</span>{% endif %}
         </a>
