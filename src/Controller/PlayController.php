@@ -35,7 +35,9 @@ final class PlayController extends AbstractController
             $record[$bot->id] = $games->record($user, $bot->name);
         }
 
-        $setup = OnlineSetup::of($user, $online, $request->query->getString('defi'));
+        // « Un ami », from the disc's shortcuts (templates/_ui/nav.html.twig): the first of them, unless one is named.
+        $challenge = $request->query->getString('defi') ?: ('ami' === $request->query->getString('contre') ? (string) ($online[0] ?? null)?->getLichessUsername() : '');
+        $setup = OnlineSetup::of($user, $online, $challenge);
         $chosen = array_filter($online, static fn (User $friend): bool => $friend->getLichessUsername() === $setup->friend);
 
         return $this->render('play/index.html.twig', [

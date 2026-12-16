@@ -7,7 +7,7 @@
 {# Starting a game: online first, against real people (through Lichess), or against a bot. Each tab is one form with
    one clay button, held above the tab bar; what was played last is already chosen. #}
 {% block body %}
-    {{ include('_ui/header.html.twig', {title: 'Jouer', back: path('app_home')}) }}
+    {{ include('_ui/header.html.twig', {title: 'Jouer'}) }}
 
     <div class="flex flex-col gap-5" data-controller="segmented">
         <div class="segmented" role="tablist" aria-label="Type de partie">

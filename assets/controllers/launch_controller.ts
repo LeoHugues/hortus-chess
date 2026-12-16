@@ -6,7 +6,7 @@ import { ANYONE, isElsewhere, poolUrl, situationOf, type Against } from '../ches
  * decides the cadences offered; the button says what it will do, and to whom. The words are the template's.
  */
 export default class extends Controller<HTMLFormElement> {
-    static targets = ['against', 'panel', 'friend', 'name', 'who', 'say', 'rated', 'colors', 'color', 'options', 'here', 'elsewhere'];
+    static targets = ['against', 'panel', 'friend', 'name', 'who', 'say', 'rated', 'colors', 'color', 'options', 'here', 'elsewhere', 'go'];
     static values = { families: Object, rated: Object };
 
     declare readonly againstTargets: HTMLInputElement[];
@@ -22,6 +22,8 @@ export default class extends Controller<HTMLFormElement> {
     /** What a game played here needs, and the link that takes their place when it is played on lichess.org. */
     declare readonly hereTargets: HTMLElement[];
     declare readonly elsewhereTarget: HTMLAnchorElement;
+    /** The button that starts: the disc of the tab bar presses it, and says what it will do (dock_controller.ts). */
+    declare readonly goTarget: HTMLButtonElement;
     declare readonly familiesValue: Record<Against, string[]>;
     /** Rated or not, against a stranger or against someone chosen: each keeps its own. */
     declare ratedValue: Record<Against, boolean>;
@@ -79,6 +81,13 @@ export default class extends Controller<HTMLFormElement> {
         this.colorsTarget.hidden = against === 'niveau';
         const color = this.colorTargets.find((input) => input.checked)?.closest('label')?.textContent?.trim().toLowerCase();
         this.optionsTarget.textContent = [this.ratedTarget.checked ? 'Classée' : 'Amicale', this.colorsTarget.hidden ? '' : color].filter(Boolean).join(' · ');
+
+        // What the disc says: its word, the cadence and the rated under the words, and with whom (a face) or at what.
+        const clock = cadence?.closest('label')?.textContent?.replace(/\s+/g, ' ').trim() ?? '';
+        const go = this.goTarget.dataset;
+        go.dockLabel = against === 'niveau' ? 'Lancer' : against === 'amis' ? 'Appeler' : 'Défier';
+        go.dockDetail = [clock, this.ratedTarget.checked ? 'classée' : 'amicale', this.colorsTarget.hidden || color === 'au hasard' ? '' : `avec les ${color}`].filter(Boolean).join(' · ');
+        go.dockVisual = against === 'ami' || against === 'amis' ? '.friend-pick:has(input:checked) .avatar' : '.time-picker .family.is-active .cadence-mark';
     }
 
     /** From the line that says the game is played elsewhere: the same, between friends, in the app. */

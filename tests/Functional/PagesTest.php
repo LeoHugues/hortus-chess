@@ -135,8 +135,8 @@ final class PagesTest extends WebTestCase
         $this->client->request('GET', '/problemes');
         self::assertSelectorTextContains('.stepper-value', 'Difficile');
         self::assertSelectorTextContains('.stepper-value', "autour de 1\u{202F}800");
-        // « Résoudre » is the round button of the tab bar, at the difficulty chosen.
-        self::assertSelectorExists('.tabbar a.tab-action[data-solve][href="/problemes/entrainement?difficulte=harder"]');
+        // « Résoudre », under the difficulty, at the difficulty chosen.
+        self::assertSelectorExists('.page a[data-solve][href="/problemes/entrainement?difficulte=harder"]');
         $this->client->request('GET', '/problemes/themes/rookEndgame');
         self::assertSelectorTextContains('.screen-sub', 'Difficile');
         $this->client->request('GET', '/problemes?difficulte=normal');

@@ -272,22 +272,110 @@
   /* —— Bottom navigation —— */
   /* The tab bar: a dock floating over the page, four tabs with their icons alone and, in the middle, the round
      button of the open tab's main action (nav.html.twig). */
-  .tabbar { position: fixed; left: 12px; right: 12px; bottom: calc(10px + var(--safe-bottom)); z-index: 30; padding: 6px; display: flex; gap: 2px; border-radius: 999px; background: color-mix(in srgb, var(--color-nav) 92%, transparent); backdrop-filter: blur(16px) saturate(1.2); -webkit-backdrop-filter: blur(16px) saturate(1.2); border: 1px solid var(--color-line-soft); box-shadow: var(--depth-3); view-transition-name: tabbar; }
-  .tabbar a { position: relative; flex: 1 1 0; min-width: 0; height: 50px; border-radius: 999px; display: flex; align-items: center; justify-content: center; color: var(--color-muted); transition: color var(--dur-fast) ease, transform var(--dur-base) var(--ease-spring); }
-  .tabbar a:active { transform: scale(.88); transition-duration: var(--dur-press); }
-  .tab-icon { position: relative; z-index: 1; display: grid; place-items: center; flex: none; transition: transform var(--dur-base) var(--ease-spring); }
-  .tabbar a[aria-current="page"] { color: var(--color-clay-soft); }
-  .tabbar a[aria-current="page"]::before { content: ""; position: absolute; left: 50%; top: 50%; width: 52px; height: 40px; margin: -20px 0 0 -26px; border-radius: 999px; background: color-mix(in srgb, var(--color-clay) 17%, var(--color-nav)); box-shadow: inset 0 1px 0 rgba(255, 220, 190, .08); view-transition-name: tab-pill; }
-  .tabbar a[aria-current="page"] .tab-icon { transform: translateY(-1px); }
-  .tabbar a:focus-visible { outline-offset: -2px; }
-  /* Something new in the notifications: a clay dot on the home tab's icon. */
-  .tab-dot { position: absolute; top: -2px; right: -4px; width: 9px; height: 9px; border-radius: 50%; background: var(--color-clay); box-shadow: 0 0 0 2px var(--color-nav); animation: var(--animate-pop); }
-  /* The round button: the open tab's main action, standing out of the bar on a ring of the ground, lit from above
-     and glowing like the primary buttons. */
-  .tabbar a.tab-action { flex: 0 0 72px; color: var(--color-cream); }
-  .tab-action-disc { position: absolute; left: 50%; top: 50%; width: 62px; height: 62px; margin: -43px 0 0 -31px; border-radius: 50%; display: grid; place-items: center; background: var(--fill-clay); box-shadow: 0 0 0 5px var(--color-ground), var(--glow-clay), inset 0 1px 0 rgba(255, 226, 200, .6), inset 0 -3px 8px rgba(150, 52, 10, .28); transition: transform var(--dur-base) var(--ease-spring), box-shadow var(--dur-fast) ease; }
-  .tabbar a.tab-action:active { transform: none; }
-  .tabbar a.tab-action:active .tab-action-disc { transform: scale(.92); box-shadow: 0 0 0 5px var(--color-ground), 0 4px 12px -4px rgba(232, 105, 44, .6), inset 0 1px 0 rgba(255, 226, 200, .4), inset 0 -2px 6px rgba(150, 52, 10, .3); }
+  /* —— The tab bar and its disc (templates/_ui/nav.html.twig, assets/controllers/dock_controller.ts) ——
+     Laid on the foot of the screen, four tabs named; in the middle a cradle cut in the bar, and the clay disc in it,
+     half out: the bar's edge follows its hollow, 6 px away. */
+  .dock { --dock-h: 62px; --disc: 64px; position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; height: calc(var(--dock-h) + var(--safe-bottom)); view-transition-name: tabbar; -webkit-tap-highlight-color: transparent; }
+  .dock-bar { position: absolute; inset: 0; display: grid; grid-template-columns: 1fr 104px 1fr; filter: drop-shadow(0 -6px 14px rgba(0, 0, 0, .38)); }
+  .dock-side { background: var(--color-nav); box-shadow: inset 0 1px 0 var(--color-line-soft); }
+  .dock-cradle { display: block; overflow: visible; }
+  .dock-cradle-fill { fill: var(--color-nav); }
+  .dock-cradle-edge { fill: none; stroke: var(--color-line-soft); stroke-width: 1; }
+  /* The socket the disc sits in: a little deeper than the bar, a ring of shade around it. */
+  .dock-socket { fill: color-mix(in srgb, var(--color-ground) 70%, #000); }
+  .dock-tabs { position: relative; display: grid; grid-template-columns: 1fr 1fr 104px 1fr 1fr; height: var(--dock-h); }
+  .dock-tab { position: relative; min-width: 0; padding-top: 8px; display: flex; flex-direction: column; align-items: center; gap: 4px; color: var(--color-muted); transition: color var(--dur-fast) ease; }
+  .tab-icon { position: relative; z-index: 1; width: 56px; height: 30px; display: grid; place-items: center; flex: none; border-radius: 999px; transition: transform var(--dur-base) var(--ease-spring), background-color var(--dur-fast) ease; }
+  .dock-tab:active .tab-icon { transform: scale(.86); transition-duration: var(--dur-press); }
+  /* A long name (« Entraînement ») may pass its column a little: the next name is short. */
+  .tab-label, .dock-label { white-space: nowrap; font-size: 11px; font-weight: 700; line-height: 13px; letter-spacing: -.005em; }
+  .dock-tab[aria-current="page"] { color: var(--color-text); }
+  .dock-tab[aria-current="page"] .tab-icon { color: var(--color-clay-soft); background: color-mix(in srgb, var(--color-clay) 20%, var(--color-nav)); box-shadow: inset 0 1px 0 rgba(255, 220, 190, .08); view-transition-name: tab-pill; }
+  .dock-tab:focus-visible { outline-offset: -2px; border-radius: 12px; }
+  .tab-dot { position: absolute; top: 2px; right: 12px; width: 9px; height: 9px; border-radius: 50%; background: var(--color-clay); box-shadow: 0 0 0 2px var(--color-nav); animation: var(--animate-pop); }
+  /* Under the disc, its name, on the line of the tabs' names: « Jouer », or the move it holds, in clay. */
+  .dock-slot { padding-top: 42px; display: flex; justify-content: center; pointer-events: none; }
+  .dock-label { color: var(--color-muted); transition: color var(--dur-fast) ease; }
+  .dock.is-playing .dock-label { color: var(--color-text); }
+  .dock.is-action .dock-label { color: var(--color-clay-soft); }
+
+  /* The disc: centred on the bar's edge, in the cradle. Its face turns over when its move changes. */
+  .dock-disc-place { position: absolute; left: 50%; top: calc(var(--disc) / -2); width: var(--disc); height: var(--disc); margin-left: calc(var(--disc) / -2); }
+  .dock-disc { position: absolute; inset: 0; z-index: 2; border-radius: 50%; display: grid; place-items: center; color: var(--color-cream); background: var(--fill-clay); box-shadow: inset 0 1px 0 rgba(255, 226, 200, .6), inset 0 -3px 8px rgba(150, 52, 10, .3), 0 6px 16px -4px rgba(240, 110, 45, .55), 0 2px 4px rgba(0, 0, 0, .35); touch-action: none; -webkit-user-select: none; user-select: none; transition: transform var(--dur-base) var(--ease-spring), box-shadow var(--dur-fast) ease, background var(--dur-fast) ease, filter var(--dur-fast) ease; }
+  .dock-disc.is-pressed { transform: scale(.9); transition-duration: var(--dur-press); }
+  .dock-disc-face { position: relative; display: grid; place-items: center; }
+  .dock-disc-face.is-turning { animation: disc-turn 520ms var(--ease-spring); }
+  .dock-disc-face.is-tapped { animation: disc-tap 480ms var(--ease-spring); }
+  .dock-icon { grid-area: 1 / 1; display: grid; place-items: center; }
+  .dock-icon[hidden] { display: none; }
+  @keyframes disc-turn { 0% { transform: perspective(300px) rotateY(90deg) scale(.7); } 60% { transform: perspective(300px) rotateY(-14deg) scale(1.08); } 100% { transform: perspective(300px); } }
+  @keyframes disc-tap { 30% { transform: scale(.82, .78); } 60% { transform: scale(1.12, 1.16); } }
+  /* On « Jouer » itself, with nothing to launch: the disc sits in its cradle, a cream ring around it. */
+  .dock.is-playing:not(.is-action) .dock-disc { background: linear-gradient(180deg, #E26527, #C9521A); box-shadow: 0 0 0 3px var(--color-nav), 0 0 0 5px var(--color-cream), inset 0 3px 8px rgba(110, 35, 5, .45); }
+  /* A move ready: the disc breathes, a soft clay halo. */
+  .dock.is-action .dock-disc:not(.is-busy, .is-off) { animation: disc-breathe 2.4s ease-in-out infinite; }
+  @keyframes disc-breathe { 50% { box-shadow: inset 0 1px 0 rgba(255, 226, 200, .6), inset 0 -3px 8px rgba(150, 52, 10, .3), 0 0 0 6px rgba(242, 154, 98, .22), 0 8px 26px -2px rgba(240, 110, 45, .8), 0 2px 4px rgba(0, 0, 0, .35); } }
+  /* The move cannot be made yet (the page's button is off): the disc waits, greyed. */
+  .dock-disc.is-off { filter: saturate(.15) brightness(.7); }
+  /* Sent: a ring turns around it until the next page. */
+  .dock-disc.is-busy::after { content: ""; position: absolute; inset: -6px; border-radius: 50%; border: 3px solid transparent; border-top-color: var(--color-clay-soft); border-right-color: var(--color-clay-soft); animation: busy-spin .9s linear infinite; }
+  @keyframes busy-spin { to { transform: rotate(360deg); } }
+  /* Its turn somewhere: waves leave the disc, and how many games wait. */
+  .dock-wave { position: absolute; inset: -2px; border-radius: 50%; border: 2px solid var(--color-clay-soft); opacity: 0; pointer-events: none; }
+  .dock-disc.is-turn .dock-wave { animation: disc-wave 2s ease-out infinite; }
+  .dock-disc.is-turn .dock-wave + .dock-wave { animation-delay: 1s; }
+  .dock.is-action .dock-wave { display: none; }
+  @keyframes disc-wave { 0% { transform: scale(1); opacity: .75; } 100% { transform: scale(1.65); opacity: 0; } }
+  .dock-count { position: absolute; top: -4px; right: -6px; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 10px; background: var(--color-sun); color: var(--color-ink); font-size: 11px; font-weight: 800; line-height: 20px; text-align: center; box-shadow: 0 0 0 2.5px var(--color-nav); }
+  .dock.is-action .dock-count { display: none; }
+  /* A friend who calls: their face peeps out from behind the disc. */
+  .dock-peek { position: absolute; z-index: 1; left: -17px; top: -11px; animation: peek-in 500ms var(--ease-spring) both, peek-bob 1.8s ease-in-out 500ms infinite; }
+  .dock-peek .avatar { box-shadow: 0 0 0 2.5px var(--color-ground), 0 4px 10px -2px rgba(0, 0, 0, .6); }
+  .dock.is-action .dock-peek { display: none; }
+  @keyframes peek-in { from { transform: translate(12px, 14px) scale(.4); opacity: 0; } }
+  @keyframes peek-bob { 50% { transform: translateY(-3px) rotate(-6deg); } }
+
+  /* The card above the disc: what it will do, and with what (a face, a cadence's sign), on a tail that points to it.
+     It rises out of the disc; when the move changes, the line that changed lights up. */
+  .dock-cue { position: absolute; z-index: 3; left: 50%; bottom: calc(100% + var(--disc) / 2 + 14px); display: flex; align-items: center; gap: 10px; width: max-content; max-width: calc(100vw - 40px); min-height: 52px; padding: 7px 16px 7px 7px; border: 0; border-radius: 16px; background: var(--color-float); color: var(--color-text); text-align: left; box-shadow: inset 0 0 0 1px rgba(242, 154, 98, .45), inset 0 1px 0 rgba(255, 236, 214, .1), var(--shadow-3); translate: -50% 0; transform-origin: 50% calc(100% + 30px); }
+  .dock-cue[hidden] { display: none; }
+  .dock-cue::after { content: ""; position: absolute; left: 50%; bottom: -6px; width: 12px; height: 12px; margin-left: -6px; background: var(--color-float); border-radius: 0 0 3px 0; transform: rotate(45deg); box-shadow: 1px 1px 0 rgba(242, 154, 98, .45); }
+  .dock-cue.is-rising { animation: cue-rise 480ms var(--ease-spring) both; }
+  .dock-cue.is-nudged { animation: cue-nudge 420ms var(--ease-spring); }
+  .dock-cue:active { scale: .97; }
+  @keyframes cue-rise { from { transform: translateY(18px) scale(.6); opacity: 0; } }
+  @keyframes cue-nudge { 35% { transform: translateY(-4px) scale(1.03); } }
+  .dock-cue-visual { flex: none; width: 38px; height: 38px; border-radius: 11px; display: grid; place-items: center; background: color-mix(in srgb, var(--color-clay) 16%, var(--color-raised)); color: var(--color-clay-soft); overflow: hidden; }
+  .dock-cue-visual > .avatar { width: 38px; height: 38px; border-radius: 11px; box-shadow: none; }
+  .dock-cue-visual .cadence-mark { width: 24px; height: 24px; }
+  .dock-cue-visual > .arch { width: 38px; height: 38px; border-radius: 19px 19px 8px 8px; }
+  .dock-cue-text { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+  .dock-cue-title { font-size: 15px; font-weight: 800; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .dock-cue-detail { align-self: flex-start; margin-left: -4px; padding: 0 4px; border-radius: 6px; font-size: 12.5px; font-weight: 700; line-height: 18px; color: var(--color-clay-soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+  .dock-cue-detail:empty { display: none; }
+  .dock-cue .is-lit { animation: cue-lit 900ms ease-out; }
+  @keyframes cue-lit { 0%, 30% { background: color-mix(in srgb, var(--color-clay) 32%, transparent); color: var(--color-cream); } }
+
+  /* The board the wolf unfolds: the page dims, a board shows through, four keys open in an arc. */
+  .dock-scrim { position: fixed; inset: 0; z-index: -1; background: radial-gradient(circle at 50% 100%, rgba(232, 105, 44, .14) 0, transparent 300px), repeating-conic-gradient(rgba(242, 227, 202, .045) 0 25%, transparent 0 50%) 50% 100% / 48px 48px, rgba(13, 10, 8, .9); animation: var(--animate-fade); }
+  .dock-scrim[hidden], .dock-fan[hidden] { display: none; }
+  .dock.is-open .dock-disc { transform: scale(1.14) translateY(-4px); }
+  .dock-fan { position: absolute; z-index: 4; left: 50%; top: 0; width: 0; height: 0; }
+  .dock-shortcut { position: absolute; left: -32px; top: -32px; width: 64px; display: flex; flex-direction: column; align-items: center; gap: 6px; translate: var(--x) var(--y); animation: shortcut-in 440ms var(--ease-spring) calc(var(--i) * 35ms) both; }
+  @keyframes shortcut-in { from { translate: 0 0; scale: .2; opacity: 0; } }
+  .dock-shortcut-key { width: 58px; height: 58px; border-radius: 18px; display: grid; place-items: center; background: var(--color-raised); color: var(--color-text); box-shadow: var(--edge-3), inset 0 -3px 0 rgba(0, 0, 0, .25), 0 12px 26px -8px rgba(0, 0, 0, .75); transition: transform var(--dur-base) var(--ease-spring), background-color var(--dur-fast) ease, box-shadow var(--dur-fast) ease; }
+  .dock-shortcut-key .avatar { width: 38px; height: 38px; }
+  .dock-shortcut.is-alert .dock-shortcut-key { box-shadow: 0 0 0 2px var(--color-sun), inset 0 -3px 0 rgba(0, 0, 0, .25), 0 12px 26px -8px rgba(0, 0, 0, .75); }
+  .dock-shortcut.is-hot .dock-shortcut-key, .dock-shortcut:active .dock-shortcut-key { transform: scale(1.16); background: var(--color-clay-tint); color: var(--color-clay-soft); box-shadow: 0 0 0 2px var(--color-clay-soft), 0 14px 30px -8px rgba(240, 110, 45, .7); }
+  .dock-shortcut-label { display: flex; flex-direction: column; align-items: center; font-size: 12px; font-weight: 800; line-height: 15px; white-space: nowrap; text-shadow: 0 1px 3px rgba(0, 0, 0, .8); }
+  .dock-shortcut-label small { font-size: 11px; font-weight: 600; color: var(--color-muted); }
+
+  /* The page's own move, pressed by the disc: hidden once the disc holds it, there without a script. */
+  html.has-dock [data-dock-hide], html.has-dock [data-dock-action]:not([data-dock-keep]) { display: none !important; }
+  html.has-dock-action .page { padding-bottom: calc(196px + var(--safe-bottom)); }
+  /* « Jouer » without its button at the foot: the line that says what will happen follows the choices. */
+  html.has-dock-action .launch { min-height: 0; }
+  html.has-dock-action .launch-hint { margin-top: 4px; min-height: 0; justify-content: flex-start; text-align: left; }
   /* The screen's one action, held above the tab bar; what scrolls under it fades into the ground. */
   .bottom-cta { position: sticky; bottom: calc(100px + var(--safe-bottom)); z-index: 20; margin-top: 4px; }
   .bottom-cta::before { content: ""; position: absolute; z-index: -1; inset: -28px calc(var(--gutter) * -1) -16px; background: linear-gradient(to bottom, transparent, var(--color-ground) 55%); pointer-events: none; }
@@ -701,7 +789,7 @@
     a.row:hover .chevron { transform: translateX(2px); color: var(--color-muted); }
     .pill:not(.is-active):not(:has(input:checked)):hover { border-color: var(--color-faint); color: var(--color-text); }
     .segmented > :not(.is-active):hover { color: var(--color-soft); }
-    .tabbar a:not([aria-current="page"]):hover { color: var(--color-soft); background: rgba(255, 236, 214, .04); }
+    .dock-tab:not([aria-current="page"]):hover { color: var(--color-soft); }
     .input:hover:not(:focus) { border-color: color-mix(in srgb, var(--color-line) 60%, var(--color-muted)); }
     .section-link:hover { color: var(--color-clay); }
     .link:hover { text-decoration-color: currentColor; }
@@ -712,7 +800,7 @@
     .page { max-width: 32rem; gap: 28px; padding-bottom: calc(140px + var(--safe-bottom)); }
     .page-header { padding-top: 40px; }
     .scroller { -webkit-mask-image: linear-gradient(to right, transparent, #000 var(--gutter), #000 calc(100% - var(--gutter)), transparent); mask-image: linear-gradient(to right, transparent, #000 var(--gutter), #000 calc(100% - var(--gutter)), transparent); }
-    .tabbar { left: 50%; right: auto; bottom: 16px; width: min(30rem, calc(100% - 40px)); transform: translateX(-50%); }
+    .dock { max-width: 30rem; margin-inline: auto; }
     .bottom-cta { bottom: calc(106px + var(--safe-bottom)); }
     .bottom-cta::before { inset-block: -28px -110px; }
     .toast { bottom: 108px; }

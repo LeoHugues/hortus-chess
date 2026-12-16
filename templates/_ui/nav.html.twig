@@ -1,34 +1,105 @@
 {% from '_ui/icons.html.twig' import icon, wolf %}
 {% set route = app.request.attributes.get('_route') ?? '' %}
+{#
+ # The tab bar and its disc (assets/controllers/dock_controller.ts). Four tabs, laid on the foot of the screen; in the
+ # middle, a cradle cut in the bar, and in it the clay disc: not a tab but the main move.
+ #
+ # - On a page without a move of its own, the disc is the wolf: « Jouer ». Held (or pushed upwards), it unfolds the
+ #   board: four shortcuts in an arc, the finger slides to one and lets go.
+ # - On a page that offers one (launch a game, challenge a friend, solve a puzzle, start a lesson: the element marked
+ #   data-dock-action), the disc becomes that move: it turns over, a card above says what it will do, and it breathes.
+ #   The page's own button is still there, hidden: the disc presses it.
+ # - It says without a word a game where it is the player's turn (waves, a count) and a friend who calls (their face
+ #   peeps out from behind it).
+ # The current tab: its icon filled, on a soft pill (view transition « tab-pill »), its name lit.
+ #}
 {% set tabs = [
-    {route: 'app_home', label: 'Accueil', icon: 'home', match: ['app_home', 'play_', 'online_', 'games_', 'analysis_']},
+    {route: 'app_home', label: 'Accueil', icon: 'home', match: ['app_home', 'games_', 'analysis_', 'notifications_']},
     {route: 'puzzle_index', label: 'Entraînement', icon: 'puzzle', match: ['puzzle_', 'mistake_']},
     {route: 'learn_index', label: 'Apprendre', icon: 'learn', match: ['learn_', 'watch_']},
     {route: 'profile_me', label: 'Profil', icon: 'user', match: ['profile_', 'friends_', 'settings_', 'accounts_']},
 ] %}
-{#
- # The tab bar: four tabs, icons alone (their names for screen readers only), and in the middle a round clay
- # button, the main action of the open tab. The wolf (« Jouer ») everywhere; the puzzle piece on « Entraînement »,
- # the book on « Apprendre ». A page can name its own action: {% set fab = {href, label, icon, solve} %} at the
- # top of its template (the puzzles' page: « Résoudre » at the difficulty chosen, kept up to date by
- # difficulty_controller.ts through data-solve).
- # The current tab's icon is filled, on a soft pill that glides from one tab to the next (view transition « tab-pill »).
- #}
 {% set unread = unread_notifications() %}
-{% set in_puzzles = route starts with 'puzzle_' or route starts with 'mistake_' %}
-{% set in_learn = route starts with 'learn_' or route starts with 'watch_' %}
-{% set action = fab ?? (in_puzzles
-    ? {href: path('puzzle_index'), label: 'Résoudre un problème', icon: 'puzzle-fill'}
-    : (in_learn ? {href: path('learn_index'), label: 'Apprendre', icon: 'learn-fill'} : {href: path('play_index'), label: 'Jouer', icon: 'wolf'})) %}
-<nav class="tabbar" aria-label="Navigation principale" data-unread="{{ unread }}">
-    {% for tab in tabs %}
-        {% set current = tab.match|filter(prefix => route starts with prefix)|length > 0 %}
-        {% set dot = tab.route == 'app_home' and unread > 0 %}
-        {% if loop.index == 3 %}
-            <a class="tab-action" href="{{ action.href }}" aria-label="{{ action.label }}" title="{{ action.label }}"{% if action.solve ?? false %} data-solve data-turbo-prefetch="false"{% endif %}>
-                <span class="tab-action-disc">{{ action.icon == 'wolf' ? wolf(38) : icon(action.icon, 30) }}</span>
+{% set signals = dock_signals() %}
+{% set playing = route starts with 'play_' or route starts with 'online_' %}
+{% macro tab(tab, route, unread) %}
+    {% from '_ui/icons.html.twig' import icon %}
+    {% set current = tab.match|filter(prefix => route starts with prefix)|length > 0 %}
+    {% set dot = tab.route == 'app_home' and unread > 0 %}
+    <a class="dock-tab" href="{{ path(tab.route) }}" aria-label="{{ tab.label }}{{ dot ? ', notifications non lues' }}" {% if current %}aria-current="page"{% endif %}>
+        <span class="tab-icon">{{ icon(current ? tab.icon ~ '-fill' : tab.icon, 24) }}{% if dot %}<span class="tab-dot"></span>{% endif %}</span>
+        <span class="tab-label" aria-hidden="true">{{ tab.label }}</span>
+    </a>
+{% endmacro %}
+<nav class="tabbar dock {{ playing ? 'is-playing' }}" aria-label="Navigation principale" data-unread="{{ unread }}"
+     data-controller="dock" data-action="keydown.esc@document->dock#fold">
+    {# The bar: two flat sides and, between them, the cradle, drawn (its edge follows the hollow). #}
+    <div class="dock-bar" aria-hidden="true">
+        <span class="dock-side"></span>
+        <svg class="dock-cradle" width="104" height="200" viewBox="0 0 104 200">
+            <circle class="dock-socket" cx="52" cy="0" r="38"/>
+            <path class="dock-cradle-fill" d="M0 0H6.7A8 8 0 0 1 14.58 6.61A38 38 0 0 0 89.42 6.61A8 8 0 0 1 97.3 0H104V200H0Z"/>
+            <path class="dock-cradle-edge" d="M0 .5H6.7A7.5 7.5 0 0 1 14.16 6.86A38.5 38.5 0 0 0 89.84 6.86A7.5 7.5 0 0 1 97.3 .5H104"/>
+        </svg>
+        <span class="dock-side"></span>
+    </div>
+
+    <div class="dock-tabs">
+        {{ _self.tab(tabs[0], route, unread) }}
+        {{ _self.tab(tabs[1], route, unread) }}
+        <span class="dock-slot"><span class="dock-label" data-dock-target="label">Jouer</span></span>
+        {{ _self.tab(tabs[2], route, unread) }}
+        {{ _self.tab(tabs[3], route, unread) }}
+    </div>
+
+    {# The card that says what the disc will do, on a page that gives it a move. A tap on it is a tap on the disc. #}
+    <button class="dock-cue" type="button" data-dock-target="cue" data-action="dock#press" hidden>
+        <span class="dock-cue-visual" data-dock-target="visual" aria-hidden="true"></span>
+        <span class="dock-cue-text">
+            <span class="dock-cue-title" data-dock-target="title"></span>
+            <span class="dock-cue-detail" data-dock-target="detail"></span>
+        </span>
+    </button>
+
+    {# The shortcuts the wolf unfolds: a friend, a game going on, a bot, something to watch. #}
+    <div class="dock-scrim" data-dock-target="scrim" data-action="click->dock#fold" hidden></div>
+    <div class="dock-fan" data-dock-target="fan" hidden>
+        {% set call = signals.call %}
+        {% set shortcuts = [
+            {x: -132, y: -90, href: path('play_index', {contre: 'ami'}), icon: 'friends', label: 'Un ami', sub: 'à défier'},
+            signals.turn
+                ? {x: -58, y: -160, href: signals.turn, icon: 'board', label: 'Ta partie', sub: 'à toi de jouer', alert: true}
+                : {x: -58, y: -160, href: path('online_games'), icon: 'board', label: 'Mes parties', sub: 'en cours'},
+            call
+                ? {x: 58, y: -160, href: path('app_home'), icon: 'swords', label: call.player.username, sub: 't’appelle', alert: true, face: call.player}
+                : {x: 58, y: -160, href: path('watch_index'), icon: 'tv', label: 'Regarder', sub: 'en direct'},
+            {x: 132, y: -90, href: path('play_index') ~ '#bots', icon: 'engine', label: 'Un bot', sub: 'à ta mesure'},
+        ] %}
+        {% for s in shortcuts %}
+            <a class="dock-shortcut {{ s.alert ?? false ? 'is-alert' }}" href="{{ s.href }}" data-dock-target="shortcut" style="--x: {{ s.x }}px; --y: {{ s.y }}px; --i: {{ loop.index0 }}">
+                <span class="dock-shortcut-key">{% if s.face ?? false %}{{ include('_ui/avatar.html.twig', {user: s.face, size: 'sm'}) }}{% else %}{{ icon(s.icon, 26) }}{% endif %}</span>
+                <span class="dock-shortcut-label">{{ s.label }}<small>{{ s.sub }}</small></span>
             </a>
+        {% endfor %}
+    </div>
+
+    {# The disc: a link to « Jouer » that works without a script; the controller turns it into the page's move. #}
+    <div class="dock-disc-place">
+        {% if signals.call %}
+            <span class="dock-peek" aria-hidden="true">{{ include('_ui/avatar.html.twig', {user: signals.call.player, size: 'xs'}) }}</span>
         {% endif %}
-        <a href="{{ path(tab.route) }}" aria-label="{{ tab.label }}{{ dot ? ', notifications non lues' }}" title="{{ tab.label }}" {% if current %}aria-current="page"{% endif %}><span class="tab-icon">{{ icon(current ? tab.icon ~ '-fill' : tab.icon, 26) }}{% if dot %}<span class="tab-dot"></span>{% endif %}</span></a>
-    {% endfor %}
+        <a class="dock-disc {{ signals.turns ? 'is-turn' }}" href="{{ path('play_index') }}" data-dock-target="disc"
+           data-action="click->dock#press pointerdown->dock#hold pointermove->dock#slide pointerup->dock#release pointercancel->dock#release contextmenu->dock#noMenu"
+           aria-label="Jouer{{ signals.turns ? ' : à toi de jouer dans ' ~ signals.turns ~ ' partie' ~ (signals.turns > 1 ? 's') }}">
+            <span class="dock-wave" aria-hidden="true"></span><span class="dock-wave" aria-hidden="true"></span>
+            <span class="dock-disc-face" aria-hidden="true">
+                <span class="dock-icon" data-icon="wolf">{{ wolf(40) }}</span>
+                <span class="dock-icon" data-icon="swords" hidden>{{ icon('swords', 32) }}</span>
+                <span class="dock-icon" data-icon="puzzle" hidden>{{ icon('puzzle-fill', 32) }}</span>
+                <span class="dock-icon" data-icon="learn" hidden>{{ icon('learn-fill', 32) }}</span>
+                <span class="dock-icon" data-icon="outside" hidden>{{ icon('outside', 30) }}</span>
+            </span>
+            {% if signals.turns %}<span class="dock-count num" aria-hidden="true">{{ signals.turns }}</span>{% endif %}
+        </a>
+    </div>
 </nav>

@@ -177,11 +177,10 @@ final class CallsTest extends WebTestCase
     {
         $this->signIn('demo');
         $crawler = $this->client->request('GET', '/');
-        // At the top: their faces and how many they are, leading to the page of the friends.
-        $friends = $crawler->filter('.home-top a.home-friends[href="/amis"]');
+        // At the top: the friends' icon, leading to their page; a green dot when one of them is here.
+        $friends = $crawler->filter('.home-top a[href="/amis"]');
         self::assertCount(1, $friends);
-        self::assertGreaterThan(0, $friends->filter('.avatar')->count());
-        self::assertMatchesRegularExpression('/^Mes amis : \d+$/', (string) $friends->attr('aria-label'));
+        self::assertStringStartsWith('Mes amis', (string) $friends->attr('aria-label'));
     }
 
     public function testBlitzAgainstAStrangerIsNotPlayedHere(): void

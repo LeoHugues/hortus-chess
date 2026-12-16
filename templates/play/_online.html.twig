@@ -100,12 +100,14 @@
     <p class="launch-hint meta" aria-live="polite">
         {% for situation, words in says %}<span data-launch-target="say" data-situation="{{ situation }}" {{ situation != setup.situation ? 'hidden' }}>{{ words[1] }}{% if situation == 'niveau-ailleurs' and friends %} <button class="link" type="button" data-action="launch#withFriends">En blitz, joue plutôt ici avec un ami</button>{% endif %}</span>{% endfor %}
     </p>
-    <div class="bottom-cta !mt-0">
-        <button class="btn btn-primary btn-lg w-full" type="submit" data-launch-target="here">
+    {# The disc of the tab bar presses this button (data-dock-action, dock_controller.ts); launch_controller.ts keeps
+       what it says up to date: the word under the disc, the cadence and the rated, the face or the cadence's sign. #}
+    <div class="bottom-cta !mt-0" data-dock-hide>
+        <button class="btn btn-primary btn-lg w-full" type="submit" data-launch-target="here go" data-dock-action data-dock-icon="swords">
             {{ icon('swords', 22) }}
             {% for situation, words in says|filter((words, situation) => situation != 'niveau-ailleurs') %}<span class="truncate" data-launch-target="say" data-situation="{{ situation }}" {{ situation != setup.situation ? 'hidden' }}>{{ words[0]|raw }}</span>{% endfor %}
         </button>
         {# Lichess searches as soon as this address opens; the cadence is set with the choice (launch_controller.ts). #}
-        <a class="btn btn-primary btn-lg w-full" href="https://lichess.org/" target="_blank" rel="noopener" data-launch-target="elsewhere" hidden>{{ says['niveau-ailleurs'][0] }} {{ icon('outside', 20) }}</a>
+        <a class="btn btn-primary btn-lg w-full" href="https://lichess.org/" target="_blank" rel="noopener" data-launch-target="elsewhere" data-dock-action data-dock-icon="outside" data-dock-label="Lichess" data-dock-detail="Cette cadence se joue sur son site" hidden>{{ says['niveau-ailleurs'][0] }} {{ icon('outside', 20) }}</a>
     </div>
 </form>

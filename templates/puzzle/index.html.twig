@@ -6,12 +6,9 @@
 
 {#
  # « Entraînement ». The puzzles are Lichess's (PuzzleController), at the difficulty chosen (relative to the
- # player's Lichess puzzle rating, as on lichess.org): « Résoudre » is the round button of the tab bar
- # (nav.html.twig), its link kept at the difficulty chosen by difficulty_controller.ts (data-solve).
+ # player's Lichess puzzle rating, as on lichess.org): « Résoudre », under the difficulty, keeps its link at the
+ # difficulty chosen (difficulty_controller.ts, data-solve).
  #}
-{% if app.user.canSolvePuzzles %}
-    {% set fab = {href: path('puzzle_training', {difficulte: difficulty.value}), label: 'Résoudre', icon: 'puzzle-fill', solve: true} %}
-{% endif %}
 {% block body %}
     {% set rating = overview.rating ?? null %}
     <header class="page-header">
@@ -51,6 +48,9 @@
                     </span>
                     <a class="btn-icon-sm" href="{{ path('puzzle_index', {difficulte: levels[min(index + 1, levels|length - 1)].value}) }}" data-turbo-prefetch="false" data-difficulty-target="more" data-action="difficulty#more" aria-label="Plus difficile" aria-disabled="{{ index == levels|length - 1 ? 'true' : 'false' }}">{{ icon('plus', 20) }}</a>
                 </div>
+                {# Pressed by the disc of the tab bar (dock_controller.ts), which says at what difficulty. #}
+                <a class="btn btn-primary w-full" href="{{ path('puzzle_training', {difficulte: difficulty.value}) }}" data-solve data-turbo-prefetch="false"
+                   data-dock-action data-dock-icon="puzzle" data-dock-label="Résoudre" data-dock-title="Résoudre des problèmes" data-dock-detail="{{ levels[index].label }} · {{ levels[index].around }}">{{ icon('puzzle-fill', 20) }} Résoudre</a>
             </div>
         </section>
     {% endif %}
