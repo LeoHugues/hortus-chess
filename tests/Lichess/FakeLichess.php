@@ -140,6 +140,8 @@ final class FakeLichess
 
         return match (true) {
             'POST' === $method && preg_match('#^/api/puzzle/batch/(\w+)$#', $path, $m) => $this->solve($m[1], (string) ($options['body'] ?? '')),
+            // Players' ratings (App\Player\Ratings): a read, though Lichess wants it POSTed; not among what was sent.
+            'POST' === $method && '/api/users' === $path => new JsonMockResponse([]),
             'POST' === $method => $this->post($path, (string) ($options['body'] ?? '')),
             '/api/board/game/stream/corresp1' === $path => new MockResponse(json_encode(['type' => 'gameFull', 'id' => 'corresp1', 'state' => ['type' => 'gameState', 'moves' => 'e2e4 e7e5', 'status' => 'started']])."\n"),
             (bool) preg_match('#^/api/games/user/[\w-]+$#', $path) => $this->games($url),
