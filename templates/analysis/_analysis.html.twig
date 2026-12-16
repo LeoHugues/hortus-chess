@@ -61,14 +61,15 @@
     {% endif %}
 
     {% if is_game %}
-        {# Michel, at the top as everywhere, in his dock of fixed height: the same for the report and the review. #}
+        {# Michel, his bubble of fixed height, his longer lines in pieces (« › »): over the board in the review, at the
+           top of the report's page, which scrolls him away (analysis_controller.ts, placeCoach). #}
         {{ include('_ui/coach.html.twig', {
             size: 'dock',
             text: analysis is empty ? 'On regarde ta partie ensemble ? J’ai mes lunettes !' : 'Voici le bilan de ta partie.',
             mood: 'happy',
             lines: 3,
             heading: analysis is empty ? 'Analyse de la partie' : 'Le bilan',
-            class: 'coach-review',
+            class: 'coach-review coach-paged',
             attrs: 'data-analysis-target="coach"',
         }) }}
     {% endif %}

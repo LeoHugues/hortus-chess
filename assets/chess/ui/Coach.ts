@@ -12,8 +12,9 @@ import type { Line, Mood, Tone } from '../domain/Michel.ts';
  * - a line too long for the bubble first grows the bubble down into the free room below it (never onto
  *   the board, its shadow included), then takes a smaller size (two steps), then shows a « … »: a tap
  *   opens the bubble over what lies below it, without pushing anything;
- * - over a page that makes room for him (an element marked data-coach-room, the game's report), the bubble
- *   grows a few lines more and the page sets its content lower by as much (--coach-grow on the screen).
+ * - a paged bubble (.coach-paged, the game's review) never grows nor shrinks its words: the line is cut, between
+ *   two sentences, into pieces that each fill the bubble; a tap on the bubble shows the next one, then the first
+ *   again (a dot for each piece in its corner says there are more).
  */
 export interface SayOptions {
     /** Types the line (default), or shows it at once. */
@@ -33,8 +34,6 @@ const UNSAID = 'coach-unsaid';
 const FIT_STEPS = 3;
 /** How far the bubble's shadow reaches below it (michel.css): the room kept between it and the board. */
 const SHADOW_REACH = 6;
-/** How much a page that makes room for the bubble lets it grow. */
-const PAGE_ROOM = 80;
 
 export class Coach {
     private readonly face: SVGElement | null;
@@ -42,6 +41,12 @@ export class Coach {
     private readonly text: HTMLElement | null;
     private readonly title: HTMLElement | null;
     private readonly fixed: boolean;
+    private readonly paged: boolean;
+    /** A paged bubble: the whole line, its pieces, the one shown, and their dots. */
+    private line = '';
+    private pages: { html: string; fit: number }[] = [];
+    private page = 0;
+    private dots: HTMLElement | null = null;
     private readonly unsaid = typeof Range === 'undefined' ? null : new Range();
     private frame = 0;
     private ending = 0;
@@ -53,7 +58,12 @@ export class Coach {
         this.text = element.querySelector<HTMLElement>('.coach-text');
         this.title = element.querySelector<HTMLElement>('.coach-title');
         this.fixed = element.matches('.coach-dock, .coach-lg, .coach-home');
+        this.paged = this.fixed && element.matches('.coach-paged');
         if (!this.fixed || !this.bubble || !this.text) return;
+        if (this.paged) {
+            this.line = this.text.innerHTML;
+            this.dots = this.pageDots(this.bubble);
+        }
         // Fits again once the bubble is shown (a dialog, the rush) or when the screen turns.
         let width = -1;
         new ResizeObserver(([entry]) => {
@@ -88,6 +98,8 @@ export class Coach {
         if (this.title && options.titleHtml !== undefined) this.title.innerHTML = options.titleHtml;
         else if (this.title && options.title !== undefined) this.title.textContent = options.title;
         this.text.innerHTML = text;
+        this.line = text;
+        this.page = 0;
         this.fit();
         if (options.animate === false || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
         this.bubble.classList.remove('is-new');
@@ -130,6 +142,10 @@ export class Coach {
         if (!this.fixed || !bubble || !text) return;
         this.grow(0);
         if (text.clientHeight === 0) return;
+        if (this.paged) {
+            this.paginate(bubble, text);
+            return;
+        }
         const room = this.room();
         let overflowing = true;
         for (let step = 0; step < FIT_STEPS && overflowing; step++) {
@@ -141,6 +157,11 @@ export class Coach {
                 overflowing = false;
             }
         }
+        this.overflowing(bubble, overflowing);
+    }
+
+    /** A line too long even so: « … », and the bubble opens on a tap. */
+    private overflowing(bubble: HTMLElement, overflowing: boolean): void {
         bubble.classList.toggle('is-overflowing', overflowing);
         if (overflowing && !this.element.matches('button, button *')) {
             bubble.tabIndex = 0;
@@ -154,33 +175,114 @@ export class Coach {
     }
 
     /**
-     * How far the bubble may grow below its box: on a screen, down to the board, its shadow kept off it;
-     * over a page that makes room for it, a few lines. Nothing for the bubbles of a dialog or of a page.
+     * The line in pieces that each fill the bubble at its own size: as many whole sentences as fit; a sentence
+     * too long alone takes a smaller size (two steps), then « … ».
+     */
+    private paginate(bubble: HTMLElement, text: HTMLElement): void {
+        const fits = (html: string, step: number): boolean => {
+            bubble.dataset.fit = String(step);
+            text.innerHTML = html;
+            return text.scrollHeight - text.clientHeight <= 1;
+        };
+        // The whole line, if it fits; else pieces, the corner kept for the dots.
+        bubble.classList.remove('has-pages');
+        const pages: string[] = [];
+        let page = '';
+        const all = sentences(this.line);
+        if (fits(this.line, 0)) all.splice(0, all.length, this.line);
+        else bubble.classList.add('has-pages');
+        for (const sentence of all) {
+            const longer = page ? `${page} ${sentence}` : sentence;
+            if (!page || fits(longer, 0)) page = longer;
+            else {
+                pages.push(page);
+                page = sentence;
+            }
+        }
+        if (page || !pages.length) pages.push(page);
+        this.pages = pages.map((html) => {
+            let step = 0;
+            while (step < FIT_STEPS - 1 && !fits(html, step)) step++;
+            return { html, fit: step };
+        });
+        this.showPage(Math.min(this.page, this.pages.length - 1));
+    }
+
+    private showPage(index: number): void {
+        const bubble = this.bubble;
+        const text = this.text;
+        const page = this.pages[index];
+        if (!bubble || !text || !page) return;
+        this.page = index;
+        bubble.dataset.fit = String(page.fit);
+        text.innerHTML = page.html;
+        this.overflowing(bubble, text.scrollHeight - text.clientHeight > 1);
+        const several = this.pages.length > 1;
+        bubble.classList.toggle('has-pages', several);
+        if (several) {
+            // The bubble itself turns the page.
+            bubble.tabIndex = 0;
+            bubble.setAttribute('role', 'button');
+            bubble.setAttribute('aria-description', `Touche pour la suite (${index + 1} sur ${this.pages.length})`);
+        } else bubble.removeAttribute('aria-description');
+        if (!this.dots) return;
+        this.dots.hidden = !several;
+        this.dots.replaceChildren(...this.pages.map((_, i) => {
+            const dot = document.createElement('i');
+            if (i === index) dot.className = 'is-on';
+            return dot;
+        }));
+    }
+
+    /** The next piece of the line, the first after the last. */
+    private turnPage(): void {
+        if (this.pages.length < 2) return;
+        this.stopTyping();
+        this.close();
+        this.showPage((this.page + 1) % this.pages.length);
+        if (!this.bubble || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+        this.bubble.classList.remove('is-turned');
+        void this.bubble.offsetWidth; // restarts the turn
+        this.bubble.classList.add('is-turned');
+        this.typewrite();
+    }
+
+    /** In the bubble's corner, a dot for each piece: there is more to read. */
+    private pageDots(bubble: HTMLElement): HTMLElement {
+        const dots = document.createElement('span');
+        dots.className = 'coach-pages';
+        dots.hidden = true;
+        dots.setAttribute('aria-hidden', 'true');
+        bubble.append(dots);
+        return dots;
+    }
+
+    /**
+     * How far the bubble may grow below its box: on a screen, down to the board, its shadow kept off it.
+     * Nothing for the bubbles of a dialog or of a page.
      */
     private room(): number {
         if (!this.bubble || !this.element.matches('.coach-dock')) return 0;
         const screen = this.element.closest<HTMLElement>('.screen');
-        if (screen?.querySelector('[data-coach-room]')) return PAGE_ROOM;
         const board = screen?.querySelector('.board-stage');
         if (!board) return 0;
         const bottom = this.element.getBoundingClientRect().top + this.bubble.offsetTop + this.bubble.offsetHeight;
         return Math.max(0, Math.floor(board.getBoundingClientRect().top - bottom - SHADOW_REACH));
     }
 
-    /** The bubble grown by so much below its box (and the page making room, if it does). */
+    /** The bubble grown by so much below its box. */
     private grow(px: number): void {
-        const value = px > 0 ? `${Math.ceil(px)}px` : '';
-        this.bubble?.style.setProperty('--coach-grow', value || '0px');
-        const screen = this.element.closest<HTMLElement>('.screen');
-        if (!screen) return;
-        if (value && screen.querySelector('[data-coach-room]')) screen.style.setProperty('--coach-grow', value);
-        else screen.style.removeProperty('--coach-grow');
+        this.bubble?.style.setProperty('--coach-grow', px > 0 ? `${Math.ceil(px)}px` : '0px');
     }
 
-    /** The long line, opened over the board, and closed by a tap anywhere. */
+    /** A tap on the bubble: the next piece of a paged line; else the long line, opened over the board. */
     private toggle(): void {
         const bubble = this.bubble;
         if (!bubble) return;
+        if (this.pages.length > 1) {
+            this.turnPage();
+            return;
+        }
         if (bubble.classList.contains('is-open')) {
             this.close();
             return;
@@ -255,6 +357,37 @@ export class Coach {
         if (this.unsaid && typeof CSS !== 'undefined' && 'highlights' in CSS) CSS.highlights.get(UNSAID)?.delete(this.unsaid);
         this.face?.classList.remove('is-talking');
     }
+}
+
+/** Tags that may hold a sentence's end (Michel's lines are the app's own HTML: Michel.ts). */
+const INLINE = /<(\/?)(strong|span|b|em)\b[^>]*>/g;
+
+/**
+ * A line of Michel's in sentences, each whole (a tag opened in one is closed in it): « Échec et mat. Une partie
+ * conclue en beauté ! » → two. A move number (« 4.Dxf7# ») is no sentence's end.
+ */
+export function sentences(html: string): string[] {
+    const parts: string[] = [];
+    const end = /([.!?…][»”"]?(?:<\/[a-z]+>)*)\s+(?=[A-ZÀ-ÖØ-Þ«"<\d])/g;
+    let start = 0;
+    for (let match = end.exec(html); match; match = end.exec(html)) {
+        parts.push(html.slice(start, match.index + match[1]!.length));
+        start = end.lastIndex;
+    }
+    parts.push(html.slice(start));
+    const whole: string[] = [];
+    let open = '';
+    for (const part of parts) {
+        open = open ? `${open} ${part}` : part;
+        let depth = 0;
+        for (const tag of open.matchAll(INLINE)) depth += tag[1] ? -1 : 1;
+        if (depth <= 0) {
+            whole.push(open.trim());
+            open = '';
+        }
+    }
+    if (open) whole.push(open.trim());
+    return whole.filter(Boolean);
 }
 
 /** A drawing of Michel for the parts the script builds (celebrations): a copy of the layout's template. */
