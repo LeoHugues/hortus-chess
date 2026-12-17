@@ -479,6 +479,8 @@ final class PagesTest extends WebTestCase
         self::assertSelectorExists('html.has-native-tabs');
         self::assertSelectorNotExists('meta[name="view-transition"]');
         self::assertSelectorExists('[data-controller="native-tabs"][data-native-tabs-signed-in-value="true"]');
+        // What clears the phone's notifications once all is read (phoneNotices.ts) still finds the count.
+        self::assertSelectorExists('[data-controller="native-tabs"][data-unread]');
 
         $this->client->request('GET', '/', server: ['HTTP_USER_AGENT' => 'HortusChess/1.0.181; Hotwire Native Android; bridge-components: [haptics navigation]']);
         self::assertSelectorExists('nav.tabbar');

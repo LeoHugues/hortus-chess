@@ -82,9 +82,11 @@
         {% endif %}
         {% if native_tabs %}
             {# The app's tab bar: its badges (a game where it is the player's turn, the unread notices) and whether
-               a player is signed in (assets/controllers/native_tabs_controller.ts, android/…/TabsComponent.kt). #}
+               a player is signed in (assets/controllers/native_tabs_controller.ts, android/…/TabsComponent.kt).
+               data-unread, as on the web's bar: nothing new, the phone's notifications go (phoneNotices.ts). #}
             <div data-controller="native-tabs" data-native-tabs-signed-in-value="{{ app.user ? 'true' : 'false' }}"
-                 data-native-tabs-turns-value="{{ dock_signals().turns }}" data-native-tabs-unread-value="{{ unread_notifications() }}" hidden></div>
+                 data-native-tabs-turns-value="{{ dock_signals().turns }}" data-native-tabs-unread-value="{{ unread_notifications() }}"
+                 {%- if app.user %} data-unread="{{ unread_notifications() }}"{% endif %} hidden></div>
         {% endif %}
         <template id="michel-template">{{ include('_ui/michel.html.twig') }}</template>
         {% block main %}
