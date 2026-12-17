@@ -3,6 +3,8 @@
 namespace App\Tests\Functional;
 
 use App\Entity\Game;
+use App\Entity\SentNotification;
+use App\Notification\Notice;
 use App\Repository\UserRepository;
 use App\Tests\Lichess\FakeLichess;
 use Doctrine\ORM\EntityManagerInterface;
@@ -505,6 +507,34 @@ final class PagesTest extends WebTestCase
         $rules = json_decode((string) $this->client->getResponse()->getContent(), true)['rules'];
         self::assertContains(false, array_column(array_column($rules, 'properties'), 'pull_to_refresh_enabled'));
         self::assertNotContains(true, array_column(array_column($rules, 'properties'), 'pull_to_refresh_enabled'));
+    }
+
+    /** Five tabs, icons alone: the current one says so, « Jouer » counts the games waiting for the player's move. */
+    public function testTheTabBarShowsWhereThePlayerIsAndWhatWaits(): void
+    {
+        $this->signIn();
+        $em = self::getContainer()->get(EntityManagerInterface::class);
+        $demo = self::getContainer()->get(UserRepository::class)->findOneByUsername('demo');
+        $em->createQuery('UPDATE '.SentNotification::class.' s SET s.readAt = CURRENT_TIMESTAMP() WHERE s.player = :player')
+            ->setParameter('player', $demo)->execute();
+        foreach (['abcd1234', 'efgh5678'] as $game) {
+            $em->persist(new SentNotification($demo, 'turn-'.$game, new Notice('À toi de jouer', 'Ton coup', '/jouer/en-ligne/partie/'.$game, 'turn', 'turn-'.$game)));
+        }
+        $em->flush();
+
+        $crawler = $this->client->request('GET', '/');
+        self::assertCount(5, $crawler->filter('.tabbar .tab'));
+        self::assertSame('Accueil, notifications non lues', $crawler->filter('.tabbar [aria-current]')->attr('aria-label'));
+        self::assertSame('2', $crawler->filter('.tabbar .tab-play .tab-count')->text());
+        self::assertStringContainsString('à toi de jouer dans 2 parties', (string) $crawler->filter('.tabbar .tab-play')->attr('aria-label'));
+        // What clears the phone's notifications once all is read (phoneNotices.ts): the turns, and the friend requests.
+        self::assertGreaterThanOrEqual(2, (int) $crawler->filter('.tabbar')->attr('data-unread'));
+
+        $crawler = $this->client->request('GET', '/jouer');
+        self::assertStringStartsWith('Jouer', (string) $crawler->filter('.tabbar [aria-current]')->attr('aria-label'));
+        // Each page keeps its own button: nothing is taken from it by the bar any more.
+        self::assertSelectorExists('#online-launch button[type="submit"]');
+        self::assertSelectorNotExists('[data-dock-action]');
     }
 
     private function signIn(): void

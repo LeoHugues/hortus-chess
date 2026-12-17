@@ -8,7 +8,7 @@ import { ANYONE, isElsewhere, poolUrl, situationOf, type Against } from '../ches
  * elements, and listened to on the document. The « bot » key leaves it alone (opponent_controller.ts hides it).
  */
 export default class extends Controller<HTMLFormElement> {
-    static targets = ['panel', 'friend', 'name', 'who', 'say', 'colors', 'color', 'here', 'elsewhere', 'go', 'rating'];
+    static targets = ['panel', 'friend', 'name', 'who', 'say', 'colors', 'here', 'elsewhere', 'rating'];
     static values = { families: Object, rated: Object };
 
     declare readonly panelTargets: HTMLElement[];
@@ -17,12 +17,9 @@ export default class extends Controller<HTMLFormElement> {
     declare readonly whoTargets: HTMLElement[];
     declare readonly sayTargets: HTMLElement[];
     declare readonly colorsTarget: HTMLElement;
-    declare readonly colorTargets: HTMLInputElement[];
     /** What a game played here needs, and the link that takes their place when it is played on lichess.org. */
     declare readonly hereTargets: HTMLElement[];
     declare readonly elsewhereTarget: HTMLAnchorElement;
-    /** The button that starts: the disc of the tab bar presses it, and says what it will do (dock_controller.ts). */
-    declare readonly goTarget: HTMLButtonElement;
     /** A rating by cadence ([data-ratings], JSON), shown at the cadence chosen; [data-none] when none. */
     declare readonly ratingTargets: HTMLElement[];
     declare readonly familiesValue: Record<Against, string[]>;
@@ -82,11 +79,7 @@ export default class extends Controller<HTMLFormElement> {
         const elsewhere = isElsewhere(against, speed);
         this.hereTargets.forEach((part) => (part.hidden = elsewhere));
         this.elsewhereTarget.hidden = !elsewhere;
-        const clock = cadence?.closest('label')?.textContent?.replace(/\s+/g, ' ').trim() ?? '';
-        if (elsewhere) {
-            this.elsewhereTarget.href = poolUrl(cadence?.value ?? '');
-            this.elsewhereTarget.dataset.dockDetail = `${clock} · sur lichess.org`;
-        }
+        if (elsewhere) this.elsewhereTarget.href = poolUrl(cadence?.value ?? '');
         const situation = situationOf(against, speed);
         this.sayTargets.forEach((line) => (line.hidden = line.dataset.situation !== situation));
         const friend = this.friendTargets.find((input) => input.checked)?.dataset.name;
@@ -95,14 +88,6 @@ export default class extends Controller<HTMLFormElement> {
 
         // Against a stranger, Lichess draws the colours.
         this.colorsTarget.hidden = against === 'niveau';
-        const color = this.colorTargets.find((input) => input.checked)?.closest('label')?.textContent?.trim().toLowerCase();
-        const rated = ratedField?.checked ?? false;
-
-        // What the disc says: its word, the cadence and the rated under the words, and with whom (a face) or at what.
-        const go = this.goTarget.dataset;
-        go.dockLabel = against === 'niveau' ? 'Lancer' : against === 'amis' ? 'Appeler' : 'Défier';
-        go.dockDetail = [clock, rated ? 'classée' : 'amicale', this.colorsTarget.hidden || color === 'au hasard' ? '' : `avec les ${color}`].filter(Boolean).join(' · ');
-        go.dockVisual = against === 'ami' || against === 'amis' ? '.friend-pick:has(input:checked) .avatar' : '.time-picker .family.is-active .cadence-mark';
     }
 
     /** From the line that says the game is played elsewhere: the same, between friends, in the app. */
