@@ -4,7 +4,7 @@
 {% from '_ui/icons.html.twig' import icon %}
 {% set ids = bots|map(bot => bot.id)|merge(app.user.canPlayOnline ? ['lichess'] : []) %}
 {% set chosen_bot = last_bot.id in ids ? last_bot.id : ids|first %}
-<form class="bots-form flex flex-col gap-6" method="post" action="{{ path('play_bot_start') }}" data-controller="bot-launch" data-action="change->bot-launch#sync">
+<form class="bots-form flex flex-col gap-6" method="post" action="{{ path('play_bot_start') }}">
     <input type="hidden" name="_token" value="{{ csrf_token('challenge') }}">
     <fieldset class="flex flex-col gap-3">
         <legend class="label mb-3">Ton adversaire</legend>
@@ -61,8 +61,7 @@
         <div class="for-lichess">{{ include('_ui/time_picker.html.twig', {times: times, chosen: clocks.ai, name: 'cadence_lichess'}) }}</div>
     {% endif %}
 
-    {# Pressed by the disc of the tab bar (dock_controller.ts); bot_launch_controller.ts says against whom. #}
-    <div class="bottom-cta" data-dock-hide>
-        <button class="btn btn-primary btn-lg w-full" type="submit" data-bot-launch-target="go" data-dock-action data-dock-icon="swords" data-dock-label="Jouer" data-dock-visual=".bots-form .choice-card:has(input:checked) .arch">{{ icon('swords', 22) }} Jouer</button>
+    <div class="bottom-cta">
+        <button class="btn btn-primary btn-lg w-full" type="submit">{{ icon('swords', 22) }} Jouer</button>
     </div>
 </form>

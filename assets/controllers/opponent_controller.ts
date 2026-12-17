@@ -3,7 +3,6 @@ import { Controller } from '@hotwired/stimulus';
 /**
  * Against whom, on the « Jouer » page (templates/play/index.html.twig): the key chosen (« contre ») shows what goes
  * with it, a game on Lichess or a game against a bot. Each section names the keys it belongs to ([data-kinds]).
- * The disc of the tab bar then presses the button of the section shown (dock_controller.ts).
  */
 export default class extends Controller<HTMLElement> {
     static targets = ['section'];

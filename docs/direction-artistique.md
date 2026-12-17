@@ -22,8 +22,11 @@ en bas, cartes de raccourcis, échiquier pleine largeur) sans leur identité, et
 - **Typographie** : Bricolage Grotesque, 500 par défaut, 700–800 pour les titres et les chiffres.
   Étiquettes en capitales espacées (`.label`). Nombres à la française (espace fine insécable).
 - **Notation française** : R, D, T, F, C dans toutes les listes de coups.
-- **Barre d’onglets** : des icônes seules (leur nom pour les lecteurs d’écran), « Entraînement » en pièce de puzzle ;
-  l’onglet courant a son icône pleine, terre cuite, sur une pastille douce.
+- **Barre d’onglets** : cinq onglets, Accueil, Entraînement, Jouer, Apprendre, Profil ; des icônes seules (leur nom
+  pour les lecteurs d’écran), « Entraînement » en pièce de puzzle, « Jouer » au centre, le loup, toujours terre cuite.
+  L’onglet courant a son icône pleine, crème, sur une pastille de terre cuite fondue dans la barre. Un chiffre soleil
+  sur « Jouer » (les parties où c’est au joueur de jouer), un point terre cuite sur « Accueil » (du nouveau). La barre
+  ne fait rien d’autre : chaque page garde son bouton. L’application Android dessine la même avec ses onglets natifs.
 - **Cadences** : ultrabullet, bullet, blitz, rapide, classique et « différé » (la partie par correspondance).
 
 ## Palette

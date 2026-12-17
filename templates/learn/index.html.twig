@@ -20,11 +20,8 @@
     {% else %}
         {{ include('_ui/coach.html.twig', {mood: 'happy', text: 'Aujourd’hui, je t’apprends « ' ~ l.title ~ ' ». ' ~ l.minutes ~ ' minutes, et tu ne verras plus l’échiquier pareil.'}) }}
     {% endif %}
-    {# The card is pressed whole by the disc of the tab bar (dock_controller.ts): it stays, its button goes. #}
     {% set start = lp and lp.completed ? 'Revoir' : (lp and lp.step > 0 ? 'Reprendre' : 'Commencer') %}
-    <a class="sheet flex flex-col gap-4 lesson-today" href="{{ path('learn_lesson', {slug: l.slug}) }}"
-       data-dock-action data-dock-keep data-dock-icon="learn" data-dock-label="{{ start }}" data-dock-title="{{ l.title }}" data-dock-visual=".lesson-today .arch"
-       data-dock-detail="Leçon du jour · {{ lp and lp.step > 0 and not lp.completed ? 'étape ' ~ (lp.step + 1) ~ ' sur ' ~ l.steps|length : l.minutes ~ ' min' }}">
+    <a class="sheet flex flex-col gap-4 lesson-today" href="{{ path('learn_lesson', {slug: l.slug}) }}">
         <div class="flex items-center gap-4">
             {{ include('_ui/arch.html.twig', {piece: l.piece, tone: l.tone, class: 'arch-md'}) }}
             <div class="flex-1 min-w-0 flex flex-col gap-1">
@@ -34,7 +31,7 @@
             </div>
         </div>
         <p class="meta num -mt-1">{{ l.steps|length }} étapes · {{ l.minutes }} min{% if lp and lp.completed %} · <span class="text-[var(--color-sage-soft)] font-semibold inline-flex items-center gap-1 align-[-2px]">{{ icon('check', 14) }} terminée</span>{% elseif lp and lp.step > 0 %} · <span class="text-[var(--color-soft)] font-semibold">étape {{ lp.step + 1 }} sur {{ l.steps|length }}</span>{% endif %}</p>
-        <span class="btn btn-primary w-full" data-dock-hide>{{ start }}</span>
+        <span class="btn btn-primary w-full">{{ start }}</span>
     </a>
 
     <section class="flex flex-col gap-3">
