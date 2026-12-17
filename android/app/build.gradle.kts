@@ -5,14 +5,18 @@ plugins {
     id("org.jetbrains.kotlin.android")
 }
 
+// The server the app shows: production, unless a build for a PC on the Wi-Fi asks for another one.
+val production = "https://chess.thesweetspotgame.cloud"
+val serverUrl = providers.gradleProperty("serverUrl").getOrElse(production)
+// Such a build is another app, « Hortus essai » (app.hortuschess.essai): it installs beside the real one, talks
+// plain HTTP to the PC, and neither updates itself nor gets notifications.
+val trial = serverUrl != production
+
 // The notifications (Push.kt) need the Firebase project's app/google-services.json, kept out of the
 // repository (docs/android.md). Without it the app builds all the same, and simply gets no notification.
-if (file("google-services.json").exists()) {
+if (file("google-services.json").exists() && !trial) {
     apply(plugin = "com.google.gms.google-services")
 }
-
-// The server the app shows: production, unless a build for a PC on the Wi-Fi asks for another one.
-val serverUrl = providers.gradleProperty("serverUrl").getOrElse("https://chess.thesweetspotgame.cloud")
 // Where the latest build is published (a GitHub release): the app updates itself from there (Updater.kt).
 val releasesUrl = providers.gradleProperty("releasesUrl")
     .getOrElse("https://github.com/LeoHugues/hortus-chess/releases/latest/download")
@@ -38,7 +42,10 @@ android {
         versionCode = appVersionCode
         versionName = "1.0.$appVersionCode"
         buildConfigField("String", "SERVER_URL", "\"$serverUrl\"")
-        buildConfigField("String", "RELEASES_URL", "\"$releasesUrl\"")
+        buildConfigField("String", "RELEASES_URL", if (trial) "\"\"" else "\"$releasesUrl\"")
+        if (trial) applicationIdSuffix = ".essai"
+        manifestPlaceholders["appLabel"] = if (trial) "Hortus essai" else "@string/app_name"
+        manifestPlaceholders["cleartext"] = trial.toString()
     }
 
     signingConfigs {

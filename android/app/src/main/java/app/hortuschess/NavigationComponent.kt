@@ -11,6 +11,10 @@ import org.json.JSONObject
 /**
  * The pages' « Retour » buttons (assets/controllers/navigation_controller.ts): the same as Android's back, the
  * screen before. On the first screen (a page opened from a notification), the page's own way back, in its place.
+ *
+ * And what is open over the page (assets/chess/ui/closeOnBack.ts): a sheet, a celebration, that Android's back
+ * closes first (MainActivity); the page says when there is one (`layers`), and when it had nothing to close
+ * after all (`pass`).
  */
 class NavigationComponent(
     name: String,
@@ -18,7 +22,19 @@ class NavigationComponent(
 ) : BridgeComponent<HotwireDestination>(name, delegate) {
 
     override fun onReceive(message: Message) {
-        if (message.event != "back") return
+        val activity = delegate.destination.fragment.activity ?: return
+        when (message.event) {
+            "layers" -> {
+                val open = runCatching { JSONObject(message.jsonData).optBoolean("open") }.getOrDefault(false)
+                val navigator = delegate.destination.navigator
+                activity.runOnUiThread { (activity as? MainActivity)?.onLayers(navigator, open) }
+            }
+            "pass" -> activity.runOnUiThread { (activity as? MainActivity)?.goBack(askPage = false) }
+            "back" -> back(message)
+        }
+    }
+
+    private fun back(message: Message) {
         val fallback = runCatching { JSONObject(message.jsonData).optString("fallback") }.getOrDefault("")
         val navigator = delegate.destination.navigator
         val activity = delegate.destination.fragment.activity ?: return

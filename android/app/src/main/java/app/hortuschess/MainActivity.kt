@@ -5,6 +5,7 @@ import android.content.Intent
 import android.os.Bundle
 import android.view.View
 import android.webkit.CookieManager
+import androidx.activity.OnBackPressedCallback
 import androidx.activity.SystemBarStyle
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
@@ -12,11 +13,31 @@ import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.updatePadding
+import com.google.android.material.bottomnavigation.BottomNavigationView
 import dev.hotwire.core.turbo.visit.VisitAction
 import dev.hotwire.core.turbo.visit.VisitOptions
 import dev.hotwire.navigation.activities.HotwireActivity
+import dev.hotwire.navigation.destinations.HotwireDestination
+import dev.hotwire.navigation.navigator.Navigator
 import dev.hotwire.navigation.navigator.NavigatorConfiguration
+import dev.hotwire.navigation.tabs.HotwireBottomNavigationController
+import dev.hotwire.navigation.tabs.HotwireBottomTab
+import dev.hotwire.navigation.tabs.navigatorConfigurations
 
+/**
+ * The app: a native tab bar at the foot (Accueil, Entraînement, Jouer, Apprendre, Profil) and, above it, one
+ * navigator per tab. Each tab keeps its own pile of screens and its page, loaded once: going from one tab to
+ * another shows it at once, as it was left. Tapping the current tab again goes back to its first screen.
+ *
+ * The bar steps aside where one plays (a board on the whole screen: `tab_bar: hidden` in the path configuration,
+ * src/Native/NativeConfiguration.php), when the keyboard is up, in a sheet, and while no player is signed in.
+ * The pages give it its badges (TabsComponent): the games where it is the player's turn on « Jouer », the unread
+ * notices on « Accueil ».
+ *
+ * Back, in order: what is open over the page (a sheet, a celebration: the page closes it, closeOnBack.ts), the
+ * screen before in this tab, « Accueil » from another tab's first screen, and from Accueil's, out of the app (with
+ * Android's own animation: the app then leaves back to the system).
+ */
 class MainActivity : HotwireActivity() {
     /** Back from Lichess's page: the app opens the page it came back to, on its own server. */
     private val lichess = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
@@ -31,27 +52,83 @@ class MainActivity : HotwireActivity() {
         onNotificationAnswer = null
     }
 
+    private val tabs: List<HotwireBottomTab> by lazy {
+        val server = BuildConfig.SERVER_URL
+        listOf(
+            tab(R.string.tab_home, R.drawable.tab_home, R.id.home_nav_host, "home", "$server/"),
+            tab(R.string.tab_puzzles, R.drawable.tab_puzzle, R.id.puzzles_nav_host, "puzzles", "$server/problemes"),
+            tab(R.string.tab_play, R.drawable.tab_play, R.id.play_nav_host, "play", "$server/jouer"),
+            tab(R.string.tab_learn, R.drawable.tab_learn, R.id.learn_nav_host, "learn", "$server/apprendre"),
+            tab(R.string.tab_profile, R.drawable.tab_profile, R.id.profile_nav_host, "profile", "$server/profil"),
+        )
+    }
+
+    private lateinit var bar: BottomNavigationView
+    private lateinit var tabBar: HotwireBottomNavigationController
+    private lateinit var hosts: View
+    private var insets: WindowInsetsCompat? = null
+
+    /** Signed in, as the last page said: null until one has. */
+    private var signedIn: Boolean? = null
+
+    /** Something open over the page, per tab (each has its own web view): back closes it first. */
+    private val layersOpen = mutableMapOf<String, Boolean>()
+
+    private val back = object : OnBackPressedCallback(true) {
+        override fun handleOnBackPressed() = goBack(askPage = true)
+    }
+
+    /** The page the app was opened for (a notification tapped, the shared account's sign-in), once « Accueil » is ready. */
+    private var opening: Pair<String, VisitOptions>? = null
+
     override fun onCreate(savedInstanceState: Bundle?) {
-        val ground = ContextCompat.getColor(this, R.color.ground)
         enableEdgeToEdge(
-            statusBarStyle = SystemBarStyle.dark(ground),
-            navigationBarStyle = SystemBarStyle.dark(ground),
+            statusBarStyle = SystemBarStyle.dark(ContextCompat.getColor(this, R.color.ground)),
+            navigationBarStyle = SystemBarStyle.dark(ContextCompat.getColor(this, R.color.nav)),
         )
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
+        bar = findViewById(R.id.bottom_nav)
+        hosts = findViewById(R.id.tab_hosts)
 
-        // Keep the pages clear of the status bar, the navigation bar and the keyboard.
-        ViewCompat.setOnApplyWindowInsetsListener(findViewById<View>(R.id.main_nav_host)) { view, insets ->
-            val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.ime())
-            view.updatePadding(bars.left, bars.top, bars.right, bars.bottom)
+        tabBar = HotwireBottomNavigationController(activity = this, view = bar)
+        tabBar.load(tabs)
+        // The icons keep their own colours: « Jouer » in clay, the current tab solid and cream.
+        bar.itemIconTintList = null
+        tabBar.setOnTabSelectedListener { _, _ ->
+            showTabBar()
+            updateBack()
+        }
+
+        // The pages keep clear of the status bar, and of the navigation bar when the tab bar is not there to; the
+        // tab bar takes the navigation bar's height itself (HotwireBottomNavigationController).
+        ViewCompat.setOnApplyWindowInsetsListener(hosts) { _, windowInsets ->
+            insets = windowInsets
+            padPages()
             WindowInsetsCompat.CONSUMED
         }
-        // Did the app crash or freeze last time? Noted, and offered to share (CrashReport).
+        bar.viewTreeObserver.addOnGlobalLayoutListener { padPages() }
+
+        // After Hotwire's own (registered in super.onCreate), so asked first.
+        onBackPressedDispatcher.addCallback(this, back)
+
         if (savedInstanceState == null) {
+            // Started by the browser's return (the app had been closed meanwhile): the sign-in is finished first.
+            // Or by a tapped notification: its page, over Accueil.
+            opening = SignIn.finishingPage(intent)?.let { it to VisitOptions(action = VisitAction.REPLACE) }
+                ?: Push.pageOf(intent)?.let { it to VisitOptions() }
+            // Did the app crash or freeze last time? Noted, and offered to share (CrashReport).
             CrashReport.check(this)
             // Just updated (maybe silently)? « Hortus Chess est passé en 1.0.n ».
             Updater.announce(this)
         }
+    }
+
+    override fun onNavigatorReady(navigator: Navigator) {
+        super.onNavigatorReady(navigator)
+        if (navigator.configuration.name != tabs.first().configuration.name) return
+        opening?.let { (location, options) -> navigator.route(location, options) }
+        opening = null
     }
 
     override fun onStart() {
@@ -81,8 +158,58 @@ class MainActivity : HotwireActivity() {
         super.onNewIntent(intent)
         // In place of the preparing page, so that going back does not lead to it.
         SignIn.finishingPage(intent)?.let { delegate.currentNavigator?.route(it, VisitOptions(action = VisitAction.REPLACE)) }
-        // A notification tapped: the page it is about (« À toi de jouer » : the game).
+        // A notification tapped: the page it is about (« À toi de jouer » : the game), in the tab shown.
         Push.pageOf(intent)?.let { delegate.currentNavigator?.route(it) }
+    }
+
+    /** A screen came on top of its tab's pile (WebFragment): in the tab shown, the bar follows it. */
+    fun onScreenShown(destination: HotwireDestination) {
+        if (destination.navigator !== delegate.currentNavigator) return
+        showTabBar(destination)
+        updateBack()
+    }
+
+    /** The page says whether something is open over it (NavigationComponent). */
+    fun onLayers(navigator: Navigator, open: Boolean) {
+        layersOpen[navigator.configuration.name] = open
+        updateBack()
+    }
+
+    /**
+     * Back. [askPage]: first, the page closes what is open over it, if it said there was something; it answers
+     * `pass` when there was nothing after all, and back goes on without it.
+     */
+    fun goBack(askPage: Boolean) {
+        val navigator = delegate.currentNavigator
+        when {
+            askPage && navigator != null && layersOpen[navigator.configuration.name] == true ->
+                navigator.session.webView.evaluateJavascript("document.dispatchEvent(new Event('hortus:back'))", null)
+            navigator != null && !navigator.isAtStartDestination() -> navigator.pop()
+            tabBar.currentTab != tabs.first() && signedIn != false -> tabBar.selectTab(0)
+            else -> {
+                // Out of the app, as Android does it.
+                back.isEnabled = false
+                onBackPressedDispatcher.onBackPressed()
+            }
+        }
+        updateBack()
+    }
+
+    /**
+     * What a page says (TabsComponent): the badges, and whether a player is signed in. A change of player (signed
+     * out, signed in) starts every tab afresh on its first page, Accueil shown: none keeps the other one's pages.
+     */
+    fun onPageState(destination: HotwireDestination, signedIn: Boolean, turns: Int, unread: Int) {
+        showBadges(turns = if (signedIn) turns else 0, unread = if (signedIn) unread else 0)
+        val before = this.signedIn
+        this.signedIn = signedIn
+        if (before != null && before != signedIn) {
+            tabBar.selectTab(0)
+            layersOpen.clear()
+            delegate.resetNavigators()
+        }
+        if (destination.navigator === delegate.currentNavigator) showTabBar(destination)
+        updateBack()
     }
 
     /** Asks Android 13+ for the right to notify; [answer] gets whether it was given. */
@@ -104,13 +231,71 @@ class MainActivity : HotwireActivity() {
         lichess.launch(Intent(this, AuthActivity::class.java).putExtra(AuthActivity.EXTRA_LOCATION, location))
     }
 
-    override fun navigatorConfigurations() = listOf(
-        NavigatorConfiguration(
-            name = "main",
-            // Started by the browser's return (the app had been closed meanwhile): the sign-in is finished first.
-            // Or by a tapped notification: its page.
-            startLocation = SignIn.finishingPage(intent) ?: Push.pageOf(intent) ?: "${BuildConfig.SERVER_URL}/",
-            navigatorHostId = R.id.main_nav_host,
-        )
+    override fun navigatorConfigurations(): List<NavigatorConfiguration> = tabs.navigatorConfigurations
+
+    /**
+     * The app takes back only when it has something to do with it: on Accueil's first screen, with nothing open,
+     * Android has it, and shows its own animation (the app leaving) as the finger draws it.
+     */
+    private fun updateBack() {
+        val navigator = delegate.currentNavigator
+        back.isEnabled = navigator == null ||
+            layersOpen[navigator.configuration.name] == true ||
+            !navigator.isAtStartDestination() ||
+            (tabBar.currentTab != tabs.first() && signedIn != false)
+    }
+
+    /** The bar, or no bar: a screen where one plays, or nobody signed in. */
+    private fun showTabBar(destination: HotwireDestination? = delegate.currentNavigator?.currentDestination) {
+        val aside = signedIn == false || destination?.pathProperties?.get("tab_bar") == "hidden"
+        val wanted = if (aside) HotwireBottomNavigationController.Visibility.HIDDEN else HotwireBottomNavigationController.Visibility.DEFAULT
+        if (tabBar.visibility != wanted) tabBar.visibility = wanted
+    }
+
+    /** « Jouer »: how many games wait for the player; « Accueil »: a dot when something is unread. */
+    private fun showBadges(turns: Int, unread: Int) {
+        val play = tabs.indexOfFirst { it.configuration.name == "play" }
+        if (turns > 0) {
+            bar.getOrCreateBadge(play).apply {
+                number = turns
+                backgroundColor = ContextCompat.getColor(this@MainActivity, R.color.sun)
+                badgeTextColor = ContextCompat.getColor(this@MainActivity, R.color.ink)
+            }
+        } else {
+            bar.removeBadge(play)
+        }
+        val home = tabs.indexOfFirst { it.configuration.name == "home" }
+        if (unread > 0) {
+            bar.getOrCreateBadge(home).apply {
+                clearNumber()
+                backgroundColor = ContextCompat.getColor(this@MainActivity, R.color.clay)
+            }
+        } else {
+            bar.removeBadge(home)
+        }
+    }
+
+    private fun padPages() {
+        val all = insets ?: return
+        val bars = all.getInsets(WindowInsetsCompat.Type.systemBars())
+        val keyboard = all.getInsets(WindowInsetsCompat.Type.ime())
+        val below = if (bar.visibility == View.VISIBLE) 0 else bars.bottom
+        hosts.updatePadding(bars.left, bars.top, bars.right, maxOf(keyboard.bottom, below))
+
+        // With gesture navigation (nothing to tap below the bar), Android draws its handle, 4 dp high, in the middle
+        // of the space it keeps below: the row of icons comes down by a quarter of what is left of it, so as to sit
+        // halfway between the bar's top line and the handle (Material keeps an icon without its name in the middle
+        // of its item, whatever its padding). With buttons, the icons stay in the middle of the bar.
+        val gestures = all.getInsets(WindowInsetsCompat.Type.tappableElement()).bottom == 0
+        val handle = 4 * resources.displayMetrics.density
+        val down = if (gestures) maxOf(0f, (bars.bottom - handle) / 4) else 0f
+        val row = bar.getChildAt(0) ?: return
+        if (row.translationY != down) row.translationY = down
+    }
+
+    private fun tab(title: Int, icon: Int, host: Int, name: String, start: String) = HotwireBottomTab(
+        title = getString(title),
+        iconResId = icon,
+        configuration = NavigatorConfiguration(name = name, startLocation = start, navigatorHostId = host),
     )
 }

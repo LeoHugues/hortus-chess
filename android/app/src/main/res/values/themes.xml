@@ -11,4 +11,26 @@
         <item name="android:colorBackground">@color/ground</item>
         <item name="android:windowBackground">@color/ground</item>
     </style>
+
+    <!-- The tab bar (MainActivity): five icons, without names (each says its name to TalkBack, and on a long
+         press), the current one on a pill; the icons keep their own colours (« Jouer » in clay). With gesture
+         navigation, MainActivity brings them down halfway between the top line and Android's handle. -->
+    <style name="Widget.Hortus.TabBar" parent="Widget.Material3.BottomNavigationView">
+        <item name="android:background">@drawable/tab_bar_background</item>
+        <item name="backgroundTint">@null</item>
+        <item name="elevation">0dp</item>
+        <item name="android:minHeight">56dp</item>
+        <item name="itemPaddingTop">0dp</item>
+        <item name="itemPaddingBottom">0dp</item>
+        <item name="itemIconSize">26dp</item>
+        <item name="labelVisibilityMode">unlabeled</item>
+        <item name="itemActiveIndicatorStyle">@style/Widget.Hortus.TabBar.Pill</item>
+        <item name="itemRippleColor">@color/tab_ripple</item>
+    </style>
+
+    <style name="Widget.Hortus.TabBar.Pill" parent="Widget.Material3.BottomNavigationView.ActiveIndicator">
+        <item name="android:width">58dp</item>
+        <item name="android:height">36dp</item>
+        <item name="android:color">@color/tab_pill</item>
+    </style>
 </resources>

@@ -891,4 +891,14 @@
     dialog.sheet-dialog[open] { animation: dialog-in var(--dur-slow) var(--ease-spring) both; }
     @keyframes dialog-in { from { opacity: 0; transform: translateY(24px) scale(.96); } }
   }
+
+  /* —— In the Android app that draws the tab bar itself (html.has-native-tabs, base.html.twig) ——
+     The bar is the app's, outside the page: at the foot, only the page's own button to keep clear of. The app
+     moves from screen to screen itself: the blocks are there at once, without the cascade. */
+  .has-native-tabs .page { padding-bottom: calc(32px + var(--safe-bottom)); }
+  .has-native-tabs .page > *, .has-native-tabs .online-section { animation: none; }
+  .has-native-tabs .bottom-cta { bottom: calc(16px + var(--safe-bottom)); }
+  .has-native-tabs body:not(.is-screen) .toast { bottom: calc(24px + var(--safe-bottom)); }
+  .has-native-tabs body:not(.is-screen):has(.bottom-cta) .toast { bottom: calc(96px + var(--safe-bottom)); }
+  .has-native-tabs .launch { min-height: calc(100dvh - var(--safe-top) - var(--safe-bottom) - 172px); }
 }

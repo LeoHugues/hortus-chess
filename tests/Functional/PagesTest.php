@@ -469,6 +469,33 @@ final class PagesTest extends WebTestCase
         }
     }
 
+    /** The app that draws the tab bar gets the pages without theirs, and is told the badges; an older one keeps it. */
+    public function testTheAppWithItsOwnTabBarGetsThePagesWithoutTheirs(): void
+    {
+        $this->signIn();
+        $this->client->request('GET', '/', server: ['HTTP_USER_AGENT' => 'HortusChess/1.0.200; Hotwire Native Android; bridge-components: [haptics navigation tabs]']);
+        self::assertResponseIsSuccessful();
+        self::assertSelectorNotExists('nav.tabbar');
+        self::assertSelectorExists('html.has-native-tabs');
+        self::assertSelectorNotExists('meta[name="view-transition"]');
+        self::assertSelectorExists('[data-controller="native-tabs"][data-native-tabs-signed-in-value="true"]');
+
+        $this->client->request('GET', '/', server: ['HTTP_USER_AGENT' => 'HortusChess/1.0.181; Hotwire Native Android; bridge-components: [haptics navigation]']);
+        self::assertSelectorExists('nav.tabbar');
+        self::assertSelectorNotExists('[data-controller="native-tabs"]');
+    }
+
+    public function testTheAppWithItsOwnTabBarKnowsWhereItStepsAside(): void
+    {
+        $this->client->request('GET', '/native/android_v2.json');
+        self::assertResponseIsSuccessful();
+        $rules = json_decode((string) $this->client->getResponse()->getContent(), true)['rules'];
+        self::assertContains('hidden', array_column(array_column($rules, 'properties'), 'tab_bar'));
+        self::assertNotContains(true, array_column(array_column($rules, 'properties'), 'pull_to_refresh_enabled'));
+        // Back from the sign-in page comes back to the welcome page: the app resets the tabs itself.
+        self::assertNotContains('replace_root', array_column(array_column($rules, 'properties'), 'presentation'));
+    }
+
     public function testAndroidsOwnPullToRefreshIsOffThePagesDrawTheirs(): void
     {
         $this->client->request('GET', '/native/android_v1.json');

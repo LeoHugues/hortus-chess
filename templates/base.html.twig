@@ -1,5 +1,8 @@
 <!DOCTYPE html>
-<html lang="fr">
+{# In the Android app that draws the tab bar itself (src/Native/NativeTabs.php), the pages leave theirs out, and
+   the app moves from screen to screen on its own: no fade between pages, no cascade (components.css). #}
+{% set native_tabs = native_tabs() %}
+<html lang="fr" {% if native_tabs %}class="has-native-tabs"{% endif %}>
     <head>
         <meta charset="UTF-8">
         <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover, interactive-widget=resizes-content">
@@ -9,7 +12,7 @@
            controller and empty its board. #}
         <meta name="turbo-refresh-method" content="{% block refresh_method %}morph{% endblock %}">
         <meta name="turbo-refresh-scroll" content="preserve">
-        <meta name="view-transition" content="same-origin">
+        {% if not native_tabs %}<meta name="view-transition" content="same-origin">{% endif %}
         <meta name="csrf-token" content="{{ csrf_token('api') }}">
         {% if app.user %}
             {% set board_settings = player_settings(app.user) %}
@@ -77,6 +80,12 @@
                (assets/controllers/web_push_controller.ts). #}
             <div data-controller="web-push" data-web-push-key-value="{{ web_push_key() }}" data-web-push-register-value="true" hidden></div>
         {% endif %}
+        {% if native_tabs %}
+            {# The app's tab bar: its badges (a game where it is the player's turn, the unread notices) and whether
+               a player is signed in (assets/controllers/native_tabs_controller.ts, android/…/TabsComponent.kt). #}
+            <div data-controller="native-tabs" data-native-tabs-signed-in-value="{{ app.user ? 'true' : 'false' }}"
+                 data-native-tabs-turns-value="{{ dock_signals().turns }}" data-native-tabs-unread-value="{{ unread_notifications() }}" hidden></div>
+        {% endif %}
         <template id="michel-template">{{ include('_ui/michel.html.twig') }}</template>
         {% block main %}
             {# The messages after a form float over the top of the page: they never push it. #}
@@ -93,7 +102,7 @@
             <main class="page {% block page_class %}{% endblock %}">
                 {% block body %}{% endblock %}
             </main>
-            {% block nav %}{{ include('_ui/nav.html.twig') }}{% endblock %}
+            {% block nav %}{% if not native_tabs %}{{ include('_ui/nav.html.twig') }}{% endif %}{% endblock %}
         {% endblock %}
     </body>
 </html>
