@@ -808,5 +808,6 @@
   .has-native-tabs .bottom-cta { bottom: calc(16px + var(--safe-bottom)); }
   .has-native-tabs body:not(.is-screen) .toast { bottom: calc(24px + var(--safe-bottom)); }
   .has-native-tabs body:not(.is-screen):has(.bottom-cta) .toast { bottom: calc(96px + var(--safe-bottom)); }
-  .has-native-tabs .launch { min-height: calc(100dvh - var(--safe-top) - var(--safe-bottom) - 172px); }
+  /* What comes before « Jouer »'s form, 205 px; the foot of the page, 32 px (see .launch). */
+  .has-native-tabs .launch { min-height: calc(100dvh - var(--safe-top) - var(--safe-bottom) - 237px); }
 }
