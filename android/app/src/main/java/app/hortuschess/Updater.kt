@@ -66,6 +66,8 @@ object Updater {
         }
         val prefs = activity.getSharedPreferences("updater", Context.MODE_PRIVATE)
         fun answer(result: Result) = activity.runOnUiThread { onResult?.invoke(result) }
+        // « Hortus essai », for a PC on the Wi-Fi (build.gradle.kts): it never updates itself.
+        if (BuildConfig.RELEASES_URL.isEmpty()) return answer(Result("latest", BuildConfig.VERSION_NAME))
         if (busy) return answer(Result("busy"))
         ready?.let { apk ->
             if (now) {

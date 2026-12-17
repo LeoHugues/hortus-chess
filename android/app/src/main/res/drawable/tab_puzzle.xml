@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A tab's icon: drawn, or solid when it is the current one (templates/_ui/icons.html.twig). -->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:drawable="@drawable/ic_tab_puzzle_on" android:state_checked="true" />
+    <item android:drawable="@drawable/ic_tab_puzzle" />
+</selector>

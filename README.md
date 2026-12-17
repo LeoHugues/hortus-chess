@@ -82,9 +82,11 @@ https://chess.thesweetspotgame.cloud, sur le Coolify du VPS (image `docker/prod/
 
 ## Hotwire Native
 
-La configuration des chemins est servie sur `/native/android_v1.json` et `/native/ios_v1.json`
+La configuration des chemins est servie sur `/native/android_v2.json` (l’appli à onglets natifs),
+`/native/android_v1.json` (les appareils pas encore mis à jour) et `/native/ios_v1.json`
 (`src/Native/NativeConfiguration.php`). Le contrôleur `haptics` relaie les vibrations au composant natif
-`haptics` (Bridge).
+`haptics` (Bridge). L’appli dessine sa propre barre d’onglets et gère le retour (feuilles d’abord, puis
+l’écran d’avant) : voir `docs/android.md`.
 
 L’appli Android (`android/`, sur le modèle de Companero) se télécharge depuis la dernière *release* GitHub
 et se met à jour seule : voir `docs/android.md` (compilation, clé de signature, publication). Elle

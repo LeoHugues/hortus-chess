@@ -25,11 +25,14 @@ export function dismissNotices(tag: string | null = null): void {
         .catch(() => undefined);
 }
 
-/** Nothing new in the app any more (the tab bar says it, _ui/nav.html.twig): nothing left on the phone either. */
+/**
+ * Nothing new in the app any more (the tab bar says it, [data-unread]: _ui/nav.html.twig, or what the Android app's own
+ * bar is told, base.html.twig): nothing left on the phone either.
+ */
 export function keepNoticesTrue(): void {
     let cleared = false;
     const check = (): void => {
-        const bar = document.querySelector<HTMLElement>('.tabbar[data-unread]');
+        const bar = document.querySelector<HTMLElement>('[data-unread]');
         if (!bar) return;
         const nothingNew = bar.dataset.unread === '0';
         if (nothingNew && !cleared) dismissNotices();

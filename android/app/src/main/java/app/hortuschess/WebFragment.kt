@@ -57,6 +57,12 @@ class WebFragment : HotwireWebFragment() {
         checkPulse()
     }
 
+    /** On top of its tab's pile: the tab bar shows, or steps aside on a screen where one plays (MainActivity). */
+    override fun onResume() {
+        super.onResume()
+        (activity as? MainActivity)?.onScreenShown(this)
+    }
+
     override fun onStop() {
         super.onStop()
         // Nothing is awaited in the background: the count starts again on return.

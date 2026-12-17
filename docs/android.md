@@ -2,8 +2,45 @@
 
 Une coque [Hotwire Native](https://native.hotwired.dev/android/) (Kotlin, `android/`), sur le modèle de
 Companero : elle affiche les pages de https://chess.thesweetspotgame.cloud avec une navigation native.
-Côté Symfony, Symfony UX Native sert les règles de navigation (`/native/android_v1.json`,
-`src/Native/NativeConfiguration.php`).
+Côté Symfony, Symfony UX Native sert les règles de navigation (`/native/android_v2.json`,
+`src/Native/NativeConfiguration.php` ; `android_v1.json` reste pour les appareils pas encore mis à jour).
+
+## Les onglets
+
+L’appli dessine elle-même la barre du bas (`MainActivity.kt`, `HotwireBottomNavigationController` de Hotwire
+Native) : Accueil, Entraînement, Jouer, Apprendre, Profil, en icônes seules (chacune dit son nom à TalkBack et
+sur un appui long), l’onglet courant sur une pastille, « Jouer » toujours en terre cuite.
+
+- **Un navigateur par onglet**, chacun avec sa pile d’écrans et sa page, chargées dès l’ouverture : passer d’un
+  onglet à l’autre l’affiche tout de suite, tel qu’on l’a laissé. Toucher l’onglet courant ramène à son
+  premier écran.
+- **La barre s’efface** sur les écrans où l’on joue (partie, problème, leçon, analyse… : `tab_bar: hidden`,
+  liste `SCREENS` de `NativeConfiguration.php`), sous le clavier, dans une feuille (`context: modal`) et tant
+  que personne n’est connecté.
+- **Les pastilles** : les pages disent à l’appli combien de parties attendent le joueur (sur « Jouer ») et s’il
+  a des notifications non lues (un point sur « Accueil ») : composant `tabs` (`TabsComponent.kt`,
+  `assets/controllers/native_tabs_controller.ts`). Elles disent aussi qui est connecté : quand le joueur
+  change, chaque onglet repart de sa première page.
+- **Les pages sans leur barre** : l’appli annonce le composant `tabs` dans son user agent ; le serveur ne lui
+  envoie alors ni la barre web ni ses fondus (`src/Native/NativeTabs.php`, `templates/base.html.twig`), et
+  chaque page garde son bouton en bas d’écran. Une appli plus ancienne garde la barre web.
+- **Avec la navigation par gestes**, la rangée d’icônes descend à mi-chemin entre le filet de la barre et la
+  poignée d’Android (`MainActivity.padPages`).
+
+## Le retour
+
+Le bouton retour d’Android (ou le geste) fait, dans l’ordre :
+
+1. fermer ce qui est ouvert sur la page : une feuille (`<dialog>` : options de partie, coups prévus, chat,
+   résultat, fiche d’un joueur, filtres…) ou une carte de célébration, comme Échap dans un navigateur
+   (`assets/chess/ui/closeOnBack.ts`). La page dit à l’appli quand il y en a une (`navigation`, événement
+   `layers`) ; une feuille peut retenir le retour (les coups prévus demandent avant de perdre un changement) ;
+2. revenir à l’écran d’avant dans l’onglet ;
+3. depuis le premier écran d’un autre onglet, revenir à Accueil ;
+4. depuis celui d’Accueil, quitter l’appli : Android s’en charge, avec son animation.
+
+Les boutons « Retour » des pages font la même chose (`navigation_controller.ts`, `NavigationComponent.kt`).
+La page de connexion est un écran ordinaire : le retour ramène à l’accueil.
 
 - **Vibrations** : le composant `haptics` (`HapticsComponent.kt`) reçoit les signaux des pages
   (`assets/chess/infrastructure/WebFeedback.ts` : coup, prise, échec, réussite, erreur, menus…) et les joue
@@ -98,8 +135,10 @@ La version est le nombre de commits (`git rev-list --count HEAD`) : une compilat
 toujours par-dessus. Les deux fichiers doivent être dans la même *release*, et c’est la plus récente qui
 compte (`releases/latest`).
 
-Pour essayer avec un serveur sur le Wi-Fi : `scripts/build-apk.sh http://<IP du PC>:8000` (clé de
-débogage, à ne pas publier).
+Pour essayer avec un serveur sur le Wi-Fi : `scripts/build-apk.sh http://<IP du PC>:8000` (à ne pas
+publier). Une telle compilation est une autre appli, « Hortus essai » (`app.hortuschess.essai`) : elle
+s’installe à côté de la vraie, parle en HTTP simple au PC, et n’a ni mise à jour ni notifications. Dans
+l’émulateur, le PC est à `http://10.0.2.2:<port>`.
 
 ## Voir sa version, chercher une mise à jour
 

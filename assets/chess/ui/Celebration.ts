@@ -105,6 +105,8 @@ function showNext(): void {
     if (!next) return;
     const before = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     document.body.append(next);
+    // Open over the page: Android's back closes it first (closeOnBack.ts).
+    document.dispatchEvent(new Event('hortus:layers'));
     if (next.querySelector('[data-kind="level"], [data-kind="badge"]')) confetti();
     document.dispatchEvent(new CustomEvent('haptic', { detail: { cue: 'success', pattern: [10, 50, 20] } }));
     const button = next.querySelector('button')!;
@@ -118,6 +120,7 @@ function showNext(): void {
         next.classList.add('is-leaving');
         setTimeout(() => {
             next.remove();
+            document.dispatchEvent(new Event('hortus:layers'));
             if (queue.length === 0) before?.focus({ preventScroll: true });
             showNext();
         }, CARD_LEAVE);

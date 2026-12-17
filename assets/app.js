@@ -3,6 +3,7 @@ import './styles/app.css';
 import { feedback } from './chess/ui/page.ts';
 import { centreBoards } from './chess/ui/BoardCentring.ts';
 import { trackVisits } from './chess/ui/history.ts';
+import { closeOnBack } from './chess/ui/closeOnBack.ts';
 import { keepPagesFresh } from './chess/ui/freshness.ts';
 import { keepNoticesTrue } from './chess/ui/phoneNotices.ts';
 import { installPullToRefresh } from './chess/ui/PullToRefresh.ts';
@@ -26,6 +27,9 @@ document.addEventListener('click', (event) => {
 
 // Coming back to a page finds it as it was left (chess/ui/history.ts).
 trackVisits();
+
+// In the app, Android's back closes a sheet open on the page before it leaves the screen.
+closeOnBack();
 
 // …and up to date: asked for again behind what is shown, as when the app comes back to the foreground.
 keepPagesFresh();

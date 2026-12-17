@@ -41,6 +41,9 @@ class HortusApplication : Application() {
             BridgeComponentFactory("screen", ::ScreenComponent),
             // The pages' « Retour » buttons: the screen before (assets/controllers/navigation_controller.ts).
             BridgeComponentFactory("navigation", ::NavigationComponent),
+            // The tab bar's badges and whether a player is signed in (assets/controllers/native_tabs_controller.ts).
+            // Its name in the user agent tells the server that the app draws the bar (src/Native/NativeTabs.php).
+            BridgeComponentFactory("tabs", ::TabsComponent),
         )
         // « À toi de jouer », pushed by the server (Push).
         Push.setUp(this)
@@ -52,10 +55,10 @@ class HortusApplication : Application() {
             SystemNavigationRouteDecisionHandler(),
         )
 
-        // Served by Symfony UX Native, see src/Native/NativeConfiguration.php.
+        // Served by Symfony UX Native, see src/Native/NativeConfiguration.php: v2 says where the tab bar steps aside.
         Hotwire.loadPathConfiguration(
             context = this,
-            location = PathConfiguration.Location(remoteFileUrl = "${BuildConfig.SERVER_URL}/native/android_v1.json"),
+            location = PathConfiguration.Location(remoteFileUrl = "${BuildConfig.SERVER_URL}/native/android_v2.json"),
         )
     }
 }

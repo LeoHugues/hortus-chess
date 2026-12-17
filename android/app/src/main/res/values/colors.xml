@@ -8,4 +8,13 @@
     <color name="ink">#2E1E14</color>
     <color name="clay">#E8692C</color>
     <color name="sun">#F6C453</color>
+
+    <!-- The tab bar (assets/styles/theme.css): laid on the ground, a hairline on top, the current tab on a pill of
+         clay mixed into the bar (20 %), its icon solid and cream; « Jouer » in clay. -->
+    <color name="nav">#1F1A16</color>
+    <color name="nav_line">#362E27</color>
+    <color name="tab_text">#F6EEE3</color>
+    <color name="tab_muted">#B3A797</color>
+    <color name="tab_pill">#472A1A</color>
+    <color name="tab_ripple">#1FF29A62</color>
 </resources>

@@ -11,23 +11,34 @@ use Symfony\UX\Native\Configuration\Rule;
  * The path configuration of the Hotwire Native apps: the pages that open as sheets (modals), the ones
  * that replace the screen. Android's own pull-to-refresh is off everywhere: the pages draw theirs, the same on
  * an iPhone (assets/chess/ui/PullToRefresh.ts).
+ *
+ * The app with the native tab bar (android/…/MainActivity.kt) reads android_v2.json: it also says on which
+ * screens the bar steps aside (`tab_bar: hidden`), the ones where one plays (a board on the whole screen) and the
+ * welcome. Older builds keep android_v1.json, unchanged.
  */
 #[AsNativeConfigurationProvider]
 final class NativeConfiguration
 {
+    /**
+     * The screens without the tab bar: the pages with `is-screen` (a game, a puzzle, a lesson, an analysis, a game
+     * watched) and the welcome. Matched against the path, with or without a query.
+     */
+    public const SCREENS = [
+        '/analyse',
+        '/parties/\d+',
+        '/apprendre/(lecon|ouverture|finale)/[^/?]+',
+        '/erreurs/entrainement',
+        '/jouer/en-ligne/partie/[A-Za-z0-9]+',
+        '/jouer/bot/[a-z]+',
+        '/problemes/(entrainement|du-jour|a-refaire)',
+        '/problemes/themes/[A-Za-z0-9]+',
+        '/problemes/(?!themes(\?|$))[A-Za-z0-9]{5,8}',
+        '/regarder/(partie|tv)/[^/?]+',
+        '/bienvenue',
+    ];
+
     #[AsNativeConfiguration('/native/android_v1.json')]
     public function android(): Configuration
-    {
-        return $this->configuration();
-    }
-
-    #[AsNativeConfiguration('/native/ios_v1.json')]
-    public function ios(): Configuration
-    {
-        return $this->configuration();
-    }
-
-    private function configuration(): Configuration
     {
         return new Configuration(
             settings: ['tabs' => [
@@ -37,11 +48,38 @@ final class NativeConfiguration
                 ['title' => 'Regarder', 'path' => '/regarder'],
                 ['title' => 'Profil', 'path' => '/profil'],
             ]],
-            rules: [
-                new Rule(patterns: ['.*'], properties: ['context' => 'default', 'pull_to_refresh_enabled' => false]),
-                new Rule(patterns: ['/nouveau$', '/modifier$', '/reglages$', '/comptes$'], properties: ['context' => 'modal']),
-                new Rule(patterns: ['/connexion$'], properties: ['context' => 'default', 'presentation' => 'replace_root']),
-            ],
+            rules: $this->rules(),
         );
+    }
+
+    #[AsNativeConfiguration('/native/android_v2.json')]
+    public function androidWithTabs(): Configuration
+    {
+        return new Configuration(rules: [
+            ...$this->rules(signInReplacesRoot: false),
+            new Rule(patterns: array_map(static fn (string $screen): string => $screen.'(\?.*)?$', self::SCREENS), properties: ['tab_bar' => 'hidden']),
+        ]);
+    }
+
+    #[AsNativeConfiguration('/native/ios_v1.json')]
+    public function ios(): Configuration
+    {
+        return $this->android();
+    }
+
+    /**
+     * [signInReplacesRoot]: the sign-in page takes the place of every screen, so that back cannot lead to a page of
+     * the player who left. The app with tabs starts every tab afresh itself when the player changes (MainActivity):
+     * for it, the sign-in page is an ordinary screen, and back from it comes back to the welcome page.
+     *
+     * @return list<Rule>
+     */
+    private function rules(bool $signInReplacesRoot = true): array
+    {
+        return [
+            new Rule(patterns: ['.*'], properties: ['context' => 'default', 'pull_to_refresh_enabled' => false]),
+            new Rule(patterns: ['/nouveau$', '/modifier$', '/reglages$', '/comptes$'], properties: ['context' => 'modal']),
+            ...($signInReplacesRoot ? [new Rule(patterns: ['/connexion$'], properties: ['context' => 'default', 'presentation' => 'replace_root'])] : []),
+        ];
     }
 }
