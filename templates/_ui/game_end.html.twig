@@ -1,0 +1,23 @@
+{#
+ # The end of a game, against a bot or online (assets/chess/ui/GameEnd.ts): the verdict and how it came, a few
+ # figures, Michel's word, the way to the review (made ready while the game is saved), then what comes next. A cross
+ # closes it: the review stays a tap away in the game's bar.
+ #   {{ include('_ui/game_end.html.twig', {ctrl: 'bot-game', label: 'Contre Michel', actions: actions}) }}
+ # ctrl: the page's Stimulus controller (its targets: result, resultLabel, resultTitle, resultText, figures, coach,
+ # reviewLink); label: the line above the verdict; actions: the buttons below the review (raw HTML).
+ #}
+{% from '_ui/icons.html.twig' import icon %}
+<dialog class="sheet-dialog end-sheet" data-{{ ctrl }}-target="result" aria-labelledby="end-title">
+    <div class="dialog-handle"></div>
+    <form method="dialog" class="end-close"><button class="btn-icon-sm" aria-label="Fermer">{{ icon('close', 20) }}</button></form>
+    <div class="flex flex-col items-center text-center gap-3">
+        <p class="label" data-{{ ctrl }}-target="resultLabel">{{ label }}</p>
+        {# The verdict takes the focus as the sheet opens (read first), rather than the cross. #}
+        <h2 class="page-title !text-[30px] outline-none" id="end-title" tabindex="-1" autofocus data-{{ ctrl }}-target="resultTitle"></h2>
+        <p class="muted -mt-2" data-{{ ctrl }}-target="resultText"></p>
+        <div class="end-figures" data-{{ ctrl }}-target="figures" hidden></div>
+        {{ include('_ui/coach.html.twig', {class: 'coach-lg w-full text-left', attrs: 'data-' ~ ctrl ~ '-target="coach"'}) }}
+        <a class="btn btn-primary btn-lg w-full mt-1 is-pending" data-{{ ctrl }}-target="reviewLink" aria-disabled="true" hidden>{{ icon('chart', 20) }} <span>Bilan en préparation…</span></a>
+        {{ actions|raw }}
+    </div>
+</dialog>

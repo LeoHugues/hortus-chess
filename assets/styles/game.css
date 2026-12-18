@@ -305,6 +305,20 @@ body.is-screen {
 .sheet-rating-others { flex: 1; min-width: 120px; display: flex; flex-wrap: wrap; gap: 8px 14px; }
 .sheet-rating-others > li { display: inline-flex; align-items: center; gap: 5px; font-size: 14px; font-weight: 700; color: var(--color-soft); }
 /* At the end of a game: there if needed, never in the way. */
+/* The end of a game (_ui/game_end.html.twig): a cross in the corner, a few figures under the verdict, the review. */
+.end-close { position: absolute; top: 14px; right: 14px; z-index: 1; }
+.end-figures { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); width: 100%; padding: 12px 4px; border-radius: 18px; background: var(--color-sheet-2); }
+.end-figures[hidden] { display: none; }
+.end-figure { display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 0; }
+.end-figure + .end-figure { box-shadow: -1px 0 0 var(--color-line-soft); }
+.end-figure > strong { font-size: 22px; font-weight: 800; line-height: 1.1; letter-spacing: -.01em; }
+.end-figure.is-xp > strong { color: var(--color-sun); }
+.end-figure > .meta { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.end-sheet .btn.is-pending, .end-key.is-pending { opacity: .55; pointer-events: none; }
+/* Once the sheet is closed, the review in the middle of the bar. */
+.bar-center > .end-key { flex: 0 1 148px; }
+.end-key.is-away { display: none; }
+.bar-main.end-key > svg { color: var(--color-cream); }
 .end-tools { display: flex; justify-content: center; gap: 8px; margin: -6px 0 -10px; }
 .end-tools[hidden] { display: none; }
 .end-tool { min-height: 44px; padding: 0 12px; border: 0; background: none; display: inline-flex; align-items: center; gap: 6px; font-size: var(--text-meta); font-weight: 600; color: var(--color-muted); }
