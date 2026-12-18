@@ -66,10 +66,17 @@ final class Settings
 
     public const CUSTOM_TABLE = 'sur-mesure';
 
+    /** What a move leaves on the board (assets/chess/ui/MoveEffects.ts), when the animations are on. */
+    public const EFFECTS = [
+        'classique' => ['label' => 'Classique', 'text' => 'Un sillage discret, des éclats à la prise'],
+        'poussiere' => ['label' => 'Poussière d’or', 'text' => 'Une traînée de lumière, la pièce prise en poussière'],
+    ];
+
     public const DEFAULTS = [
         'table' => 'hortus',
         'board' => 'hortus',
         'pieces' => 'hortus',
+        'effects' => 'classique',
         'coordinates' => true,
         'legalMoves' => true,
         'lastMove' => true,
@@ -108,6 +115,7 @@ final class Settings
                 'board' => \is_string($value) && isset(self::BOARDS[$value]) ? $value : $default,
                 'pieces' => \is_string($value) && isset(self::PIECES[$value]) ? $value : $default,
                 'table' => \is_string($value) && (isset(self::TABLES[$value]) || self::CUSTOM_TABLE === $value) ? $value : $default,
+                'effects' => \is_string($value) && isset(self::EFFECTS[$value]) ? $value : $default,
                 default => \is_bool($default) ? filter_var($value ?? false, \FILTER_VALIDATE_BOOL) : $default,
             };
         }

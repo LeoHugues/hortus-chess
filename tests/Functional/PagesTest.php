@@ -460,12 +460,19 @@ final class PagesTest extends WebTestCase
         $form = $crawler->filter('form[data-controller="autosubmit"]')->form();
         $form['settings[board]']->select('ardoise');
         $this->client->submit($form);
+        // The moves' effects: the classic ones by default, the gold dust when chosen.
+        $crawler = $this->client->request('GET', '/reglages/theme');
+        self::assertSelectorExists('input[name="settings[effects]"][value="classique"][checked]');
+        $form = $crawler->filter('form[data-controller="autosubmit"]')->form();
+        $form['settings[effects]']->select('poussiere');
+        $this->client->submit($form);
         $crawler = $this->client->request('GET', '/reglages');
         $form = $crawler->filter('form[data-controller="autosubmit"]')->form();
         $form['settings[sound]']->untick();
         $this->client->submit($form);
         $user = self::getContainer()->get(UserRepository::class)->findOneByUsername('demo');
         self::assertSame('ardoise', $user->getSettings()['board']);
+        self::assertSame('poussiere', $user->getSettings()['effects']);
         self::assertFalse($user->getSettings()['sound']);
         self::assertTrue($user->getSettings()['coordinates']);
     }

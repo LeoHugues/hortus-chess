@@ -18,7 +18,7 @@ export interface PlayerSettings extends BoardSettings {
 
 export function playerSettings(): PlayerSettings {
     const raw = document.querySelector<HTMLMetaElement>('meta[name="player-settings"]')?.content;
-    const defaults: PlayerSettings = { board: 'hortus', pieces: 'hortus', table: 'hortus', coordinates: true, legalMoves: true, lastMove: true, animation: true, autoQueen: false, premove: true, sound: true, haptics: true, confirmResign: true, zen: false };
+    const defaults: PlayerSettings = { board: 'hortus', pieces: 'hortus', table: 'hortus', coordinates: true, legalMoves: true, lastMove: true, animation: true, autoQueen: false, premove: true, effects: 'classique', sound: true, haptics: true, confirmResign: true, zen: false };
     try {
         return { ...defaults, ...(raw ? (JSON.parse(raw) as Partial<PlayerSettings>) : {}) };
     } catch {

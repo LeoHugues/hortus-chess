@@ -7,7 +7,7 @@ import { Chess, type Move } from 'chess.js';
 import { colorOfTurn, parseUci, type Color, type Uci } from '../domain/types.ts';
 import { choosePromotion } from './Promotion.ts';
 import { DragFeel } from './DragFeel.ts';
-import { effectOf, MOVE_MS, MoveEffects } from './MoveEffects.ts';
+import { effectOf, type EffectStyle, MOVE_MS, MoveEffects } from './MoveEffects.ts';
 import { IllegalFeedback } from './IllegalFeedback.ts';
 
 /**
@@ -21,9 +21,11 @@ export interface BoardSettings {
     animation: boolean;
     autoQueen: boolean;
     premove: boolean;
+    /** What a move leaves on the board, when animated (Settings::EFFECTS). */
+    effects: EffectStyle;
 }
 
-export const DEFAULT_SETTINGS: BoardSettings = { coordinates: true, legalMoves: true, lastMove: true, animation: true, autoQueen: false, premove: true };
+export const DEFAULT_SETTINGS: BoardSettings = { coordinates: true, legalMoves: true, lastMove: true, animation: true, autoQueen: false, premove: true, effects: 'classique' };
 
 export interface BoardOptions {
     fen: string;
@@ -82,7 +84,7 @@ export class BoardView {
         } satisfies Config);
         this.feel = new DragFeel(element, this.ground);
         this.illegal = new IllegalFeedback(element, this.ground, () => this.chess.fen());
-        this.effects = this.settings.animation ? new MoveEffects(this.ground) : null;
+        this.effects = this.settings.animation ? new MoveEffects(this.ground, this.settings.effects) : null;
         this.sync();
     }
 

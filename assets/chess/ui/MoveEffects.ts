@@ -20,14 +20,19 @@ const ROLES = { p: 'pawn', n: 'knight', b: 'bishop', r: 'rook', q: 'queen', k: '
 export const MOVE_MS = 220;
 /** Chessground's pace for a move: slow, fast, slow. */
 const MOVE_EASING = 'cubic-bezier(.65, 0, .35, 1)';
-/** The wake: so many silhouettes, each this much later than the one before. */
-const ECHOES = 5;
-const ECHO_LAG_MS = 26;
+/** The wake: so many silhouettes, each this much later than the one before, and a little softer: close enough to read as one smear. */
+const ECHOES = 8;
+const ECHO_LAG_MS = 15;
+const ECHO_BLUR_PX = 0.32;
 /** A capture: the piece taken, the ring, the chips. */
 const TAKEN_MS = 420;
-const RING_MS = 460;
+const RING_MS = 520;
+const FLASH_MS = 220;
 const CHIP_MS = 560;
 const CHIPS = 8;
+
+/** The classic effects (drawn here), or the gold dust (ShaderFx, by the graphics card): Settings::EFFECTS. */
+export type EffectStyle = 'classique' | 'poussiere';
 
 export interface MoveEffect {
     from: Square;
@@ -59,7 +64,10 @@ export class MoveEffects {
     /** Made at the first move (a WebGL context costs), null when the phone cannot. */
     private shaders: ShaderFx | null | undefined;
 
-    constructor(private readonly ground: Api) {}
+    constructor(
+        private readonly ground: Api,
+        private readonly style: EffectStyle = 'classique',
+    ) {}
 
     /** @param byHand the piece was carried there: no wake, it was seen all the way, and the capture is at once */
     show({ from, to, color, role, taken }: MoveEffect, byHand = false): void {
@@ -67,17 +75,17 @@ export class MoveEffects {
         if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
         const size = this.ground.state.dom.bounds().width / 8;
         if (!size) return;
-        const impact = byHand ? 0 : MOVE_MS * 0.8;
+        // The blow: when the piece that moves reaches the one it takes (at once when it was carried there).
+        const start = this.point(from, size);
+        const hit = taken ? this.point(taken.square, size) : start;
+        const impact = byHand || !taken ? 0 : contactAt(Math.hypot(hit.x - start.x, hit.y - start.y) / size, MOVE_MS);
         const fx = this.gl();
         if (fx) {
             // The moves before go on to their end: in a fast game, one wake follows the other.
             if (!byHand) fx.addWake(this.point(from, size), this.point(to, size), size, MOVE_MS);
             if (taken) {
                 // Chessground fades the piece taken under the one that takes it: the dust comes out of it.
-                const hit = this.point(taken.square, size);
-                const start = this.point(from, size);
-                const contact = byHand ? 0 : contactAt(Math.hypot(hit.x - start.x, hit.y - start.y) / size, MOVE_MS);
-                if (!fx.addDust(hit, start, taken.role, taken.color, size, contact)) this.take(this.centre(taken.square, size), taken.role, taken.color, size, impact);
+                if (!fx.addDust(hit, start, taken.role, taken.color, size, impact)) this.take(this.centre(taken.square, size), taken.role, taken.color, size, impact);
             }
             return;
         }
@@ -105,6 +113,7 @@ export class MoveEffects {
     }
 
     private gl(): ShaderFx | null {
+        if (this.style !== 'poussiere') return null;
         if (this.shaders === undefined) this.shaders = ShaderFx.create(this.ground);
         return this.shaders?.alive ? this.shaders : null;
     }
@@ -119,12 +128,14 @@ export class MoveEffects {
         for (let i = 1; i <= ECHOES; i++) {
             const element = this.add(`fx-echo piece-img ${role} ${color}`);
             element.style.width = element.style.height = `${size}px`;
-            const shrink = 1 - i * 0.045;
-            const glow = 0.46 * (1 - (i - 1) / ECHOES);
+            // Softer as they trail (a blur the compositor applies to the layer: drawn once, not at each frame).
+            element.style.filter = `blur(${(i * ECHO_BLUR_PX).toFixed(2)}px)`;
+            const shrink = 1 - i * 0.03;
+            const glow = 0.4 * (1 - (i - 1) / ECHOES) ** 1.3;
             const delay = i * ECHO_LAG_MS;
             element.animate([{ transform: at(a, 1) }, { transform: at(b, shrink) }], { duration: MOVE_MS, delay, easing: MOVE_EASING, fill: 'both' });
-            // Seen only on the way: born as the piece leaves, gone as it lands.
-            this.leave(element, element.animate([{ opacity: 0 }, { opacity: glow, offset: 0.18 }, { opacity: glow * 0.7, offset: 0.62 }, { opacity: 0 }], { duration: MOVE_MS + ECHO_LAG_MS, delay, easing: 'ease-out', fill: 'both' }));
+            // Seen only on the way: born as the piece leaves, melting as it lands under it.
+            this.leave(element, element.animate([{ opacity: 0 }, { opacity: glow, offset: 0.14 }, { opacity: glow * 0.8, offset: 0.55 }, { opacity: 0 }], { duration: MOVE_MS + ECHO_LAG_MS * 2, delay, easing: 'linear', fill: 'both' }));
         }
     }
 
@@ -148,14 +159,22 @@ export class MoveEffects {
         ], { duration: impact + TAKEN_MS, fill: 'both' });
         this.leave(element, animation, () => wrap.classList.remove('is-taking'));
 
-        // Unseen (board.css) until the hit.
+        // The ring, drawn at its widest and shrunk at first: always sharp, never a small ring blown up. It goes out
+        // fast then slows down, and fades as it goes. Unseen (board.css) until the hit.
+        const reach = size * 1.9;
+        const ringAt = `translate3d(${centre[0] - reach / 2}px, ${centre[1] - reach / 2}px, 0)`;
         const ring = this.add('fx-ring');
-        ring.style.width = ring.style.height = `${size}px`;
-        this.leave(ring, ring.animate([
-            { transform: `${place} scale(.3)`, opacity: 1 },
-            { transform: `${place} scale(1.15)`, opacity: 0.8, offset: 0.35 },
-            { transform: `${place} scale(1.75)`, opacity: 0 },
-        ], { duration: RING_MS, delay: impact, easing: 'cubic-bezier(.15, .7, .3, 1)', fill: 'forwards' }));
+        ring.style.width = ring.style.height = `${reach}px`;
+        ring.animate([{ transform: `${ringAt} scale(.2)` }, { transform: `${ringAt} scale(1)` }], { duration: RING_MS, delay: impact, easing: 'cubic-bezier(.16, .84, .3, 1)', fill: 'forwards' });
+        this.leave(ring, ring.animate([{ opacity: 0 }, { opacity: 1, offset: 0.08 }, { opacity: 0.75, offset: 0.4 }, { opacity: 0 }], { duration: RING_MS, delay: impact, easing: 'ease-out', fill: 'forwards' }));
+        // A flash of light on the square, at the hit.
+        const flash = this.add('fx-flash');
+        flash.style.width = flash.style.height = `${size * 1.3}px`;
+        const flashAt = `translate3d(${centre[0] - size * 0.65}px, ${centre[1] - size * 0.65}px, 0)`;
+        this.leave(flash, flash.animate([
+            { transform: `${flashAt} scale(.5)`, opacity: 0.95 },
+            { transform: `${flashAt} scale(1.1)`, opacity: 0 },
+        ], { duration: FLASH_MS, delay: impact, easing: 'cubic-bezier(.2, .7, .4, 1)', fill: 'forwards' }));
 
         for (let i = 0; i < CHIPS; i++) {
             // Unseen (board.css) until the hit.
