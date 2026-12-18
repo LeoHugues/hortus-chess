@@ -19,6 +19,8 @@ const TONES: Record<Cue, Array<[number, number, number]>> = {
     toggle: [[700, 0, 0.03]],
     warning: [[440, 0, 0.08], [440, 0.12, 0.08]],
     heavy: [[180, 0, 0.12]],
+    // A move refused: a dull, short « non », two low knocks.
+    illegal: [[196, 0, 0.07], [147, 0.08, 0.11]],
 };
 
 /** The interface's own cues make no sound: only the board, the results and the celebrations are heard. */
@@ -37,7 +39,11 @@ const VIBRATIONS: Partial<Record<Cue, number | number[]>> = {
     warning: [20, 60, 20],
     heavy: 30,
     notify: [10, 40, 10],
+    illegal: [22, 50, 22],
 };
+
+/** The phone's own vibration for a cue it does not know (android/…/HapticsComponent.kt): the closest one. */
+const NATIVE_CUE: Partial<Record<Cue, Cue>> = { illegal: 'warning' };
 
 export class WebFeedback implements Feedback {
     private context: AudioContext | null = null;
@@ -49,7 +55,7 @@ export class WebFeedback implements Feedback {
         if (this.options.haptics) {
             const pattern = VIBRATIONS[cue];
             if (pattern !== undefined) {
-                document.dispatchEvent(new CustomEvent('haptic', { detail: { cue, pattern } }));
+                document.dispatchEvent(new CustomEvent('haptic', { detail: { cue: NATIVE_CUE[cue] ?? cue, pattern } }));
             }
         }
     }
@@ -62,10 +68,10 @@ export class WebFeedback implements Feedback {
             for (const [frequency, start, duration] of TONES[cue]) {
                 const osc = ctx.createOscillator();
                 const gain = ctx.createGain();
-                osc.type = cue === 'capture' || cue === 'error' ? 'triangle' : 'sine';
+                osc.type = cue === 'illegal' ? 'square' : cue === 'capture' || cue === 'error' ? 'triangle' : 'sine';
                 osc.frequency.value = frequency;
                 gain.gain.setValueAtTime(0.0001, now + start);
-                gain.gain.exponentialRampToValueAtTime(0.18, now + start + 0.01);
+                gain.gain.exponentialRampToValueAtTime(cue === 'illegal' ? 0.07 : 0.18, now + start + 0.01);
                 gain.gain.exponentialRampToValueAtTime(0.0001, now + start + duration);
                 osc.connect(gain).connect(ctx.destination);
                 osc.start(now + start);

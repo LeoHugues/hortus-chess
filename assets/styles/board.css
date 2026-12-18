@@ -120,6 +120,9 @@ cg-board piece.dragging { filter: drop-shadow(0 12px 9px rgba(20, 12, 6, .42)); 
 .fx-chip.spark { background: #F6C453; box-shadow: 0 0 6px rgba(246, 196, 83, .7); }
 .fx-chip.white { background: #FBF4E8; }
 .fx-chip.black { background: #3A322C; box-shadow: 0 0 0 1px rgba(255, 250, 242, .35); }
+/* A move refused (IllegalFeedback.ts): the king's square flashes red under the king, the pieces that forbid it are ringed. */
+.fx-forbid { position: absolute; top: 0; left: 0; z-index: 1; pointer-events: none; opacity: 0; background: radial-gradient(ellipse at center, #FF2A1A 0%, #E70000 30%, rgba(169, 0, 0, .35) 72%, rgba(158, 0, 0, 0) 100%); }
+.fx-forbid.is-cause { background: rgba(224, 67, 58, .22); box-shadow: inset 0 0 0 4px rgba(224, 67, 58, .95); border-radius: 6px; }
 .cg-wrap.is-taking piece.fading { opacity: 0; }
 /* Small, lower case and faint, in the corners the pieces leave free: there for whoever looks for them. */
 .cg-wrap coords { font-family: var(--font-sans); font-weight: 700; font-size: 8px; line-height: 8px; opacity: .8; }

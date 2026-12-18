@@ -8,6 +8,7 @@ import { colorOfTurn, parseUci, type Color, type Uci } from '../domain/types.ts'
 import { choosePromotion } from './Promotion.ts';
 import { DragFeel } from './DragFeel.ts';
 import { effectOf, MOVE_MS, MoveEffects } from './MoveEffects.ts';
+import { IllegalFeedback } from './IllegalFeedback.ts';
 
 /**
  * A board one can play on: Chessground draws it, chess.js knows the legal moves. The page decides who
@@ -58,6 +59,8 @@ export class BoardView {
     private readonly settings: BoardSettings;
     private readonly onMove: ((uci: Uci, move: Move) => void) | undefined;
     private readonly feel: DragFeel;
+    /** A move the rules refuse: why, said by the board. */
+    private readonly illegal: IllegalFeedback;
     /** What a move leaves for a blink; null when the player wants no animation. */
     private readonly effects: MoveEffects | null;
 
@@ -78,6 +81,7 @@ export class BoardView {
             movable: { free: false, showDests: this.settings.legalMoves, events: { after: (orig, dest) => void this.userMove(orig, dest) } },
         } satisfies Config);
         this.feel = new DragFeel(element, this.ground);
+        this.illegal = new IllegalFeedback(element, this.ground, () => this.chess.fen());
         this.effects = this.settings.animation ? new MoveEffects(this.ground) : null;
         this.sync();
     }
@@ -166,6 +170,7 @@ export class BoardView {
 
     destroy(): void {
         this.feel.destroy();
+        this.illegal.destroy();
         this.effects?.clear();
         this.ground.destroy();
     }
