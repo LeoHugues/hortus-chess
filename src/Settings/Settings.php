@@ -6,7 +6,7 @@ use App\Entity\User;
 
 /**
  * The player's preferences, with their defaults: the table (board, pieces, room), the sounds, how moves
- * are played. They are sent as they are to the boards in the browser (<meta name="player-settings">).
+ * are played, the notifications that reach their phones. They are sent as they are to the boards in the browser (<meta name="player-settings">).
  *
  * A table is a ready-made ambiance: a board, a set of pieces and the colour of the room around them.
  * Changing the board or the pieces on their own makes the table "sur mesure".
@@ -87,6 +87,12 @@ final class Settings
         'premove' => true,
         'confirmResign' => true,
         'zen' => false,
+        // What reaches the phones (src/Notification/NotificationTopic.php): all of it, or nothing, then topic by topic.
+        'notifications' => true,
+        'notifyTurn' => true,
+        'notifyChallenges' => true,
+        'notifyCalls' => true,
+        'notifyFriends' => true,
     ];
 
     /** @return array<string, mixed> */

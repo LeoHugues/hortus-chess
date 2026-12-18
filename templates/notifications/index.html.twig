@@ -11,7 +11,9 @@
  # lately, the new ones marked. Opening the page reads them.
  #}
 {% block body %}
-    {{ include('_ui/header.html.twig', {title: 'Notifications', back: path('app_home')}) }}
+    {# What reaches the phones is chosen in the settings (their « Notifications » section). #}
+    {% set settings_button %}<a class="btn-icon-sm" href="{{ path('settings_index', {voir: 'notifications'}) }}" aria-label="Choisir les notifications" title="Choisir les notifications">{{ icon('settings', 20) }}</a>{% endset %}
+    {{ include('_ui/header.html.twig', {title: 'Notifications', back: path('app_home'), actions: settings_button}) }}
 
     {% set speeds = ['ultraBullet', 'bullet', 'blitz', 'rapid', 'classical', 'correspondence'] %}
 
