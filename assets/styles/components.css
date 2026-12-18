@@ -380,7 +380,10 @@
   /* —— Rewards: the XP that flies up (from 400 ms after the result), then the celebration cards —— */
   .xp-float { position: fixed; left: 50%; top: 38%; transform: translateX(-50%); z-index: 70; padding: 8px 16px; border-radius: 14px; background: var(--color-sun); color: var(--color-ink); font-weight: 800; font-size: var(--text-section); font-variant-numeric: tabular-nums; pointer-events: none; box-shadow: inset 0 -3px 0 rgba(46, 30, 20, .18), 0 10px 28px -6px rgba(246, 196, 83, .5); animation: xp-float 1400ms var(--ease-out) both; }
   @keyframes xp-float { 0% { opacity: 0; transform: translate(-50%, 12px) scale(.7); } 16% { opacity: 1; transform: translate(-50%, 0) scale(1.08); } 28% { transform: translate(-50%, 0) scale(1); } 70% { opacity: 1; transform: translate(-50%, -24px); } 100% { opacity: 0; transform: translate(-50%, -56px); } }
-  .celebration { position: fixed; inset: 0; z-index: 80; display: flex; align-items: center; justify-content: center; padding: 24px; background: var(--scrim); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); animation: fade var(--dur-base) ease both; transition: opacity var(--dur-fast) ease; }
+  /* A modal <dialog> (Celebration.ts): the whole screen, its own scrim; the browser's backdrop stays clear. */
+  .celebration { position: fixed; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; border: 0; color: inherit; z-index: 80; display: none; align-items: center; justify-content: center; padding: 24px; background: var(--scrim); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); animation: fade var(--dur-base) ease both; transition: opacity var(--dur-fast) ease; }
+  .celebration[open] { display: flex; }
+  .celebration::backdrop { background: transparent; }
   .celebration.is-leaving { opacity: 0; }
   .celebration-card { position: relative; width: 100%; max-width: 340px; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 28px 20px 20px; border-radius: var(--radius-float); background: var(--color-float); box-shadow: var(--depth-3); animation: celebrate-in var(--dur-slow) var(--ease-spring) both; transition: transform var(--dur-fast) var(--ease-in); }
   .celebration.is-leaving .celebration-card { transform: scale(.96); }
@@ -391,6 +394,9 @@
   @keyframes celebrate-in { from { opacity: 0; transform: scale(.88) translateY(24px); } }
   @keyframes celebrate-arch { from { transform: translateY(20px) scale(.6) rotate(-8deg); opacity: 0; } }
   .confetti { position: fixed; inset: 0; z-index: 81; pointer-events: none; overflow: hidden; }
+  /* Shown as popovers (Celebration.ts, over a sheet too): without the browser's own box. */
+  .confetti[popover] { width: auto; height: auto; margin: 0; padding: 0; border: 0; background: none; }
+  .xp-float[popover] { inset: auto; left: 50%; top: 38%; margin: 0; border: 0; overflow: visible; }
   .confetti i { position: absolute; top: -12px; width: 8px; height: 12px; border-radius: 2px; animation: confetti 1.8s var(--ease-out) forwards; }
   @keyframes confetti { to { transform: translate(var(--dx), 110vh) rotate(var(--r)); opacity: .8; } }
 

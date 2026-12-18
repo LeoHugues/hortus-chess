@@ -142,7 +142,10 @@ body.is-screen {
 .board-area .board-frame { width: 100%; }
 .board-rest { flex: 1 1 0; min-height: 0; width: 100%; display: flex; flex-direction: column; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
 .board-rest::-webkit-scrollbar { display: none; }
-.board-frame { position: relative; aspect-ratio: 1; box-shadow: var(--shadow-board); touch-action: none; }
+/* The board keeps its pieces to itself (isolation): their own layers (Chessground's will-change, the lifted piece,
+   the effects) never rise over what opens over the board, a card or a bubble, whatever their z-index; Android's
+   WebView drew some over them. */
+.board-frame { position: relative; isolation: isolate; aspect-ratio: 1; box-shadow: var(--shadow-board); touch-action: none; }
 .board-frame .board-wrap, .board-frame .cg-wrap { width: 100%; height: 100%; }
 .board-frame .cg-wrap { border-radius: 0; }
 .board-dock { height: calc(76px + var(--safe-bottom)); padding: 8px 16px calc(12px + var(--safe-bottom)); display: flex; flex-direction: column; justify-content: center; gap: 8px; }

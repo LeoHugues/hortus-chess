@@ -11,7 +11,15 @@ describe('markTerms', () => {
 
     it('leaves alone what is already inside a tag: a move, a tone, a link', () => {
         const html = 'Après <strong>Txf7+</strong>, <b class="tone-threat">la fourchette</b> : <a href="/x">mat</a>, puis mat.';
-        expect(markTerms(html)).toBe('Après <strong>Txf7+</strong>, <b class="tone-threat">la fourchette</b> : <a href="/x">mat</a>, puis <b class="term">mat</b>.');
+        expect(markTerms(html)).toBe('Après <strong class="move">Txf7+</strong>, <b class="tone-threat">la fourchette</b> : <a href="/x">mat</a>, puis <b class="term">mat</b>.');
         expect(markTerms('Rien<br>de spécial')).toBe('Rien<br>de spécial');
+    });
+
+    it('gives a tile to the moves in bold only, not to a title nor a number', () => {
+        for (const move of ['Cf3', '4.Dxf7#', '3… Cf6', '12...Txe8+', 'O-O', 'O-O-O', 'exd8=D+', 'e4!?', 'Nf3']) {
+            expect(markTerms(`<strong>${move}</strong>`)).toBe(`<strong class="move">${move}</strong>`);
+        }
+        expect(markTerms('<strong>Échec et mat.</strong> Bravo')).toBe('<strong>Échec et mat.</strong> Bravo');
+        expect(markTerms('<strong>5</strong> d’affilée')).toBe('<strong>5</strong> d’affilée');
     });
 });

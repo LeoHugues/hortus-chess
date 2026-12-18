@@ -1,5 +1,5 @@
 /**
- * The words of the game in Michel's lines, set apart (assets/styles/michel.css, « .term »): a fork, a pin, mate, a
+ * The moves and the words of the game in Michel's lines, set apart (assets/styles/michel.css, « .term »): a fork, a pin, mate, a
  * sacrifice… wherever he speaks (puzzles, reviews, lessons), without each line having to mark them.
  *
  * Only the words lying bare in the line are marked: a word already inside a tag (a move in <strong>, a tone in
@@ -21,10 +21,15 @@ const TERMS = [
 const LETTER = '[\\p{L}\\p{N}-]';
 const PATTERN = new RegExp(`(?<!${LETTER})(${TERMS.join('|')})(?!${LETTER})`, 'giu');
 const TAG = /(<[^>]+>)/;
+/** A move as Michel writes it (« Cf3 », « 4.Dxf7# », « 3… Cf6 », « O-O », « exd8=D+ »), in French or in English letters. */
+const MOVE = /^(?:\d+(?:\.\.\.|\.…|…|\.)\s?)?(?:[RDTFCKQBN]?[a-h]?[1-8]?x?[a-h][1-8](?:=[DTFCQRBN])?|[O0]-[O0](?:-[O0])?)[+#]?[!?]{0,2}$/;
+/** A move in bold becomes a move (its tile); other bold words (a title, a number) stay only bold. */
+const STRONG = /<strong>([^<]*)<\/strong>/g;
 
 export function markTerms(html: string): string {
     let depth = 0;
     return html
+        .replace(STRONG, (whole, text: string) => (MOVE.test(text.trim()) ? `<strong class="move">${text}</strong>` : whole))
         .split(TAG)
         .map((part) => {
             if (part.startsWith('<')) {

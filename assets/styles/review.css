@@ -218,7 +218,7 @@ cg-board square.insight-square.is-still { animation: none; }
 
 /* The options opened over the board: on a short phone (a game) or any phone (the free analysis). */
 [data-layout="board"].is-compact .board-rest > .panel-area { flex: none; height: 0; }
-.analysis-screen.is-compact .panel-card { inset: auto 8px 6px; height: min(320px, 72cqh); border-radius: 22px; background: var(--color-raised); box-shadow: 0 -10px 40px rgba(0, 0, 0, .5), inset 0 1px 0 rgba(255, 255, 255, .06); padding-top: 6px; z-index: 30; opacity: 0; visibility: hidden; transform: translateY(16px) scale(.98); transform-origin: bottom center; transition: opacity var(--dur-base, 240ms) var(--ease-out), transform var(--dur-base, 240ms) var(--ease-out), visibility 0s var(--dur-base, 240ms); }
+.analysis-screen.is-compact .panel-card { inset: auto 8px 6px; height: min(320px, 72cqh); border-radius: 22px; background: var(--color-raised); box-shadow: 0 -10px 40px rgba(0, 0, 0, .5), inset 0 1px 0 rgba(255, 255, 255, .06); padding-top: 6px; z-index: 30; will-change: transform, opacity; opacity: 0; visibility: hidden; transform: translateY(16px) scale(.98); transform-origin: bottom center; transition: opacity var(--dur-base, 240ms) var(--ease-out), transform var(--dur-base, 240ms) var(--ease-out), visibility 0s var(--dur-base, 240ms); }
 .analysis-screen.is-compact.is-panel-open .panel-card { opacity: 1; visibility: visible; transform: none; transition-delay: 0s; transition-timing-function: var(--ease-spring); }
 .analysis-screen:not(.is-compact) .nav-options { display: none; }
 .analysis-screen .nav-panel { display: none; }
