@@ -12,16 +12,15 @@ import { feedback, moveCue, playerSettings } from '../chess/ui/page.ts';
 import { getJson, postJson } from '../chess/ui/http.ts';
 import { NEWS, RETURN, tellIfLeft } from '../chess/ui/news.ts';
 import { dismissNotices } from '../chess/ui/phoneNotices.ts';
-import { celebrate, type Reward } from '../chess/ui/Celebration.ts';
+import type { Reward } from '../chess/ui/Celebration.ts';
 import { toast } from '../chess/ui/Toast.ts';
 import { face, whoIs, type Person } from '../chess/ui/whoIs.ts';
 import { renderCaptured } from '../chess/ui/Captured.ts';
 import { boardPill } from '../chess/ui/BoardPill.ts';
 import { renderClocks, renderTurn, type StripSide } from '../chess/ui/PlayerStrips.ts';
 import { Coach } from '../chess/ui/Coach.ts';
-import { confetti } from '../chess/ui/Celebration.ts';
 import { gameOver } from '../chess/domain/Michel.ts';
-import { reviewReady, showFigures, showXp } from '../chess/ui/GameEnd.ts';
+import { cheerEnd, endSaved, reviewReady, showFigures } from '../chess/ui/GameEnd.ts';
 import { anyway, countLines, dueMove, MAX_PLANNED, mergeLine, plannedLength, planTree, readLine, type GamePoint, type LinePlan, type PlannedMove, type PlanNode } from '../chess/domain/Plan.ts';
 import type PlanEditor from './plan_editor_controller.ts';
 
@@ -652,16 +651,12 @@ export default class extends Controller<HTMLElement> {
         this.resultTarget.showModal();
         new Coach(this.coachTarget).say(aborted ? { text: 'Partie annulée. Pas de souci, on en relance une ?', mood: 'neutral' } : gameOver(result));
         if (aborted) return;
-        if (result === 'win') confetti();
-        feedback().play(result === 'win' ? 'success' : result === 'loss' ? 'error' : 'notify');
+        cheerEnd(result);
         try {
             // Lichess needs a moment before the finished game can be exported.
             await new Promise((resolve) => setTimeout(resolve, 1500));
-            const saved = await postJson<{ reviewUrl: string | null; reward: Reward }>(this.finishedUrlValue, {});
-            reviewReady(this.reviewLinks, saved.reviewUrl ?? null);
-            showXp(this.figuresTarget, saved.reward?.xp ?? 0);
-            // The XP is among the figures of the end: no other flying over them, the cards (level, badges) still come.
-            celebrate(saved.reward ? { ...saved.reward, xp: 0 } : saved.reward);
+            const saved = await postJson<{ reviewUrl: string | null; reward: Reward | null }>(this.finishedUrlValue, {});
+            endSaved(this.reviewLinks, this.figuresTarget, { reviewUrl: saved.reviewUrl ?? null, reward: saved.reward });
         } catch {
             // The game will come with the next import.
             reviewReady(this.reviewLinks, null);

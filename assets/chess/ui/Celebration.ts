@@ -14,6 +14,8 @@ export interface Reward {
     xp: number;
     levelReached: number | null;
     streak: number | null;
+    /** Where the player stands after it (App\Progress\Reward::toArray): null when nothing was granted. */
+    level?: { number: number; into: number; need: number } | null;
     badges: Array<{ code: string; title: string; description: string; piece: string; tone: string }>;
 }
 
@@ -38,7 +40,11 @@ function showOver(element: HTMLElement): void {
 }
 let showing = false;
 
-export function celebrate(reward: Reward | null | undefined): void {
+/**
+ * @param options.floatXp false when the page tells the XP itself (the end of a game, in its sheet): no « +30 XP »
+ *                        floating over it
+ */
+export function celebrate(reward: Reward | null | undefined, options: { floatXp?: boolean } = {}): void {
     if (!reward) return;
     const moments: HTMLDialogElement[] = [];
     if (reward.levelReached) {
@@ -52,7 +58,7 @@ export function celebrate(reward: Reward | null | undefined): void {
     }
 
     setTimeout(() => {
-        if (reward.xp > 0) {
+        if (reward.xp > 0 && options.floatXp !== false) {
             const chip = document.createElement('div');
             chip.className = 'xp-float';
             chip.setAttribute('role', 'status');

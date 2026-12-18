@@ -47,11 +47,12 @@ final readonly class Rewarder
             $player->addXp($amount);
             $this->em->persist(new XpEntry($player, $amount, $reason));
         }
-        $after = Level::fromXp($player->getXp())->number;
+        $level = Level::fromXp($player->getXp());
         $grew = $this->streaks->touch($player);
 
-        $reward = new Reward($amount, $after > $before ? $after : null, $grew ? $player->getStreak() : null);
+        $reward = new Reward($amount, $level->number > $before ? $level->number : null, $grew ? $player->getStreak() : null);
         $reward->badges = $this->badges->check($player);
+        $reward->level = $level;
 
         return $reward;
     }

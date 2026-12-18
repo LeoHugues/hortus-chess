@@ -311,7 +311,7 @@ final class PuzzleController extends AbstractController
             'context' => $context,
             'next_url' => $this->generateUrl($nextRoute, $nextQuery),
             'result_url' => $this->generateUrl('puzzle_result', ['id' => $puzzle->id]),
-            'themes' => PuzzleThemes::labels($puzzle->themes),
+            'themes' => array_map(fn (array $theme): array => $theme + ['url' => $this->generateUrl('puzzle_theme', ['theme' => $theme['tag']])], PuzzleThemes::labels($puzzle->themes)),
         ]);
     }
 

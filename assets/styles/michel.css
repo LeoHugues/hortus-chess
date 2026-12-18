@@ -12,10 +12,11 @@
 .michel[data-mood="neutral"] .m-neutral, .michel[data-mood="happy"] .m-happy, .michel[data-mood="think"] .m-think,
 .michel[data-mood="wow"] .m-wow, .michel[data-mood="oops"] .m-oops, .michel[data-mood="cheer"] .m-cheer { display: inline; }
 
-/* He breathes; a new mood gives a small nod, a hop of joy (cheer) or a shake of the head (oops). */
-.michel .head { transform-box: view-box; transform-origin: 60px 112px; animation: michel-nod .34s var(--ease-spring), michel-breathe 4.2s .34s ease-in-out infinite; }
-.michel[data-mood="cheer"] .head { animation: michel-hop .62s var(--ease-out) 2, michel-breathe 4.2s 1.24s ease-in-out infinite; }
-.michel[data-mood="oops"] .head { animation: michel-shake .52s ease-in-out, michel-breathe 4.2s .52s ease-in-out infinite; }
+/* A new mood gives a small nod, a hop of joy (cheer) or a shake of the head (oops). Nothing loops while he is still:
+   his parts are SVG shapes, which the browser draws again at every frame they move (ui/MichelLife.ts). */
+.michel .head { transform-box: view-box; transform-origin: 60px 112px; animation: michel-nod .34s var(--ease-spring); }
+.michel[data-mood="cheer"] .head { animation: michel-hop .62s var(--ease-out) 2; }
+.michel[data-mood="oops"] .head { animation: michel-shake .52s ease-in-out; }
 /* The pose of the mood: the head tilts, softly. */
 .michel .tilt { transform-box: view-box; transform-origin: 60px 96px; transition: transform .36s var(--ease-spring); }
 .michel[data-mood="happy"] .tilt { transform: rotate(3deg); }
@@ -23,9 +24,9 @@
 .michel[data-mood="wow"] .tilt { transform: translateY(-2px) scale(1.03); }
 .michel[data-mood="oops"] .tilt { transform: rotate(2.5deg) translateY(1px); }
 .michel[data-mood="cheer"] .tilt { transform: rotate(-3deg); }
-/* He blinks, except when his eyes are already closed with joy. */
-.michel .eyes { transform-box: fill-box; transform-origin: center; animation: michel-blink 5.6s 1.2s infinite; }
-.michel[data-mood="happy"] .eyes, .michel[data-mood="cheer"] .eyes, .michel[data-mood="oops"] .eyes { animation: none; }
+/* He blinks now and then (ui/MichelLife.ts), except when his eyes are already closed with joy. */
+.michel .eyes { transform-box: fill-box; transform-origin: center; }
+.michel.is-blinking .eyes { animation: michel-blink .22s ease-in-out; }
 /* He talks: the moustache moves and the mouth opens under it. */
 .michel .mustache { transform-box: fill-box; transform-origin: 50% 35%; transition: transform .3s var(--ease-spring); }
 .michel .mouth { transform-box: fill-box; transform-origin: 50% 0; }
@@ -44,11 +45,10 @@
 .michel path.m-wow[stroke] { transform-box: fill-box; transform-origin: 0 100%; animation: michel-burst .42s var(--ease-spring) both; }
 .michel path.m-oops[fill="#A9D9EA"] { animation: michel-drop 1.6s .2s var(--ease-out) both; }
 
-@keyframes michel-breathe { 50% { transform: translateY(1.2px); } }
 @keyframes michel-nod { 40% { transform: translateY(1.6px) scaleY(.985); } }
 @keyframes michel-hop { 0%, 100% { transform: translateY(0); } 35% { transform: translateY(-7px) scaleY(1.02); } 70% { transform: translateY(0) scaleY(.97); } }
 @keyframes michel-shake { 20% { transform: rotate(-5deg); } 45% { transform: rotate(4deg); } 70% { transform: rotate(-2deg); } }
-@keyframes michel-blink { 0%, 93%, 100% { transform: scaleY(1); } 96% { transform: scaleY(.1); } }
+@keyframes michel-blink { 50% { transform: scaleY(.1); } }
 @keyframes michel-talk { from { transform: rotate(-2.5deg) scaleY(1); } to { transform: rotate(2.5deg) scaleY(.93); } }
 @keyframes michel-mouth { from { transform: scaleY(1); } to { transform: scaleY(.55); } }
 @keyframes michel-twinkle { 0% { transform: scale(0) rotate(-40deg); opacity: 0; } 60% { transform: scale(1.25) rotate(8deg); opacity: 1; } 100% { transform: scale(1); } }

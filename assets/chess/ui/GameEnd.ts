@@ -1,11 +1,29 @@
 import type { Move } from 'chess.js';
 import type { Color } from '../domain/types.ts';
+import { celebrate, confetti, type Reward } from './Celebration.ts';
+import { feedback } from './page.ts';
 
 /**
  * The end of a game, the same against a bot and online (templates/_ui/game_end.html.twig): a few figures under the
  * verdict, the way to the review once the game is saved, and that same way in the game's bar once the sheet is
  * closed. The pages fill it (bot_game_controller, online_game_controller).
  */
+
+/** The verdict heard: confetti for a win, and the sound of the result. */
+export function cheerEnd(result: 'win' | 'draw' | 'loss'): void {
+    if (result === 'win') confetti();
+    feedback().play(result === 'win' ? 'success' : result === 'loss' ? 'error' : 'notify');
+}
+
+/**
+ * The game kept: the way to its review, the XP among the figures, then the cards (level, badges). Nothing flies
+ * over the sheet: the XP is already in it.
+ */
+export function endSaved(links: HTMLAnchorElement[], figures: HTMLElement, saved: { reviewUrl: string | null; reward: Reward | null }): void {
+    reviewReady(links, saved.reviewUrl);
+    showXp(figures, saved.reward?.xp ?? 0);
+    celebrate(saved.reward, { floatXp: false });
+}
 
 /** How long the game was and what was taken, each side: a few figures, read at a glance. */
 export function showFigures(list: HTMLElement, moves: Move[], color: Color): void {

@@ -11,15 +11,14 @@ import { opposite, type Color, type Uci } from '../chess/domain/types.ts';
 import { winPercent } from '../chess/domain/WinningChances.ts';
 import { feedback, moveCue, playerSettings } from '../chess/ui/page.ts';
 import { postJson } from '../chess/ui/http.ts';
-import { celebrate, type Reward } from '../chess/ui/Celebration.ts';
+import type { Reward } from '../chess/ui/Celebration.ts';
 import { toast } from '../chess/ui/Toast.ts';
 import { renderCaptured } from '../chess/ui/Captured.ts';
 import { boardPill } from '../chess/ui/BoardPill.ts';
 import { renderClocks, renderTurn, type StripSide } from '../chess/ui/PlayerStrips.ts';
 import { Coach } from '../chess/ui/Coach.ts';
-import { confetti } from '../chess/ui/Celebration.ts';
 import { gameOver } from '../chess/domain/Michel.ts';
-import { reviewReady, showFigures, showXp } from '../chess/ui/GameEnd.ts';
+import { cheerEnd, endSaved, reviewReady, showFigures } from '../chess/ui/GameEnd.ts';
 
 /**
  * A game against one of the app's bots, played in the browser. The game in progress survives leaving
@@ -282,10 +281,9 @@ export default class extends Controller<HTMLElement> {
         await new Promise((resolve) => setTimeout(resolve, 650));
         this.resultTarget.showModal();
         new Coach(this.coachTarget).say(gameOver(result));
-        if (result === 'win') confetti();
-        feedback().play(result === 'win' ? 'success' : result === 'loss' ? 'error' : 'notify');
+        cheerEnd(result);
         try {
-            const saved = await postJson<{ reviewUrl: string; reward: Reward }>(this.saveUrlValue, {
+            const saved = await postJson<{ reviewUrl: string; reward: Reward | null }>(this.saveUrlValue, {
                 bot: this.botValue,
                 color: this.color,
                 pgn: this.game.pgn(),
@@ -294,10 +292,7 @@ export default class extends Controller<HTMLElement> {
                 fen: this.game.fen(),
                 timeControl: this.timeControlValue,
             });
-            reviewReady([this.reviewLinkTarget, this.endKeyTarget], saved.reviewUrl);
-            showXp(this.figuresTarget, saved.reward?.xp ?? 0);
-            // The XP is among the figures of the end: no other flying over them, the cards (level, badges) still come.
-            celebrate(saved.reward ? { ...saved.reward, xp: 0 } : saved.reward);
+            endSaved([this.reviewLinkTarget, this.endKeyTarget], this.figuresTarget, saved);
         } catch (error) {
             reviewReady([this.reviewLinkTarget, this.endKeyTarget], null);
             toast(error instanceof Error ? error.message : 'La partie n’a pas pu être enregistrée.', 'error');

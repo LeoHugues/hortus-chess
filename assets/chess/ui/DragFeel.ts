@@ -1,5 +1,6 @@
 import type { Api } from 'chessground/api';
 import { feedback } from './page.ts';
+import { centreOf, squareAt } from './squares.ts';
 
 /**
  * How a piece feels in the hand. Chessground moves the piece; this draws what the finger feels:
@@ -34,6 +35,8 @@ export class DragFeel {
     private liftedAt = 0;
     private orig: string | null = null;
     private landed: { square: string; at: number } | null = null;
+    /** Where the board stands, read once as the piece is taken: never again while it moves (a forced layout a frame). */
+    private box: DOMRect | null = null;
 
     constructor(private readonly host: HTMLElement, private readonly ground: Api) {
         host.addEventListener('pointerdown', this.onDown, { passive: true });
@@ -77,6 +80,7 @@ export class DragFeel {
         }
         this.scale = this.touch ? SCALE_TOUCH : SCALE_MOUSE;
         this.liftedAt = performance.now();
+        this.box = box;
         this.host.append(this.shadow, this.piece);
         // The piece starts on its square and rises to the finger.
         const start = this.squareCentre(orig, bounds);
@@ -112,7 +116,7 @@ export class DragFeel {
     };
 
     private aim(clientX: number, clientY: number): void {
-        const box = this.host.getBoundingClientRect();
+        const box = this.box ?? this.host.getBoundingClientRect();
         this.target = { x: clientX - box.left, y: clientY - box.top - (this.touch ? this.size * LIFT_TOUCH : 0) };
     }
 
@@ -138,6 +142,7 @@ export class DragFeel {
         window.removeEventListener('pointerup', this.onUp);
         window.removeEventListener('pointercancel', this.onUp);
         this.pointerId = null;
+        this.box = null;
         const piece = this.piece;
         const shadow = this.shadow;
         this.piece = null;
@@ -159,20 +164,14 @@ export class DragFeel {
     }
 
     private squareAt(clientX: number, clientY: number, bounds: DOMRect): string | null {
-        const file = Math.floor(((clientX - bounds.left) / bounds.width) * 8);
-        const rank = Math.floor(((clientY - bounds.top) / bounds.height) * 8);
-        if (file < 0 || file > 7 || rank < 0 || rank > 7) return null;
-        const white = this.ground.state.orientation === 'white';
-        return String.fromCharCode(97 + (white ? file : 7 - file)) + String(white ? 8 - rank : rank + 1);
+        const col = Math.floor(((clientX - bounds.left) / bounds.width) * 8);
+        const row = Math.floor(((clientY - bounds.top) / bounds.height) * 8);
+        return squareAt(col, row, this.ground.state.orientation);
     }
 
     private squareCentre(square: string, bounds: DOMRect): { x: number; y: number } {
-        const white = this.ground.state.orientation === 'white';
-        const file = square.charCodeAt(0) - 97;
-        const rank = Number(square[1]) - 1;
-        const col = white ? file : 7 - file;
-        const row = white ? 7 - rank : rank;
-        return { x: bounds.left + (col + 0.5) * this.size, y: bounds.top + (row + 0.5) * this.size };
+        const { x, y } = centreOf(square, this.ground.state.orientation, this.size);
+        return { x: bounds.left + x, y: bounds.top + y };
     }
 
     private placeShadow(square: string | null, bounds: DOMRect): void {
@@ -182,7 +181,7 @@ export class DragFeel {
             return;
         }
         this.shadow.classList.remove('is-off');
-        const box = this.host.getBoundingClientRect();
+        const box = this.box ?? this.host.getBoundingClientRect();
         const centre = this.squareCentre(square, bounds);
         this.shadow.style.transform = `translate3d(${(centre.x - box.left - this.size / 2).toFixed(1)}px, ${(centre.y - box.top - this.size / 2).toFixed(1)}px, 0)`;
     }

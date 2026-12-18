@@ -35,7 +35,7 @@ final class LichessPlayerController extends AbstractController
         }
         $me = (string) $user->getLichessUsername();
         // Asked with the player's token (it tells whether they block them); without it if Lichess refuses that one.
-        $answer = $lichess->user($name, $user) ?? ($user->getLichessToken() ? $lichess->user($name) : null);
+        $answer = $lichess->user($name, $user);
         $player = $answer ? LichessPlayer::of($answer, '' !== $me && 0 !== strcasecmp($me, $name) ? $lichess->crosstable($me, $name) : null, $me) : null;
 
         // The cadence asked for, or the one they play most.

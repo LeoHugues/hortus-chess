@@ -4,6 +4,7 @@ import { illegalMessage, whyIllegal, type IllegalReason } from '../domain/Illega
 import type { Square } from '../domain/types.ts';
 import { boardPill } from './BoardPill.ts';
 import { feedback } from './page.ts';
+import { cell } from './squares.ts';
 
 /**
  * A move the hand tries and the rules refuse: Chessground only puts the piece back. Here the board says why, as
@@ -86,8 +87,7 @@ export class IllegalFeedback {
 
     /** The row a square is drawn on, from the top of the board. */
     private row(square: Square): number {
-        const rank = Number(square[1]) - 1;
-        return this.ground.state.orientation === 'white' ? 7 - rank : rank;
+        return cell(square, this.ground.state.orientation).row;
     }
 
     private flash(square: Square, className: string): void {
@@ -96,11 +96,9 @@ export class IllegalFeedback {
         const element = document.createElement('div');
         element.className = className;
         element.setAttribute('aria-hidden', 'true');
-        const white = this.ground.state.orientation === 'white';
-        const file = square.charCodeAt(0) - 97;
-        const rank = Number(square[1]) - 1;
+        const { col, row } = cell(square, this.ground.state.orientation);
         element.style.width = element.style.height = `${size}px`;
-        element.style.transform = `translate(${(white ? file : 7 - file) * size}px, ${(white ? 7 - rank : rank) * size}px)`;
+        element.style.transform = `translate(${col * size}px, ${row * size}px)`;
         // Chessground only looks at its own nodes (PIECE, SQUARE) in there.
         this.ground.state.dom.elements.board.append(element);
         this.shown.push(element);

@@ -18,7 +18,6 @@
           data-puzzle-next-url-value="{{ next_url }}"
           data-puzzle-analysis-url-value="{{ path('analysis_board') }}"
           data-puzzle-themes-value="{{ themes|json_encode }}"
-          data-puzzle-xp-value="{{ app.user.xp }}"
           data-action="keydown@window->puzzle#key">
 
         {% set me = level(app.user) %}

@@ -89,6 +89,8 @@ final class PagesTest extends WebTestCase
         self::assertSelectorTextContains('.coach-puzzle .coach-title', 'Trait aux Noirs');
         self::assertSelectorExists('.coach-puzzle .coach-title .trait-piece.king.black');
         self::assertSelectorExists('[data-controller="puzzle"][data-puzzle-themes-value*="rookEndgame"]');
+        // Each theme with its page, as the server writes it.
+        self::assertStringContainsString('"url":"\\/problemes\\/themes\\/rookEndgame"', (string) $this->client->getCrawler()->filter('[data-controller="puzzle"]')->attr('data-puzzle-themes-value'));
         // Under the board, the player's level and the puzzle's rating.
         self::assertSelectorTextContains('.puzzle-panel .puzzle-panel-head', 'Niveau');
         self::assertSelectorExists('.puzzle-panel .mini-bars[aria-label^="Difficulté"]');
@@ -99,6 +101,9 @@ final class PagesTest extends WebTestCase
         self::assertSame(1512, $answer['rating']);
         self::assertSame(12, $answer['ratingDiff']);
         self::assertGreaterThan(0, $answer['reward']['xp']);
+        // The gauge under the board fills to where the server says the player stands.
+        $level = \App\Progress\Level::fromXp(self::getContainer()->get(UserRepository::class)->findOneByUsername('demo')->getXp());
+        self::assertSame(['number' => $level->number, 'into' => $level->xpIntoLevel(), 'need' => $level->xpForLevel()], $answer['reward']['level']);
         self::assertSame(1512, self::getContainer()->get(UserRepository::class)->findOneByUsername('demo')->getLichessPuzzleRating());
     }
 

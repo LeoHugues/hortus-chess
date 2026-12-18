@@ -8,8 +8,10 @@
   .player-rating { font-weight: 500; color: var(--color-muted); margin-left: 6px; }
   .clock { flex: none; width: 92px; height: 40px; padding: 0 10px; border-radius: 12px; background: rgba(255, 255, 255, .06); color: var(--color-muted); font-weight: 800; font-size: 21px; font-variant-numeric: tabular-nums; display: inline-flex; align-items: center; justify-content: center; transition: background-color .2s ease, color .2s ease, transform .3s var(--ease-spring); }
   .clock.is-running { background: var(--color-text); color: var(--color-ink); transform: scale(1.04); }
-  .clock.is-running.is-low, .clock.is-low.is-running { background: var(--color-coral); animation: clock-low 1s ease-in-out infinite; }
-  @keyframes clock-low { 50% { background: #F7B09E; } }
+  /* Low on time: a lighter coral comes and goes over it, by its opacity alone (the graphics card draws it, not the page). */
+  .clock.is-running.is-low, .clock.is-low.is-running { position: relative; isolation: isolate; background: var(--color-coral); }
+  .clock.is-running.is-low::before { content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit; background: #F7B09E; opacity: 0; animation: clock-low 1s ease-in-out infinite; }
+  @keyframes clock-low { 50% { opacity: 1; } }
   .thinking { display: inline-flex; gap: 4px; padding: 0 6px; }
   .thinking i { width: 6px; height: 6px; border-radius: 3px; background: var(--color-muted); animation: think 1s ease-in-out infinite; }
   .thinking i:nth-child(2) { animation-delay: .15s; }
@@ -328,11 +330,16 @@ body.is-screen {
 .move-strip .moves { flex: 1; padding: 0 4px; mask-image: linear-gradient(90deg, transparent, #000 14px, #000 calc(100% - 14px), transparent); }
 .move-strip .move { font-size: 15px; }
 .move-strip .btn-icon-sm { width: 40px; height: 40px; background: rgba(255, 255, 255, .06); }
-cg-board square.is-marked { background: radial-gradient(circle, rgba(246, 196, 83, .55) 0 45%, rgba(246, 196, 83, .2) 70%); box-shadow: inset 0 0 0 3px rgba(246, 196, 83, .95); animation: marked 1.4s ease-in-out infinite; }
-@keyframes marked { 50% { box-shadow: inset 0 0 0 5px rgba(246, 196, 83, .6); } }
-.live-dot { flex: none; width: 8px; height: 8px; margin: 0 6px 0 8px; border-radius: 50%; background: var(--color-sage); box-shadow: 0 0 0 0 rgba(147, 192, 110, .6); animation: live-pulse 1.8s ease-out infinite; }
-.live-dot.is-off { background: var(--color-coral); animation: none; }
-@keyframes live-pulse { 0% { box-shadow: 0 0 0 0 rgba(147, 192, 110, .55); } 80%, 100% { box-shadow: 0 0 0 8px rgba(147, 192, 110, 0); } }
+/* A square lit up (a hint): its thicker ring comes and goes by its opacity alone, without drawing the board again. */
+cg-board square.is-marked { background: radial-gradient(circle, rgba(246, 196, 83, .55) 0 45%, rgba(246, 196, 83, .2) 70%); box-shadow: inset 0 0 0 3px rgba(246, 196, 83, .95); }
+cg-board square.is-marked::after { content: ""; position: absolute; inset: 0; box-shadow: inset 0 0 0 5px rgba(246, 196, 83, .6); opacity: 0; animation: marked 1.4s ease-in-out infinite; }
+@keyframes marked { 50% { opacity: 1; } }
+.live-dot { position: relative; flex: none; width: 8px; height: 8px; margin: 0 6px 0 8px; border-radius: 50%; background: var(--color-sage); }
+/* Its ring goes out by its size and opacity alone (the graphics card draws it). */
+.live-dot::after { content: ""; position: absolute; inset: 0; border-radius: 50%; background: rgba(147, 192, 110, .55); animation: live-pulse 1.8s ease-out infinite; }
+.live-dot.is-off { background: var(--color-coral); }
+.live-dot.is-off::after { content: none; }
+@keyframes live-pulse { 80%, 100% { transform: scale(3); opacity: 0; } }
 @keyframes offer-in { from { opacity: 0; transform: translateY(16px) scale(.96); } }
 .status-note { flex: none; text-align: center; font-size: 13px; line-height: 20px; font-weight: 700; color: var(--color-soft); height: 20px; padding: 0 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 

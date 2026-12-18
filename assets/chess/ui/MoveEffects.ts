@@ -2,6 +2,7 @@ import type { Api } from 'chessground/api';
 import type { Key } from 'chessground/types';
 import type { Move } from 'chess.js';
 import type { Color, Square } from '../domain/types.ts';
+import { centreOf } from './squares.ts';
 
 /**
  * What a move leaves on the board for a blink. Behind the piece, its own silhouette a few times over, each a little
@@ -151,9 +152,7 @@ export class MoveEffects {
     }
 
     private centre(square: Square, size: number): [number, number] {
-        const white = this.ground.state.orientation === 'white';
-        const file = square.charCodeAt(0) - 97;
-        const rank = Number(square[1]) - 1;
-        return [((white ? file : 7 - file) + 0.5) * size, ((white ? 7 - rank : rank) + 0.5) * size];
+        const { x, y } = centreOf(square, this.ground.state.orientation, size);
+        return [x, y];
     }
 }

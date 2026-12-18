@@ -22,13 +22,17 @@ final readonly class LichessApi
     /**
      * The player's public profile: ratings by speed, counts.
      *
-     * @param User|null $viewer whose account asks: Lichess then says whether they blocked them (« blocking »)
+     * @param User|null $viewer whose account asks: Lichess then says whether they blocked them (« blocking »). A token
+     *                         it no longer takes (expired, withdrawn) hides nothing: the profile is asked again without it.
      *
      * @return array<string, mixed>|null null when the account does not exist or Lichess cannot be reached
      */
     public function user(string $username, ?User $viewer = null): ?array
     {
-        return $this->getJson('/api/user/'.rawurlencode($username), $viewer?->getLichessToken());
+        $path = '/api/user/'.rawurlencode($username);
+        $token = $viewer?->getLichessToken();
+
+        return $this->getJson($path, $token) ?? ($token ? $this->getJson($path) : null);
     }
 
     /**

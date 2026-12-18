@@ -28,7 +28,7 @@ final class PlayerSheetController extends AbstractController
     {
         $me = (string) $user->getLichessUsername();
         // Asked with the player's token (it tells whether they block them); without it if Lichess refuses that one.
-        $answer = $lichess->user($name, $user) ?? ($user->getLichessToken() ? $lichess->user($name) : null);
+        $answer = $lichess->user($name, $user);
         $game = $request->query->getString('partie');
 
         return $this->render('online/_player_sheet.html.twig', [

@@ -8,12 +8,11 @@ import { toast } from '../chess/ui/Toast.ts';
 import { Coach, REACTION_DELAY } from '../chess/ui/Coach.ts';
 import { confetti } from '../chess/ui/Celebration.ts';
 import { BoardArrows } from '../chess/ui/BoardArrows.ts';
-import { puzzleAgain, puzzleCorrect, puzzleHint, puzzleRetry, puzzleSolution, puzzleSolved, puzzleStart, type PuzzleStreak, puzzleStreakLine, puzzleTrait, puzzleWrong } from '../chess/domain/Michel.ts';
+import { escapeHtml, type Line, puzzleAgain, puzzleCorrect, puzzleHint, puzzleRetry, puzzleSolution, puzzleSolved, puzzleStart, type PuzzleStreak, puzzleStreakLine, puzzleTrait, puzzleWrong } from '../chess/domain/Michel.ts';
 import { puzzleStart as lichessPuzzleStart, type LichessPuzzleData, type PuzzleStart } from '../chess/domain/LichessPuzzle.ts';
 import { type PuzzleReading, readPuzzle } from '../chess/domain/coach/PuzzleCoach.ts';
 import { levelOf } from '../chess/domain/coach/Pedagogy.ts';
 import { parseUci } from '../chess/domain/types.ts';
-import { escapeHtml, type Line } from '../chess/domain/Michel.ts';
 import { showSteps } from '../chess/ui/steps.ts';
 import { Chess } from 'chess.js';
 
@@ -56,10 +55,9 @@ interface PuzzleTheme {
     name: string;
     description: string;
     kind: 'motif' | 'phase';
+    /** Its page (puzzle_theme). */
+    url: string;
 }
-
-/** The XP that a level costs to reach (App\Progress\Level::threshold). */
-const threshold = (level: number): number => 50 * level * (level - 1);
 
 interface ResultAnswer {
     rating: number | null;
@@ -71,7 +69,7 @@ interface ResultAnswer {
 
 export default class extends Controller<HTMLElement> {
     static targets = ['board', 'arrows', 'coach', 'playing', 'failed', 'done', 'rating', 'ratingDiff', 'explore', 'backButton', 'forwardButton', 'streak', 'streakCount', 'levelNumber', 'xpBar', 'xpText', 'xpNeed', 'explainButton'];
-    static values = { puzzle: Object, resultUrl: String, nextUrl: String, analysisUrl: String, themes: Array, xp: Number };
+    static values = { puzzle: Object, resultUrl: String, nextUrl: String, analysisUrl: String, themes: Array };
 
     declare readonly boardTarget: HTMLElement;
     declare readonly arrowsTarget: HTMLElement;
@@ -80,7 +78,6 @@ export default class extends Controller<HTMLElement> {
     declare readonly xpTextTarget: HTMLElement;
     declare readonly xpNeedTarget: HTMLElement;
     declare readonly themesValue: PuzzleTheme[];
-    declare xpValue: number;
     declare readonly explainButtonTarget: HTMLButtonElement;
     declare readonly coachTarget: HTMLElement;
     declare readonly hasRatingTarget: boolean;
@@ -301,7 +298,7 @@ export default class extends Controller<HTMLElement> {
      */
     private withThemes(line: Line): Line {
         if (!this.themesValue.length) return line;
-        const chips = this.themesValue.map((theme) => `<a class="coach-chip" data-kind="${theme.kind}" href="/problemes/themes/${encodeURIComponent(theme.tag)}" title="${escapeHtml(theme.description)}">${escapeHtml(theme.name)}</a>`);
+        const chips = this.themesValue.map((theme) => `<a class="coach-chip" data-kind="${theme.kind}" href="${escapeHtml(theme.url)}" title="${escapeHtml(theme.description)}">${escapeHtml(theme.name)}</a>`);
         return { ...line, text: `${line.text} <span class="coach-chips">${chips.join(' ')}</span>` };
     }
 
@@ -371,7 +368,7 @@ export default class extends Controller<HTMLElement> {
                 this.ratingDiffTarget.hidden = false;
             }
             this.renderStreak(answer.streak);
-            this.renderXp(answer.reward.xp);
+            this.renderXp(answer.reward);
             const word = puzzleStreakLine(answer.streak);
             if (word) this.coach.say(this.withThemes(word), { delay: STREAK_DELAY });
             // The reward comes last, once Michel has spoken.
@@ -399,15 +396,11 @@ export default class extends Controller<HTMLElement> {
     }
 
     /** The XP won fills the gauge under the board (over the top: the next level, the gauge starting again). */
-    private renderXp(won: number): void {
-        if (!won) return;
-        this.xpValue += won;
-        let level = 1;
-        while (threshold(level + 1) <= this.xpValue) level++;
-        const into = this.xpValue - threshold(level);
-        const need = threshold(level + 1) - threshold(level);
+    private renderXp(reward: Reward): void {
+        if (!reward.xp || !reward.level) return;
+        const { number, into, need } = reward.level;
         window.setTimeout(() => {
-            this.levelNumberTargets.forEach((number) => (number.textContent = String(level)));
+            this.levelNumberTargets.forEach((target) => (target.textContent = String(number)));
             this.xpTextTarget.textContent = into.toLocaleString('fr-FR');
             this.xpNeedTarget.textContent = need.toLocaleString('fr-FR');
             this.xpBarTarget.style.width = `${Math.round((into / need) * 100)}%`;
