@@ -2,7 +2,8 @@ import { getJson } from './http.ts';
 
 /**
  * Who is behind a Lichess name, for the pages that learn it from Lichess in the browser: a player of Hortus
- * (their pseudo here, their avatar, their profile), or someone else (their initials, their page on Lichess).
+ * (their pseudo here, their avatar, their profile), or someone else (their initials, their page here: what Lichess
+ * tells of them).
  * Asked of the server once per name (ProfileController::byLichess), and drawn as everywhere else: the twin of
  * templates/_ui/player.html.twig.
  */

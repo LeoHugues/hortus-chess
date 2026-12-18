@@ -5,7 +5,7 @@ namespace App\Lichess;
 use App\Enum\Speed;
 use Symfony\Component\Intl\Countries;
 
-/** A player as Lichess's public profile tells them (/api/user), for the sheet opened during a game. */
+/** A player as Lichess's public profile tells them (/api/user): the sheet opened during a game, their page here. */
 final readonly class LichessPlayer
 {
     /**
@@ -24,6 +24,8 @@ final readonly class LichessPlayer
         public bool $closed,
         public bool $blocked,
         public ?array $crosstable,
+        public ?\DateTimeImmutable $seen = null,
+        public ?string $bio = null,
     ) {
     }
 
@@ -57,6 +59,8 @@ final readonly class LichessPlayer
             (bool) ($user['disabled'] ?? false),
             (bool) ($user['blocking'] ?? false),
             $met > 0 ? [(float) ($points[mb_strtolower($me)] ?? 0), (float) ($points[mb_strtolower($name)] ?? 0), $met] : null,
+            isset($user['seenAt']) ? (new \DateTimeImmutable())->setTimestamp(intdiv((int) $user['seenAt'], 1000)) : null,
+            trim((string) ($user['profile']['bio'] ?? '')) ?: null,
         );
     }
 

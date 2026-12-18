@@ -70,7 +70,8 @@ final class PeopleTest extends WebTestCase
         self::assertNotContains('Margot', $names);
         self::assertSelectorExists('.game-row .player-link[href="/joueur/margot_k"]');
         self::assertSelectorExists('.game-row .player-face[href="/joueur/margot_k"] .piece-img');
-        self::assertSelectorExists('.game-row .player-link[href="https://lichess.org/@/EtrangerX"][target="_blank"]');
+        // Someone met on Lichess: their page here, not away from the app.
+        self::assertSelectorExists('.game-row .player-link[href="/joueurs/lichess/EtrangerX"]:not([target])');
         // The rest of the row opens the game.
         self::assertMatchesRegularExpression('#^/parties/\d+$#', (string) $rows->first()->filter('a.cover')->attr('href'));
     }
@@ -103,7 +104,7 @@ final class PeopleTest extends WebTestCase
         self::assertStringContainsString('piece-img', $known['avatar']);
         $this->client->request('GET', '/joueur-lichess/EtrangerX');
         $stranger = json_decode((string) $this->client->getResponse()->getContent(), true);
-        self::assertSame(['EtrangerX', 'https://lichess.org/@/EtrangerX', true], [$stranger['name'], $stranger['url'], $stranger['outside']]);
+        self::assertSame(['EtrangerX', '/joueurs/lichess/EtrangerX', false], [$stranger['name'], $stranger['url'], $stranger['outside']]);
     }
 
     /** The games name Margot as each site does: her pseudo here alone found none of them. */

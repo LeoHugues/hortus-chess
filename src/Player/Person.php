@@ -11,7 +11,10 @@ use App\Entity\User;
  */
 final readonly class Person
 {
-    /** @param string|null $url their page on Lichess or Chess.com; null for a player of Hortus, a bot, someone without an account */
+    /**
+     * @param string|null $url their page: here for someone met on Lichess (what Lichess tells of them, LichessPlayerController),
+     *                         on Chess.com for someone met there; null for a player of Hortus, a bot, someone without an account
+     */
     public function __construct(
         public string $name,
         public ?User $user = null,
@@ -22,5 +25,11 @@ final readonly class Person
     public static function of(User $user): self
     {
         return new self($user->getUsername(), $user);
+    }
+
+    /** Their page is on another site: opened beside the app. */
+    public function isOutside(): bool
+    {
+        return null !== $this->url && str_starts_with($this->url, 'http');
     }
 }

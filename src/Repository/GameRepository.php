@@ -124,6 +124,20 @@ class GameRepository extends ServiceEntityRepository
     }
 
     /**
+     * The player's last games against someone on a site, the latest first (case-insensitive).
+     *
+     * @return list<Game>
+     */
+    public function findAgainst(User $player, string $opponent, GameSource $source, int $limit = 5): array
+    {
+        return $this->from($player, $source)
+            ->andWhere('LOWER(g.opponent) = :opponent')->setParameter('opponent', mb_strtolower($opponent))
+            ->orderBy('g.playedAt', 'DESC')->addOrderBy('g.id', 'DESC')
+            ->setMaxResults($limit)
+            ->getQuery()->getResult();
+    }
+
+    /**
      * The player's games against another player of Hortus, on both sites: the games name the opponent as the
      * site does, not by their pseudo here.
      *

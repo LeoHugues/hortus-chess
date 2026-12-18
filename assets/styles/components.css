@@ -757,6 +757,8 @@
   .figures-choice { display: flex; flex-direction: column; gap: 10px; }
   .families-wide { grid-auto-columns: minmax(62px, 1fr); overflow-x: auto; scrollbar-width: none; margin-inline: calc(var(--gutter) * -1); padding-inline: var(--gutter); }
   .families-wide > .family { font-size: 13px; }
+  /* A Lichess player's cadences (templates/lichess/player.html.twig), inside a sheet: as many as they play, side by side. */
+  .lichess-speeds > .family { font-size: 13px; }
   .family-all { height: 24px; display: grid; place-items: center; }
   turbo-frame[busy] > .sheet { opacity: .55; transition: opacity var(--dur-fast) 120ms ease; }
   .sheet-part { border-top: 1px solid var(--color-line-soft); padding-top: 20px; }
