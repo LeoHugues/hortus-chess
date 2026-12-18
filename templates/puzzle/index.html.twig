@@ -13,11 +13,6 @@
     {% set rating = overview.rating ?? null %}
     <header class="page-header">
         <h1 class="page-title">Entraînement</h1>
-        {% if rating %}
-            <a class="chip" href="{{ path('puzzle_dashboard') }}" title="Classement problèmes sur Lichess" aria-label="Classement problèmes sur Lichess : {{ rating.rating }}{{ rating.provisional ? ', provisoire' }}">
-                {{ icon('puzzle', 18) }}{{ rating.rating|fr_number }}{{ rating.provisional ? ' ?' }}
-            </a>
-        {% endif %}
     </header>
 
     {% if not app.user.canSolvePuzzles %}
@@ -31,22 +26,42 @@
         {% endif %}
 
         {% set index = levels|map(l => l.value)|keys|filter(i => levels[i].value == difficulty.value)|first %}
+        {% set streak = app.user.puzzleStreak %}
+        {# The puzzles: where the player stands (the milestone, its piece, the way to the next one), how hard the
+           next ones are (five bars, as Lichess's five difficulties), and « Résoudre » at that difficulty. #}
         <section class="flex flex-col gap-3">
-            <div class="section-head">
-                <h2 class="section-title">Problèmes</h2>
-                <span class="meta">Sans fin, classés sur Lichess</span>
-            </div>
-            <div class="sheet flex flex-col gap-4">
-                {{ include('puzzle/_level.html.twig', {level: level, streak: app.user.puzzleStreak, best: app.user.bestPuzzleStreak}) }}
-                {# One line: the level aimed at, and a step down or up (assets/controllers/difficulty_controller.ts). #}
-                <div class="stepper sheet-part" role="group" aria-label="Difficulté" data-controller="difficulty" data-difficulty-levels-value="{{ levels|json_encode }}" data-difficulty-index-value="{{ index }}" data-difficulty-url-value="{{ path('puzzle_difficulty') }}">
-                    <a class="btn-icon-sm" href="{{ path('puzzle_index', {difficulte: levels[max(index - 1, 0)].value}) }}" data-turbo-prefetch="false" data-difficulty-target="less" data-action="difficulty#less" aria-label="Plus facile" aria-disabled="{{ index == 0 ? 'true' : 'false' }}">{{ icon('minus', 20) }}</a>
-                    <span class="stepper-value" aria-live="polite">
-                        <span class="title" data-difficulty-target="label">{{ levels[index].label }}</span>
-                        <span class="meta num" data-difficulty-target="around">{{ levels[index].around }}</span>
-                        <span class="stepper-pips" aria-hidden="true">{% for l in levels %}<i class="{{ loop.index0 <= index ? 'is-on' }}" data-difficulty-target="pip"></i>{% endfor %}</span>
+            <h2 class="section-title">Problèmes</h2>
+            <div class="sheet train-card">
+                <a class="train-level" href="{{ path('puzzle_dashboard') }}" aria-label="{{ level.title }} : voir le tableau de bord">
+                    {{ include('_ui/arch.html.twig', {piece: level.toArray.piece ?? 'P', tone: 'clay', class: 'arch-md'}) }}
+                    <span class="train-level-text">
+                        <span class="row-title">{{ level.title }}</span>
+                        <span class="meta">
+                            {%- set known = rating ? rating.rating : app.user.lichessPuzzleRating -%}
+                            {%- if known %}<strong class="num text-[var(--color-text)]">{{ known|fr_number }}{{ rating and rating.provisional ? ' ?' }}</strong> · {% endif -%}
+                            {%- set next = level.nextName ? level.nextName|slice(0, 1)|upper ~ level.nextName|slice(1) : null -%}
+                            {%- if level.next and level.rating %}{{ next }} dans {{ level.toGo|fr_number }} pts
+                            {%- elseif level.next %}{{ next }} à {{ level.next.puzzleRating|fr_number }}
+                            {%- else %}le dernier palier{% endif -%}
+                        </span>
+                        <span class="bar bar-thin"><span style="width: {{ (level.progress * 100)|round }}%"></span></span>
                     </span>
-                    <a class="btn-icon-sm" href="{{ path('puzzle_index', {difficulte: levels[min(index + 1, levels|length - 1)].value}) }}" data-turbo-prefetch="false" data-difficulty-target="more" data-action="difficulty#more" aria-label="Plus difficile" aria-disabled="{{ index == levels|length - 1 ? 'true' : 'false' }}">{{ icon('plus', 20) }}</a>
+                    {% if streak > 0 %}
+                        <span class="train-streak" title="Réussis d’affilée · record {{ app.user.bestPuzzleStreak }}" aria-label="{{ streak }} réussis d’affilée">{{ icon('bolt', 15) }}<strong class="num">{{ streak }}</strong></span>
+                    {% endif %}
+                </a>
+                <div class="train-difficulty" data-controller="difficulty" data-difficulty-levels-value="{{ levels|json_encode }}" data-difficulty-index-value="{{ index }}" data-difficulty-url-value="{{ path('puzzle_difficulty') }}">
+                    <span class="train-difficulty-text" aria-live="polite">
+                        <span class="train-difficulty-name" data-difficulty-target="label">{{ levels[index].label }}</span>
+                        <span class="meta num" data-difficulty-target="around">{{ levels[index].around }}</span>
+                    </span>
+                    {# Five bars, from the easiest to the hardest: a tap on one chooses it (without this script, a link). #}
+                    <span class="difficulty-bars" role="radiogroup" aria-label="Difficulté">
+                        {%- for l in levels -%}
+                            <a class="difficulty-bar {{ loop.index0 <= index ? 'is-on' }}" href="{{ path('puzzle_index', {difficulte: l.value}) }}" role="radio" aria-checked="{{ loop.index0 == index ? 'true' : 'false' }}" aria-label="{{ l.label }}" title="{{ l.label }}"
+                               style="--h: {{ 10 + loop.index0 * 6 }}px" data-turbo-prefetch="false" data-difficulty-target="pip" data-action="difficulty#choose" data-difficulty-index-param="{{ loop.index0 }}"><i></i></a>
+                        {%- endfor -%}
+                    </span>
                 </div>
                 <a class="btn btn-primary w-full" href="{{ path('puzzle_training', {difficulte: difficulty.value}) }}" data-solve data-turbo-prefetch="false">{{ icon('puzzle-fill', 20) }} Résoudre</a>
             </div>

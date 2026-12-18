@@ -10,6 +10,9 @@ final class Reward
     /** @var list<Badge> */
     public array $badges = [];
 
+    /** Where the player stands after it: the gauge of the page fills to it (null when nothing was granted). */
+    public ?Level $level = null;
+
     public function __construct(
         public int $xp = 0,
         public ?int $levelReached = null,
@@ -23,6 +26,7 @@ final class Reward
         $this->levelReached = $other->levelReached ?? $this->levelReached;
         $this->streak = $other->streak ?? $this->streak;
         $this->badges = [...$this->badges, ...$other->badges];
+        $this->level = $other->level ?? $this->level;
 
         return $this;
     }
@@ -34,6 +38,7 @@ final class Reward
             'xp' => $this->xp,
             'levelReached' => $this->levelReached,
             'streak' => $this->streak,
+            'level' => $this->level ? ['number' => $this->level->number, 'into' => $this->level->xpIntoLevel(), 'need' => $this->level->xpForLevel()] : null,
             'badges' => array_map(static fn (Badge $b) => ['code' => $b->value, 'title' => $b->title(), 'description' => $b->description(), 'piece' => $b->piece(), 'tone' => $b->tone()], $this->badges),
         ];
     }

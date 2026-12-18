@@ -7,7 +7,8 @@ import { Chess, type Move } from 'chess.js';
 import { colorOfTurn, parseUci, type Color, type Uci } from '../domain/types.ts';
 import { choosePromotion } from './Promotion.ts';
 import { DragFeel } from './DragFeel.ts';
-import { effectOf, MOVE_MS, MoveEffects } from './MoveEffects.ts';
+import { effectOf, type EffectStyle, MOVE_MS, MoveEffects } from './MoveEffects.ts';
+import { IllegalFeedback } from './IllegalFeedback.ts';
 
 /**
  * A board one can play on: Chessground draws it, chess.js knows the legal moves. The page decides who
@@ -20,9 +21,11 @@ export interface BoardSettings {
     animation: boolean;
     autoQueen: boolean;
     premove: boolean;
+    /** What a move leaves on the board, when animated (Settings::EFFECTS). */
+    effects: EffectStyle;
 }
 
-export const DEFAULT_SETTINGS: BoardSettings = { coordinates: true, legalMoves: true, lastMove: true, animation: true, autoQueen: false, premove: true };
+export const DEFAULT_SETTINGS: BoardSettings = { coordinates: true, legalMoves: true, lastMove: true, animation: true, autoQueen: false, premove: true, effects: 'classique' };
 
 export interface BoardOptions {
     fen: string;
@@ -58,6 +61,8 @@ export class BoardView {
     private readonly settings: BoardSettings;
     private readonly onMove: ((uci: Uci, move: Move) => void) | undefined;
     private readonly feel: DragFeel;
+    /** A move the rules refuse: why, said by the board. */
+    private readonly illegal: IllegalFeedback;
     /** What a move leaves for a blink; null when the player wants no animation. */
     private readonly effects: MoveEffects | null;
 
@@ -78,7 +83,8 @@ export class BoardView {
             movable: { free: false, showDests: this.settings.legalMoves, events: { after: (orig, dest) => void this.userMove(orig, dest) } },
         } satisfies Config);
         this.feel = new DragFeel(element, this.ground);
-        this.effects = this.settings.animation ? new MoveEffects(this.ground) : null;
+        this.illegal = new IllegalFeedback(element, this.ground, () => this.chess.fen());
+        this.effects = this.settings.animation ? new MoveEffects(this.ground, this.settings.effects) : null;
         this.sync();
     }
 
@@ -166,7 +172,8 @@ export class BoardView {
 
     destroy(): void {
         this.feel.destroy();
-        this.effects?.clear();
+        this.illegal.destroy();
+        this.effects?.destroy();
         this.ground.destroy();
     }
 

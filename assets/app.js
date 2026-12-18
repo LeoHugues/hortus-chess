@@ -4,6 +4,7 @@ import { feedback } from './chess/ui/page.ts';
 import { centreBoards } from './chess/ui/BoardCentring.ts';
 import { trackVisits } from './chess/ui/history.ts';
 import { closeOnBack } from './chess/ui/closeOnBack.ts';
+import { michelLife } from './chess/ui/MichelLife.ts';
 import { keepPagesFresh } from './chess/ui/freshness.ts';
 import { keepNoticesTrue } from './chess/ui/phoneNotices.ts';
 import { installPullToRefresh } from './chess/ui/PullToRefresh.ts';
@@ -42,3 +43,4 @@ keepNoticesTrue();
 
 // The board in the middle of the screen, wherever one plays.
 centreBoards();
+michelLife();

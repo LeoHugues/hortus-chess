@@ -27,7 +27,7 @@ final class SettingsController extends AbstractController
         return $this->render('settings/index.html.twig', ['settings' => Settings::of($user)]);
     }
 
-    /** The look of the app, apart from the settings: the table, the board and the pieces. */
+    /** The look of the app, apart from the settings: the table, the board, the pieces and the moves' effects. */
     #[Route('/reglages/theme', name: 'settings_theme', methods: ['GET', 'POST'])]
     public function theme(#[CurrentUser] User $user, Request $request, EntityManagerInterface $em): Response
     {
@@ -40,6 +40,7 @@ final class SettingsController extends AbstractController
             'boards' => Settings::BOARDS,
             'pieces' => Settings::PIECES,
             'tables' => Settings::TABLES,
+            'effects' => Settings::EFFECTS,
         ]);
     }
 

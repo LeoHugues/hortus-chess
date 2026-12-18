@@ -1,7 +1,8 @@
 {#
  # A player named in a page (App\Player\Person): the same everywhere. A player of Hortus shows their avatar and
  # their pseudo here, both leading to their profile; someone met on Lichess or Chess.com, their initials and
- # their name there, leading to their page on that site; a bot or no one known leads nowhere.
+ # their name there, leading to their page (here for Lichess, on Chess.com for Chess.com); a bot or no one known
+ # leads nowhere.
  #
  #   {% import '_ui/player.html.twig' as player %}
  #   {% set them = opponent_of(game) %}     or person(user), person(challenge.challenger)
@@ -17,7 +18,7 @@
         : include('_ui/initials.html.twig', {name: person.name, size: size}) -%}
     {%- if href -%}
         {# The name beside says the same to a screen reader, and to the keyboard. #}
-        <a class="player-face" href="{{ href }}" tabindex="-1" aria-hidden="true"{% if not person.user %} target="_blank" rel="noopener"{% endif %}>{{ face }}</a>
+        <a class="player-face" href="{{ href }}" tabindex="-1" aria-hidden="true"{% if person.outside %} target="_blank" rel="noopener"{% endif %}>{{ face }}</a>
     {%- else -%}
         {{ face }}
     {%- endif -%}
@@ -26,7 +27,7 @@
 {% macro name(person, rating = null, linked = true) %}
     {%- set href = linked ? _self.href(person)|trim : '' -%}
     {%- if href -%}
-        <a class="player-link" href="{{ href }}"{% if not person.user %} target="_blank" rel="noopener"{% endif %}>{{ person.name }}</a>
+        <a class="player-link" href="{{ href }}"{% if person.outside %} target="_blank" rel="noopener"{% endif %}>{{ person.name }}</a>
     {%- else -%}
         {{ person.name }}
     {%- endif -%}

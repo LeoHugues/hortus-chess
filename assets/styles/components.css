@@ -380,7 +380,10 @@
   /* —— Rewards: the XP that flies up (from 400 ms after the result), then the celebration cards —— */
   .xp-float { position: fixed; left: 50%; top: 38%; transform: translateX(-50%); z-index: 70; padding: 8px 16px; border-radius: 14px; background: var(--color-sun); color: var(--color-ink); font-weight: 800; font-size: var(--text-section); font-variant-numeric: tabular-nums; pointer-events: none; box-shadow: inset 0 -3px 0 rgba(46, 30, 20, .18), 0 10px 28px -6px rgba(246, 196, 83, .5); animation: xp-float 1400ms var(--ease-out) both; }
   @keyframes xp-float { 0% { opacity: 0; transform: translate(-50%, 12px) scale(.7); } 16% { opacity: 1; transform: translate(-50%, 0) scale(1.08); } 28% { transform: translate(-50%, 0) scale(1); } 70% { opacity: 1; transform: translate(-50%, -24px); } 100% { opacity: 0; transform: translate(-50%, -56px); } }
-  .celebration { position: fixed; inset: 0; z-index: 80; display: flex; align-items: center; justify-content: center; padding: 24px; background: var(--scrim); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); animation: fade var(--dur-base) ease both; transition: opacity var(--dur-fast) ease; }
+  /* A modal <dialog> (Celebration.ts): the whole screen, its own scrim; the browser's backdrop stays clear. */
+  .celebration { position: fixed; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; border: 0; color: inherit; z-index: 80; display: none; align-items: center; justify-content: center; padding: 24px; background: var(--scrim); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); animation: fade var(--dur-base) ease both; transition: opacity var(--dur-fast) ease; }
+  .celebration[open] { display: flex; }
+  .celebration::backdrop { background: transparent; }
   .celebration.is-leaving { opacity: 0; }
   .celebration-card { position: relative; width: 100%; max-width: 340px; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 28px 20px 20px; border-radius: var(--radius-float); background: var(--color-float); box-shadow: var(--depth-3); animation: celebrate-in var(--dur-slow) var(--ease-spring) both; transition: transform var(--dur-fast) var(--ease-in); }
   .celebration.is-leaving .celebration-card { transform: scale(.96); }
@@ -391,6 +394,9 @@
   @keyframes celebrate-in { from { opacity: 0; transform: scale(.88) translateY(24px); } }
   @keyframes celebrate-arch { from { transform: translateY(20px) scale(.6) rotate(-8deg); opacity: 0; } }
   .confetti { position: fixed; inset: 0; z-index: 81; pointer-events: none; overflow: hidden; }
+  /* Shown as popovers (Celebration.ts, over a sheet too): without the browser's own box. */
+  .confetti[popover] { width: auto; height: auto; margin: 0; padding: 0; border: 0; background: none; }
+  .xp-float[popover] { inset: auto; left: 50%; top: 38%; margin: 0; border: 0; overflow: visible; }
   .confetti i { position: absolute; top: -12px; width: 8px; height: 12px; border-radius: 2px; animation: confetti 1.8s var(--ease-out) forwards; }
   @keyframes confetti { to { transform: translate(var(--dx), 110vh) rotate(var(--r)); opacity: .8; } }
 
@@ -665,15 +671,29 @@
   .record-key { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
   .record-bar > .is-off, .record-legend > .is-off { opacity: .35; }
 
-  /* —— Entraînement (templates/puzzle/index.html.twig) —— */
-  /* A setting on one line, a step at a time: its value between − and +. */
+  /* A line of steps (the onboarding's dots), spread across. */
   .stepper { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-  .stepper .btn-icon-sm { width: 44px; height: 44px; }
-  .stepper [aria-disabled="true"] { opacity: .35; pointer-events: none; }
-  .stepper-value { display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 0; text-align: center; }
-  .stepper-pips { display: flex; gap: 4px; margin-top: 6px; }
-  .stepper-pips i { width: 18px; height: 4px; border-radius: 2px; background: var(--color-line); transition: background-color var(--dur-fast) ease; }
-  .stepper-pips i.is-on { background: var(--color-sun); }
+
+  /* —— Entraînement (templates/puzzle/index.html.twig) ——
+     The puzzles' card: the milestone as the rows below show their exercises (a piece in an arch), its way to the next
+     one; then the difficulty, five bars of rising height, and « Résoudre ». */
+  .train-card { display: flex; flex-direction: column; gap: 14px; }
+  .train-level { display: flex; align-items: center; gap: 14px; margin: -4px -4px 0; padding: 4px; border-radius: 12px; color: inherit; transition: var(--press); }
+  .train-level:active { transform: scale(.98); transition-duration: var(--dur-press); }
+  .train-level-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+  .train-level-text > .bar { margin-top: 6px; }
+  .train-level-text > .bar > span { display: block; height: 100%; border-radius: inherit; background: var(--color-sun); }
+  .train-streak { flex: none; align-self: flex-start; display: inline-flex; align-items: center; gap: 3px; height: 28px; padding: 0 9px; border-radius: 9px; background: var(--color-sun-tint); color: var(--color-sun); font-size: 14px; font-weight: 800; }
+  .train-difficulty { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 6px 10px 14px; border-radius: 12px; background: rgba(0, 0, 0, .18); box-shadow: inset 0 1px 2px rgba(0, 0, 0, .35), 0 1px 0 rgba(255, 255, 255, .035); }
+  .train-difficulty-text { min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+  .train-difficulty-name { font-size: 16px; font-weight: 800; color: var(--color-text); }
+  .difficulty-bars { flex: none; display: flex; align-items: flex-end; height: 44px; }
+  /* Each bar has a finger's room around it; the bar itself is drawn inside, from the bottom. */
+  .difficulty-bar { width: 30px; height: 44px; display: flex; align-items: flex-end; justify-content: center; padding-bottom: 9px; -webkit-tap-highlight-color: transparent; }
+  .difficulty-bar > i { width: 12px; height: var(--h); border-radius: 3px; background: rgba(255, 255, 255, .12); transition: background-color var(--dur-fast) ease, transform var(--dur-base) var(--ease-spring), box-shadow var(--dur-fast) ease; }
+  .difficulty-bar.is-on > i { background: var(--color-clay-soft); }
+  .difficulty-bar[aria-checked="true"] > i { background: var(--color-clay); box-shadow: 0 0 0 2px rgba(232, 105, 44, .25), 0 4px 10px -3px rgba(240, 110, 45, .7); transform: scaleY(1.08); transform-origin: bottom; }
+  .difficulty-bar:active > i { transform: scale(.86); }
 
   /* —— Mes parties (templates/games/) —— */
   .filter-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
@@ -737,6 +757,8 @@
   .figures-choice { display: flex; flex-direction: column; gap: 10px; }
   .families-wide { grid-auto-columns: minmax(62px, 1fr); overflow-x: auto; scrollbar-width: none; margin-inline: calc(var(--gutter) * -1); padding-inline: var(--gutter); }
   .families-wide > .family { font-size: 13px; }
+  /* A Lichess player's cadences (templates/lichess/player.html.twig), inside a sheet: as many as they play, side by side. */
+  .lichess-speeds > .family { font-size: 13px; }
   .family-all { height: 24px; display: grid; place-items: center; }
   turbo-frame[busy] > .sheet { opacity: .55; transition: opacity var(--dur-fast) 120ms ease; }
   .sheet-part { border-top: 1px solid var(--color-line-soft); padding-top: 20px; }

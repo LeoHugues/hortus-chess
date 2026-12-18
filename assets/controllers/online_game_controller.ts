@@ -12,15 +12,15 @@ import { feedback, moveCue, playerSettings } from '../chess/ui/page.ts';
 import { getJson, postJson } from '../chess/ui/http.ts';
 import { NEWS, RETURN, tellIfLeft } from '../chess/ui/news.ts';
 import { dismissNotices } from '../chess/ui/phoneNotices.ts';
-import { celebrate, type Reward } from '../chess/ui/Celebration.ts';
+import type { Reward } from '../chess/ui/Celebration.ts';
 import { toast } from '../chess/ui/Toast.ts';
 import { face, whoIs, type Person } from '../chess/ui/whoIs.ts';
 import { renderCaptured } from '../chess/ui/Captured.ts';
 import { boardPill } from '../chess/ui/BoardPill.ts';
 import { renderClocks, renderTurn, type StripSide } from '../chess/ui/PlayerStrips.ts';
 import { Coach } from '../chess/ui/Coach.ts';
-import { confetti } from '../chess/ui/Celebration.ts';
 import { gameOver } from '../chess/domain/Michel.ts';
+import { cheerEnd, endSaved, reviewReady, showFigures } from '../chess/ui/GameEnd.ts';
 import { anyway, countLines, dueMove, MAX_PLANNED, mergeLine, plannedLength, planTree, readLine, type GamePoint, type LinePlan, type PlannedMove, type PlanNode } from '../chess/domain/Plan.ts';
 import type PlanEditor from './plan_editor_controller.ts';
 
@@ -66,7 +66,7 @@ const PIECE_LETTER: Record<string, string> = { k: 'R', q: 'D', r: 'T', b: 'F', n
 
 export default class extends Controller<HTMLElement> {
     static targets = ['board', 'frame', 'moves', 'status', 'clockTop', 'clockBottom', 'nameTop', 'nameBottom', 'ratingTop', 'ratingBottom', 'capturedTop', 'capturedBottom', 'stripTop', 'stripBottom', 'turnChip', 'live', 'drawOffer', 'takebackOffer', 'abort', 'resign', 'drawButton', 'takebackButton', 'result', 'resultTitle', 'resultText', 'reviewLink', 'coach', 'cadence', 'title', 'rated', 'header', 'studyHeader',
-        'confirm', 'confirmText', 'confirmButton', 'backToGame', 'backToGameText', 'gone', 'goneTime', 'claim', 'studyButton', 'studyHere', 'more', 'backButton', 'forwardButton', 'chatButton', 'chatDot', 'chat', 'chatLines', 'chatInput', 'chatEmpty', 'plan', 'planText', 'studyPlan', 'planOption', 'planStudyButton', 'planCount', 'studyResetButton', 'portraitTop', 'portraitBottom'];
+        'confirm', 'confirmText', 'confirmButton', 'backToGame', 'backToGameText', 'gone', 'goneTime', 'claim', 'studyButton', 'studyHere', 'more', 'backButton', 'forwardButton', 'chatButton', 'chatDot', 'chat', 'chatLines', 'chatInput', 'chatEmpty', 'plan', 'planText', 'studyPlan', 'planOption', 'planStudyButton', 'planCount', 'studyResetButton', 'portraitTop', 'portraitBottom', 'figures', 'endKey'];
     static outlets = ['plan-editor'];
     static values = { gameId: String, username: String, pseudo: String, finishedUrl: String, planUrl: String, seenUrl: String };
 
@@ -104,6 +104,8 @@ export default class extends Controller<HTMLElement> {
     declare readonly resultTitleTarget: HTMLElement;
     declare readonly resultTextTarget: HTMLElement;
     declare readonly reviewLinkTarget: HTMLAnchorElement;
+    declare readonly figuresTarget: HTMLElement;
+    declare readonly endKeyTarget: HTMLAnchorElement;
     declare readonly confirmTarget: HTMLElement;
     declare readonly confirmTextTarget: HTMLElement;
     declare readonly backToGameTarget: HTMLButtonElement;
@@ -638,26 +640,33 @@ export default class extends Controller<HTMLElement> {
         this.showOffer(this.drawOfferTarget, false);
         this.showOffer(this.takebackOfferTarget, false);
         const result = state.winner === null ? 'draw' : state.winner === this.color ? 'win' : 'loss';
+        const aborted = state.status === 'aborted' || state.status === 'noStart';
+        if (!aborted) {
+            showFigures(this.figuresTarget, this.chess.history({ verbose: true }), this.color);
+            reviewReady(this.reviewLinks, undefined);
+            this.renderMode();
+        }
         // A breath before the verdict: the last move is seen on the board first.
         await new Promise((resolve) => setTimeout(resolve, 650));
         this.resultTarget.showModal();
-        const aborted = state.status === 'aborted' || state.status === 'noStart';
         new Coach(this.coachTarget).say(aborted ? { text: 'Partie annulée. Pas de souci, on en relance une ?', mood: 'neutral' } : gameOver(result));
         if (aborted) return;
-        if (result === 'win') confetti();
-        feedback().play(result === 'win' ? 'success' : result === 'loss' ? 'error' : 'notify');
+        cheerEnd(result);
         try {
             // Lichess needs a moment before the finished game can be exported.
             await new Promise((resolve) => setTimeout(resolve, 1500));
-            const saved = await postJson<{ reviewUrl: string | null; reward: Reward }>(this.finishedUrlValue, {});
-            if (saved.reviewUrl) {
-                this.reviewLinkTarget.href = saved.reviewUrl;
-                this.reviewLinkTarget.hidden = false;
-            }
-            celebrate(saved.reward);
+            const saved = await postJson<{ reviewUrl: string | null; reward: Reward | null }>(this.finishedUrlValue, {});
+            endSaved(this.reviewLinks, this.figuresTarget, { reviewUrl: saved.reviewUrl ?? null, reward: saved.reward });
         } catch {
             // The game will come with the next import.
+            reviewReady(this.reviewLinks, null);
         }
+        this.renderMode();
+    }
+
+    /** The ways to the review: in the end's sheet, and in the bar once it is closed. */
+    private get reviewLinks(): HTMLAnchorElement[] {
+        return [this.reviewLinkTarget, this.endKeyTarget];
     }
 
     private async act(action: () => Promise<void>): Promise<void> {
@@ -937,7 +946,10 @@ export default class extends Controller<HTMLElement> {
         this.frameTarget.classList.toggle('is-study', study);
         this.headerTarget.hidden = study;
         this.studyHeaderTarget.hidden = !study;
-        this.studyButtonTarget.hidden = this.mode !== 'live';
+        // The game over, its review takes the middle of the bar (while there is one).
+        const review = this.finished && this.mode === 'live' && !this.endKeyTarget.hidden;
+        this.endKeyTarget.classList.toggle('is-away', !review);
+        this.studyButtonTarget.hidden = this.mode !== 'live' || review;
         this.studyButtonTarget.disabled = false;
         this.studyHereTarget.hidden = this.mode !== 'history';
         this.backToGameTarget.hidden = this.mode !== 'history';

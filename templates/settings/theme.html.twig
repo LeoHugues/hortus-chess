@@ -4,7 +4,8 @@
 {% block title %}Thème · Hortus Chess{% endblock %}
 
 {#
- # The look of the app, apart from the settings: a ready-made table, or a board and pieces of one's own.
+ # The look of the app, apart from the settings: a ready-made table, or a board and pieces of one's own, and what
+ # a move leaves on the board.
  # Each choice is saved at once (SettingsController::theme); the board above shows it.
  #}
 {% block body %}
@@ -75,6 +76,27 @@
                 {% endfor %}
             </div>
             <p class="meta text-pretty">Hortus est le jeu maison de l’appli, dessiné pour elle ; les autres viennent de la communauté open source (Lichess), sous licences libres.</p>
+        </section>
+
+        {# —— What a move leaves on the board: each card plays a capture with its effects (effect_preview_controller) —— #}
+        <section class="flex flex-col gap-3">
+            <h2 class="section-title">{{ icon('sparkle', 22) }} Animations des coups</h2>
+            <div class="grid grid-cols-2 gap-2.5">
+                {% for id, effect in effects %}
+                    <label class="table-card effect-card" style="--table-room: {{ settings.room }}">
+                        <input type="radio" name="settings[effects]" value="{{ id }}" {{ settings.effects == id ? 'checked' }}>
+                        <span class="effect-board" data-controller="effect-preview" data-effect-preview-effects-value="{{ id }}" data-effect-preview-play-value="{{ settings.effects == id ? 'true' : 'false' }}" data-action="pointerenter->effect-preview#play"></span>
+                        <span class="flex flex-col px-0.5">
+                            <span class="font-bold text-[14px] leading-tight">{{ effect.label }}</span>
+                            <span class="text-[12px] text-[var(--color-muted)] leading-tight">{{ effect.text }}</span>
+                        </span>
+                        <span class="table-check">{{ icon('check', 14) }}</span>
+                    </label>
+                {% endfor %}
+            </div>
+            {% if not settings.animation %}
+                <p class="meta text-pretty">Les animations sont coupées dans les <a class="link" href="{{ path('settings_index') }}">réglages</a> : les coups ne laissent rien sur l’échiquier.</p>
+            {% endif %}
         </section>
 
     </form>

@@ -59,12 +59,43 @@ final class PlayerSheetTest extends WebTestCase
         self::assertSelectorTextContains('form button', 'Débloquer');
     }
 
-    public function testWithoutAnAnswerOfLichessTheSheetStillLeadsThere(): void
+    public function testWithoutAnAnswerOfLichessTheSheetStillLeadsToTheirPage(): void
     {
         $this->client->request('GET', '/joueur-lichess/Inconnu/fiche');
         self::assertResponseIsSuccessful();
         self::assertSelectorTextContains('#player-sheet', 'Lichess ne répond pas');
-        self::assertSelectorExists('a[href="https://lichess.org/@/Inconnu"]');
+        self::assertSelectorExists('a[href="/joueurs/lichess/Inconnu"][data-turbo-frame="_top"]');
+    }
+
+    public function testTheirPageTellsWhatLichessKnowsOfThem(): void
+    {
+        FakeLichess::$blitzHistory = [[2026, 9, 1, 1500], [2026, 10, 1, 1530], [2026, 11, 1, 1555]];
+        $this->client->request('GET', '/joueurs/lichess/Margot_L');
+        self::assertResponseIsSuccessful();
+        $page = $this->client->getCrawler();
+        $text = preg_replace('/\s+/u', ' ', $page->filter('main')->text());
+        self::assertStringContainsString('WFM Margot_L', $text);
+        self::assertStringContainsString('Joueur Lichess depuis janvier 2020', $text);
+        self::assertStringContainsString('51 %', $text);
+        self::assertStringContainsString('3,5 – 2,5', $text);
+        // Their cadences, the most played first; the curve of that one.
+        self::assertSame(['1 555', '1 620', '1 490?'], $page->filter('.families .family .num')->each(static fn ($n) => str_replace("\u{202F}", ' ', trim($n->text()))));
+        self::assertSelectorExists('.family.is-active[href$="cadence=blitz"]');
+        self::assertSelectorExists('.plot-curve svg.chart');
+        // Lichess, a small link at the bottom.
+        self::assertSelectorExists('a[href="https://lichess.org/@/Margot_L"][target="_blank"]');
+
+        $this->client->request('GET', '/joueurs/lichess/Margot_L?cadence=rapid');
+        self::assertSelectorExists('.family.is-active[href$="cadence=rapid"]');
+        self::assertSelectorTextContains('main', 'Lichess ne donne pas sa courbe');
+        FakeLichess::$blitzHistory = [];
+    }
+
+    public function testTheirPageSaysWhenLichessDoesNotAnswer(): void
+    {
+        $this->client->request('GET', '/joueurs/lichess/Inconnu');
+        self::assertResponseIsSuccessful();
+        self::assertSelectorTextContains('main', 'Lichess ne répond pas');
     }
 
     public function testBlockingAsksLichessForTheRightTheFirstTimeOnly(): void

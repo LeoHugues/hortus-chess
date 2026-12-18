@@ -1,4 +1,5 @@
 import type { Line, Mood, Tone } from '../domain/Michel.ts';
+import { markTerms } from '../domain/coach/Terms.ts';
 
 /**
  * Michel on the page (templates/_ui/coach.html.twig): his face takes the mood of the line, the bubble
@@ -7,8 +8,8 @@ import type { Line, Mood, Tone } from '../domain/Michel.ts';
  *
  * Nothing around him moves when he talks:
  * - the bubble of a dock (.coach-dock, .coach-lg, .coach-home) has a fixed height, whatever the line;
- * - the whole line is laid out at once, the words not yet said are only painted transparent
- *   (a CSS highlight, which never touches the layout);
+ * - the whole line is laid out at once, the words not yet said are only transparent: they come one after the
+ *   other (a fade, a breath after each sentence), the words of the game set apart (domain/coach/Terms.ts);
  * - a line too long for the bubble first grows the bubble down into the free room below it (never onto
  *   the board, its shadow included), then takes a smaller size (two steps), then shows a « … »: a tap
  *   opens the bubble over what lies below it, without pushing anything;
@@ -30,7 +31,12 @@ export interface SayOptions {
 /** Michel speaks just after the square and the sound (docs/refonte-ui.md, « Retours »). */
 export const REACTION_DELAY = 120;
 
-const UNSAID = 'coach-unsaid';
+/** The time between two words, and the breath after a comma and after a sentence (ms). */
+const WORD_MS = 62;
+const COMMA_MS = 120;
+const STOP_MS = 260;
+/** What is said as one word: a move, a term, a tone, a link, a chip. */
+const WHOLE = 'strong, b, a, .coach-chip';
 const FIT_STEPS = 3;
 /** How far the bubble's shadow reaches below it (michel.css): the room kept between it and the board. */
 const SHADOW_REACH = 6;
@@ -47,8 +53,6 @@ export class Coach {
     private pages: { html: string; fit: number }[] = [];
     private page = 0;
     private dots: HTMLElement | null = null;
-    private readonly unsaid = typeof Range === 'undefined' ? null : new Range();
-    private frame = 0;
     private ending = 0;
     private pending = 0;
 
@@ -59,6 +63,8 @@ export class Coach {
         this.title = element.querySelector<HTMLElement>('.coach-title');
         this.fixed = element.matches('.coach-dock, .coach-lg, .coach-home');
         this.paged = this.fixed && element.matches('.coach-paged');
+        // The words of the game, set apart in what the page already says.
+        if (this.text) this.text.innerHTML = markTerms(this.text.innerHTML);
         if (!this.fixed || !this.bubble || !this.text) return;
         if (this.paged) {
             this.line = this.text.innerHTML;
@@ -97,8 +103,9 @@ export class Coach {
         if (!this.bubble || !this.text) return;
         if (this.title && options.titleHtml !== undefined) this.title.innerHTML = options.titleHtml;
         else if (this.title && options.title !== undefined) this.title.textContent = options.title;
-        this.text.innerHTML = text;
-        this.line = text;
+        const marked = markTerms(text);
+        this.text.innerHTML = marked;
+        this.line = marked;
         this.page = 0;
         this.fit();
         if (options.animate === false || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
@@ -305,56 +312,52 @@ export class Coach {
     }
 
     /**
-     * The words appear one after the other: the whole line is already in place, the part not yet said
-     * is painted transparent. About 15 ms a letter, between a quarter of a second and a second.
+     * The words appear one after the other: each in its own span, already in its place (nothing moves), faded in
+     * after the one before; a breath after a comma, a longer one after a sentence. A move or a term comes whole.
      */
     private typewrite(): void {
-        const highlights = typeof CSS !== 'undefined' && 'highlights' in CSS ? CSS.highlights : null;
-        if (!highlights || !this.unsaid || !this.text) return;
-        const nodes: Text[] = [];
-        const walker = document.createTreeWalker(this.text, NodeFilter.SHOW_TEXT);
-        while (walker.nextNode()) nodes.push(walker.currentNode as Text);
-        const total = nodes.reduce((sum, node) => sum + node.length, 0);
-        const last = nodes.at(-1);
-        if (!total || !last) return;
-        let highlight = highlights.get(UNSAID);
-        if (!highlight) {
-            highlight = new Highlight();
-            highlights.set(UNSAID, highlight);
-        }
-        const range = this.unsaid;
-        range.setStart(nodes[0]!, 0);
-        range.setEnd(last, last.length);
-        highlight.add(range);
-        this.face?.classList.add('is-talking');
-        const duration = Math.min(1000, Math.max(260, total * 15));
-        const started = performance.now();
-        const step = (now: number) => {
-            // The frame's own time may be a little before the start: nothing said yet.
-            const said = Math.round((Math.max(0, now - started) / duration) * total);
-            if (said >= total) {
-                this.stopTyping();
-                return;
-            }
-            let left = said;
-            for (const node of nodes) {
-                if (left <= node.length) {
-                    range.setStart(node, left);
-                    break;
+        const text = this.text;
+        if (!text) return;
+        const words: HTMLElement[] = [];
+        const split = (parent: Node): void => {
+            for (const node of [...parent.childNodes]) {
+                if (node instanceof HTMLElement) {
+                    if (node.matches(WHOLE)) {
+                        node.classList.add('coach-w');
+                        words.push(node);
+                    } else split(node);
+                } else if (node instanceof Text && node.data.trim()) {
+                    // French punctuation keeps to its word (« coup ! » never leaves the « ! » alone on a line).
+                    const data = node.data.replace(/ ([!?:;»])/g, '\u00a0$1').replace(/« /g, '«\u00a0');
+                    const parts = data.split(/([ \t\n\r]+)/).map((part) => {
+                        if (!part.trim()) return document.createTextNode(part);
+                        const word = document.createElement('span');
+                        word.className = 'coach-w';
+                        word.textContent = part;
+                        words.push(word);
+                        return word;
+                    });
+                    node.replaceWith(...parts);
                 }
-                left -= node.length;
             }
-            this.frame = requestAnimationFrame(step);
         };
-        this.frame = requestAnimationFrame(step);
-        // Frames pause in a hidden page: the line is shown whole at the latest when it should be.
-        this.ending = window.setTimeout(() => this.stopTyping(), duration + 120);
+        split(text);
+        if (!words.length) return;
+        let at = 0;
+        for (const word of words) {
+            word.style.setProperty('--d', `${at}ms`);
+            const said = word.textContent ?? '';
+            at += WORD_MS + (/[.!?…][»”"]?$/.test(said) ? STOP_MS : /[,;:]$/.test(said) ? COMMA_MS : 0);
+        }
+        text.classList.add('is-typing');
+        this.face?.classList.add('is-talking');
+        // The line is shown whole at the latest when it should be (frames pause in a hidden page).
+        this.ending = window.setTimeout(() => this.stopTyping(), at + 260);
     }
 
     private stopTyping(): void {
-        cancelAnimationFrame(this.frame);
         window.clearTimeout(this.ending);
-        if (this.unsaid && typeof CSS !== 'undefined' && 'highlights' in CSS) CSS.highlights.get(UNSAID)?.delete(this.unsaid);
+        this.text?.classList.remove('is-typing');
         this.face?.classList.remove('is-talking');
     }
 }

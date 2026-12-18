@@ -87,7 +87,7 @@ final class ProfileController extends AbstractController
         return new JsonResponse([
             'name' => $person->name,
             'url' => $person->user ? $this->generateUrl('profile_show', ['username' => $person->name]) : $person->url,
-            'outside' => null === $person->user,
+            'outside' => $person->isOutside(),
             'avatar' => $person->user
                 ? $this->renderView('_ui/avatar.html.twig', ['user' => $person->user, 'size' => 'sm'])
                 : $this->renderView('_ui/initials.html.twig', ['name' => $person->name, 'size' => 'sm']),

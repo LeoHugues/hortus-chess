@@ -6,11 +6,13 @@ use App\Entity\Game;
 use App\Entity\User;
 use App\Enum\GameSource;
 use App\Repository\UserRepository;
+use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
 use Symfony\Contracts\Service\ResetInterface;
 
 /**
  * Who is who: the names Lichess and Chess.com give, turned into the players of Hortus who linked those accounts.
- * One rule everywhere: a player of Hortus goes by their pseudo here, anyone else by their name there.
+ * One rule everywhere: a player of Hortus goes by their pseudo here, anyone else by their name there. Someone met
+ * on Lichess leads to their page here (what Lichess tells of them), not away from the app.
  *
  * Each name is looked up once; a page that lists several asks for them together first (knowOpponents,
  * knowSides), in one query.
@@ -20,8 +22,10 @@ final class People implements ResetInterface
     /** @var array<string, array<string, User|null>> by site, then by name in lower case; null: not of Hortus */
     private array $known = [];
 
-    public function __construct(private readonly UserRepository $users)
-    {
+    public function __construct(
+        private readonly UserRepository $users,
+        private readonly UrlGeneratorInterface $urls,
+    ) {
     }
 
     public function reset(): void
@@ -95,7 +99,9 @@ final class People implements ResetInterface
         }
 
         return new Person($name, url: match ($source) {
-            GameSource::Lichess => 'https://lichess.org/@/'.rawurlencode($name),
+            GameSource::Lichess => preg_match('/^[A-Za-z0-9_-]{2,30}$/', $name)
+                ? $this->urls->generate('lichess_player', ['name' => $name])
+                : 'https://lichess.org/@/'.rawurlencode($name),
             GameSource::ChessCom => 'https://www.chess.com/member/'.rawurlencode($name),
             GameSource::Bot => null,
         });

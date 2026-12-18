@@ -6,6 +6,7 @@ import { effectOn, MOVE_MS, MoveEffects } from '../chess/ui/MoveEffects.ts';
 import { LichessData } from '../chess/infrastructure/LichessData.ts';
 import { formatClock } from '../chess/domain/Clock.ts';
 import { RETURN } from '../chess/ui/news.ts';
+import { playerSettings } from '../chess/ui/page.ts';
 
 /**
  * Lichess TV: the featured game of a channel, live, with the players and their clocks. Or, with a game's id, that
@@ -34,7 +35,7 @@ export default class extends Controller<HTMLElement> {
 
     connect(): void {
         this.ground = Chessground(this.boardTarget, { viewOnly: true, coordinates: false, animation: { duration: MOVE_MS } });
-        this.effects = new MoveEffects(this.ground);
+        this.effects = new MoveEffects(this.ground, playerSettings().effects);
         this.tune();
         // Back in the app: the feed was cut meanwhile.
         document.addEventListener(RETURN, this.tune);
@@ -45,6 +46,7 @@ export default class extends Controller<HTMLElement> {
         document.removeEventListener(RETURN, this.tune);
         this.controller?.abort();
         window.clearInterval(this.ticker);
+        this.effects?.destroy();
         this.ground?.destroy();
     }
 

@@ -5,11 +5,17 @@
  * The timing follows docs/refonte-ui.md (« Retours »): the square and the sound answer at once, Michel at
  * 120 ms, the reward from 400 ms. The XP rises first; the cards come one after another once it has gone, so
  * that two messages never share the same place.
+ *
+ * All of it goes over everything, a sheet open included (the result of a game, its options): the cards are modal
+ * <dialog>s, the XP and the confetti popovers, all in the browser's top layer. A card put in the page under an open
+ * sheet was shown but could not be touched (the page under a modal sheet is inert), and nothing could be done.
  */
 export interface Reward {
     xp: number;
     levelReached: number | null;
     streak: number | null;
+    /** Where the player stands after it (App\Progress\Reward::toArray): null when nothing was granted. */
+    level?: { number: number; into: number; need: number } | null;
     badges: Array<{ code: string; title: string; description: string; piece: string; tone: string }>;
 }
 
@@ -23,12 +29,24 @@ const AFTER_XP = 1100;
 /** A card leaves in --dur-fast. */
 const CARD_LEAVE = 160;
 
-const queue: HTMLElement[] = [];
+const queue: HTMLDialogElement[] = [];
+
+/** Over everything (the top layer) when the browser can: a popover, which takes no touch and leaves the page alive. */
+function showOver(element: HTMLElement): void {
+    document.body.append(element);
+    if (typeof element.showPopover !== 'function') return;
+    element.popover = 'manual';
+    element.showPopover();
+}
 let showing = false;
 
-export function celebrate(reward: Reward | null | undefined): void {
+/**
+ * @param options.floatXp false when the page tells the XP itself (the end of a game, in its sheet): no « +30 XP »
+ *                        floating over it
+ */
+export function celebrate(reward: Reward | null | undefined, options: { floatXp?: boolean } = {}): void {
     if (!reward) return;
-    const moments: HTMLElement[] = [];
+    const moments: HTMLDialogElement[] = [];
     if (reward.levelReached) {
         moments.push(card('level', `Niveau ${reward.levelReached}`, 'Tu passes un niveau. Continue comme ça !', 'K', 'sun'));
     }
@@ -40,12 +58,12 @@ export function celebrate(reward: Reward | null | undefined): void {
     }
 
     setTimeout(() => {
-        if (reward.xp > 0) {
+        if (reward.xp > 0 && options.floatXp !== false) {
             const chip = document.createElement('div');
             chip.className = 'xp-float';
             chip.setAttribute('role', 'status');
             chip.textContent = `+${reward.xp} XP`;
-            document.body.append(chip);
+            showOver(chip);
             setTimeout(() => chip.remove(), XP_FLOAT);
         }
         if (moments.length === 0) return;
@@ -56,11 +74,9 @@ export function celebrate(reward: Reward | null | undefined): void {
     }, REWARD_DELAY);
 }
 
-function card(kind: string, title: string, text: string, piece: string, tone: string): HTMLElement {
-    const dialog = document.createElement('div');
+function card(kind: string, title: string, text: string, piece: string, tone: string): HTMLDialogElement {
+    const dialog = document.createElement('dialog');
     dialog.className = 'celebration';
-    dialog.setAttribute('role', 'dialog');
-    dialog.setAttribute('aria-modal', 'true');
     dialog.setAttribute('aria-labelledby', `celebration-${kind}`);
     dialog.innerHTML = `
         <div class="celebration-card" data-kind="${kind}">
@@ -95,7 +111,7 @@ export function confetti(count = 70): void {
         bit.style.animationDuration = `${1400 + Math.random() * 900}ms`;
         layer.append(bit);
     }
-    document.body.append(layer);
+    showOver(layer);
     setTimeout(() => layer.remove(), 2800);
 }
 
@@ -105,7 +121,10 @@ function showNext(): void {
     if (!next) return;
     const before = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     document.body.append(next);
-    // Open over the page: Android's back closes it first (closeOnBack.ts).
+    // Modal: over everything, a sheet open included, and the only thing one can touch. Android's back closes it
+    // first (closeOnBack.ts).
+    if (typeof next.showModal === 'function') next.showModal();
+    else next.setAttribute('open', '');
     document.dispatchEvent(new Event('hortus:layers'));
     if (next.querySelector('[data-kind="level"], [data-kind="badge"]')) confetti();
     document.dispatchEvent(new CustomEvent('haptic', { detail: { cue: 'success', pattern: [10, 50, 20] } }));
@@ -119,6 +138,7 @@ function showNext(): void {
         document.removeEventListener('keydown', onKey);
         next.classList.add('is-leaving');
         setTimeout(() => {
+            if (next.open) next.close();
             next.remove();
             document.dispatchEvent(new Event('hortus:layers'));
             if (queue.length === 0) before?.focus({ preventScroll: true });
@@ -127,6 +147,11 @@ function showNext(): void {
     };
     const onKey = (event: KeyboardEvent) => event.key === 'Escape' && close();
     document.addEventListener('keydown', onKey);
+    // Escape, or Android's back (closeOnBack.ts sends « cancel »): the card leaves as with its button.
+    next.addEventListener('cancel', (event) => {
+        event.preventDefault();
+        close();
+    });
     button.addEventListener('click', close);
     next.addEventListener('click', (event) => event.target === next && close());
 }

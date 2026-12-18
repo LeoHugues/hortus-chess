@@ -7,7 +7,6 @@
 {% import '_ui/game.html.twig' as sheet %}
 {% set blocked = player and player.blocked or done == 'bloque' %}
 {% if done == 'debloque' %}{% set blocked = false %}{% endif %}
-{% set url = 'https://lichess.org/@/' ~ name|url_encode %}
 {% set report = 'https://lichess.org/report?' ~ ({username: name, reason: 'stall'}|merge(game ? {postUrl: 'https://lichess.org/' ~ game} : {}))|url_encode %}
 {% set fields %}
     <input type="hidden" name="_token" value="{{ csrf_token('player') }}">
@@ -72,7 +71,11 @@
                     <span class="option-icon">{{ icon('user', 22) }}</span><span class="option-text"><span class="option-title">Voir son profil</span><span class="option-hint">Quitte l’échiquier, la partie continue</span></span>
                 </a>
             {% endif %}
-            {{ sheet.option('link', 'Sa page Lichess', '', '', '', url) }}
+            {% if not person.user %}
+                <a class="option-row" href="{{ path('lichess_player', {name: name}) }}" data-turbo-frame="_top">
+                    <span class="option-icon">{{ icon('user', 22) }}</span><span class="option-text"><span class="option-title">Voir sa fiche</span><span class="option-hint">Quitte l’échiquier, la partie continue</span></span>
+                </a>
+            {% endif %}
             {{ sheet.option('flag', 'Signaler', '', 'Sur lichess.org, où il faut être connecté', '', report) }}
             {% if blocked %}
                 <form method="post" action="{{ path('player_block', {name: name}) }}">

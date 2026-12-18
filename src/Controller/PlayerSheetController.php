@@ -27,6 +27,7 @@ final class PlayerSheetController extends AbstractController
     public function show(#[CurrentUser] User $user, string $name, Request $request, LichessApi $lichess, People $people): Response
     {
         $me = (string) $user->getLichessUsername();
+        // Asked with the player's token (it tells whether they block them); without it if Lichess refuses that one.
         $answer = $lichess->user($name, $user);
         $game = $request->query->getString('partie');
 

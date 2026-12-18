@@ -5,15 +5,16 @@
      (a dialog, the end of a game). A dock and "lg" have a fixed height: the text fits in it,
      never the other way round. The class "coach-lg" also gives the "lg" size;
    - lines: the lines of text a dock keeps room for (default 3; 4 for a lesson);
-   - heading: a short line above the text (a lesson's step), its room kept even when empty (''). #}
+   - heading: a short line above the text (a lesson's step), its room kept even when empty ('');
+     heading_html: the same, as the app's own HTML (a piece drawn before the words). #}
 {% set size = size|default('coach-lg' in class|default('') ? 'lg' : 'page') %}
-{% set titled = heading is defined and heading is not null %}
+{% set titled = (heading is defined and heading is not null) or heading_html is defined %}
 <div class="coach coach-{{ size }} {{ class|default('') }}"
      {%- if size == 'dock' %} style="--coach-lines: {{ lines|default(3) }}"{% endif %} {{ attrs|default('')|raw }}>
     <div class="coach-face">{{ include('_ui/michel.html.twig', {mood: mood|default('neutral')}) }}</div>
     <p class="coach-bubble{{ titled ? ' is-titled' }}" {% if tone|default(false) %}data-tone="{{ tone }}"{% endif %} aria-live="polite">
         <span class="coach-name">Michel</span>
-        {%- if titled %}<span class="coach-title">{{ heading }}</span>{% endif -%}
+        {%- if heading_html is defined %}<span class="coach-title">{{ heading_html|raw }}</span>{% elseif titled %}<span class="coach-title">{{ heading }}</span>{% endif -%}
         <span class="coach-text">{{ text|default('') }}</span>
     </p>
 </div>
