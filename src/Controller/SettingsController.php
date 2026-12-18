@@ -4,6 +4,7 @@ namespace App\Controller;
 
 use App\Entity\User;
 use App\Enum\GameSource;
+use App\Notification\NotificationTopic;
 use App\Settings\Habits;
 use App\Settings\Settings;
 use Doctrine\ORM\EntityManagerInterface;
@@ -14,7 +15,7 @@ use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
 use Symfony\Component\Security\Http\Attribute\CurrentUser;
 
-/** The settings (the display, the play aids, the sounds) and, apart, the theme (the board, the pieces). Each choice saves at once. */
+/** The settings (the display, the play aids, the sounds, the notifications) and, apart, the theme (the board, the pieces). Each choice saves at once. */
 final class SettingsController extends AbstractController
 {
     #[Route('/reglages', name: 'settings_index', methods: ['GET', 'POST'])]
@@ -24,7 +25,7 @@ final class SettingsController extends AbstractController
             return $this->save($user, $request, $em, 'settings_index', switches: true);
         }
 
-        return $this->render('settings/index.html.twig', ['settings' => Settings::of($user)]);
+        return $this->render('settings/index.html.twig', ['settings' => Settings::of($user), 'topics' => NotificationTopic::cases()]);
     }
 
     /** The look of the app, apart from the settings: the table, the board, the pieces and the moves' effects. */
@@ -66,7 +67,8 @@ final class SettingsController extends AbstractController
         $user->setSettings(Settings::applyChange(Settings::of($user), $input) + $user->getSettings());
         $em->flush();
 
-        return $this->redirectToRoute($back, status: Response::HTTP_SEE_OTHER);
+        // Back to the very address (with its query, ?voir=notifications): Turbo keeps the scroll of the page.
+        return $this->redirectToRoute($back, array_filter($request->query->all(), 'is_string'), Response::HTTP_SEE_OTHER);
     }
 
     /** The site whose figures to show (templates/_ui/platform_picker.html.twig): kept, then back to the page. */

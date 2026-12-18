@@ -21,7 +21,9 @@ self.addEventListener('push', (event) => {
         tag: notice.tag || undefined,
         renotify: Boolean(notice.tag),
         icon: '/icon-192.png',
-        badge: '/icon-192.png',
+        // The small icon of the status bar: Android keeps only its shape, so the wolf alone on transparent
+        // (public/badge.svg, scripts/hortus/logo.mjs), not the orange square.
+        badge: '/badge-96.png',
         data: { path: notice.path || '/' },
     }).finally(tellPages));
 });

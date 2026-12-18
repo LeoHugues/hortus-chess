@@ -65,6 +65,32 @@
                 {% endfor %}
             </div>
         </section>
+
+        {# What reaches the phones (src/Notification/NotificationTopic.php): all of it or nothing, then topic by topic.
+           Off, the notices are still kept in the « Notifications » page. #}
+        <section class="flex flex-col gap-3 scroll-mt-4" id="notifications" {{ app.request.query.get('voir') == 'notifications' ? 'data-controller=reveal' }}>
+            <h2 class="section-title">{{ icon('bell', 22) }} Notifications</h2>
+            <div class="sheet sheet-list notify-sheet">
+                {% if ux_is_native() %}
+                    {# This phone: allowed or not, and a test one (assets/controllers/notifications_controller.ts). #}
+                    <a class="row" href="#" data-controller="notifications" data-keep data-action="notifications#tap"><span class="row-icon">{{ icon('vibrate', 20) }}</span><span class="row-main"><span class="row-title">Sur ce téléphone</span><span class="meta" data-notifications-target="meta">Mets l’appli à jour pour les recevoir</span></span><span class="chevron">{{ icon('chevron', 18) }}</span></a>
+                {% elseif web_push_key() %}
+                    {# The web app's (assets/controllers/web_push_controller.ts): shown where the browser can receive them. #}
+                    <a class="row" href="#" hidden data-controller="web-push" data-keep data-web-push-key-value="{{ web_push_key() }}" data-action="web-push#tap"><span class="row-icon">{{ icon('vibrate', 20) }}</span><span class="row-main"><span class="row-title">Sur cet appareil</span><span class="meta" data-web-push-target="meta">…</span></span><span class="chevron">{{ icon('chevron', 18) }}</span></a>
+                {% endif %}
+                <label class="switch-row">
+                    <span class="flex flex-col"><span class="font-bold">Recevoir des notifications</span><span class="meta">Sur ton téléphone, même l’appli fermée</span></span>
+                    <input class="switch notify-all" type="checkbox" name="settings[notifications]" value="1" {{ settings.notifications ? 'checked' }}>
+                </label>
+                {% for topic in topics %}
+                    <label class="switch-row notify-topic">
+                        <span class="flex flex-col"><span class="font-bold">{{ topic.label }}</span><span class="meta">{{ topic.text }}</span></span>
+                        <input class="switch" type="checkbox" name="settings[{{ topic.value }}]" value="1" {{ settings[topic.value] ? 'checked' }}>
+                    </label>
+                {% endfor %}
+            </div>
+            <p class="meta text-pretty">Coupées ou non, elles restent toutes dans la page <a class="link" href="{{ path('notifications_index') }}">Notifications</a> de l’appli.</p>
+        </section>
     </form>
 
     <a class="btn btn-ghost btn-danger w-full" href="{{ path('app_logout') }}" data-turbo="false">{{ icon('logout', 18) }} Se déconnecter</a>

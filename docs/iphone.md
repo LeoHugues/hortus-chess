@@ -20,7 +20,9 @@ reçoit les notifications (iOS 16.4 et plus).
   `apple-touch-icon` en PNG (iOS ignore le SVG), titre, barre d’état translucide (la mise en page laisse
   déjà la place, `--safe-top`).
 - **Les icônes** `public/icon-180.png`, `icon-192.png`, `icon-512.png` : `public/icon.svg` sans ses coins
-  arrondis (iOS et Android arrondissent eux-mêmes), rendu par Chrome sans fenêtre à chaque taille.
+  arrondis (iOS et Android arrondissent eux-mêmes), rendu par Chrome sans fenêtre à chaque taille. La petite
+  icône des notifications, `public/badge-96.png` : `public/badge.svg` (le loup seul, blanc sur transparent), rendu
+  de même.
 - **L’installation expliquée** : sur un iPhone (`is_iphone()`, `src/Twig/WebAppExtension.php`), le portail,
   la page d’invitation et le profil disent comment ajouter le site à l’écran d’accueil
   (`templates/_ui/install_iphone.html.twig`) au lieu de proposer l’APK. Dans l’appli web installée, ces blocs

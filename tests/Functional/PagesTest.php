@@ -469,12 +469,18 @@ final class PagesTest extends WebTestCase
         $crawler = $this->client->request('GET', '/reglages');
         $form = $crawler->filter('form[data-controller="autosubmit"]')->form();
         $form['settings[sound]']->untick();
+        // The notifications: all of them, then topic by topic.
+        self::assertSelectorTextContains('.notify-sheet', 'Amis qui cherchent une partie');
+        $form['settings[notifyCalls]']->untick();
         $this->client->submit($form);
         $user = self::getContainer()->get(UserRepository::class)->findOneByUsername('demo');
         self::assertSame('ardoise', $user->getSettings()['board']);
         self::assertSame('poussiere', $user->getSettings()['effects']);
         self::assertFalse($user->getSettings()['sound']);
         self::assertTrue($user->getSettings()['coordinates']);
+        self::assertTrue($user->getSettings()['notifications']);
+        self::assertFalse($user->getSettings()['notifyCalls']);
+        self::assertTrue($user->getSettings()['notifyTurn']);
     }
 
     public function testWhenLichessRefusesTheAccountThePuzzlePagesSayWhy(): void

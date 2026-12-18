@@ -63,6 +63,23 @@ final class PushSenderTest extends TestCase
         self::assertArrayNotHasKey('notification', $message, 'Data only: the app shows it itself.');
     }
 
+    public function testNothingGoesToThePhonesOfAPlayerWhoSwitchedItOff(): void
+    {
+        $requests = 0;
+        $http = new MockHttpClient(static function () use (&$requests) {
+            ++$requests;
+
+            return new JsonMockResponse(['access_token' => 'acces-google', 'expires_in' => 3599]);
+        });
+        $player = (new User())->setSettings(['notifyTurn' => false]);
+        $devices = self::createStub(PushDeviceRepository::class);
+        $devices->method('ofPlayer')->willReturn([new PushDevice($player, 'telephone-1')]);
+        $sender = new PushSender($http, new ArrayAdapter(), $devices, new NullLogger(), base64_encode($this->serviceAccount()), $this->web());
+
+        self::assertSame(0, $sender->send($player, $this->notice()));
+        self::assertSame(0, $requests);
+    }
+
     public function testANoticeTakenBackGoesToAndroidAloneWithoutAWord(): void
     {
         $messages = [];

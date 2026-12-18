@@ -92,6 +92,10 @@ class PushSender
     /** @return int how many of the player's phones their push service took the notice for */
     public function send(User $player, Notice $notice): int
     {
+        // The player switched these off (the settings): the inbox keeps them, the phones are left alone.
+        if (!NotificationTopic::wanted($player, $notice)) {
+            return 0;
+        }
         $sent = 0;
         foreach ($this->devices->ofPlayer($player) as $device) {
             $taken = $device->isWeb()
