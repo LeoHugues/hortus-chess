@@ -311,8 +311,7 @@ final class PuzzleController extends AbstractController
             'context' => $context,
             'next_url' => $this->generateUrl($nextRoute, $nextQuery),
             'result_url' => $this->generateUrl('puzzle_result', ['id' => $puzzle->id]),
-            'motifs' => PuzzleThemes::motifs($puzzle->themes),
-            'level' => PuzzleLevel::of($this->getUser() instanceof User ? $this->getUser()->getLichessPuzzleRating() : null),
+            'themes' => PuzzleThemes::labels($puzzle->themes),
         ]);
     }
 

@@ -84,7 +84,14 @@ final class PagesTest extends WebTestCase
         $this->signIn();
         $this->client->request('GET', '/problemes/themes/rookEndgame');
         self::assertSelectorExists('[data-controller="puzzle"][data-puzzle-puzzle-value*="jmoKJ"]');
-        self::assertSelectorTextContains('.puzzle-bar-title', 'Les Noirs jouent');
+        // Michel says who has the move, at the top of his bubble (a king of that colour); the themes wait for the end,
+        // in his words, each a way to more.
+        self::assertSelectorTextContains('.coach-puzzle .coach-title', 'Trait aux Noirs');
+        self::assertSelectorExists('.coach-puzzle .coach-title .trait-piece.king.black');
+        self::assertSelectorExists('[data-controller="puzzle"][data-puzzle-themes-value*="rookEndgame"]');
+        // Under the board, the player's level and the puzzle's rating.
+        self::assertSelectorTextContains('.puzzle-panel .puzzle-panel-head', 'Niveau');
+        self::assertSelectorExists('.puzzle-panel .mini-bars[aria-label^="Difficulté"]');
 
         FakeLichess::$solved = [];
         $answer = $this->postJson('/problemes/jmoKJ/resultat', ['solved' => true, 'helped' => false]);
@@ -135,14 +142,15 @@ final class PagesTest extends WebTestCase
         self::assertResponseStatusCodeSame(400);
 
         $this->client->request('GET', '/problemes');
-        self::assertSelectorTextContains('.stepper-value', 'Difficile');
-        self::assertSelectorTextContains('.stepper-value', "autour de 1\u{202F}800");
+        self::assertSelectorTextContains('.train-difficulty', 'Difficile');
+        self::assertSelectorTextContains('.train-difficulty', "autour de 1\u{202F}800");
+        self::assertSelectorExists('.difficulty-bar[aria-checked="true"][href="/problemes?difficulte=harder"]');
         // « Résoudre », under the difficulty, at the difficulty chosen.
         self::assertSelectorExists('.page a[data-solve][href="/problemes/entrainement?difficulte=harder"]');
         $this->client->request('GET', '/problemes/themes/rookEndgame');
         self::assertSelectorTextContains('.screen-sub', 'Difficile');
         $this->client->request('GET', '/problemes?difficulte=normal');
-        self::assertSelectorTextContains('.stepper-value', 'Normal');
+        self::assertSelectorTextContains('.train-difficulty', 'Normal');
     }
 
     /** With a Chess.com account, its puzzle figures beside Lichess's, never mixed with them. */
@@ -192,8 +200,10 @@ final class PagesTest extends WebTestCase
 
         // The puzzle's own board walks its moves too.
         $this->client->request('GET', '/problemes/du-jour');
-        self::assertSelectorExists('.puzzle-bar [data-action="puzzle#back"]');
-        self::assertSelectorExists('.puzzle-bar [data-action="puzzle#forward"]');
+        self::assertSelectorExists('.puzzle-panel [data-action="puzzle#back"]');
+        self::assertSelectorExists('.puzzle-panel [data-action="puzzle#forward"]');
+        // No more board to turn: the player's side is always at the bottom.
+        self::assertSelectorNotExists('[data-action="puzzle#flip"]');
     }
 
     public function testOnlyAPuzzleServedHereTakesAResult(): void

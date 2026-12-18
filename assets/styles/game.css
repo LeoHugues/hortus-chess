@@ -362,43 +362,115 @@ body.is-screen .page > * { animation: none; transform: none; }
 .rush-timebar i.is-low { background: var(--color-red); animation: blink-low 1s steps(2) infinite; }
 @keyframes blink-low { 50% { opacity: .55; } }
 /* —— A puzzle ——
-   Under the board, one row and never a scroll: the arrows at both ends (the opponent's move again, then
-   the solution), and between them the puzzle: a token (the side to move, then the verdict), what is played,
-   and a pip for each move to find. The board gives up the row's height on a short screen; the level comes
-   along the header's foot once it is over. */
-.puzzle-screen .board-area { --rest-min: 60px; }
-.puzzle-rest { overflow: hidden; }
-.puzzle-bar { flex: none; height: 56px; margin-top: 4px; padding: 0 8px; display: grid; grid-template-columns: 44px 32px minmax(0, 1fr) auto 44px; align-items: center; gap: 10px; }
-.puzzle-nav { width: 44px; height: 44px; border-radius: 14px; display: grid; place-items: center; background: rgba(255, 255, 255, .06); color: var(--color-soft); transition: var(--press), opacity .2s ease; }
-.puzzle-nav:active:not(:disabled) { transform: scale(.92); background: rgba(255, 255, 255, .1); }
-.puzzle-nav:disabled { opacity: .3; cursor: default; }
-.puzzle-bar-text { min-width: 0; }
-.puzzle-bar-title { font-size: 15px; line-height: 20px; font-weight: 800; color: var(--color-text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.puzzle-bar-sub { font-size: 13px; line-height: 18px; color: var(--color-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.puzzle-bar-sub strong { color: var(--color-soft); font-weight: 800; }
-.puzzle-screen[data-state="done"] .puzzle-bar-sub { color: var(--color-clay-soft); font-weight: 700; animation: fade var(--dur-base, 240ms) ease both; }
-/* The token: a disc of the side to move; once it is over, the verdict in its colour. */
-.puzzle-token { position: relative; width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; }
-.puzzle-token > * { grid-area: 1 / 1; }
-.puzzle-token-side { width: 20px; height: 20px; border-radius: 50%; background: #FBF4E8; box-shadow: 0 0 0 4px rgba(255, 255, 255, .07), inset 0 -2px 0 rgba(46, 30, 20, .18); }
-.puzzle-token[data-color="black"] .puzzle-token-side { background: #3A322C; box-shadow: 0 0 0 4px rgba(255, 255, 255, .07), inset 0 0 0 1.5px rgba(255, 255, 255, .22); }
-.puzzle-token-verdict { display: none; }
-.puzzle-token[data-verdict] { animation: var(--animate-pop); }
-.puzzle-token[data-verdict] .puzzle-token-side { display: none; }
-.puzzle-token[data-verdict="solved"] { background: var(--color-sage); color: var(--color-ink); }
-.puzzle-token[data-verdict="helped"] { background: var(--color-sun-tint); color: var(--color-sun); }
-.puzzle-token[data-verdict="shown"] { background: var(--color-raised); color: var(--color-soft); }
-.puzzle-token[data-verdict="solved"] [data-verdict="solved"], .puzzle-token[data-verdict="helped"] [data-verdict="helped"], .puzzle-token[data-verdict="shown"] [data-verdict="shown"] { display: block; }
-/* The pips: the moves to find. Found in sage, missed in coral, shown by the solution in a ring. */
-.puzzle-pips { display: inline-flex; gap: 6px; }
-.puzzle-pips i { width: 10px; height: 10px; border-radius: 50%; background: rgba(255, 255, 255, .22); transition: background-color .24s ease, box-shadow .24s ease, transform .3s var(--ease-spring); }
-.puzzle-pips i[data-state="found"] { background: var(--color-sage); transform: scale(1.15); }
-.puzzle-pips i[data-state="missed"] { background: var(--color-coral); }
-.puzzle-pips i[data-state="shown"] { background: transparent; box-shadow: inset 0 0 0 2px var(--color-faint); }
-/* The dock's two buttons share the width: a little less room around their words. */
-.puzzle-screen .board-dock .btn-lg { min-width: 0; padding: 0 12px; font-size: 16px; }
+   Michel says at the top of his bubble who has the move (a king of that colour), then the verdict, and once it is over
+   the puzzle's themes in his words. Under the board, the player and the puzzle in one panel, the arrows at its right
+   end. At the bottom, the bar of a game: light keys on the left, what one does most on the right. */
+.puzzle-screen { --deck: var(--color-sheet); }
+/* The board's middle at the screen's middle (ui/BoardCentring.ts), as on a game without Michel, and never closer to the
+   bottom than the deck's least room; when it cannot go that high, right under Michel. */
+.puzzle-screen .board-area { --rest-min: calc(104px + var(--safe-bottom)); }
+.puzzle-screen.screen .board-area > .board-stage { margin-top: clamp(0px, var(--to-center, 0px) - var(--stage-h) / 2, 100cqh - var(--stage-h) - var(--rest-min)); }
+/* Its headline's room: above the dock's own rule for a titled bubble (michel.css comes after this sheet). */
+.coach.coach-dock.coach-puzzle:has(> .coach-bubble.is-titled) { --coach-head: 24px; }
+/* Michel at the same place as on the other screens with a gauge along the header's foot. */
+.screen-header + .coach.coach-puzzle { margin-top: 8px; }
+.coach-puzzle .coach-title { height: 24px; margin-bottom: 2px; display: flex; align-items: center; gap: 7px; font-size: 17px; line-height: 1.1; letter-spacing: -.01em; color: #2E241C; overflow: visible; }
+.coach.coach-puzzle[data-trait] .coach-title { color: #2E241C; }
+.trait-piece { flex: none; width: 24px; height: 24px; margin: -2px -1px 0 -3px; background-size: contain; background-repeat: no-repeat; background-position: center; filter: drop-shadow(0 1px 1px rgba(46, 30, 20, .3)); }
+.coach-puzzle[data-verdict] .coach-title { animation: fade var(--dur-base, 240ms) ease both; }
+.coach-puzzle[data-verdict="solved"] .coach-title { color: #3D6B27; }
+.coach-puzzle[data-verdict="helped"] .coach-title { color: #7A5200; }
+.coach-puzzle[data-verdict="solved"] .coach-title::before, .coach-puzzle[data-verdict="helped"] .coach-title::before { content: "✓"; font-size: 17px; font-weight: 900; }
+
+/* The deck: all the room from the board's foot to the screen's, one surface of one colour, square, the board standing
+   on it. The player and the puzzle close under the board, the bar at the bottom under the thumb; between them what room
+   is left. Two columns run through both: the level's badge over the first key, the arrows over the main button, as
+   tall as the buttons. Its size follows its room (three steps, by the deck's own height). */
+.puzzle-deck { flex: 1 1 0; min-height: 0; width: 100%; overflow: hidden; container: deck / size; display: flex; flex-direction: column; padding: 0 12px calc(10px + var(--safe-bottom)); background: var(--deck); }
+.puzzle-deck > [hidden] { display: none !important; }
+.puzzle-deck > .puzzle-actions { margin-top: auto; }
+/* The room left: a third between the board and the panel, two thirds over the bar (--rows: the two rows' height). */
+.puzzle-panel { --rows: 108px; flex: none; height: 56px; margin: max(8px, (100cqh - var(--rows)) / 3) 0 8px; display: flex; align-items: center; gap: 4px; }
+.puzzle-panel-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; padding-right: 12px; }
+.puzzle-panel-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; font-size: 16px; line-height: 19px; white-space: nowrap; }
+.puzzle-panel-head strong { font-weight: 800; color: var(--color-text); }
+.puzzle-xp-text { font-size: 12px; font-weight: 700; color: var(--color-muted); }
+.puzzle-xp { height: 6px; }
+.puzzle-xp > span { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, var(--color-sun), #F7D57E); transition: width .9s var(--ease-out); }
+.puzzle-panel.is-gaining .puzzle-xp > span { box-shadow: 0 0 10px rgba(246, 196, 83, .7); }
+.puzzle-panel-foot { display: flex; align-items: center; gap: 6px; font-size: 13px; line-height: 17px; font-weight: 700; color: var(--color-muted); white-space: nowrap; overflow: hidden; }
+.puzzle-panel-foot .num { color: var(--color-soft); font-weight: 800; }
+.puzzle-panel-foot .rating-diff { margin-left: 4px; font-weight: 800; }
+.puzzle-panel-dot { color: var(--color-faint); }
+.puzzle-hardness { display: inline-flex; align-items: center; gap: 4px; }
+/* How hard, in five rising bars, as on « Entraînement ». */
+.mini-bars { display: inline-flex; align-items: flex-end; gap: 2px; height: 13px; margin-left: 2px; }
+.mini-bars > i { width: 3px; height: var(--h); border-radius: 1px; background: rgba(255, 255, 255, .16); }
+.mini-bars > i.is-on { background: var(--color-clay-soft); }
+.puzzle-panel > .bar-steps { height: 52px; }
+.puzzle-panel .bar-step { width: 52px; }
+
+/* The level's badge: a gem with the level's number, its lip below as the app's buttons. */
+.level-badge { flex: none; display: grid; place-items: center; width: 60px; height: 100%; transition: var(--press); }
+.level-badge:active { transform: scale(.92); transition-duration: var(--dur-press); }
+.level-badge-gem { position: relative; width: 44px; height: 48px; display: grid; place-items: center; clip-path: polygon(50% 0, 100% 24%, 100% 76%, 50% 100%, 0 76%, 0 24%); background: linear-gradient(180deg, #F7D57E, var(--color-sun) 55%, #C9962F); color: #3A2608; font-size: 18px; font-weight: 900; font-variant-numeric: tabular-nums; letter-spacing: -.02em; text-shadow: 0 1px 0 rgba(255, 240, 200, .6); }
+.level-badge-gem::before { content: ""; position: absolute; inset: 3px; clip-path: inherit; background: linear-gradient(180deg, rgba(255, 255, 255, .35), transparent 45%); pointer-events: none; }
+.level-badge-gem::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 30%; background: rgba(120, 70, 10, .22); clip-path: polygon(0 0, 100% 0, 100% 20%, 50% 100%, 0 20%); pointer-events: none; }
+.level-badge-gem > span { position: relative; z-index: 1; margin-top: -2px; }
+
+/* The bar: the keys keep their word whole (« Comprendre »); the main button takes what is left, « Indice » only its own. */
+.puzzle-actions { align-items: center; gap: 4px; }
+.puzzle-actions > .bar-key { width: auto; min-width: 60px; padding: 0 5px; }
+.puzzle-actions > .bar-main { margin-left: 6px; }
+.puzzle-actions > .bar-main.is-compact { flex: none; margin-left: auto; padding: 0 24px; font-size: 15.5px; }
+.puzzle-actions > .bar-main.is-primary > svg { color: var(--color-cream); filter: drop-shadow(0 1px 1px rgba(122, 40, 4, .35)); }
 .puzzle-explain > [hidden] { display: none; }
-.puzzle-explain > span { display: inline-flex; align-items: center; gap: 8px; }
+.puzzle-explain > span { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+
+/* Much room (a tall phone): everything a notch larger. */
+@container deck (min-height: 176px) {
+  .puzzle-panel { --rows: 120px; height: 64px; }
+  .puzzle-panel-main { gap: 7px; }
+  .puzzle-panel-head { font-size: 17px; line-height: 21px; }
+  .puzzle-xp-text { font-size: 12.5px; }
+  .puzzle-xp { height: 7px; }
+  .puzzle-panel-foot { font-size: 13.5px; line-height: 18px; }
+  .mini-bars { height: 14px; }
+  .level-badge-gem { width: 50px; height: 55px; font-size: 20px; }
+  .puzzle-panel > .bar-steps, .puzzle-deck .bar-key, .puzzle-deck .bar-main { height: 56px; }
+}
+/* Little room (an iPhone SE): the two rows a notch lower, close to each other. */
+@container deck (max-height: 120px) {
+  .puzzle-panel { height: 42px; margin: 5px 0 5px; }
+  .puzzle-panel-main { gap: 3px; }
+  .puzzle-panel-head { font-size: 15px; line-height: 17px; }
+  .puzzle-xp { height: 5px; }
+  .puzzle-panel-foot { line-height: 15px; }
+  .level-badge-gem { width: 36px; height: 40px; font-size: 15.5px; }
+  .puzzle-panel > .bar-steps { height: 42px; }
+  .puzzle-deck .bar-key, .puzzle-deck .bar-main { height: 46px; }
+  .puzzle-deck .bar-key { gap: 3px; }
+}
+/* A narrow phone: the panel tightens, so that the puzzle's bars stay in sight. */
+@media (max-width: 419px) {
+  .puzzle-deck { padding-inline: 8px; }
+  .level-badge { width: 56px; }
+  .puzzle-panel .bar-step { width: 46px; }
+  .puzzle-panel-main { padding-right: 8px; }
+  .puzzle-panel-foot { gap: 5px; font-size: 12.5px; }
+}
+@media (max-width: 379px) {
+  .level-badge { width: 50px; }
+  .puzzle-panel .bar-step { width: 42px; }
+  .puzzle-panel-main { padding-right: 6px; }
+  .puzzle-panel-foot { font-size: 12px; }
+}
+/* A short screen (an iPhone SE, an old Android): Michel stands a little smaller, the board keeps the whole width. */
+@media (min-aspect-ratio: 54/100) {
+  .screen-header + .coach.coach-puzzle { margin-top: 0; }
+  .coach.coach-dock.coach-puzzle { --face: 88px; --bust: 106px; --bust-bubble: 104px; --coach-gap-y: 8px; }
+  .coach-puzzle .coach-title { height: 22px; font-size: 16px; }
+}
 
 .puzzle-streak { display: inline-flex; align-items: center; gap: 4px; height: 32px; padding: 0 10px; border-radius: 10px; background: var(--color-sun-tint); color: var(--color-sun); font-size: 14px; font-weight: 800; font-variant-numeric: tabular-nums; }
 .puzzle-streak[hidden] { display: none; }

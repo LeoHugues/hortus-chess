@@ -8,6 +8,9 @@ namespace App\Puzzle;
  */
 final class PuzzleThemes
 {
+    /** The themes named under a puzzle once it is over. */
+    private const SHOWN = 3;
+
     /** @var array<string, array<string, array{0: string, 1: string}>> group => tag => [name, description] */
     public const GROUPS = [
         'Motifs' => [
@@ -121,5 +124,35 @@ final class PuzzleThemes
         }
 
         return $names;
+    }
+
+    /**
+     * The themes shown under a puzzle once it is over, each a way to more of the same: the motifs and the mates
+     * first, then the phase. Not the objective nor the length; « Mat » alone when « Mat en 2 » says more.
+     *
+     * @param list<string> $tags
+     *
+     * @return list<array{tag: string, name: string, description: string, kind: 'motif'|'phase'}>
+     */
+    public static function labels(array $tags): array
+    {
+        $mateIn = (bool) array_filter($tags, static fn (string $tag): bool => str_starts_with($tag, 'mateIn'));
+        $labels = [];
+        foreach (['Mats' => 'motif', 'Motifs' => 'motif', 'Phases' => 'phase'] as $group => $kind) {
+            foreach ($tags as $tag) {
+                if (!isset(self::GROUPS[$group][$tag]) || ('mate' === $tag && $mateIn)) {
+                    continue;
+                }
+                [$name, $description] = self::GROUPS[$group][$tag];
+                $labels[] = ['tag' => $tag, 'name' => $name, 'description' => $description, 'kind' => $kind];
+            }
+        }
+        // « Finale » says nothing more once « Finale de tours » is there.
+        if (\count(array_filter($labels, static fn (array $l): bool => 'phase' === $l['kind'])) > 1) {
+            $labels = array_values(array_filter($labels, static fn (array $l): bool => 'endgame' !== $l['tag']));
+        }
+
+        // Three at most, the motifs first: they hold on two lines under the board.
+        return \array_slice($labels, 0, self::SHOWN);
     }
 }

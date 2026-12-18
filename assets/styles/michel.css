@@ -98,9 +98,26 @@
 .coach-bubble[data-tone="bad"] .coach-title { color: #A3361F; }
 .coach-bubble[data-tone="sun"] .coach-title { color: #7A5200; }
 .coach-text { display: block; flex: 1 0 auto; }
-.coach-text strong { font-weight: 800; }
-/* The words not said yet keep their place, unpainted (Coach.ts). */
-::highlight(coach-unsaid) { color: transparent; }
+/* The game in his words. A move (or a number): a little ink-bordered tile, its shadow set off, as the bubbles of a
+   comic. A word of the game (domain/coach/Terms.ts: fourchette, clouage, mat…): in clay, a highlighter stroke under
+   it. A word of a tone (the threat, the idea): its colour, the same stroke. */
+.coach-text strong { font-weight: 800; padding: 0 4px; margin: 0 1px; border-radius: 5px; background: #FFFDF8; box-shadow: inset 0 0 0 1.25px #2E241C, 1.5px 1.5px 0 #2E241C; -webkit-box-decoration-break: clone; box-decoration-break: clone; white-space: nowrap; }
+.coach-text :is(.term, b[class*="tone-"]) { font-weight: 800; background-image: linear-gradient(transparent 58%, var(--marker, rgba(232, 105, 44, .3)) 58%, var(--marker, rgba(232, 105, 44, .3)) 92%, transparent 92%); background-repeat: no-repeat; background-size: 100% 100%; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+.coach-text .term { color: #A13D0C; }
+.coach-text b[class*="tone-"] { --marker: color-mix(in srgb, currentColor 22%, transparent); }
+/* Said one word after the other (Coach.ts): each fades in from a blur; a word of the game gets its stroke as it comes. */
+.coach-text.is-typing .coach-w { opacity: 0; animation: coach-word .34s var(--ease-out) var(--d, 0ms) forwards; }
+.coach-text.is-typing :is(.term, b[class*="tone-"]).coach-w { animation: coach-word .34s var(--ease-out) var(--d, 0ms) forwards, coach-marker .42s var(--ease-out) calc(var(--d, 0ms) + 120ms) both; }
+@keyframes coach-word { from { opacity: 0; filter: blur(3px); } to { opacity: 1; filter: none; } }
+@keyframes coach-marker { from { background-size: 0% 100%; } }
+@media (prefers-reduced-motion: reduce) { .coach-text.is-typing .coach-w { animation: none; opacity: 1; } }
+/* Things he names that one can open (a puzzle's themes): little tiles in clay, following his words. */
+.coach-chips { display: inline; }
+.coach-chip { display: inline-block; margin: 0 3px 0 1px; padding: 0 .45em; border-radius: 6px; background: #FBE3D3; color: #9A3A0B; font-size: .85em; font-weight: 800; line-height: 1.5; vertical-align: 1px; box-shadow: inset 0 0 0 1.25px #2E241C, 1.5px 1.5px 0 #2E241C; white-space: nowrap; transition: transform var(--dur-press) ease; }
+.coach-chip[data-kind="phase"] { background: #F3EBDD; color: #5C4D40; }
+.coach-chip:active { transform: translate(1px, 1px); box-shadow: inset 0 0 0 1.25px #2E241C, .5px .5px 0 #2E241C; }
+.coach-text.is-typing .coach-chip.coach-w { animation: coach-word .34s var(--ease-out) var(--d, 0ms) forwards, coach-chip .42s var(--ease-spring) var(--d, 0ms) both; }
+@keyframes coach-chip { from { transform: scale(.6) rotate(-4deg); } }
 
 /* —— Fixed heights: a dock on the screens, the large coach (dialogs), the home page ——
    The bubble keeps room for its lines and its headline, never less than Michel's height; the text takes

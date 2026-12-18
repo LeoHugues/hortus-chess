@@ -8,11 +8,13 @@ import { toast } from '../chess/ui/Toast.ts';
 import { Coach, REACTION_DELAY } from '../chess/ui/Coach.ts';
 import { confetti } from '../chess/ui/Celebration.ts';
 import { BoardArrows } from '../chess/ui/BoardArrows.ts';
-import { puzzleCorrect, puzzleHint, puzzleRetry, puzzleSolution, puzzleSolved, puzzleStart, type PuzzleStreak, puzzleStreakLine, puzzleWrong } from '../chess/domain/Michel.ts';
+import { puzzleAgain, puzzleCorrect, puzzleHint, puzzleRetry, puzzleSolution, puzzleSolved, puzzleStart, type PuzzleStreak, puzzleStreakLine, puzzleTrait, puzzleWrong } from '../chess/domain/Michel.ts';
 import { puzzleStart as lichessPuzzleStart, type LichessPuzzleData, type PuzzleStart } from '../chess/domain/LichessPuzzle.ts';
 import { type PuzzleReading, readPuzzle } from '../chess/domain/coach/PuzzleCoach.ts';
 import { levelOf } from '../chess/domain/coach/Pedagogy.ts';
 import { parseUci } from '../chess/domain/types.ts';
+import { escapeHtml, type Line } from '../chess/domain/Michel.ts';
+import { showSteps } from '../chess/ui/steps.ts';
 import { Chess } from 'chess.js';
 
 /**
@@ -29,6 +31,13 @@ type State = 'playing' | 'failed' | 'done';
 /** How it ended: solved alone, solved with help (a hint, a mistake), or the solution shown. */
 type Verdict = 'solved' | 'helped' | 'shown';
 
+/** The verdict, at the top of Michel's bubble once it is over. */
+const VERDICT: Record<Verdict, string> = {
+    solved: 'Réussi du premier coup',
+    helped: 'Réussi avec de l’aide',
+    shown: 'Solution vue',
+};
+
 /** The puzzle as it was left, to find it so when coming back (from the explorer, say). */
 interface SavedPuzzle extends PuzzleReplay {
     id: string;
@@ -38,15 +47,19 @@ interface SavedPuzzle extends PuzzleReplay {
     verdict?: Verdict | null;
     found?: number;
     explaining?: boolean;
+    again?: boolean;
 }
 
-/** The level in puzzles (App\Puzzle\PuzzleLevel). */
-interface PuzzleLevel {
-    title: string;
-    next: string | null;
-    toGo: number | null;
-    progress: number;
+/** A theme of the puzzle (App\Puzzle\PuzzleThemes::labels), said by Michel once it is over. */
+interface PuzzleTheme {
+    tag: string;
+    name: string;
+    description: string;
+    kind: 'motif' | 'phase';
 }
+
+/** The XP that a level costs to reach (App\Progress\Level::threshold). */
+const threshold = (level: number): number => 50 * level * (level - 1);
 
 interface ResultAnswer {
     rating: number | null;
@@ -54,19 +67,20 @@ interface ResultAnswer {
     provisional: boolean;
     reward: Reward;
     streak: PuzzleStreak;
-    level: PuzzleLevel;
 }
 
 export default class extends Controller<HTMLElement> {
-    static targets = ['board', 'arrows', 'coach', 'playing', 'failed', 'done', 'rating', 'ratingDiff', 'details', 'explore', 'backButton', 'forwardButton', 'streak', 'streakCount', 'levelBar', 'token', 'verdict', 'about', 'pips', 'explainButton'];
-    static values = { puzzle: Object, resultUrl: String, nextUrl: String, analysisUrl: String };
+    static targets = ['board', 'arrows', 'coach', 'playing', 'failed', 'done', 'rating', 'ratingDiff', 'explore', 'backButton', 'forwardButton', 'streak', 'streakCount', 'levelNumber', 'xpBar', 'xpText', 'xpNeed', 'explainButton'];
+    static values = { puzzle: Object, resultUrl: String, nextUrl: String, analysisUrl: String, themes: Array, xp: Number };
 
     declare readonly boardTarget: HTMLElement;
     declare readonly arrowsTarget: HTMLElement;
-    declare readonly tokenTarget: HTMLElement;
-    declare readonly verdictTarget: HTMLElement;
-    declare readonly aboutTarget: HTMLElement;
-    declare readonly pipsTarget: HTMLElement;
+    declare readonly levelNumberTargets: HTMLElement[];
+    declare readonly xpBarTarget: HTMLElement;
+    declare readonly xpTextTarget: HTMLElement;
+    declare readonly xpNeedTarget: HTMLElement;
+    declare readonly themesValue: PuzzleTheme[];
+    declare xpValue: number;
     declare readonly explainButtonTarget: HTMLButtonElement;
     declare readonly coachTarget: HTMLElement;
     declare readonly hasRatingTarget: boolean;
@@ -75,13 +89,11 @@ export default class extends Controller<HTMLElement> {
     declare readonly doneTarget: HTMLElement;
     declare readonly ratingTarget: HTMLElement;
     declare readonly ratingDiffTarget: HTMLElement;
-    declare readonly detailsTarget: HTMLElement;
     declare readonly exploreTarget: HTMLAnchorElement;
     declare readonly backButtonTarget: HTMLButtonElement;
     declare readonly forwardButtonTarget: HTMLButtonElement;
     declare readonly streakTarget: HTMLElement;
     declare readonly streakCountTarget: HTMLElement;
-    declare readonly levelBarTarget: HTMLElement;
     declare readonly puzzleValue: LichessPuzzleData;
     declare readonly resultUrlValue: string;
     declare readonly nextUrlValue: string;
@@ -94,11 +106,13 @@ export default class extends Controller<HTMLElement> {
     private reading: PuzzleReading | null = null;
     private recorded = false;
     private hints = 0;
-    /** The moves found by the player, for the pips. */
+    /** The moves found by the player. */
     private found = 0;
     private verdict: Verdict | null = null;
     /** Michel walks through the solution: each position shown gets his word and his drawings. */
     private explaining = false;
+    /** The puzzle done again from the start, once it is over: for learning only, the verdict stays the first one. */
+    private again = false;
     private address = '';
 
     connect(): void {
@@ -107,27 +121,7 @@ export default class extends Controller<HTMLElement> {
         this.start = lichessPuzzleStart(this.puzzleValue);
         const saved = isReturning() ? recall<SavedPuzzle>('puzzle', this.address) : null;
         const back = saved?.id === this.puzzleValue.id ? saved : null;
-        this.puzzle = new PuzzleBoard(this.boardTarget, this.start.fen, this.start.moves, {
-            onCorrect: (progress) => {
-                this.found = progress.found;
-                this.renderPips();
-                this.coach.say(puzzleCorrect(progress.found, progress.total), { delay: REACTION_DELAY });
-            },
-            onWrong: () => {
-                this.coach.say(puzzleWrong(), { delay: REACTION_DELAY });
-                this.show('failed');
-                void this.record(false);
-            },
-            onSolved: () => {
-                const clean = !this.puzzle.session.wasHelped();
-                this.found = this.puzzle.session.progress.total;
-                this.coach.say(puzzleSolved(clean), { delay: REACTION_DELAY });
-                if (clean) window.setTimeout(() => confetti(40), REWARD_DELAY);
-                this.finish(clean ? 'solved' : 'helped');
-                void this.record(true);
-            },
-            onView: () => this.renderView(),
-        }, back ? { replay: back } : {});
+        this.puzzle = this.mount(back ?? undefined);
         this.arrows = new BoardArrows(this.arrowsTarget, (marks) => this.puzzle.board.paint(marks));
         if (back) {
             // As it was left: the result already sent, the same buttons, Michel's last words (in the snapshot).
@@ -135,10 +129,14 @@ export default class extends Controller<HTMLElement> {
             this.hints = back.hints;
             this.found = back.found ?? 0;
             this.explaining = back.explaining ?? false;
-            if (back.state === 'done') this.finish(back.verdict ?? 'shown');
-            else this.show(back.state);
+            this.again = back.again ?? false;
+            if (back.verdict) this.finish(back.verdict);
+            if (back.state !== 'done') {
+                this.show(back.state);
+                if (back.verdict) this.showTrait();
+            }
         } else {
-            this.coach.say(puzzleStart(this.puzzle.session.playerColor), { animate: false });
+            this.coach.say(puzzleStart());
         }
         this.renderView();
     }
@@ -149,10 +147,40 @@ export default class extends Controller<HTMLElement> {
             remember('puzzle', {
                 id: this.puzzleValue.id, line: this.puzzle.line.slice(0, this.puzzle.wrongMove ? -1 : undefined), wrong: this.puzzle.wrongMove,
                 shown: this.puzzle.shown, movable: state === 'playing', state, recorded: this.recorded, hints: this.hints,
-                verdict: this.verdict, found: this.found, explaining: this.explaining,
+                verdict: this.verdict, found: this.found, explaining: this.explaining, again: this.again,
             } satisfies SavedPuzzle, this.address);
         }
         this.puzzle?.destroy();
+    }
+
+    /** The puzzle on the board: from the start, or as it was left (back from the explorer). */
+    private mount(replay?: SavedPuzzle): PuzzleBoard {
+        return new PuzzleBoard(this.boardTarget, this.start.fen, this.start.moves, {
+            onCorrect: (progress) => {
+                this.found = progress.found;
+                this.coach.say(puzzleCorrect(), { delay: REACTION_DELAY });
+            },
+            onWrong: () => {
+                this.coach.say(puzzleWrong(), { delay: REACTION_DELAY });
+                this.show('failed');
+                void this.record(false);
+            },
+            onSolved: () => {
+                const clean = !this.puzzle.session.wasHelped();
+                this.found = this.puzzle.session.progress.total;
+                if (this.again) {
+                    // Done again: Michel says so, the first verdict stays.
+                    this.coach.say(this.withThemes(puzzleAgain(clean)), { delay: REACTION_DELAY });
+                    this.finish(this.verdict ?? 'shown');
+                    return;
+                }
+                this.coach.say(this.withThemes(puzzleSolved(clean)), { delay: REACTION_DELAY });
+                if (clean) window.setTimeout(() => confetti(40), REWARD_DELAY);
+                this.finish(clean ? 'solved' : 'helped');
+                void this.record(true);
+            },
+            onView: () => this.renderView(),
+        }, replay ? { replay } : {});
     }
 
     /**
@@ -180,9 +208,24 @@ export default class extends Controller<HTMLElement> {
         this.coach.say(puzzleRetry());
     }
 
+    /** « Refaire », once it is over: the puzzle again from the opponent's move, for learning (the result is kept). */
+    restart(): void {
+        this.puzzle.destroy();
+        this.again = true;
+        this.explaining = false;
+        this.hints = 0;
+        this.found = 0;
+        this.arrows.clear();
+        this.puzzle = this.mount();
+        this.show('playing');
+        this.showTrait();
+        this.coach.say(puzzleRetry());
+        this.renderView();
+    }
+
     async solution(): Promise<void> {
         this.finish('shown');
-        this.coach.say(puzzleSolution());
+        this.coach.say(this.withThemes(puzzleSolution()));
         if (!this.recorded) void this.record(false);
         await this.puzzle.showSolution();
     }
@@ -205,10 +248,6 @@ export default class extends Controller<HTMLElement> {
     next(): void {
         // In place of this one: « Retour » leads out of the puzzles, not back through each of them.
         visit(this.nextUrlValue, { action: 'replace' });
-    }
-
-    flip(): void {
-        this.puzzle.board.flip();
     }
 
     /** One move back, to look at the opponent's move again; once it is over, Michel tells each move. */
@@ -235,7 +274,6 @@ export default class extends Controller<HTMLElement> {
     /** A move played or another position shown: the arrows, the pips, the walk-through. */
     private renderView(): void {
         this.renderMoves();
-        this.renderPips();
         this.renderExplanation();
     }
 
@@ -257,28 +295,38 @@ export default class extends Controller<HTMLElement> {
         this.arrows.draw(said.shapes, this.puzzle.board.orientation, { delay: 200 });
     }
 
-    /** A pip a move to find: found, missed (the wrong move on the board), or shown by the solution. */
-    private renderPips(): void {
-        const total = this.puzzle.session.progress.total;
-        const missed = this.puzzle.wrongMove !== null;
-        const shown = this.verdict === 'shown';
-        this.pipsTarget.querySelectorAll('i').forEach((pip, i) => {
-            const state = i < this.found ? 'found' : missed && i === this.found ? 'missed' : shown ? 'shown' : null;
-            if (state) pip.dataset.state = state;
-            else delete pip.dataset.state;
-        });
-        this.pipsTarget.setAttribute('aria-label', `${this.found} coup${this.found > 1 ? 's' : ''} trouvé${this.found > 1 ? 's' : ''} sur ${total}`);
+    /**
+     * Michel's word at the end, and under it the puzzle's themes, each a way to more puzzles of the same: they would
+     * have given it away before.
+     */
+    private withThemes(line: Line): Line {
+        if (!this.themesValue.length) return line;
+        const chips = this.themesValue.map((theme) => `<a class="coach-chip" data-kind="${theme.kind}" href="/problemes/themes/${encodeURIComponent(theme.tag)}" title="${escapeHtml(theme.description)}">${escapeHtml(theme.name)}</a>`);
+        return { ...line, text: `${line.text} <span class="coach-chips">${chips.join(' ')}</span>` };
     }
 
-    /** The puzzle is over: the verdict and the motifs under the board, the level under the header, « Comprendre ». */
+    /** The puzzle is over: the verdict at the top of Michel's bubble, the themes under the board, the level under the header. */
     private finish(verdict: Verdict): void {
         this.verdict = verdict;
         this.show('done');
-        this.tokenTarget.dataset.verdict = verdict;
-        this.verdictTarget.textContent = verdict === 'solved' ? 'Réussi du premier coup' : verdict === 'helped' ? 'Réussi avec de l’aide' : 'Solution vue';
-        this.aboutTarget.textContent = this.aboutTarget.dataset.done ?? '';
-        this.detailsTarget.hidden = false;
-        this.renderPips();
+        // Michel's line comes with its own delay: only the top of the bubble changes here, in the verdict's colour.
+        delete this.coachTarget.dataset.trait;
+        this.coachTarget.dataset.verdict = verdict;
+        this.setTitle(VERDICT[verdict]);
+    }
+
+    /** Who has the move, at the top of the bubble again (the puzzle done again). */
+    private showTrait(): void {
+        const color = this.puzzle.session.playerColor;
+        this.coachTarget.dataset.trait = color;
+        delete this.coachTarget.dataset.verdict;
+        const title = this.coachTarget.querySelector<HTMLElement>('.coach-title');
+        if (title) title.innerHTML = `<span class="trait-piece piece-img king ${color}" aria-hidden="true"></span>${escapeHtml(puzzleTrait(color))}`;
+    }
+
+    private setTitle(text: string): void {
+        const title = this.coachTarget.querySelector<HTMLElement>('.coach-title');
+        if (title) title.textContent = text;
     }
 
     /** ← and → walk the moves, as on Lichess. */
@@ -300,8 +348,7 @@ export default class extends Controller<HTMLElement> {
         const chess = new Chess(session.fen);
         line.forEach((uci) => chess.move(parseUci(uci)));
         const shown = this.puzzle.shown;
-        this.backButtonTarget.disabled = shown === 0;
-        this.forwardButtonTarget.disabled = shown >= line.length;
+        showSteps(this.backButtonTarget, this.forwardButtonTarget, shown, line.length);
         // The setup and the moves only: the empty tags would only lengthen the address.
         const pgn = chess.pgn().replace(/^\[(Event|Site|Date|Round|White|Black|Result) "[?.*]+"\]\n/gm, '');
         const params = new URLSearchParams({ pgn, coup: String(shown), orientation: session.playerColor, retour: window.location.pathname });
@@ -324,9 +371,9 @@ export default class extends Controller<HTMLElement> {
                 this.ratingDiffTarget.hidden = false;
             }
             this.renderStreak(answer.streak);
-            this.renderLevel(answer.level, answer.rating !== null);
+            this.renderXp(answer.reward.xp);
             const word = puzzleStreakLine(answer.streak);
-            if (word) this.coach.say(word, { delay: STREAK_DELAY });
+            if (word) this.coach.say(this.withThemes(word), { delay: STREAK_DELAY });
             // The reward comes last, once Michel has spoken.
             window.setTimeout(() => celebrate(answer.reward), Math.max(0, REWARD_DELAY - (performance.now() - verdictAt)));
         } catch (error) {
@@ -351,11 +398,21 @@ export default class extends Controller<HTMLElement> {
         }
     }
 
-    private renderLevel(level: PuzzleLevel, rated: boolean): void {
-        const text = level.next && level.toGo !== null && rated ? `${level.next} dans ${level.toGo.toLocaleString('fr-FR')} pts` : level.title;
-        this.detailsTarget.title = text;
-        this.detailsTarget.setAttribute('aria-label', `Niveau : ${text}`);
-        this.levelBarTarget.style.width = `${Math.round(level.progress * 100)}%`;
+    /** The XP won fills the gauge under the board (over the top: the next level, the gauge starting again). */
+    private renderXp(won: number): void {
+        if (!won) return;
+        this.xpValue += won;
+        let level = 1;
+        while (threshold(level + 1) <= this.xpValue) level++;
+        const into = this.xpValue - threshold(level);
+        const need = threshold(level + 1) - threshold(level);
+        window.setTimeout(() => {
+            this.levelNumberTargets.forEach((number) => (number.textContent = String(level)));
+            this.xpTextTarget.textContent = into.toLocaleString('fr-FR');
+            this.xpNeedTarget.textContent = need.toLocaleString('fr-FR');
+            this.xpBarTarget.style.width = `${Math.round((into / need) * 100)}%`;
+            this.xpBarTarget.closest('.puzzle-panel')?.classList.add('is-gaining');
+        }, REWARD_DELAY);
     }
 
     private show(which: State): void {

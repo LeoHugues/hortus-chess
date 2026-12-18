@@ -8,7 +8,7 @@ import {
     greeting,
     mistakeStart,
     puzzleCorrect,
-    puzzleStart,
+    puzzleTrait,
     reviewSummary,
     rushEnd,
     rushSolved,
@@ -54,8 +54,10 @@ describe('Michel', () => {
     });
 
     it('tells which side plays in a puzzle', () => {
-        expect(puzzleStart('black', first).text).toContain('les Noirs');
-        expect(puzzleCorrect(1, 3, first).text).toContain('(1/3)');
+        expect(puzzleTrait('black')).toBe('Trait aux Noirs');
+        expect(puzzleTrait('white')).toBe('Trait aux Blancs');
+        // How many moves are left would be a hint: never said.
+        expect(puzzleCorrect(first).text).not.toMatch(/\d\/\d/);
     });
 
     it('cheers a win and comforts a loss', () => {

@@ -65,21 +65,27 @@ export function tip(random: Random = Math.random): Line {
 
 // —— Puzzles ——
 
-export function puzzleStart(color: Color, random: Random = Math.random): Line {
+/** Who has the move, said first at the top of his bubble: the line under it need not say it again. */
+export function puzzleTrait(color: Color): string {
+    return color === 'white' ? 'Trait aux Blancs' : 'Trait aux Noirs';
+}
+
+export function puzzleStart(random: Random = Math.random): Line {
     return {
         text: pick([
-            `À toi ! Trouve le meilleur coup pour ${side(color)}.`,
-            `${color === 'white' ? 'Les Blancs' : 'Les Noirs'} jouent et gagnent. Je t’écoute !`,
-            `Regarde bien : il y a un coup qui fait mal. Pour ${side(color)}.`,
-            `Une position pour toi. Les ${color === 'white' ? 'Blancs' : 'Noirs'} ont quelque chose de fort…`,
+            'À toi ! Trouve le coup le plus fort.',
+            'Il y a un coup qui fait mal. Je t’écoute !',
+            'Regarde bien : quelque chose de fort se cache ici.',
+            'Une position pour toi. Prends ton temps, cherche le coup qui tue.',
         ], random),
         mood: 'neutral',
     };
 }
 
-export function puzzleCorrect(found: number, total: number, random: Random = Math.random): Line {
+/** A move found, the puzzle going on: how many are left is never said, it would be a hint. */
+export function puzzleCorrect(random: Random = Math.random): Line {
     return {
-        text: pick(['Oui ! Continue comme ça.', 'Exactement ! Et maintenant ?', 'Très bien vu. La suite !', 'Bravo, c’est ça. Ne t’arrête pas !'], random) + (total > 1 ? ` (${found}/${total})` : ''),
+        text: pick(['Oui ! Continue comme ça.', 'Exactement ! Et maintenant ?', 'Très bien vu. La suite !', 'Bravo, c’est ça. Ne t’arrête pas !'], random),
         mood: 'happy',
         tone: 'good',
     };
@@ -127,6 +133,13 @@ export function puzzleHint(level: 1 | 2): Line {
 
 export function puzzleSolution(): Line {
     return { text: 'Regarde bien la solution. Ensuite, touche « Comprendre » : je t’explique l’idée.', mood: 'think' };
+}
+
+/** The puzzle done again from the start, once it was over: for learning, nothing counts any more. */
+export function puzzleAgain(clean: boolean, random: Random = Math.random): Line {
+    return clean
+        ? { text: pick(['Cette fois, c’est propre ! L’idée est à toi maintenant.', 'Voilà, du premier coup. Tu ne l’oublieras plus.'], random), mood: 'happy', tone: 'good' }
+        : { text: 'Tu y es arrivé. Refais-le encore une fois, sans aide ?', mood: 'neutral' };
 }
 
 export function puzzleRetry(): Line {
