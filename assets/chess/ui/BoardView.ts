@@ -171,7 +171,7 @@ export class BoardView {
     destroy(): void {
         this.feel.destroy();
         this.illegal.destroy();
-        this.effects?.clear();
+        this.effects?.destroy();
         this.ground.destroy();
     }
 

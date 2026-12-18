@@ -45,6 +45,7 @@ export default class extends Controller<HTMLElement> {
         document.removeEventListener(RETURN, this.tune);
         this.controller?.abort();
         window.clearInterval(this.ticker);
+        this.effects?.destroy();
         this.ground?.destroy();
     }
 

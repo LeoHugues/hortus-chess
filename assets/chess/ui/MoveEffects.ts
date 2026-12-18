@@ -2,10 +2,14 @@ import type { Api } from 'chessground/api';
 import type { Key } from 'chessground/types';
 import type { Move } from 'chess.js';
 import type { Color, Square } from '../domain/types.ts';
+import { contactAt, ShaderFx } from './ShaderFx.ts';
 import { centreOf } from './squares.ts';
 
 /**
- * What a move leaves on the board for a blink. Behind the piece, its own silhouette a few times over, each a little
+ * What a move leaves on the board for a blink: drawn by the graphics card when it can (ShaderFx: a wake of light
+ * and smoke, the piece taken turned to dust), otherwise as follows.
+ *
+ * Behind the piece, its own silhouette a few times over, each a little
  * later and fainter than the one before: a wake in the piece's shape, which keeps up with it and melts away. The
  * piece taken, when the other reaches it: it jumps, turns and fades, a ring goes out from the square, a few chips
  * fly off. Drawn in Chessground's own board by the compositor alone (transform, opacity), and short: the next move
@@ -13,7 +17,7 @@ import { centreOf } from './squares.ts';
  */
 const ROLES = { p: 'pawn', n: 'knight', b: 'bishop', r: 'rook', q: 'queen', k: 'king' } as const;
 /** Chessground's own animation of a move lasts this long (BoardView): the wake keeps up with the piece. */
-export const MOVE_MS = 180;
+export const MOVE_MS = 220;
 /** Chessground's pace for a move: slow, fast, slow. */
 const MOVE_EASING = 'cubic-bezier(.65, 0, .35, 1)';
 /** The wake: so many silhouettes, each this much later than the one before. */
@@ -52,23 +56,61 @@ export function effectOn(ground: Api, from: Square, to: Square): MoveEffect | nu
 
 export class MoveEffects {
     private shown: HTMLElement[] = [];
+    /** Made at the first move (a WebGL context costs), null when the phone cannot. */
+    private shaders: ShaderFx | null | undefined;
 
     constructor(private readonly ground: Api) {}
 
     /** @param byHand the piece was carried there: no wake, it was seen all the way, and the capture is at once */
     show({ from, to, color, role, taken }: MoveEffect, byHand = false): void {
-        this.clear();
+        this.clearDom();
         if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
         const size = this.ground.state.dom.bounds().width / 8;
         if (!size) return;
+        const impact = byHand ? 0 : MOVE_MS * 0.8;
+        const fx = this.gl();
+        if (fx) {
+            // The moves before go on to their end: in a fast game, one wake follows the other.
+            if (!byHand) fx.addWake(this.point(from, size), this.point(to, size), size, MOVE_MS);
+            if (taken) {
+                // Chessground fades the piece taken under the one that takes it: the dust comes out of it.
+                const hit = this.point(taken.square, size);
+                const start = this.point(from, size);
+                const contact = byHand ? 0 : contactAt(Math.hypot(hit.x - start.x, hit.y - start.y) / size, MOVE_MS);
+                if (!fx.addDust(hit, start, taken.role, taken.color, size, contact)) this.take(this.centre(taken.square, size), taken.role, taken.color, size, impact);
+            }
+            return;
+        }
         if (!byHand) this.wake(this.centre(from, size), this.centre(to, size), role, color, size);
-        if (taken) this.take(this.centre(taken.square, size), taken.role, taken.color, size, byHand ? 0 : MOVE_MS * 0.8);
+        if (taken) this.take(this.centre(taken.square, size), taken.role, taken.color, size, impact);
     }
 
+    /** Everything off the board at once (the position jumped, or the board goes). */
     clear(): void {
+        this.clearDom();
+        this.shaders?.clear();
+    }
+
+    /** The board goes: nothing left running, the WebGL context given back. */
+    destroy(): void {
+        this.clearDom();
+        this.shaders?.destroy();
+        this.shaders = null;
+    }
+
+    private clearDom(): void {
         this.shown.forEach((element) => element.remove());
         this.shown = [];
         this.ground.state.dom.elements.wrap.classList.remove('is-taking');
+    }
+
+    private gl(): ShaderFx | null {
+        if (this.shaders === undefined) this.shaders = ShaderFx.create(this.ground);
+        return this.shaders?.alive ? this.shaders : null;
+    }
+
+    private point(square: Square, size: number): { x: number; y: number } {
+        return centreOf(square, this.ground.state.orientation, size);
     }
 
     /** The piece's silhouette a few times over, each later and fainter, on the piece's own path and pace. */
