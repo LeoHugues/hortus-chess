@@ -2,6 +2,7 @@
 {% from '_ui/icons.html.twig' import icon, flame, flag %}
 
 {% block fresh %}return{% endblock %}
+{% block page_class %}is-wide{% endblock %}
 {% block title %}{{ player.username }} · Hortus Chess{% endblock %}
 
 {% block body %}
@@ -33,6 +34,8 @@
         </nav>
     {% endif %}
 
+    {# Two columns on a computer (.is-wide); on a phone, one after the other. #}
+    <div class="page-col">
     {% if not mine %}
         {% if friendship is null %}
             <form class="self-center -mt-2" method="post" action="{{ path('friends_request', {username: player.username}) }}">
@@ -104,6 +107,37 @@
         </div>
     </section>
 
+    </div>
+    <div class="page-col">
+    {# The badges: the ones earned to swipe through, the ones to come folded, with what they ask for. #}
+    <section class="flex flex-col gap-3" aria-labelledby="badges-title">
+        <div class="section-head">
+            <h2 class="section-title" id="badges-title">Badges</h2>
+            <span class="meta num">{{ earned|length }} / {{ earned|length + to_earn|length }}</span>
+        </div>
+        {% if earned %}
+            <div class="scroller">
+                {% for badge in earned %}
+                    <div class="badge-card">
+                        {{ include('_ui/arch.html.twig', {piece: badge.piece, tone: badge.tone, class: 'arch-md'}) }}
+                        <span class="badge-title">{{ badge.title }}</span>
+                        <span class="meta">{{ badge.description }}</span>
+                    </div>
+                {% endfor %}
+            </div>
+        {% endif %}
+        {% if mine and to_earn %}
+            <details class="fold sheet">
+                <summary><span class="row-title">Encore à gagner</span><span class="count">{{ to_earn|length }}</span><span class="chevron">{{ icon('chevron', 18) }}</span></summary>
+                <ul class="badge-list">
+                    {% for badge in to_earn %}<li><strong>{{ badge.title }}</strong><span class="meta">{{ badge.description }}</span></li>{% endfor %}
+                </ul>
+            </details>
+        {% elseif not earned %}
+            <p class="meta">Pas encore de badge.</p>
+        {% endif %}
+    </section>
+
     {% if recent %}
         <section class="flex flex-col gap-3">
             <div class="section-head">
@@ -140,4 +174,5 @@
             {% endif %}
         </div>
     {% endif %}
+    </div>
 {% endblock %}

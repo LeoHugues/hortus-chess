@@ -3,6 +3,7 @@
 namespace App\Controller;
 
 use App\Entity\User;
+use App\Home\Advisor;
 use App\Learn\LessonCatalog;
 use App\Lichess\LichessApi;
 use App\Lichess\LichessPuzzles;
@@ -10,10 +11,11 @@ use App\Play\BotRoster;
 use App\Play\GameCalls;
 use App\Player\People;
 use App\Player\Presence;
+use App\Repository\DailyResultRepository;
 use App\Repository\FriendshipRepository;
 use App\Repository\GameRepository;
+use App\Repository\LessonProgressRepository;
 use App\Repository\MistakeRepository;
-use App\Repository\XpEntryRepository;
 use App\Settings\Habits;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\Response;
@@ -29,7 +31,9 @@ final class HomeController extends AbstractController
         GameRepository $games,
         MistakeRepository $mistakes,
         LichessPuzzles $puzzles,
-        XpEntryRepository $xp,
+        DailyResultRepository $dailies,
+        LessonProgressRepository $progress,
+        Advisor $advisor,
         LessonCatalog $catalog,
         People $people,
         FriendshipRepository $friendships,
@@ -48,6 +52,8 @@ final class HomeController extends AbstractController
         $daily = $puzzles->dailyIfKnown();
         $recent = $games->findRecent($user, 6);
         $people->knowOpponents($recent);
+        // The last game, while it waits for its review (within two days).
+        $toReview = array_find($recent, static fn ($game): bool => null === $game->getAccuracy() && $game->getPlayedAt() > $today->modify('-2 days'));
         // Those who can be challenged first, in their order.
         $friends = $friendships->friendsOf($user);
         usort($friends, static fn (User $a, User $b): int => (null === $a->getLichessUsername()) <=> (null === $b->getLichessUsername()));
@@ -55,14 +61,14 @@ final class HomeController extends AbstractController
         return $this->render('home/index.html.twig', [
             'today' => $today,
             'bot' => BotRoster::closestTo($ratings['rapid'] ?? $ratings['blitz'] ?? ($user->getLichessPuzzleRating() ?? 1400) - 200),
-            'lesson' => $catalog->lessonOfTheDay($today),
-            'mistakes' => $mistakes->countPending($user),
+            'advice' => $advisor->for($user, $toReview),
+            'lesson' => $catalog->lessonToDo($progress->bySlug($user)),
+            'mistakes' => $mistakes->countDue($user),
             'daily' => $daily,
-            'daily_solved' => $xp->countFor($user, ['daily_puzzle'], $today) > 0,
+            'daily_solved' => null !== $daily && null !== $dailies->of($user, $daily->id),
             'recent' => \array_slice($recent, 0, 3),
             'friends' => $friends,
-            // The last game, while it waits for its review (within two days).
-            'to_review' => array_find($recent, static fn ($game): bool => null === $game->getAccuracy() && $game->getPlayedAt() > $today->modify('-2 days')),
+            'to_review' => $toReview,
         ]);
     }
 

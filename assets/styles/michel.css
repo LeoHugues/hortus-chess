@@ -102,7 +102,7 @@
    comic. A word of the game (domain/coach/Terms.ts: fourchette, clouage, mat…): in clay, a highlighter stroke under
    it. A word of a tone (the threat, the idea): its colour, the same stroke. */
 .coach-text strong { font-weight: 800; }
-.coach-text strong.move { padding: 0 4px; margin: 0 1px; border-radius: 5px; background: #FFFDF8; box-shadow: inset 0 0 0 1.25px #2E241C, 1.5px 1.5px 0 #2E241C; -webkit-box-decoration-break: clone; box-decoration-break: clone; white-space: nowrap; }
+.coach-text strong.move { color: var(--color-ink); padding: 0 4px; margin: 0 1px; border-radius: 5px; background: #FFFDF8; box-shadow: inset 0 0 0 1.25px #2E241C, 1.5px 1.5px 0 #2E241C; -webkit-box-decoration-break: clone; box-decoration-break: clone; white-space: nowrap; }
 .coach-text :is(.term, b[class*="tone-"]) { font-weight: 800; background-image: linear-gradient(transparent 58%, var(--marker, rgba(232, 105, 44, .3)) 58%, var(--marker, rgba(232, 105, 44, .3)) 92%, transparent 92%); background-repeat: no-repeat; background-size: 100% 100%; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
 .coach-text .term { color: #A13D0C; }
 .coach-text b[class*="tone-"] { --marker: color-mix(in srgb, currentColor 22%, transparent); }
