@@ -1,0 +1,7 @@
+{# The steps of a session (App\Entity\TrainingSession), a pip each: found (sage), found with help (sun), missed (coral),
+   the one under way, the ones to come in the colour of where they come from. #}
+<span class="session-pips" role="img" aria-label="{{ at is defined ? 'Position ' ~ (at + 1) ~ ' sur ' ~ steps|length : steps|length ~ ' positions' }}">
+    {%- for step in steps -%}
+        <i data-kind="{{ step.kind }}"{% if step.result is defined %} data-result="{{ step.result }}"{% elseif at is defined and loop.index0 == at %} class="is-current"{% endif %}></i>
+    {%- endfor -%}
+</span>

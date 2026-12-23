@@ -59,7 +59,7 @@ enum NotificationTopic: string
             self::Turn => 'Ton adversaire a joué, un coup prévu est parti',
             self::Challenges => 'Un défi reçu, accepté ou refusé',
             self::Calls => 'Un ami lance un appel à jouer',
-            self::Friends => 'Une demande d’ami, une amitié acceptée',
+            self::Friends => 'Une demande d’ami, une position à trouver',
         };
     }
 }

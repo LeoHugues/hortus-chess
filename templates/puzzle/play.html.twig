@@ -25,7 +25,7 @@
         {# How hard the puzzle is for the player: Lichess's five steps of 300 points around their rating. #}
         {% set hardness = mine ? max(0, min(4, ((puzzle.rating - mine) / 300)|round + 2)) : 2 %}
         <header class="screen-header">
-            <a class="back" href="{{ path(mode.value == 'theme' ? 'puzzle_themes' : 'puzzle_index') }}" aria-label="Retour">{{ icon('back', 20) }}</a>
+            <a class="back" href="{{ path(mode.value == 'theme' and context.session is not defined ? 'puzzle_themes' : 'puzzle_index') }}" aria-label="Retour">{{ icon('back', 20) }}</a>
             <div class="min-w-0">
                 <p class="screen-title">{{ context.title }}</p>
                 <p class="screen-sub">
@@ -35,7 +35,7 @@
             </div>
             <div class="screen-actions">
                 {# The puzzles solved in a row, without a mistake nor a hint: it grows, or starts again, at each result. #}
-                <span class="puzzle-streak" data-puzzle-target="streak" title="Problèmes réussis d’affilée · record {{ app.user.bestPuzzleStreak }}" aria-label="{{ app.user.puzzleStreak }} réussis d’affilée" {{ app.user.puzzleStreak == 0 ? 'hidden' }}>{{ icon('bolt', 16) }}<strong data-puzzle-target="streakCount">{{ app.user.puzzleStreak }}</strong></span>
+                <span class="puzzle-streak" data-puzzle-target="streak" title="Problèmes réussis d’affilée · record {{ app.user.bestPuzzleStreak }}" aria-label="{{ app.user.puzzleStreak }} réussis d’affilée" {{ app.user.puzzleStreak == 0 or not mode.countsInARow() ? 'hidden' }}>{{ icon('bolt', 16) }}<strong data-puzzle-target="streakCount">{{ app.user.puzzleStreak }}</strong></span>
             </div>
         </header>
 
@@ -63,6 +63,14 @@
                the right. #}
             <div class="board-rest puzzle-deck">
                 <section class="puzzle-panel" aria-label="Ta progression et le problème">
+                    {% if context.session is defined %}
+                    {# In a session, one gauge only: the session's own. #}
+                    <div class="puzzle-panel-main session-panel">
+                        <p class="puzzle-panel-head"><strong>Position {{ context.step + 1 }} <span class="muted">sur {{ context.session.steps|length }}</span></strong></p>
+                        {{ include('training/_pips.html.twig', {steps: context.session.steps, at: context.step}, with_context = false) }}
+                        {{ _self.foot(mine, puzzle, hardness, rated) }}
+                    </div>
+                    {% else %}
                     <a class="level-badge" href="{{ path('profile_me') }}" aria-label="Niveau {{ me.number }}, {{ me.title }} : ton profil">
                         <span class="level-badge-gem" aria-hidden="true"><span data-puzzle-target="levelNumber">{{ me.number }}</span></span>
                     </a>
@@ -72,14 +80,9 @@
                             <span class="puzzle-xp-text num"><span data-puzzle-target="xpText">{{ me.xpIntoLevel|fr_number }}</span> / <span data-puzzle-target="xpNeed">{{ me.xpForLevel|fr_number }}</span> XP</span>
                         </p>
                         <span class="bar bar-thin puzzle-xp" role="img" aria-label="Expérience du niveau"><span data-puzzle-target="xpBar" style="width: {{ (me.progress * 100)|round }}%"></span></span>
-                        <p class="puzzle-panel-foot">
-                            <span class="puzzle-points" title="Ton classement en problèmes sur Lichess"><span class="num" data-puzzle-target="rating">{{ mine ? mine|fr_number : '…' }}</span> pts<span class="rating-diff" data-puzzle-target="ratingDiff" hidden></span></span>
-                            <span class="puzzle-panel-dot" aria-hidden="true">·</span>
-                            <span class="puzzle-hardness" title="Le problème : {{ puzzle.rating|fr_number }}">Problème <span class="num">{{ puzzle.rating|fr_number }}</span>
-                                <span class="mini-bars" role="img" aria-label="Difficulté {{ hardness + 1 }} sur 5">{% for i in 0..4 %}<i class="{{ i <= hardness ? 'is-on' }}" style="--h: {{ 4 + i * 2 }}px"></i>{% endfor %}</span>
-                            </span>
-                        </p>
+                        {{ _self.foot(mine, puzzle, hardness, rated) }}
                     </div>
+                    {% endif %}
                     {{ game.steps('data-action="puzzle#back" data-puzzle-target="backButton" disabled', 'data-action="puzzle#forward" data-puzzle-target="forwardButton" disabled') }}
                 </section>
                 <div class="game-bar puzzle-actions" data-puzzle-target="playing">
@@ -106,3 +109,14 @@
         </div>
     </main>
 {% endblock %}
+
+{# The puzzle against the player: their rating (when it is at stake), its own, and how hard that makes it. #}
+{% macro foot(mine, puzzle, hardness, rated) %}
+    <p class="puzzle-panel-foot">
+        {% if rated %}<span class="puzzle-points" title="Ton classement en problèmes sur Lichess"><span class="num" data-puzzle-target="rating">{{ mine ? mine|fr_number : '…' }}</span> pts<span class="rating-diff" data-puzzle-target="ratingDiff" hidden></span></span>
+        <span class="puzzle-panel-dot" aria-hidden="true">·</span>{% endif %}
+        <span class="puzzle-hardness" title="Le problème : {{ puzzle.rating|fr_number }}">Problème <span class="num">{{ puzzle.rating|fr_number }}</span>
+            <span class="mini-bars" role="img" aria-label="Difficulté {{ hardness + 1 }} sur 5">{% for i in 0..4 %}<i class="{{ i <= hardness ? 'is-on' }}" style="--h: {{ 4 + i * 2 }}px"></i>{% endfor %}</span>
+        </span>
+    </p>
+{% endmacro %}

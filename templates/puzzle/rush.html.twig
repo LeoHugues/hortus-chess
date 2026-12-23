@@ -8,12 +8,18 @@
     <div class="flex flex-col gap-5"
          data-controller="rush"
          data-rush-minutes-value="{{ minutes }}"
+         data-rush-puzzle-url-value="{{ path('puzzle_show', {id: 'PUZZLEXX'})|replace({PUZZLEXX: '__ID__'}) }}"
          data-rush-result-url-value="{{ path('puzzle_rush_result') }}">
 
         {# —— Before —— #}
         <div class="flex flex-col gap-5" data-rush-target="intro">
             {{ include('_ui/header.html.twig', {title: 'Rush', back: path('puzzle_index')}) }}
-            {% if best %}
+            {% set leader = race|first %}
+            {% if daily and mine %}
+                {{ include('_ui/coach.html.twig', {mood: leader and leader.player == app.user and mine.score ? 'cheer' : 'happy', tone: mine.score ? 'good' : 'sun', text: mine.score ~ ' à la course du jour' ~ (race|length > 1 ? (leader.player == app.user ? ', et tu mènes !' : '. ' ~ leader.player.username ~ ' a fait ' ~ leader.score ~ '.') : '.') ~ ' La prochaine, c’est demain. En attendant, cours pour toi !'}) }}
+            {% elseif daily %}
+                {{ include('_ui/coach.html.twig', {mood: 'cheer', tone: 'sun', text: leader ? leader.player.username ~ ' a fait ' ~ leader.score ~ ' aujourd’hui, avec les mêmes problèmes que toi. Un seul essai !' : 'La course du jour : les mêmes problèmes pour tes amis et toi, et un seul essai. À toi d’ouvrir le bal !'}) }}
+            {% elseif best %}
                 {{ include('_ui/coach.html.twig', {mood: 'cheer', tone: 'sun', text: 'Ton record en ' ~ minutes ~ ' minutes, c’est ' ~ best.score ~ '. Moi, je dis qu’on peut faire mieux !'}) }}
             {% else %}
                 {{ include('_ui/coach.html.twig', {mood: 'happy', text: 'Ta première course ! Ne réfléchis pas trop : le premier coup qui te vient est souvent le bon.'}) }}
@@ -26,33 +32,38 @@
                     <div>{{ icon('chart', 22) }}<strong>Ça monte</strong><span>en difficulté</span></div>
                 </div>
                 <div class="segmented w-full">
+                    <a class="{{ daily ? 'is-active' }}" href="{{ path('puzzle_rush') }}">Du jour</a>
                     {% for m in constant('App\\Controller\\PuzzleController::RUSH_MINUTES') %}
-                        <a class="{{ m == minutes ? 'is-active' }}" href="{{ path('puzzle_rush', {minutes: m}) }}">{{ m }} min</a>
+                        <a class="{{ not daily and m == minutes ? 'is-active' }}" href="{{ path('puzzle_rush', {minutes: m}) }}">{{ m }} min</a>
                     {% endfor %}
                 </div>
-                {% if best %}
+                {% if best and not daily %}
                     <div class="rush-record"><span class="label">Ton record</span><strong>{{ best.score }}</strong></div>
                 {% endif %}
                 {# Chess.com's Puzzle Rush lasts 5 minutes, with 3 mistakes too: the same race. #}
-                {% if minutes == 5 and chesscom and chesscom.rush %}
+                {% if not daily and minutes == 5 and chesscom and chesscom.rush %}
                     <p class="meta text-center">Ton record Puzzle Rush sur Chess.com, en 5 minutes aussi : <strong class="text-[var(--color-soft)]">{{ chesscom.rush }}</strong></p>
                 {% endif %}
-                {# The puzzles come from Lichess meanwhile (puzzle/_race.html.twig). #}
-                <turbo-frame id="course" src="{{ app.request.requestUri }}" target="_top">
-                    <button class="btn btn-primary btn-lg w-full" type="button" disabled>{{ icon('bolt', 22) }} Lichess choisit tes problèmes…</button>
-                </turbo-frame>
+                {% if daily and mine %}
+                    <div class="rush-record"><span class="label">Ta course du jour</span><strong>{{ mine.score }}</strong></div>
+                {% else %}
+                    {# The puzzles come from Lichess meanwhile (puzzle/_race.html.twig). #}
+                    <turbo-frame id="course" src="{{ app.request.requestUri }}" target="_top">
+                        <button class="btn btn-primary btn-lg w-full" type="button" disabled>{{ icon('bolt', 22) }} Lichess choisit tes problèmes…</button>
+                    </turbo-frame>
+                {% endif %}
             </div>
 
-            {% if leaderboard|length > 1 %}
+            {% if daily and race %}
                 <section class="flex flex-col gap-3">
-                    <h2 class="section-title">Entre amis · {{ minutes }} min</h2>
+                    <h2 class="section-title">La course du jour</h2>
                     <div class="sheet sheet-list">
-                        {% for entry in leaderboard %}
+                        {% for run in race %}
                             <div class="row">
-                                <span class="w-6 text-center font-extrabold muted">{{ loop.index }}</span>
-                                {{ include('_ui/avatar.html.twig', {user: entry.player, size: 'sm'}) }}
-                                <span class="row-main"><span class="row-title">{{ entry.player.username }}</span></span>
-                                <strong>{{ entry.score }}</strong>
+                                <span class="w-6 text-center font-extrabold {{ loop.first ? 'text-[var(--color-sun)]' : 'muted' }}">{{ loop.index }}</span>
+                                {{ include('_ui/avatar.html.twig', {user: run.player, size: 'sm'}) }}
+                                <span class="row-main"><span class="row-title">{{ run.player == app.user ? 'Toi' : run.player.username }}</span></span>
+                                <strong class="num">{{ run.score }}</strong>
                             </div>
                         {% endfor %}
                     </div>
@@ -79,7 +90,7 @@
             <header class="screen-header">
                 <button class="back" type="button" data-action="rush#stop" aria-label="Arrêter la course">{{ icon('close', 20) }}</button>
                 <div class="min-w-0">
-                    <p class="screen-title">Rush · {{ minutes }} min</p>
+                    <p class="screen-title">{{ daily ? 'Course du jour' : 'Rush · ' ~ minutes ~ ' min' }}</p>
                     <p class="screen-sub" data-rush-target="turn">Résous-en le plus possible</p>
                 </div>
                 <span class="screen-count" data-rush-target="rating"></span>
@@ -111,12 +122,17 @@
         <dialog class="sheet-dialog" data-rush-target="end">
             <div class="dialog-handle"></div>
             <div class="flex flex-col items-center text-center gap-3">
-                <p class="label">Rush · {{ minutes }} min</p>
+                <p class="label">{{ daily ? 'Course du jour' : 'Rush · ' ~ minutes ~ ' min' }}</p>
                 <p class="big-number" data-rush-target="endScore">0</p>
                 <p class="muted -mt-1" data-rush-target="endText"></p>
                 <p class="font-bold text-[var(--color-sun)]" data-rush-target="endRecord"></p>
                 {{ include('_ui/coach.html.twig', {class: 'coach-lg w-full text-left', attrs: 'data-rush-target="endCoach"'}) }}
-                <a class="btn btn-primary btn-lg w-full mt-2" href="{{ path('puzzle_rush', {minutes: minutes}) }}">{{ icon('bolt', 20) }} Recommencer</a>
+                {# What escaped the player, to look at now that the clock is stopped. #}
+                <div class="rush-missed" data-rush-target="missed" hidden>
+                    <span class="label">À revoir</span>
+                    <div class="rush-missed-list" data-rush-target="missedList"></div>
+                </div>
+                <a class="btn btn-primary btn-lg w-full mt-2" href="{{ daily ? path('puzzle_rush') : path('puzzle_rush', {minutes: minutes}) }}">{{ daily ? 'Voir le classement' : 'Recommencer' }}</a>
                 <a class="btn btn-ghost w-full" href="{{ path('puzzle_index') }}">Retour à l’entraînement</a>
             </div>
         </dialog>

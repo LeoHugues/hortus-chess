@@ -6,6 +6,7 @@ use App\Entity\Game;
 use App\Entity\Mistake;
 use App\Entity\User;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
+use Doctrine\ORM\QueryBuilder;
 use Doctrine\Persistence\ManagerRegistry;
 
 /** @extends ServiceEntityRepository<Mistake> */
@@ -31,6 +32,47 @@ class MistakeRepository extends ServiceEntityRepository
             ->setMaxResults($limit)->getQuery()->getResult();
     }
 
+    /**
+     * Those that can be served now (their rest is over): the ones already found once first, not to lose them, then
+     * the most costly.
+     *
+     * @return list<Mistake>
+     */
+    public function findDue(User $player, int $limit = 10): array
+    {
+        return $this->due($player)->addSelect('g')->join('m.game', 'g')
+            ->orderBy('m.streak', 'DESC')->addOrderBy('m.lastTriedAt', 'ASC')->addOrderBy('m.loss', 'DESC')
+            ->setMaxResults($limit)->getQuery()->getResult();
+    }
+
+    public function countDue(User $player): int
+    {
+        return (int) $this->due($player)->select('COUNT(m.id)')->getQuery()->getSingleScalarResult();
+    }
+
+    /**
+     * The ideas missed most often in the games, among the mistakes still to learn.
+     *
+     * @return array<string, int> theme => mistakes, the most frequent first
+     */
+    public function motifs(User $player): array
+    {
+        $rows = $this->createQueryBuilder('m')->select('m.motif AS motif, COUNT(m.id) AS nb')
+            ->where('m.player = :player')->andWhere('m.streak < :mastered')->andWhere('m.motif IS NOT NULL')
+            ->setParameter('player', $player)->setParameter('mastered', Mistake::MASTERED_AFTER)
+            ->groupBy('m.motif')->orderBy('nb', 'DESC')->addOrderBy('m.motif', 'ASC')
+            ->getQuery()->getArrayResult();
+
+        return array_map('intval', array_column($rows, 'nb', 'motif'));
+    }
+
+    private function due(User $player): QueryBuilder
+    {
+        return $this->createQueryBuilder('m')
+            ->where('m.player = :player')->andWhere('m.streak < :mastered')->andWhere('m.dueAt IS NULL OR m.dueAt <= :now')
+            ->setParameter('player', $player)->setParameter('mastered', Mistake::MASTERED_AFTER)->setParameter('now', new \DateTimeImmutable());
+    }
+
     public function countPending(User $player): int
     {
         return (int) $this->createQueryBuilder('m')->select('COUNT(m.id)')
@@ -39,8 +81,14 @@ class MistakeRepository extends ServiceEntityRepository
             ->getQuery()->getSingleScalarResult();
     }
 
-    public function removeForGame(Game $game): void
+    /** @return array<int, Mistake> the mistakes of a game, by ply */
+    public function ofGame(Game $game): array
     {
-        $this->createQueryBuilder('m')->delete()->where('m.game = :game')->setParameter('game', $game)->getQuery()->execute();
+        $byPly = [];
+        foreach ($this->findBy(['game' => $game]) as $mistake) {
+            $byPly[$mistake->getPly()] = $mistake;
+        }
+
+        return $byPly;
     }
 }

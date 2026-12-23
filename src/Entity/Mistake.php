@@ -7,14 +7,18 @@ use Doctrine\ORM\Mapping as ORM;
 
 /**
  * A position from one of the player's games where they went wrong (a mistake or a blunder found by the
- * review): "Mes erreurs" serves it back until the better move is found twice in a row.
+ * review): "Mes erreurs" serves it back until the better move is found three times, days apart. Found again at
+ * once, it proves nothing: a find only counts once the position has rested.
  */
 #[ORM\Entity(repositoryClass: MistakeRepository::class)]
 #[ORM\UniqueConstraint(name: 'mistake_ply', columns: ['game_id', 'ply'])]
 class Mistake
 {
-    /** Found this many times in a row, a mistake is considered learnt and leaves the list. */
-    public const MASTERED_AFTER = 2;
+    /** Found this many times in a row, each after its rest, a mistake is considered learnt and leaves the list. */
+    public const MASTERED_AFTER = 3;
+
+    /** After each find, the days before the position comes back. */
+    private const RESTS = [1 => 2, 2 => 7];
 
     #[ORM\Id]
     #[ORM\GeneratedValue]
@@ -60,6 +64,14 @@ class Mistake
 
     #[ORM\Column(nullable: true)]
     private ?\DateTimeImmutable $lastTriedAt = null;
+
+    /** The position rests until then; null when it can be served now. */
+    #[ORM\Column(nullable: true)]
+    private ?\DateTimeImmutable $dueAt = null;
+
+    /** The idea that was missed, one of Lichess's themes (App\Puzzle\PuzzleThemes), when it has a name. */
+    #[ORM\Column(length: 30, nullable: true)]
+    private ?string $motif = null;
 
     #[ORM\Column]
     private \DateTimeImmutable $createdAt;
@@ -142,11 +154,65 @@ class Mistake
         return $this->createdAt;
     }
 
-    public function record(bool $found): void
+    public function getDueAt(): ?\DateTimeImmutable
     {
+        return $this->dueAt;
+    }
+
+    public function isDue(?\DateTimeImmutable $now = null): bool
+    {
+        return !$this->isMastered() && (null === $this->dueAt || $this->dueAt <= ($now ?? new \DateTimeImmutable()));
+    }
+
+    public function getMotif(): ?string
+    {
+        return $this->motif;
+    }
+
+    public function setMotif(?string $motif): static
+    {
+        $this->motif = $motif;
+
+        return $this;
+    }
+
+    /** The game reviewed again: the engine may have changed its mind on the move; what the player learnt stays. */
+    public function reviewAgain(string $best, string $severity, float $loss): static
+    {
+        $this->best = $best;
+        $this->severity = 'blunder' === $severity ? 'blunder' : 'mistake';
+        $this->loss = $loss;
+
+        return $this;
+    }
+
+    /** The days before it comes back, null when nothing holds it. */
+    public function daysOfRest(): ?int
+    {
+        return self::RESTS[$this->streak] ?? null;
+    }
+
+    /** @return bool whether the find counted (the position had rested) */
+    public function record(bool $found, ?\DateTimeImmutable $now = null): bool
+    {
+        $now ??= new \DateTimeImmutable();
+        $due = $this->isDue($now);
         ++$this->tries;
-        $this->streak = $found ? $this->streak + 1 : 0;
-        $this->lastTriedAt = new \DateTimeImmutable();
+        $this->lastTriedAt = $now;
+        if (!$found) {
+            $this->streak = 0;
+            $this->dueAt = null;
+
+            return false;
+        }
+        if (!$due) {
+            return false;
+        }
+        ++$this->streak;
+        $rest = self::RESTS[$this->streak] ?? null;
+        $this->dueAt = null === $rest ? null : $now->setTime(0, 0)->modify("+$rest days");
+
+        return true;
     }
 
     public function isMastered(): bool

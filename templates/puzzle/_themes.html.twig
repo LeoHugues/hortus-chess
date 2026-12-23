@@ -1,26 +1,47 @@
-{# The themes (PuzzleController::themes); with `stats`, how each went these last 30 days on Lichess. #}
+{# The themes (PuzzleController::themes); with `stats`, how each went these last 30 days on Lichess: the ones that went
+   wrong come first. The rare ones are folded. #}
 {% from '_ui/icons.html.twig' import icon %}
+{% macro row(tag, theme, stat) %}
+    {%- from '_ui/icons.html.twig' import icon -%}
+    <a class="row" href="{{ path('puzzle_theme', {theme: tag}) }}">
+        <span class="row-main">
+            <span class="row-title">{{ theme[0] }}</span>
+            <span class="meta">{{ theme[1] }}</span>
+        </span>
+        {# The last 30 days on Lichess: the share solved at the first try. #}
+        {% if stat and stat.nb %}
+            {% set rate = stat.firstWins / stat.nb %}
+            <span class="tag num {{ rate >= 0.7 ? 'tag-sage' : (rate >= 0.5 ? 'tag-sun' : 'tag-coral') }}" title="{{ stat.firstWins }} réussis du premier coup sur {{ stat.nb }}, ces 30 derniers jours">{{ (rate * 100)|round }} %</span>
+        {% endif %}
+        <span class="chevron">{{ icon('chevron', 18) }}</span>
+    </a>
+{% endmacro %}
 <turbo-frame id="themes" target="_top" refresh="morph" {% if stats is not defined %}src="{{ app.request.requestUri }}"{% endif %}>
-    {% for group, themes in groups %}
+    {% set known = {} %}
+    {% for chapter in chapters %}{% for tag, theme in chapter.themes %}{% set stat = stats[tag] ?? null %}{% if stat and stat.nb >= 3 and stat.firstWins / stat.nb < 0.7 %}{% set known = known|merge({(tag): {theme: theme, stat: stat, rate: stat.firstWins / stat.nb}}) %}{% endif %}{% endfor %}{% endfor %}
+    {% if known %}
         <section class="flex flex-col gap-3">
-            <h2 class="section-title">{{ group }}</h2>
+            <h2 class="section-title">À travailler</h2>
             <div class="sheet sheet-list">
-                {% for tag, theme in themes %}
-                    {% set stat = stats[tag] ?? null %}
-                    <a class="row" href="{{ path('puzzle_theme', {theme: tag}) }}">
-                        <span class="row-main">
-                            <span class="row-title">{{ theme[0] }}</span>
-                            <span class="meta">{{ theme[1] }}</span>
-                        </span>
-                        {# The last 30 days on Lichess: the share solved at the first try. #}
-                        {% if stat and stat.nb %}
-                            {% set rate = stat.firstWins / stat.nb %}
-                            <span class="tag num {{ rate >= 0.7 ? 'tag-sage' : (rate >= 0.5 ? 'tag-sun' : 'tag-coral') }}" title="{{ stat.firstWins }} réussis du premier coup sur {{ stat.nb }}, ces 30 derniers jours">{{ (rate * 100)|round }} %</span>
-                        {% endif %}
-                        <span class="chevron">{{ icon('chevron', 18) }}</span>
-                    </a>
-                {% endfor %}
+                {% for tag, k in known|sort((a, b) => a.rate <=> b.rate)|slice(0, 4) %}{{ _self.row(tag, k.theme, k.stat) }}{% endfor %}
             </div>
         </section>
+    {% endif %}
+    {% for chapter in chapters %}
+        {% if chapter.open %}
+            <section class="flex flex-col gap-3">
+                <h2 class="section-title">{{ chapter.title }}</h2>
+                <div class="sheet sheet-list">
+                    {% for tag, theme in chapter.themes %}{{ _self.row(tag, theme, stats[tag] ?? null) }}{% endfor %}
+                </div>
+            </section>
+        {% else %}
+            <details class="fold" id="{{ 'themes-' ~ loop.index }}">
+                <summary><span class="section-title">{{ chapter.title }}</span><span class="count">{{ chapter.themes|length }}</span><span class="chevron">{{ icon('chevron', 18) }}</span></summary>
+                <div class="sheet sheet-list">
+                    {% for tag, theme in chapter.themes %}{{ _self.row(tag, theme, stats[tag] ?? null) }}{% endfor %}
+                </div>
+            </details>
+        {% endif %}
     {% endfor %}
 </turbo-frame>

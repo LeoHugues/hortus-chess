@@ -1,0 +1,12 @@
+{% from '_ui/icons.html.twig' import icon %}
+{# A mistake in the list: the row opens its exercise. The dots: the times it was found, out of three. #}
+{% set needed = constant('App\\Entity\\Mistake::MASTERED_AFTER') %}
+<a class="row" href="{{ path('mistake_train', {position: mistake.id}) }}">
+    <div class="board-thumb">{{ include('_ui/mini_board.html.twig', {fen: mistake.fen, orientation: mistake.game.color}) }}</div>
+    <span class="row-main">
+        <span class="flex items-center gap-2 min-w-0"><span class="row-title">{{ mistake.moveLabel|french_san }}</span><span class="tag {{ mistake.severity == 'blunder' ? 'tag-coral' : 'tag-clay' }}">{{ mistake.severity == 'blunder' ? 'Gaffe' : 'Erreur' }}</span></span>
+        <span class="meta truncate">{{ mistake.motif ? theme_name(mistake.motif) ~ ' · ' }}Contre {{ opponent_of(mistake.game).name }}</span>
+        <span class="mistake-steps"><span role="img" aria-label="Trouvée {{ mistake.streak }} fois sur {{ needed }}">{% for i in 1..needed %}<i class="{{ i <= mistake.streak ? 'is-on' }}"></i>{% endfor %}</span>{% if not mistake.due %}<span class="meta">revient le {{ mistake.dueAt|format_date(pattern: 'd MMMM', locale: 'fr') }}</span>{% endif %}</span>
+    </span>
+    <span class="chevron">{{ icon('chevron', 18) }}</span>
+</a>

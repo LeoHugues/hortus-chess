@@ -3,8 +3,9 @@
 namespace App\Notification;
 
 use App\Entity\Friendship;
+use App\Entity\PositionChallenge;
 
-/** What the friends are told: a request received, a request accepted. */
+/** What the friends are told: a request received, a request accepted, a position to try, what a friend made of it. */
 final class FriendNotices
 {
     /** The kind of a request's notice: counted apart, while the request waits (src/Twig/NotificationExtension.php). */
@@ -41,6 +42,40 @@ final class FriendNotices
             path: '/joueur/'.rawurlencode($friend),
             channel: 'friend',
             tag: 'friend-'.$friendship->getAddressee()->getId(),
+        );
+    }
+
+    public static function positionKey(PositionChallenge $challenge): string
+    {
+        return 'position:'.$challenge->getId();
+    }
+
+    public static function position(PositionChallenge $challenge): Notice
+    {
+        return new Notice(
+            title: 'Trouveras-tu mieux ?',
+            body: \sprintf('Un défi de %s : trouve le coup qui lui a échappé.', $challenge->getSender()->getUsername()),
+            path: '/positions/'.$challenge->getId(),
+            channel: 'friend',
+            tag: 'friend-position-'.$challenge->getId(),
+        );
+    }
+
+    public static function positionAnswerKey(PositionChallenge $challenge): string
+    {
+        return 'position-answer:'.$challenge->getId();
+    }
+
+    public static function positionAnswer(PositionChallenge $challenge): Notice
+    {
+        $friend = $challenge->getReceiver()->getUsername();
+
+        return new Notice(
+            title: 'Ta position',
+            body: \sprintf($challenge->isFound() ? '%s a trouvé le bon coup.' : '%s ne l’a pas trouvé non plus.', $friend),
+            path: '/problemes',
+            channel: 'friend',
+            tag: 'friend-position-'.$challenge->getId(),
         );
     }
 }

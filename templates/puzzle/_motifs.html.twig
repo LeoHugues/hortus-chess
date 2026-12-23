@@ -1,0 +1,18 @@
+{# « Tes motifs » (App\Training\Motifs): the ones to work on first, each on five steps. #}
+{% from '_ui/icons.html.twig' import icon %}
+<turbo-frame id="motifs" target="_top" {% if motifs is not defined %}src="{{ app.request.requestUri }}"{% endif %}>
+    <section class="flex flex-col gap-3" aria-labelledby="motifs-title">
+        <div class="section-head"><h2 class="section-title" id="motifs-title">Tes motifs</h2><a class="section-link" href="{{ path('puzzle_themes') }}">Tous</a></div>
+        <div class="sheet sheet-list motif-list">
+            {% for motif in motifs|default([]) %}
+                <a class="row" href="{{ path('puzzle_theme', {theme: motif.theme}) }}" {% if motif.strength %}data-strength="{{ motif.strength }}"{% endif %}>
+                    <span class="row-main"><span class="row-title">{{ motif.name }}</span>
+                        <span class="meta">{{ motif.missed ? 'Manqué ' ~ motif.missed ~ ' fois dans tes parties' : (motif.strength ? ['À travailler', 'Fragile', 'En progrès', 'Solide', 'Acquis'][motif.strength - 1] : 'À découvrir') }}</span></span>
+                    <span class="motif-steps" role="img" aria-label="{{ motif.strength ? 'Niveau ' ~ motif.strength ~ ' sur 5' : 'Pas encore mesuré' }}">{% for i in 1..5 %}<i class="{{ motif.strength and i <= motif.strength ? 'is-on' }}"></i>{% endfor %}</span>
+                </a>
+            {% else %}
+                {% for i in 1..4 %}<div class="row" aria-hidden="true"><span class="row-main"><span class="row-title muted">…</span><span class="meta">&nbsp;</span></span></div>{% endfor %}
+            {% endfor %}
+        </div>
+    </section>
+</turbo-frame>

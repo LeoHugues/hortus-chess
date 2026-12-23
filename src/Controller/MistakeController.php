@@ -7,8 +7,12 @@ use App\Entity\User;
 use App\Player\People;
 use App\Progress\Reward;
 use App\Progress\Rewarder;
+use App\Puzzle\PuzzleThemes;
+use App\Repository\FriendshipRepository;
 use App\Repository\GameRepository;
 use App\Repository\MistakeRepository;
+use App\Training\MistakeSheet;
+use App\Training\SessionKeeper;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\JsonResponse;
@@ -31,45 +35,56 @@ final class MistakeController extends AbstractController
         $people->knowOpponents([...array_map(static fn (Mistake $m) => $m->getGame(), $pending), ...$unreviewed]);
 
         return $this->render('mistake/index.html.twig', [
-            'mistakes' => $pending,
+            'due' => array_values(array_filter($pending, static fn (Mistake $m): bool => $m->isDue())),
+            'resting' => array_values(array_filter($pending, static fn (Mistake $m): bool => !$m->isDue())),
+            'due_count' => $mistakes->countDue($user),
             'pending' => $mistakes->countPending($user),
             'unreviewed' => $unreviewed,
         ]);
     }
 
+    /** The positions whose rest is over, one after the other; or the one touched in the list (?position=), alone. */
     #[Route('/entrainement', name: 'mistake_train', methods: ['GET'])]
-    public function train(#[CurrentUser] User $user, MistakeRepository $mistakes, People $people): Response
+    public function train(#[CurrentUser] User $user, Request $request, MistakeRepository $mistakes, People $people, MistakeSheet $sheet, FriendshipRepository $friendships): Response
     {
-        $list = $mistakes->findPending($user, 10);
+        $one = $mistakes->find($request->query->getInt('position'));
+        $list = null !== $one && $one->getPlayer() === $user ? [$one] : $mistakes->findDue($user, 10);
         if (!$list) {
             return $this->redirectToRoute('mistake_index');
         }
         $people->knowOpponents(array_map(static fn (Mistake $m) => $m->getGame(), $list));
 
         return $this->render('mistake/train.html.twig', [
-            'mistakes' => array_map(fn (Mistake $m) => [
-                'id' => $m->getId(),
-                'fen' => $m->getFen(),
-                'played' => $m->getPlayed(),
-                'best' => $m->getBest(),
-                'resultUrl' => $this->generateUrl('mistake_result', ['id' => $m->getId()]),
-                'opponent' => $people->opponentOf($m->getGame())->name,
-                'moveLabel' => $m->getMoveLabel(),
-            ], $list),
+            'mistakes' => array_map(fn (Mistake $m) => $sheet->of($m, $this->generateUrl('mistake_result', ['id' => $m->getId()])) + ['gameUrl' => $this->generateUrl('games_show', ['id' => $m->getGame()->getId()])], $list),
+            'context' => ['title' => 'Mes erreurs'],
+            'done_url' => $this->generateUrl('mistake_index'),
+            'back_url' => $this->generateUrl('mistake_index'),
+            'friends' => $friendships->friendsOf($user),
         ]);
     }
 
     #[Route('/{id}/resultat', name: 'mistake_result', requirements: ['id' => '\d+'], methods: ['POST'])]
-    public function result(#[CurrentUser] User $user, Mistake $mistake, Request $request, Rewarder $rewarder, EntityManagerInterface $em): JsonResponse
+    public function result(#[CurrentUser] User $user, Mistake $mistake, Request $request, Rewarder $rewarder, SessionKeeper $sessions, EntityManagerInterface $em): JsonResponse
     {
         if ($mistake->getPlayer() !== $user) {
             throw $this->createNotFoundException();
         }
-        $found = (bool) ($this->readJson($request)['found'] ?? false);
-        $mistake->record($found);
-        $reward = $found ? $rewarder->grant($user, 'mistake_fixed') : new Reward();
+        $data = $this->readJson($request);
+        $found = (bool) ($data['found'] ?? false);
+        // The page reads the idea of a mistake kept before the reviews did.
+        if (null === $mistake->getMotif() && \is_string($data['motif'] ?? null) && PuzzleThemes::exists($data['motif'])) {
+            $mistake->setMotif($data['motif']);
+        }
+        // Found again before its rest was over, it is good practice, but proves nothing: no XP.
+        // With a hint, it is not known yet: nothing moves, it comes back as it was.
+        $helped = (bool) ($data['helped'] ?? false);
+        $counted = !($found && $helped) && $mistake->record($found);
+        $reward = $counted ? $rewarder->grant($user, 'mistake_fixed') : new Reward();
+        if ($request->query->has('etape')) {
+            $sessions->note($user, $request->query->getInt('etape'), SessionKeeper::result($found, $helped), $reward);
+        }
         $em->flush();
 
-        return new JsonResponse(['reward' => $reward->toArray(), 'mastered' => $mistake->isMastered()]);
+        return new JsonResponse(['reward' => $reward->toArray(), 'mastered' => $counted && $mistake->isMastered(), 'rest' => $counted ? $mistake->daysOfRest() : null]);
     }
 }

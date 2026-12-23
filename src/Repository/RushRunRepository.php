@@ -26,29 +26,21 @@ class RushRunRepository extends ServiceEntityRepository
         return $this->findBy(['player' => $player], ['createdAt' => 'DESC'], $limit);
     }
 
+    public function ofRace(User $player, string $day): ?RushRun
+    {
+        return $this->findOneBy(['player' => $player, 'raceDay' => $day]);
+    }
+
     /**
-     * The best run of each friend (and the player), the highest first.
+     * The race of the day among these players: the same puzzles for all, one try each. The highest score first, then
+     * who did it first.
      *
      * @param list<User> $players
      *
-     * @return list<array{player: User, score: int}>
+     * @return list<RushRun>
      */
-    public function leaderboard(array $players, int $minutes): array
+    public function race(array $players, string $day): array
     {
-        if (!$players) {
-            return [];
-        }
-        $rows = $this->createQueryBuilder('r')
-            ->select('IDENTITY(r.player) AS id, MAX(r.score) AS score')
-            ->where('r.player IN (:players)')->andWhere('r.minutes = :minutes')
-            ->setParameter('players', $players)->setParameter('minutes', $minutes)
-            ->groupBy('r.player')->orderBy('score', 'DESC')
-            ->getQuery()->getArrayResult();
-        $byId = [];
-        foreach ($players as $player) {
-            $byId[$player->getId()] = $player;
-        }
-
-        return array_map(static fn (array $r) => ['player' => $byId[(int) $r['id']], 'score' => (int) $r['score']], $rows);
+        return $players ? $this->findBy(['player' => $players, 'raceDay' => $day], ['score' => 'DESC', 'createdAt' => 'ASC']) : [];
     }
 }

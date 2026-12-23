@@ -18,8 +18,8 @@ import { openSheet } from '../chess/ui/sheets.ts';
  */
 /* stimulusFetch: 'lazy' */
 export default class extends Controller<HTMLElement> {
-    static targets = ['intro', 'puzzles', 'game', 'board', 'frame', 'clock', 'score', 'strikes', 'turn', 'rating', 'timebar', 'coach', 'end', 'endScore', 'endText', 'endRecord', 'endCoach'];
-    static values = { minutes: Number, resultUrl: String };
+    static targets = ['intro', 'puzzles', 'game', 'board', 'frame', 'clock', 'score', 'strikes', 'turn', 'rating', 'timebar', 'coach', 'end', 'endScore', 'endText', 'endRecord', 'endCoach', 'missed', 'missedList'];
+    static values = { minutes: Number, resultUrl: String, puzzleUrl: String };
 
     declare readonly introTarget: HTMLElement;
     declare readonly gameTarget: HTMLElement;
@@ -39,7 +39,10 @@ export default class extends Controller<HTMLElement> {
     declare readonly endCoachTarget: HTMLElement;
     declare readonly puzzlesTarget: HTMLElement;
     declare readonly minutesValue: number;
+    declare readonly missedTarget: HTMLElement;
+    declare readonly missedListTarget: HTMLElement;
     declare readonly resultUrlValue: string;
+    declare readonly puzzleUrlValue: string;
 
     private rush: RushSession | null = null;
     private puzzle: PuzzleBoard | null = null;
@@ -133,6 +136,19 @@ export default class extends Controller<HTMLElement> {
         this.strikesTarget.querySelectorAll('[data-strike]').forEach((el, i) => el.classList.toggle('is-on', i < this.rush!.strikes));
     }
 
+    /** The puzzles missed, each a way to look at it again, without the clock. */
+    private renderMissed(): void {
+        const missed = this.rush?.all().filter((result) => !result.solved) ?? [];
+        this.missedTarget.hidden = !missed.length;
+        this.missedListTarget.replaceChildren(...missed.map(({ id }, i) => {
+            const link = document.createElement('a');
+            link.className = 'btn btn-sheet btn-sm';
+            link.href = this.puzzleUrlValue.replace('__ID__', encodeURIComponent(id));
+            link.textContent = `Problème ${i + 1} · ${this.puzzles.find((puzzle) => puzzle.id === id)?.rating ?? ''}`;
+            return link;
+        }));
+    }
+
     private async end(): Promise<void> {
         if (this.ended || !this.rush) return;
         this.ended = true;
@@ -143,6 +159,7 @@ export default class extends Controller<HTMLElement> {
         this.endTextTarget.textContent = this.rush.strikes >= STRIKES
             ? 'Trois erreurs : la course s’arrête.'
             : this.rush.timeLeft() > 0 ? 'Course arrêtée.' : 'Le temps est écoulé.';
+        this.renderMissed();
         await new Promise((resolve) => setTimeout(resolve, 500));
         openSheet(this.endTarget);
         const endCoach = new Coach(this.endCoachTarget);
