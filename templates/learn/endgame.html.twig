@@ -1,5 +1,6 @@
 {% extends 'base.html.twig' %}
 {% from '_ui/icons.html.twig' import icon %}
+{% import '_ui/game.html.twig' as game %}
 
 {% block title %}{{ endgame.title }} · Finales{% endblock %}
 {% block body_class %}is-screen{% endblock %}
@@ -42,11 +43,11 @@
         </div>
 
         <div class="board-dock">
-            <div class="flex gap-2">
-                <button class="btn-icon btn-icon-lg" type="button" data-action="endgame#restart" aria-label="Recommencer la finale">{{ icon('undo', 22) }}</button>
-                <button class="btn btn-sheet btn-lg flex-1" type="button" data-action="endgame#hint" data-endgame-target="hint">{{ icon('bulb', 20) }} Indice</button>
-                <button class="btn btn-primary btn-lg flex-1" type="button" data-action="endgame#takeBack" data-endgame-target="takeBack" hidden>{{ icon('undo', 20) }} Reprendre</button>
-                <button class="btn btn-primary btn-lg flex-1" type="button" data-action="endgame#finish" data-endgame-target="finishButton" hidden>Terminer {{ icon('check', 20) }}</button>
+            <div class="game-bar puzzle-actions">
+                {{ game.key('refresh', 'Refaire', 'data-action="endgame#restart" aria-label="Recommencer la finale"') }}
+                <button class="bar-main is-compact" type="button" data-tone="sun" data-action="endgame#hint" data-endgame-target="hint">{{ icon('bulb', 20) }}<span>Indice</span></button>
+                <button class="bar-main is-primary" type="button" data-action="endgame#takeBack" data-endgame-target="takeBack" hidden>{{ icon('undo', 22) }}<span>Reprendre</span></button>
+                <button class="bar-main is-primary" type="button" data-action="endgame#finish" data-endgame-target="finishButton" hidden><span>Terminer</span>{{ icon('check', 22) }}</button>
             </div>
         </div>
 

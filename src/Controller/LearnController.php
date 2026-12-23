@@ -42,7 +42,7 @@ final class LearnController extends AbstractController
             'endgame_chapters' => $this->catalog->endgameChapters(),
             'progress' => $progress,
             'done' => $done,
-            'lesson_of_the_day' => $this->catalog->lessonOfTheDay(new \DateTimeImmutable('today')),
+            'lesson_now' => $this->catalog->lessonToDo($progress) ?? $this->catalog->lessonAgain(new \DateTimeImmutable('today')),
             // The first lesson not finished: where the round button of the tab bar takes up again.
             'resume' => array_values(array_filter($lessons, fn (array $l) => !($progress['lesson:'.$l['slug']] ?? null)?->isCompleted()))[0] ?? null,
             'played_white' => $games->favouriteOpenings($user, 'white', 3),

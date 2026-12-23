@@ -2,6 +2,7 @@
 {% from '_ui/icons.html.twig' import icon %}
 
 {% block fresh %}return{% endblock %}
+{% block page_class %}is-wide{% endblock %}
 {% block title %}Apprendre · Hortus Chess{% endblock %}
 
 {% block body %}
@@ -10,22 +11,24 @@
         <span class="chip" aria-label="{{ done }} leçon{{ done > 1 ? 's' }} terminée{{ done > 1 ? 's' }} sur {{ lessons|length }}">{{ icon('learn', 18) }}{{ done }} / {{ lessons|length }}</span>
     </header>
 
-    {% set l = lesson_of_the_day %}
+    {% set l = lesson_now %}
     {% set lp = progress['lesson:' ~ l.slug] ?? null %}
-    {# Michel, who gives the lessons, introduces the one of the day. #}
+    {# Two columns on a computer (.is-wide); on a phone, one after the other. #}
+    <div class="page-col">
+    {# Michel, who gives the lessons, introduces the next one; once all are done, one to go over again. #}
     {% if lp and lp.completed %}
-        {{ include('_ui/coach.html.twig', {mood: 'cheer', tone: 'good', text: 'Leçon du jour bouclée, bravo ! Si tu as encore faim, apprends une ouverture plus bas.'}) }}
+        {{ include('_ui/coach.html.twig', {mood: 'cheer', tone: 'good', text: 'Toutes les leçons sont faites, bravo ! On en revoit une, ou tu apprends une ouverture ?'}) }}
     {% elseif lp and lp.step > 0 %}
         {{ include('_ui/coach.html.twig', {mood: 'think', text: 'On reprend « ' ~ l.title ~ ' » là où on l’avait laissée ? Il te reste ' ~ (l.steps|length - lp.step) ~ ' étape' ~ (l.steps|length - lp.step > 1 ? 's') ~ '.'}) }}
     {% else %}
-        {{ include('_ui/coach.html.twig', {mood: 'happy', text: 'Aujourd’hui, je t’apprends « ' ~ l.title ~ ' ». ' ~ l.minutes ~ ' minutes, et tu ne verras plus l’échiquier pareil.'}) }}
+        {{ include('_ui/coach.html.twig', {mood: 'happy', text: 'Je t’apprends « ' ~ l.title ~ ' ». ' ~ l.minutes ~ ' minutes, et tu ne verras plus l’échiquier pareil.'}) }}
     {% endif %}
     {% set start = lp and lp.completed ? 'Revoir' : (lp and lp.step > 0 ? 'Reprendre' : 'Commencer') %}
     <a class="sheet flex flex-col gap-4 lesson-today" href="{{ path('learn_lesson', {slug: l.slug}) }}">
         <div class="flex items-center gap-4">
             {{ include('_ui/arch.html.twig', {piece: l.piece, tone: l.tone, class: 'arch-md'}) }}
             <div class="flex-1 min-w-0 flex flex-col gap-1">
-                <span class="label">Leçon du jour</span>
+                <span class="label">{{ lp and lp.completed ? 'À revoir' : 'Ta prochaine leçon' }}</span>
                 <p class="section-title">{{ l.title }}</p>
                 <p class="meta">{{ l.summary }}</p>
             </div>
@@ -34,15 +37,8 @@
         <span class="btn btn-primary w-full">{{ start }}</span>
     </a>
 
-    {# Lichess TV: out of the tab bar, its way in is here. #}
-    <a class="sheet row" href="{{ path('watch_index') }}">
-        <span class="row-main">
-            <span class="row-title">Regarder</span>
-            <span class="meta">Lichess TV et les parties de tes amis</span>
-        </span>
-        <span class="chevron">{{ icon('chevron', 18) }}</span>
-    </a>
-
+    </div>
+    <div class="page-col">
     {# One thing at a time, a touch away: the lessons, the endgames, the openings (segmented_controller.ts). #}
     <div class="flex flex-col gap-5" data-controller="segmented">
     <div class="segmented" role="tablist" aria-label="Apprendre">
@@ -142,6 +138,7 @@
             </div>
         {% endfor %}
     </section>
+    </div>
     </div>
     </div>
 {% endblock %}
