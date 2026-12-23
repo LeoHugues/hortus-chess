@@ -12,6 +12,7 @@ import { playerSettings } from '../chess/ui/page.ts';
  * Lichess TV: the featured game of a channel, live, with the players and their clocks. Or, with a game's id, that
  * game alone (a friend's, from the home page), seen from the side of the player followed.
  */
+/* stimulusFetch: 'lazy' */
 export default class extends Controller<HTMLElement> {
     static targets = ['board', 'top', 'bottom', 'topClock', 'bottomClock', 'status'];
     static values = { channel: { type: String, default: 'best' }, game: { type: String, default: '' }, follow: { type: String, default: '' } };

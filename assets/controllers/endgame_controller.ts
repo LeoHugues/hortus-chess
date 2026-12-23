@@ -20,6 +20,7 @@ const REPLY_DELAY = 450;
  * that lets the win (or the draw) slip is taken back, with Michel saying why; the others get the tablebase's
  * best reply, the longest defence when lost. The goal reached, the endgame is saved as done.
  */
+/* stimulusFetch: 'lazy' */
 export default class extends Controller<HTMLElement> {
     static targets = ['board', 'frame', 'coach', 'verdict', 'hint', 'takeBack', 'finishButton', 'finish', 'finishCoach'];
     static values = { fen: String, goal: String, moves: Number, title: String, body: String, hint: String, success: String, doneUrl: String };

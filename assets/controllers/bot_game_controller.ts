@@ -36,6 +36,7 @@ interface SavedGame {
     clock: { white: number; black: number } | null;
 }
 
+/* stimulusFetch: 'lazy' */
 export default class extends Controller<HTMLElement> {
     static targets = ['board', 'frame', 'moves', 'status', 'clockTop', 'clockBottom', 'result', 'resultLabel', 'resultTitle', 'resultText', 'reviewLink', 'thinking', 'takeback', 'hint', 'playerTop', 'playerBottom', 'stripTop', 'stripBottom', 'turnChip', 'coach', 'resignButton', 'drawButton', 'backButton', 'forwardButton', 'backToGame', 'figures', 'endKey'];
     static values = { bot: String, botName: String, settings: Object, color: String, timeControl: String, saveUrl: String };

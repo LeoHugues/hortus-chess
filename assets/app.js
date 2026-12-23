@@ -52,3 +52,6 @@ keepNoticesTrue();
 // The board in the middle of the screen, wherever one plays.
 centreBoards();
 michelLife();
+
+// All of it is here (templates/base.html.twig loads the page anew otherwise).
+window.hortusReady = true;

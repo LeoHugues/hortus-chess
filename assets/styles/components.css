@@ -790,6 +790,8 @@
   @keyframes hop { 40% { transform: translateY(-8px); } }
 
   turbo-frame { display: contents; }
+  /* A page long to come: Turbo's bar, in the app's colour, clear of the notch. */
+  .turbo-progress-bar { top: var(--safe-top, 0px); height: 3px; background: var(--color-clay); }
   /* The place of what is asked for apart, until it comes (templates/_ui/waiting.html.twig): shown after a moment
      only, so that a quick answer does not flash. */
   .waiting { display: flex; flex-direction: column; gap: 18px; animation: waiting-in 240ms ease 160ms backwards; }

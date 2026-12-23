@@ -11,6 +11,7 @@ import { closestFamily } from '../chess/domain/Launch.ts';
  * [tucked]: the families folded behind the « + » key (the [more] target) until it is pressed, or one of them is
  * the one chosen. They are marked as played elsewhere.
  */
+/* stimulusFetch: 'lazy' */
 export default class extends Controller<HTMLElement> {
     static targets = ['family', 'times', 'more'];
     static values = { only: String, tucked: String };

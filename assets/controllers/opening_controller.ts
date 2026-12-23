@@ -16,6 +16,7 @@ import { escapeHtml, type Mood, type Tone } from '../chess/domain/Michel.ts';
  * Learning an opening: first the line is shown, then the player plays their side's moves until they
  * know it by heart (a run without a mistake). Michel tells the story of the line and corrects.
  */
+/* stimulusFetch: 'lazy' */
 export default class extends Controller<HTMLElement> {
     static targets = ['board', 'frame', 'moves', 'coach', 'progress', 'start', 'restart', 'hint', 'replay'];
     static values = { line: Array, color: String, summary: String, doneUrl: String };

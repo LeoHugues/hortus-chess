@@ -33,6 +33,7 @@ const ECHO_MS = 380;
  * and « Confirmer », which keeps every line at once. A position has one answer (chess/domain/PlanLines.ts): where
  * another line answers already, its answer is played here too, and a different one is refused.
  */
+/* stimulusFetch: 'lazy' */
 export default class extends Controller<HTMLDialogElement> {
     static targets = ['board', 'frame', 'guide', 'lines', 'card', 'anyway', 'deleteMove', 'addLine', 'confirm', 'leave', 'sub'];
 

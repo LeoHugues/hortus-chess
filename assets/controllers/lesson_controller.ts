@@ -32,6 +32,7 @@ interface Step {
     moves?: number;
 }
 
+/* stimulusFetch: 'lazy' */
 export default class extends Controller<HTMLElement> {
     static targets = ['board', 'frame', 'coach', 'counter', 'stepper', 'previous', 'next', 'hint', 'retry', 'finish', 'finishButton', 'finishCoach'];
     static values = { steps: Array, progressUrl: String, startAt: Number };

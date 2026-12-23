@@ -15,6 +15,7 @@ const PLAYED_MS = 1500;
  * A small board of the theme page (templates/settings/theme.html.twig) that plays a capture with one of the moves'
  * effects: when the card is chosen (the page comes back with it checked), and when the pointer comes over it.
  */
+/* stimulusFetch: 'lazy' */
 export default class extends Controller<HTMLElement> {
     static values = { effects: String, play: Boolean };
 

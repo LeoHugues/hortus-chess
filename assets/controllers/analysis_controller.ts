@@ -74,6 +74,7 @@ type Accuracy = { white?: number | null; black?: number | null };
 type View = 'summary' | 'review';
 type State = 'offer' | 'progress' | 'done' | 'error';
 
+/* stimulusFetch: 'lazy' */
 export default class extends Controller<HTMLElement> {
     static targets = ['board', 'frame', 'badges', 'arrows', 'bestButton', 'previousButton', 'explainButton', 'retryButton', 'nextHint', 'evalBar', 'moves', 'lines', 'topLines', 'engineToggle', 'engineStatus', 'explorer', 'explorerTab', 'tablebase',
         'panelTab', 'panelBody', 'panelArea', 'panelCard', 'moveCard', 'miniGraph', 'coach', 'viewTab', 'reviewView', 'summaryView', 'summaryScroll',

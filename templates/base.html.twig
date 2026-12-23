@@ -31,9 +31,8 @@
         <meta name="apple-mobile-web-app-title" content="Hortus">
         <meta name="mobile-web-app-capable" content="yes">
         <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-        <link rel="preconnect" href="https://fonts.googleapis.com">
-        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-        <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..800&display=swap" rel="stylesheet">
+        {# The font, served by us: Google's stylesheet held up the first image of every page. #}
+        <link rel="preload" href="{{ asset('fonts/bricolage-grotesque-latin.woff2') }}" as="font" type="font/woff2" crossorigin>
         {# Tracked: after a deployment, the next visit loads the page whole, with the new code (an app left open for
            days would otherwise keep the old one). #}
         {% block stylesheets %}
@@ -41,8 +40,23 @@
         {% endblock %}
         {% block javascripts %}
             {% block importmap %}{{ importmap('app', {'data-turbo-track': 'reload'}) }}{% endblock %}
+            {# Turbo on its own as well: moving from page to page (and the Android app, which waits for it) does not
+               depend on all the rest. #}
+            <script type="module" async>import '@hotwired/turbo';</script>
         {% endblock %}
         <script>
+            // A module of the page did not arrive: nothing would answer. Loaded anew, once (chess/ui/modules.ts).
+            if (!window.hortusWatch) {
+                window.hortusWatch = true;
+                window.addEventListener('load', () => {
+                    if (window.hortusReady || !navigator.onLine) return;
+                    try {
+                        if (Date.now() - Number(sessionStorage.getItem('hortus:reloaded')) < 60000) return;
+                        sessionStorage.setItem('hortus:reloaded', String(Date.now()));
+                        window.location.reload();
+                    } catch { /* no memory of it: it could go on for ever */ }
+                });
+            }
             // The blocks of a page rise in a cascade on a visit (components.css, .page > *), but not on the render
             // that follows a preview from Turbo's cache (the preview already rose) nor on a morph after a form.
             if (!window.hortusSettle) {

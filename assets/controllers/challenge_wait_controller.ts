@@ -14,6 +14,7 @@ const ASK_EVERY = 10_000;
  * sent otherwise expires after 20 seconds), then the game, once accepted. Leaving the page withdraws it.
  * Back from another app, Lichess is asked what became of it: the stream may have died without a word.
  */
+/* stimulusFetch: 'lazy' */
 export default class extends Controller<HTMLElement> {
     static targets = ['status', 'hint', 'link', 'cancel'];
     static values = {

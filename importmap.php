@@ -15,6 +15,10 @@ return [
     '@symfony/stimulus-bundle' => [
         'path' => './vendor/symfony/stimulus-bundle/assets/dist/loader.js',
     ],
+    // The list of our controllers, for assets/stimulus_bootstrap.js.
+    '@symfony/stimulus-bundle/controllers' => [
+        'path' => './vendor/symfony/stimulus-bundle/assets/dist/controllers.js',
+    ],
     '@hotwired/stimulus' => [
         'version' => '3.2.2',
     ],

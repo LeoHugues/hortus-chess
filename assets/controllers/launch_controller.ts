@@ -7,6 +7,7 @@ import { ANYONE, isElsewhere, poolUrl, situationOf, type Against } from '../ches
  * Against whom (« contre ») and the rated (« classee ») are the page's, tied to this form: read through its
  * elements, and listened to on the document. The « bot » key leaves it alone (opponent_controller.ts hides it).
  */
+/* stimulusFetch: 'lazy' */
 export default class extends Controller<HTMLFormElement> {
     static targets = ['panel', 'friend', 'name', 'who', 'say', 'colors', 'here', 'elsewhere', 'rating'];
     static values = { families: Object, rated: Object };

@@ -16,6 +16,7 @@ import { openSheet } from '../chess/ui/sheets.ts';
  * from the easiest to the hardest. The run takes the whole screen (no page scroll, no tab bar), Michel
  * counts the points.
  */
+/* stimulusFetch: 'lazy' */
 export default class extends Controller<HTMLElement> {
     static targets = ['intro', 'puzzles', 'game', 'board', 'frame', 'clock', 'score', 'strikes', 'turn', 'rating', 'timebar', 'coach', 'end', 'endScore', 'endText', 'endRecord', 'endCoach'];
     static values = { minutes: Number, resultUrl: String };

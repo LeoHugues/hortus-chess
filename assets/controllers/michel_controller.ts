@@ -6,6 +6,7 @@ import { greeting, tip } from '../chess/domain/Michel.ts';
  * Michel on a page outside the boards (the home page): he greets the player for the time of day, then,
  * on a tap, gives one of his tips.
  */
+/* stimulusFetch: 'lazy' */
 export default class extends Controller<HTMLElement> {
     static values = { name: String };
 
