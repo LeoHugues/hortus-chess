@@ -9,9 +9,9 @@
 {% set tabs = [
     {route: 'app_home', label: 'Accueil', icon: 'home', match: ['app_home', 'games_', 'analysis_', 'notifications_']},
     {route: 'puzzle_index', label: 'Entraînement', icon: 'puzzle', match: ['puzzle_', 'mistake_']},
-    {route: 'play_index', label: 'Jouer', icon: 'wolf', match: ['play_', 'online_']},
+    {route: 'play_index', label: 'Jouer', icon: 'wolf', match: ['play_', 'online_', 'lichess_player']},
     {route: 'learn_index', label: 'Apprendre', icon: 'learn', match: ['learn_', 'watch_']},
-    {route: 'profile_me', label: 'Profil', icon: 'user', match: ['profile_', 'friends_', 'settings_', 'accounts_']},
+    {route: 'profile_me', label: 'Profil', icon: 'user', match: ['profile_', 'friends_', 'settings_', 'accounts_', 'invitations_', 'players_']},
 ] %}
 {% set unread = unread_notifications() %}
 {% set turns = dock_signals().turns %}

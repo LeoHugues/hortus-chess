@@ -773,6 +773,8 @@
   .change[data-way="down"] strong { color: var(--color-coral); }
 
   /* —— Strikes (rush) —— */
+  /* Against the clock, no tab to touch by mistake. */
+  body:has([data-rush-target="game"]:not([hidden])) .tabbar { display: none; }
   .strikes { display: flex; gap: 6px; }
   .strikes span { width: 26px; height: 26px; border-radius: 8px; background: var(--color-raised); display: inline-flex; align-items: center; justify-content: center; color: var(--color-faint); font-weight: 800; transition: background-color var(--dur-fast) ease; }
   .strikes span.is-on { background: var(--color-coral); color: var(--color-ink); animation: var(--animate-pop); }

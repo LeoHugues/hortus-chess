@@ -5,6 +5,8 @@
 
 {# The screen stays on: the challenge lives as long as this page is open. #}
 {% block keep_awake %}true{% endblock %}
+{# Nor any tab to go to by mistake: leaving gives it up. #}
+{% block nav %}{% endblock %}
 
 {#
  # A challenge with a clock (OnlineController::challengeWait): the page sends it to Lichess and keeps it

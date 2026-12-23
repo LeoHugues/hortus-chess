@@ -9,7 +9,12 @@
    (play/_bots.html.twig) are two forms: the key chosen shows one (opponent_controller.ts). Rated or not sits at the
    top, by the keys, for the games on Lichess. What was played last is already chosen. #}
 {% block body %}
-    {{ include('_ui/header.html.twig', {title: 'Jouer'}) }}
+    {# The games already begun, one tap away, and what the number on the tab announces: those where it is the player's turn. #}
+    {% set turns = dock_signals().turns %}
+    {% set under_way %}
+        {% if app.user.canPlayOnline %}<a class="chip" href="{{ path('online_games') }}" aria-label="Parties en cours{{ turns ? ', à toi de jouer dans ' ~ turns }}">En cours{% if turns %} <span class="count count-clay">{{ turns }}</span>{% endif %}</a>{% endif %}
+    {% endset %}
+    {{ include('_ui/header.html.twig', {title: 'Jouer', actions: under_way}) }}
 
     {% set online = app.user.canPlayOnline %}
     {% set kinds = {niveau: 'Un joueur de mon niveau', ami: 'Un ami', pseudo: 'Un pseudo', bot: 'Un bot'} %}

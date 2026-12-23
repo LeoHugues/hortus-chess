@@ -31,16 +31,29 @@ final class NativeTabsTest extends TestCase
         self::assertSame($aside, [] !== $matches, $path);
     }
 
+    /** Back from the theme leads to the settings: they are a screen of the pile, not a sheet that closes on the way. */
+    public function testTheScreensThatLeadFurtherAreNotSheets(): void
+    {
+        $sheets = [];
+        foreach ((new NativeConfiguration())->androidWithTabs()->rules as $rule) {
+            if ('modal' === ($rule->properties['context'] ?? null)) {
+                $sheets = [...$sheets, ...$rule->patterns];
+            }
+        }
+        self::assertSame(['/nouveau$', '/modifier$'], $sheets);
+    }
+
     public static function paths(): iterable
     {
         foreach (['/jouer/en-ligne/partie/AbCd1234', '/jouer/bot/gaspard', '/parties/12', '/analyse', '/analyse?pgn=1.e4',
             '/problemes/entrainement', '/problemes/du-jour', '/problemes/a-refaire', '/problemes/themes/fork', '/problemes/Ab12c',
             '/apprendre/lecon/la-fourchette', '/apprendre/ouverture/italienne', '/apprendre/finale/roi-dame', '/erreurs/entrainement',
-            '/regarder/partie/AbCd1234?suivre=margot_k', '/regarder/tv/best', '/bienvenue'] as $path) {
+            '/regarder/partie/AbCd1234?suivre=margot_k', '/regarder/tv/best', '/bienvenue',
+            '/problemes/rush', '/problemes/rush?minutes=5', '/jouer/en-ligne/recherche?cadence=10%2B0', '/jouer/en-ligne/defi?pseudo=x', '/jouer/en-ligne/appel/12'] as $path) {
             yield $path => [$path, true];
         }
-        foreach (['/', '/problemes', '/problemes/themes', '/problemes/rush', '/problemes/tableau-de-bord', '/jouer', '/jouer?contre=ami',
-            '/jouer/en-ligne/parties', '/jouer/en-ligne/recherche', '/parties', '/apprendre', '/profil', '/regarder', '/erreurs', '/notifications'] as $path) {
+        foreach (['/', '/problemes', '/problemes/themes', '/problemes/tableau-de-bord', '/jouer', '/jouer?contre=ami',
+            '/jouer/en-ligne/parties', '/parties', '/apprendre', '/profil', '/regarder', '/erreurs', '/notifications'] as $path) {
             yield $path => [$path, false];
         }
     }

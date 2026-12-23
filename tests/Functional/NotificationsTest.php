@@ -44,12 +44,13 @@ final class NotificationsTest extends WebTestCase
         DemoDatabase::ensure(self::getContainer());
     }
 
-    public function testInTheAppEveryPageRegistersThePhoneAndTheProfileShowsTheNotifications(): void
+    public function testInTheAppEveryPageRegistersThePhoneAndTheSettingsShowTheNotifications(): void
     {
         $this->signIn();
         $this->client->request('GET', '/profil', server: ['HTTP_USER_AGENT' => self::APP]);
         self::assertResponseIsSuccessful();
         self::assertSelectorExists('[data-controller="notifications"][data-notifications-register-value="true"]');
+        $this->client->request('GET', '/reglages', server: ['HTTP_USER_AGENT' => self::APP]);
         self::assertSelectorExists('a[data-controller="notifications"] [data-notifications-target="meta"]');
 
         // In a browser: neither.
@@ -91,13 +92,14 @@ final class NotificationsTest extends WebTestCase
         $this->client->request('GET', '/deconnexion');
     }
 
-    public function testInABrowserTheProfileOffersTheWebAppsNotifications(): void
+    public function testInABrowserTheSettingsOfferTheWebAppsNotifications(): void
     {
         $this->signIn();
         $this->client->request('GET', '/profil');
         self::assertSelectorExists('[data-controller="web-push"][data-web-push-register-value="true"][data-web-push-key-value="'.self::VAPID_PUBLIC.'"]');
-        self::assertSelectorExists('a[data-controller="web-push"][hidden] [data-web-push-target="meta"]');
         self::assertSelectorExists('a.hide-installed[href$="/hortus-chess.apk"]');
+        $this->client->request('GET', '/reglages');
+        self::assertSelectorExists('a[data-controller="web-push"][hidden] [data-web-push-target="meta"]');
 
         // In the Android app: its own notifications, not the web's.
         $this->client->request('GET', '/profil', server: ['HTTP_USER_AGENT' => self::APP]);

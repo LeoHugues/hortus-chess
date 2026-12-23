@@ -189,9 +189,13 @@ final class PeopleTest extends WebTestCase
     {
         $this->bothSites(false);
         $this->client->request('GET', '/profil');
-        // Nothing to choose, but whose figures these are is seen at a glance.
-        self::assertSelectorNotExists('.platforms button');
+        // Whose figures these are is seen at a glance; the games against the bots have theirs.
         self::assertSelectorTextContains('.platforms .platform.is-active', 'Lichess');
+        $this->client->submit($this->client->getCrawler()->filter('.platforms button[value="bot"]')->form());
+        self::assertResponseRedirects('/profil');
+        $this->client->followRedirect();
+        self::assertSelectorTextContains('.platforms .platform.is-active', 'Bots');
+        $this->client->submit($this->client->getCrawler()->filter('.platforms button[value="lichess"]')->form());
         $this->client->request('GET', '/parties');
         // Their site first, the games against the bots beside it.
         self::assertSelectorCount(1, 'button.platform');

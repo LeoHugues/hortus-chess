@@ -2,7 +2,7 @@
 {% from '_ui/icons.html.twig' import icon %}
 
 {% block fresh %}return{% endblock %}
-{% block title %}Mes parties · Hortus Chess{% endblock %}
+{% block title %}Parties jouées · Hortus Chess{% endblock %}
 
 {% block body %}
     {% set import_button %}
@@ -15,7 +15,7 @@
     {% endset %}
     {% set total = record.win + record.loss + record.draw %}
     {% set listed = result ? record[result.value] : total %}
-    {{ include('_ui/header.html.twig', {title: 'Mes parties', back: path('app_home'), subtitle: listed|fr_number ~ ' partie' ~ (listed > 1 ? 's') ~ (source.value == 'bot' ? ' contre les bots' : ' sur ' ~ source.label), actions: import_button}) }}
+    {{ include('_ui/header.html.twig', {title: 'Parties jouées', back: path('app_home'), subtitle: listed|fr_number ~ ' partie' ~ (listed > 1 ? 's') ~ (source.value == 'bot' ? ' contre les bots' : ' sur ' ~ source.label), actions: import_button}) }}
 
     {% set elsewhere = filters|filter((v, k) => k != 'source') %}
     {% set others = {} %}

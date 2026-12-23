@@ -5,6 +5,8 @@
 
 {# The screen stays on: a friend may answer any moment. #}
 {% block keep_awake %}true{% endblock %}
+{# Nor any tab to go to by mistake: leaving gives it up. #}
+{% block nav %}{% endblock %}
 
 {#
  # A call to one's friends (CallController): the player waits here, and leaving gives it up; a friend answers here,

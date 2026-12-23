@@ -5,6 +5,8 @@
 
 {# The screen stays on: Lichess looks for as long as this page is open. #}
 {% block keep_awake %}true{% endblock %}
+{# Nor any tab to go to by mistake: leaving gives it up. #}
+{% block nav %}{% endblock %}
 
 {#
  # Looking for a stranger, with a clock (OnlineController::searchWait): the page asks Lichess as soon as it opens

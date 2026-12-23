@@ -2,14 +2,14 @@
 {% from '_ui/icons.html.twig' import icon %}
 
 {% block fresh %}live{% endblock %}
-{% block title %}Mes parties en cours · Hortus Chess{% endblock %}
+{% block title %}Parties en cours · Hortus Chess{% endblock %}
 
 {#
  # The games under way on Lichess (OnlineController::games), correspondence ones included, as Lichess lists
  # them: the most urgent first. Then the challenges waiting for an answer, received and sent.
  #}
 {% block body %}
-    {{ include('_ui/header.html.twig', {title: 'Mes parties en cours', back: path('play_index'), subtitle: 'Sur Lichess, avec ton compte ' ~ app.user.lichessUsername}) }}
+    {{ include('_ui/header.html.twig', {title: 'Parties en cours', back: path('play_index'), subtitle: 'Sur Lichess, avec ton compte ' ~ app.user.lichessUsername}) }}
 
     <turbo-frame id="parties-en-cours" src="{{ app.request.requestUri }}" target="_top" refresh="morph">
         {{ include('_ui/waiting.html.twig', {rows: 3}) }}

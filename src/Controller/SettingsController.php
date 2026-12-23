@@ -79,7 +79,7 @@ final class SettingsController extends AbstractController
             throw $this->createAccessDeniedException();
         }
         $platform = GameSource::tryFrom($request->request->getString('plateforme'));
-        if (null !== $platform && GameSource::Bot !== $platform) {
+        if (null !== $platform) {
             Habits::keepPlatform($user, $platform);
             $em->flush();
         }
