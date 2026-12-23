@@ -1,3 +1,5 @@
+import { openSheet } from './sheets.ts';
+
 /**
  * What an action earned, shown over the page: the XP that flies up, a level reached, the day's streak,
  * the badges. The reward comes from the server (App\Progress\Reward::toArray).
@@ -31,14 +33,25 @@ const CARD_LEAVE = 160;
 
 const queue: HTMLDialogElement[] = [];
 
+/** The card shown, if any. */
+let shown: HTMLDialogElement | null = null;
+
+// The page is left (chess/ui/sheets.ts): Turbo drops the card with it, and the others are not told over the next page.
+if (typeof document !== 'undefined') {
+    document.addEventListener('turbo:before-cache', () => {
+        queue.length = 0;
+        shown = null;
+    });
+}
+
 /** Over everything (the top layer) when the browser can: a popover, which takes no touch and leaves the page alive. */
 function showOver(element: HTMLElement): void {
+    element.dataset.turboTemporary = '';
     document.body.append(element);
     if (typeof element.showPopover !== 'function') return;
     element.popover = 'manual';
     element.showPopover();
 }
-let showing = false;
 
 /**
  * @param options.floatXp false when the page tells the XP itself (the end of a game, in its sheet): no « +30 XP »
@@ -69,7 +82,7 @@ export function celebrate(reward: Reward | null | undefined, options: { floatXp?
         if (moments.length === 0) return;
         setTimeout(() => {
             queue.push(...moments);
-            if (!showing) showNext();
+            if (!shown) showNext();
         }, reward.xp > 0 ? AFTER_XP : 0);
     }, REWARD_DELAY);
 }
@@ -77,6 +90,7 @@ export function celebrate(reward: Reward | null | undefined, options: { floatXp?
 function card(kind: string, title: string, text: string, piece: string, tone: string): HTMLDialogElement {
     const dialog = document.createElement('dialog');
     dialog.className = 'celebration';
+    dialog.dataset.turboTemporary = '';
     dialog.setAttribute('aria-labelledby', `celebration-${kind}`);
     dialog.innerHTML = `
         <div class="celebration-card" data-kind="${kind}">
@@ -117,14 +131,13 @@ export function confetti(count = 70): void {
 
 function showNext(): void {
     const next = queue.shift();
-    showing = next !== undefined;
+    shown = next ?? null;
     if (!next) return;
     const before = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     document.body.append(next);
     // Modal: over everything, a sheet open included, and the only thing one can touch. Android's back closes it
     // first (closeOnBack.ts).
-    if (typeof next.showModal === 'function') next.showModal();
-    else next.setAttribute('open', '');
+    openSheet(next);
     document.dispatchEvent(new Event('hortus:layers'));
     if (next.querySelector('[data-kind="level"], [data-kind="badge"]')) confetti();
     document.dispatchEvent(new CustomEvent('haptic', { detail: { cue: 'success', pattern: [10, 50, 20] } }));
@@ -141,6 +154,7 @@ function showNext(): void {
             if (next.open) next.close();
             next.remove();
             document.dispatchEvent(new Event('hortus:layers'));
+            if (shown !== next) return; // its page was left meanwhile
             if (queue.length === 0) before?.focus({ preventScroll: true });
             showNext();
         }, CARD_LEAVE);

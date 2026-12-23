@@ -32,6 +32,7 @@ import { toast } from '../chess/ui/Toast.ts';
 import { isReturning, pageAddress, recall, remember } from '../chess/ui/history.ts';
 import { Coach, REACTION_DELAY, type SayOptions } from '../chess/ui/Coach.ts';
 import { analysing, commentLine, escapeHtml, moveExplanation, moveHeadline, type Line, reviewFailed, reviewOffer, reviewStart, reviewSummary, reviewUnanalysed, reviewVariation } from '../chess/domain/Michel.ts';
+import { openSheet } from '../chess/ui/sheets.ts';
 
 /**
  * The analysis screen. For a game: its report first (the result, Michel's verdict, the accuracies, the
@@ -667,7 +668,7 @@ export default class extends Controller<HTMLElement> {
     }
 
     openImport(): void {
-        this.importSheetTarget.showModal();
+        openSheet(this.importSheetTarget);
     }
 
     /** A PGN or a FEN pasted by the player. */

@@ -11,6 +11,7 @@ import { Coach, REACTION_DELAY } from '../chess/ui/Coach.ts';
 import { boardPill } from '../chess/ui/BoardPill.ts';
 import { escapeHtml, type Mood, type Tone } from '../chess/domain/Michel.ts';
 import { Chess } from 'chess.js';
+import { openSheet } from '../chess/ui/sheets.ts';
 
 /**
  * A lesson, step by step: explanations on a position, moves to find, and positions to finish against
@@ -106,7 +107,7 @@ export default class extends Controller<HTMLElement> {
     /** The last step done: the lesson's ending sheet, Michel proud. */
     finish(): void {
         if (this.finishTarget.open) return;
-        this.finishTarget.showModal();
+        openSheet(this.finishTarget);
         new Coach(this.finishCoachTarget).say({ text: 'Bravo ! Tu as tout compris. Maintenant, à toi de le placer dans tes parties !', mood: 'cheer' });
         confetti();
     }

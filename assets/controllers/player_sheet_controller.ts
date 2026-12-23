@@ -1,5 +1,6 @@
 import { Controller } from '@hotwired/stimulus';
 import { feedback } from '../chess/ui/page.ts';
+import { openSheet } from '../chess/ui/sheets.ts';
 
 /** A `<turbo-frame>`: setting its address loads it. */
 type FrameElement = HTMLElement & { src: string | null };
@@ -105,6 +106,6 @@ export default class extends Controller<HTMLElement> {
             const about = new URLSearchParams({ cadence: this.speedValue, partie: this.gameValue });
             this.frameTarget.src = `/joueur-lichess/${encodeURIComponent(this.nameValue)}/fiche?${about}`;
         }
-        if (!this.sheetTarget.open) this.sheetTarget.showModal();
+        openSheet(this.sheetTarget);
     }
 }

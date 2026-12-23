@@ -9,6 +9,7 @@ import { Coach, REACTION_DELAY } from '../chess/ui/Coach.ts';
 import { boardPill } from '../chess/ui/BoardPill.ts';
 import { rushEnd, rushSolved, rushStart, rushWrong } from '../chess/domain/Michel.ts';
 import { puzzleStart, type LichessPuzzleData } from '../chess/domain/LichessPuzzle.ts';
+import { openSheet } from '../chess/ui/sheets.ts';
 
 /**
  * The puzzle rush: as many puzzles as possible before the time or the third mistake, Lichess's puzzles
@@ -134,7 +135,7 @@ export default class extends Controller<HTMLElement> {
             ? 'Trois erreurs : la course s’arrête.'
             : this.rush.timeLeft() > 0 ? 'Course arrêtée.' : 'Le temps est écoulé.';
         await new Promise((resolve) => setTimeout(resolve, 500));
-        this.endTarget.showModal();
+        openSheet(this.endTarget);
         const endCoach = new Coach(this.endCoachTarget);
         endCoach.say(rushEnd(this.rush.score, false));
         try {

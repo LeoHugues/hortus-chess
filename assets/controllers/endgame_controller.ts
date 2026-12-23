@@ -10,6 +10,7 @@ import { celebrate, confetti, type Reward } from '../chess/ui/Celebration.ts';
 import { Coach, REACTION_DELAY } from '../chess/ui/Coach.ts';
 import { boardPill } from '../chess/ui/BoardPill.ts';
 import { escapeHtml, type Mood, type Tone } from '../chess/domain/Michel.ts';
+import { openSheet } from '../chess/ui/sheets.ts';
 
 /** How long the opponent "thinks" before its reply, for the player to see their own move land (ms). */
 const REPLY_DELAY = 450;
@@ -108,7 +109,7 @@ export default class extends Controller<HTMLElement> {
 
     finish(): void {
         if (this.finishTarget.open) return;
-        this.finishTarget.showModal();
+        openSheet(this.finishTarget);
         new Coach(this.finishCoachTarget).say({ text: escapeHtml(this.successValue), mood: 'cheer' });
         confetti();
     }

@@ -72,6 +72,7 @@ Architecture :
 - `public/pieces/` : les jeux de pièces (licences dans `LICENCES.md`) ; `node scripts/build-piece-css.mjs` régénère `assets/styles/piece-sets.css`.
 - `assets/controllers/` : un contrôleur Stimulus par écran.
 - `assets/chess/ui/freshness.ts` : les pages à jour. Une page qui montre ce qui change ailleurs (parties en cours, défis, notifications…) le déclare par le bloc Twig `fresh` (`return` : relue quand on y revient ou qu’on revient dans l’appli ; `live` : aussi toutes les 45 secondes) ; une action qui change ces pages le dit avec `tellNews()` (`ui/news.ts`). Les écrans de jeu se rattrapent eux-mêmes (événement `hortus:return`).
+- `assets/chess/ui/sheets.ts` : les fenêtres (`<dialog>`). On les ouvre par `openSheet`, jamais par `showModal` ; elles se ferment avant que Turbo garde la page quittée, sinon « Retour » les ramènerait ouvertes et mortes. Ce qui passe un instant par-dessus la page (célébration, confettis, message) porte `data-turbo-temporary`. `tests/js/sheets.test.ts` y veille.
 - `content/` : leçons et ouvertures en YAML.
 - `docs/direction-artistique.md` : le thème, les tables, les écrans de jeu et Michel.
 

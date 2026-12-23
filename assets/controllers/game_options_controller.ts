@@ -1,5 +1,6 @@
 import { Controller } from '@hotwired/stimulus';
 import { feedback, playerSettings } from '../chess/ui/page.ts';
+import { openSheet } from '../chess/ui/sheets.ts';
 
 /**
  * The « Options » sheet of a game (templates/_ui/game.html.twig): what is seldom needed, one tap on « ⋯ » away.
@@ -17,7 +18,7 @@ export default class extends Controller<HTMLElement> {
     open(): void {
         this.back();
         feedback().play('select');
-        this.dialogTarget.showModal();
+        openSheet(this.dialogTarget);
     }
 
     close(): void {

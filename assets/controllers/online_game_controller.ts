@@ -23,6 +23,7 @@ import { gameOver } from '../chess/domain/Michel.ts';
 import { cheerEnd, endSaved, reviewReady, showFigures } from '../chess/ui/GameEnd.ts';
 import { anyway, countLines, dueMove, MAX_PLANNED, mergeLine, plannedLength, planTree, readLine, type GamePoint, type LinePlan, type PlannedMove, type PlanNode } from '../chess/domain/Plan.ts';
 import type PlanEditor from './plan_editor_controller.ts';
+import { openSheet } from '../chess/ui/sheets.ts';
 
 /**
  * A game played on Lichess from the app: the board follows the game's stream, the player's moves are
@@ -418,7 +419,7 @@ export default class extends Controller<HTMLElement> {
 
     async openChat(): Promise<void> {
         this.chatDotTarget.hidden = true;
-        this.chatTarget.showModal();
+        openSheet(this.chatTarget);
         this.chatInputTarget.focus();
         if (!this.chatLoaded) await this.loadChat();
         this.renderChat();
@@ -648,10 +649,12 @@ export default class extends Controller<HTMLElement> {
         }
         // A breath before the verdict: the last move is seen on the board first.
         await new Promise((resolve) => setTimeout(resolve, 650));
-        this.resultTarget.showModal();
-        new Coach(this.coachTarget).say(aborted ? { text: 'Partie annulée. Pas de souci, on en relance une ?', mood: 'neutral' } : gameOver(result));
+        // Left already, there is no one to tell; the game is saved all the same.
+        if (openSheet(this.resultTarget)) {
+            new Coach(this.coachTarget).say(aborted ? { text: 'Partie annulée. Pas de souci, on en relance une ?', mood: 'neutral' } : gameOver(result));
+            if (!aborted) cheerEnd(result);
+        }
         if (aborted) return;
-        cheerEnd(result);
         try {
             // Lichess needs a moment before the finished game can be exported.
             await new Promise((resolve) => setTimeout(resolve, 1500));

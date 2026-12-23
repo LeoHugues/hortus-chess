@@ -8,6 +8,7 @@ import { feedback, moveCue, playerSettings } from '../chess/ui/page.ts';
 import { MAX_PLANNED, type GamePoint, type PlannedMove } from '../chess/domain/Plan.ts';
 import { answerElsewhere, linesOfPlan, planOfDraft, writeLine, type PlanDraft } from '../chess/domain/PlanLines.ts';
 import { parseUci, type Color, type Uci } from '../chess/domain/types.ts';
+import { openSheet } from '../chess/ui/sheets.ts';
 
 /** What the game (online_game_controller.ts) gives the screen, and how it keeps the lines. */
 export interface PlanRequest {
@@ -77,7 +78,7 @@ export default class extends Controller<HTMLDialogElement> {
         this.opened = this.signature();
         this.subTarget.textContent = `Contre ${request.opponent}`;
         this.leaveTarget.hidden = true;
-        this.element.showModal();
+        openSheet(this.element);
         // Drawn once the screen is shown: the board measures itself.
         this.board?.destroy();
         this.board = new BoardView(this.boardTarget, {
