@@ -4,7 +4,7 @@
 {% block fresh %}return{% endblock %}
 {% block title %}Jouer · Hortus Chess{% endblock %}
 
-{# Starting a game, on one page: against whom first (four keys, each its mark: a stranger of one's level, a friend,
+{# Starting a game, on one page: against whom first (four keys, each its mark and its name: a stranger of one's level, a friend,
    anyone by name, a bot), then what goes with it. A game on Lichess (play/_online.html.twig) and a game against a bot
    (play/_bots.html.twig) are two forms: the key chosen shows one (opponent_controller.ts). Rated or not sits at the
    top, by the keys, for the games on Lichess. What was played last is already chosen. #}
@@ -17,7 +17,7 @@
     {{ include('_ui/header.html.twig', {title: 'Jouer', actions: under_way}) }}
 
     {% set online = app.user.canPlayOnline %}
-    {% set kinds = {niveau: 'Un joueur de mon niveau', ami: 'Un ami', pseudo: 'Un pseudo', bot: 'Un bot'} %}
+    {% set kinds = {niveau: 'Mon niveau', ami: 'Un ami', pseudo: 'Un pseudo', bot: 'Un bot'} %}
     {% set here_now = friends|filter(f => statuses[f.id].online ?? false)|length %}
     {% set playing_now = friends|filter(f => (statuses[f.id].playing ?? null) is not null)|length %}
     <div class="flex flex-col gap-5" data-controller="opponent" data-action="change->opponent#show">
@@ -37,10 +37,10 @@
             </div>
             <div class="families">
                 {% for kind, name in kinds %}
-                    <label class="family family-choice against" data-kind="{{ kind }}" title="{{ name }}">
+                    <label class="family family-choice against" data-kind="{{ kind }}">
                         <input class="sr-only" type="radio" name="contre" value="{{ kind }}" form="online-launch" {{ opponent == kind ? 'checked' }}>
-                        {{ include('_ui/opponent_mark.html.twig', {kind: kind, size: 32}) }}
-                        <span class="sr-only">{{ name }}</span>
+                        {{ include('_ui/opponent_mark.html.twig', {kind: kind, size: 26}) }}
+                        <span>{{ name }}</span>
                         {% if kind == 'ami' and (here_now or playing_now) %}
                             {# Who is here: how many, and a game going on among them. #}
                             <span class="against-badge {{ playing_now ? 'is-playing' }}" title="{{ here_now }} en ligne{{ playing_now ? ', ' ~ playing_now ~ ' en partie' }}">

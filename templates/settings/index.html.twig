@@ -12,6 +12,7 @@
             <a class="row" href="{{ path('profile_edit') }}"><span class="row-icon">{{ icon('edit', 20) }}</span><span class="row-main"><span class="row-title">Profil et avatar</span><span class="meta">Pseudo, pays, présentation</span></span><span class="chevron">{{ icon('chevron', 18) }}</span></a>
             <a class="row" href="{{ path('accounts_index') }}"><span class="row-icon">{{ icon('link', 20) }}</span><span class="row-main"><span class="row-title">Comptes liés</span><span class="meta">Lichess, Chess.com</span></span><span class="chevron">{{ icon('chevron', 18) }}</span></a>
             <div class="row"><span class="row-icon">{{ icon('mail', 20) }}</span><span class="row-main"><span class="row-title">E-mail</span><span class="meta truncate selectable">{{ app.user.email }}</span></span></div>
+            <a class="row row-danger" href="{{ path('app_logout') }}" data-turbo="false"><span class="row-icon">{{ icon('logout', 20) }}</span><span class="row-main"><span class="row-title">Se déconnecter</span></span></a>
         </div>
     </section>
 
@@ -92,6 +93,4 @@
             <p class="meta text-pretty">Coupées ou non, elles restent toutes dans la page <a class="link" href="{{ path('notifications_index') }}">Notifications</a> de l’appli.</p>
         </section>
     </form>
-
-    <a class="btn btn-ghost btn-danger w-full" href="{{ path('app_logout') }}" data-turbo="false">{{ icon('logout', 18) }} Se déconnecter</a>
 {% endblock %}

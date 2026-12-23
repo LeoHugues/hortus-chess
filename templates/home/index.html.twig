@@ -53,7 +53,8 @@
 
     {#
      # What could be done now, in one swipe: first what the friends bring (a game to watch live, a friend to
-     # challenge: home/_suggest.html.twig, loaded apart), the last game to review, then the day's things.
+     # challenge: home/_suggest.html.twig, loaded apart), the last game to review, then the day's things. What is
+     # done already (the day's puzzle solved, no mistake left) is not offered again.
      #}
     <section class="flex flex-col gap-3" aria-labelledby="today-title">
         <h2 class="section-title" id="today-title">Envie de…</h2>
@@ -70,15 +71,11 @@
                     <span class="shortcut-meta">{{ to_review.result.label }} · {{ to_review.playedAt|ago }}</span>
                 </a>
             {% endif %}
-            {% if app.user.canSolvePuzzles %}
+            {% if app.user.canSolvePuzzles and not daily_solved %}
                 <a class="shortcut" href="{{ path('puzzle_daily') }}">
                     {{ include('_ui/arch.html.twig', {piece: 'Q', tone: 'sun', class: 'arch-card'}) }}
                     <span class="shortcut-title">Problème du jour</span>
-                    {% if daily_solved %}
-                        <span class="shortcut-meta is-done inline-flex items-center gap-1">{{ icon('check', 14) }} Résolu</span>
-                    {% else %}
-                        <span class="shortcut-meta">{{ daily ? daily.rating|fr_number ~ ' · ' }}+20 XP</span>
-                    {% endif %}
+                    <span class="shortcut-meta">{{ daily ? daily.rating|fr_number ~ ' · ' }}+20 XP</span>
                 </a>
             {% endif %}
             <a class="shortcut" href="{{ path('play_bot', {id: bot.id, cadence: '10+0'}) }}">
@@ -91,11 +88,11 @@
                 <span class="shortcut-title">{{ lesson.title }}</span>
                 <span class="shortcut-meta">Leçon · {{ lesson.minutes }} min</span>
             </a>
-            <a class="shortcut" href="{{ path(mistakes ? 'mistake_train' : 'mistake_index') }}">
+            {% if mistakes %}<a class="shortcut" href="{{ path('mistake_train') }}">
                 {{ include('_ui/arch.html.twig', {piece: 'R', tone: 'coral', class: 'arch-card'}) }}
                 <span class="shortcut-title">Mes erreurs</span>
-                <span class="shortcut-meta">{{ mistakes ? mistakes ~ ' à revoir' : 'Rien à revoir' }}</span>
-            </a>
+                <span class="shortcut-meta">{{ mistakes }} à revoir</span>
+            </a>{% endif %}
             <a class="shortcut" href="{{ path('puzzle_rush') }}">
                 {{ include('_ui/arch.html.twig', {piece: 'N', tone: 'lilac', class: 'arch-card'}) }}
                 <span class="shortcut-title">Rush</span>

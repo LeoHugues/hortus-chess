@@ -36,7 +36,7 @@ final class OnlineController extends AbstractController
     use Frames;
     use JsonApi;
 
-    /** The frame of « Mes parties en cours » (templates/online/_games.html.twig). */
+    /** The frame of « Parties en cours » (templates/online/_games.html.twig). */
     private const GAMES = 'parties-en-cours';
 
     /** Where the pieces stand: the first field of a FEN. */

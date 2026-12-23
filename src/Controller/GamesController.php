@@ -23,7 +23,7 @@ use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
 use Symfony\Component\Security\Http\Attribute\CurrentUser;
 
-/** "Mes parties": every game played here or imported, and the review of each. */
+/** « Parties jouées »: every game played here or imported, and the review of each. */
 #[Route('/parties')]
 final class GamesController extends AbstractController
 {

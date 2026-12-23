@@ -150,7 +150,7 @@ final class PeopleTest extends WebTestCase
         $this->client->followRedirect();
         self::assertSelectorTextContains('.platform.is-active', 'Chess.com');
         self::assertSelectorTextContains('#statistiques .figure', "1\u{202F}100");
-        // « Mes parties » follows; the bots are a third choice there.
+        // « Parties jouées » follows; the bots are a third choice there.
         $crawler = $this->client->request('GET', '/parties');
         self::assertSelectorTextContains('.platform.is-active', 'Chess.com');
         self::assertStringNotContainsString('EtrangerX', $crawler->filter('main')->text());

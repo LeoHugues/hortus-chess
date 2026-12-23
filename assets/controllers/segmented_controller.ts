@@ -3,7 +3,8 @@ import { isReturning, recall, remember } from '../chess/ui/history.ts';
 
 /**
  * Tabs: one panel shown at a time, the choice remembered in the URL hash, and for a return to the page (the
- * Android app's back knows only the address the page was opened at, without the hash).
+ * Android app's back knows only the address the page was opened at, without the hash). Tabs may hold others: the
+ * one wanted inside a panel shows that panel too (« #noirs », in « Ouvertures »).
  */
 export default class extends Controller<HTMLElement> {
     static targets = ['tab', 'panel'];
@@ -17,7 +18,9 @@ export default class extends Controller<HTMLElement> {
 
     connect(): void {
         const wanted = window.location.hash.slice(1) || (isReturning() ? (recall<string>('tab') ?? '') : '');
-        this.select(this.tabTargets.find((t) => t.dataset.panel === wanted)?.dataset.panel ?? this.tabTargets[0]?.dataset.panel ?? '');
+        const panel = this.panelTargets.find((p) => p.dataset.panel === wanted)
+            ?? this.panelTargets.find((p) => [...p.querySelectorAll<HTMLElement>('[data-panel]')].some((inner) => inner.dataset.panel === wanted));
+        this.select(panel?.dataset.panel ?? this.tabTargets[0]?.dataset.panel ?? '');
         document.addEventListener('turbo:morph', this.onMorph);
     }
 

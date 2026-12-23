@@ -126,7 +126,7 @@ reste garde sa place dessous (lue une fois par mise en page : l’échiquier ne 
   période choisies, le classement en grand et ce qu’il a gagné ou perdu, sa courbe, puis les résultats en colonnes.
   Chez un ami, d’abord le bilan entre vous deux. Quand l’historique n’est pas encore tout importé, la page dit depuis
   quand elle compte.
-- **Mes parties** : une ligne de filtres (le site, « Filtrer » qui ouvre une feuille) ; chaque filtre choisi devient une
+- **Parties jouées** : une ligne de filtres (le site, « Filtrer » qui ouvre une feuille) ; chaque filtre choisi devient une
   pastille, retirée d’un toucher. La barre compte toujours le site et la cadence affichés ; un résultat choisi y ressort,
   les autres s’effacent. La liste se prolonge avant qu’on en voie la fin, et on la retrouve où on l’avait laissée.
 - **Problèmes** : sous l’échiquier, une seule rangée, jamais de défilement (pas de liste des coups) : les

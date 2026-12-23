@@ -28,7 +28,7 @@
   .option-board { width: 100%; aspect-ratio: 1; border-radius: 10px; background: repeating-conic-gradient(var(--d) 0 25%, var(--l) 0 50%) 0 0 / 50% 50%; position: relative; overflow: hidden; }
   .option-pieces { width: 100%; aspect-ratio: 1; border-radius: 10px; background: var(--color-sand-tint); display: grid; grid-template-columns: 1fr 1fr; padding: 4px; }
   .option-pieces > span { background-size: contain; background-repeat: no-repeat; background-position: center; }
-  .option-label { font-size: 11.5px; font-weight: 700; color: var(--color-muted); line-height: 1.1; }
+  .option-label { font-size: 12px; font-weight: 700; color: var(--color-muted); line-height: 1.1; }
   .option:has(input:checked) .option-label { color: var(--color-text); }
   .theme-preview { border-radius: 22px; padding: 18px; background: radial-gradient(120% 80% at 50% 30%, color-mix(in srgb, var(--room) 85%, white 8%), var(--room)); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .05); transition: background .4s ease; }
   .theme-preview .board-wrap { box-shadow: var(--shadow-board); border-radius: 6px; }

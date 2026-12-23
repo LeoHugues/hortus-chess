@@ -14,12 +14,13 @@
     {{ player.avatar(opponent, 'sm') }}
     <div class="row-main">
         <span class="row-title">{{ player.name(opponent, game.opponentRating) }}</span>
-        <a class="meta row-meta cover" href="{{ path('games_show', {id: game.id}) }}">
+        {# In parts: what does not fit goes whole, the least useful first, rather than cut in the middle of a word. #}
+        <a class="meta row-meta row-parts cover" href="{{ path('games_show', {id: game.id}) }}">
             <span class="sr-only">Partie contre {{ opponent.name }} : </span>
             <span class="result-word" data-result="{{ game.result.value }}">{{ game.result.label }}</span>
-            <span aria-hidden="true">·</span> {{ game.playedAt|ago }}
-            <span aria-hidden="true">·</span> {{ game.termination|termination }}
-            {%- if site ?? true and game.source.value != 'bot' %} <span aria-hidden="true">·</span> {{ game.source.label }}{% endif %}
+            <span><span aria-hidden="true">·</span> {{ game.playedAt|ago }}</span>
+            <span><span aria-hidden="true">·</span> {{ game.termination|termination }}</span>
+            {% if site ?? true and game.source.value != 'bot' %}<span><span aria-hidden="true">·</span> {{ game.source.label }}</span>{% endif %}
         </a>
     </div>
     {% if game.accuracy is not null %}

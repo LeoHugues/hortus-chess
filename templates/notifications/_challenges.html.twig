@@ -37,9 +37,9 @@
         {{ player.avatar(them, 'sm') }}
         <div class="row-main">
             <span class="row-title">{{ player.name(them, other.rating ?? null) }}</span>
-            <span class="meta row-meta">
+            <span class="meta row-meta is-whole">
                 {%- if challenge.speed is defined and challenge.speed in speeds %}{{ include('_ui/cadence.html.twig', {speed: challenge.speed, size: 14, label: false}) }}&nbsp;{% endif -%}
-                {{ challenge.timeControl.show ?? (challenge.timeControl.daysPerTurn is defined ? challenge.timeControl.daysPerTurn ~ ' j par coup' : 'Différé') }} · {{ challenge.rated ? 'classée' : 'amicale' }}
+                {{ challenge.timeControl.show ?? (challenge.timeControl.daysPerTurn is defined ? challenge.timeControl.daysPerTurn ~ ' j/coup' : 'Différé') }} · {{ challenge.rated ? 'classée' : 'amicale' }}
             </span>
         </div>
         {% for answer in kind == 'in' ? ['refuser', 'accepter'] : ['annuler'] %}

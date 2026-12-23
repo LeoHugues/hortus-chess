@@ -59,7 +59,7 @@ final class HomeController extends AbstractController
             'mistakes' => $mistakes->countPending($user),
             'daily' => $daily,
             'daily_solved' => $xp->countFor($user, ['daily_puzzle'], $today) > 0,
-            'recent' => $recent,
+            'recent' => \array_slice($recent, 0, 3),
             'friends' => $friends,
             // The last game, while it waits for its review (within two days).
             'to_review' => array_find($recent, static fn ($game): bool => null === $game->getAccuracy() && $game->getPlayedAt() > $today->modify('-2 days')),

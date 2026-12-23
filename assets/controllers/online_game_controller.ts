@@ -20,6 +20,7 @@ import { boardPill } from '../chess/ui/BoardPill.ts';
 import { renderClocks, renderTurn, type StripSide } from '../chess/ui/PlayerStrips.ts';
 import { Coach } from '../chess/ui/Coach.ts';
 import { gameOver } from '../chess/domain/Michel.ts';
+import { recall, remember } from '../chess/ui/history.ts';
 import { cheerEnd, endSaved, reviewReady, showFigures } from '../chess/ui/GameEnd.ts';
 import { anyway, countLines, dueMove, MAX_PLANNED, mergeLine, plannedLength, planTree, readLine, type GamePoint, type LinePlan, type PlannedMove, type PlanNode } from '../chess/domain/Plan.ts';
 import type PlanEditor from './plan_editor_controller.ts';
@@ -624,11 +625,14 @@ export default class extends Controller<HTMLElement> {
     private async onFinished(state: OnlineGameState): Promise<void> {
         if (this.finished) return;
         this.finished = true;
+        // Told once: a game opened again after its end (« Retour », a notice) says its result, without the party.
+        const told = recall<boolean>('told') === true;
+        remember('told', true);
         this.lichess.unfollow();
         this.clock?.stop();
         this.absence.end();
         this.renderAbsence();
-        feedback().play('end');
+        if (!told) feedback().play('end');
         const how = state.status === 'timeout' && state.winner === opposite(this.color) ? 'tu as quitté la partie' : (STATUS_TEXT[state.status] ?? state.status);
         const title = state.winner === null ? (state.status === 'aborted' || state.status === 'noStart' ? 'Partie annulée' : 'Nulle') : state.winner === this.color ? 'Victoire !' : 'Défaite';
         this.statusTarget.textContent = `${title} · ${how}`;
@@ -649,16 +653,16 @@ export default class extends Controller<HTMLElement> {
             this.renderMode();
         }
         // A breath before the verdict: the last move is seen on the board first.
-        await new Promise((resolve) => setTimeout(resolve, 650));
+        if (!told) await new Promise((resolve) => setTimeout(resolve, 650));
         // Left already, there is no one to tell; the game is saved all the same.
-        if (openSheet(this.resultTarget)) {
+        if (!told && openSheet(this.resultTarget)) {
             new Coach(this.coachTarget).say(aborted ? { text: 'Partie annulée. Pas de souci, on en relance une ?', mood: 'neutral' } : gameOver(result));
             if (!aborted) cheerEnd(result);
         }
         if (aborted) return;
         try {
             // Lichess needs a moment before the finished game can be exported.
-            await new Promise((resolve) => setTimeout(resolve, 1500));
+            if (!told) await new Promise((resolve) => setTimeout(resolve, 1500));
             const saved = await postJson<{ reviewUrl: string | null; reward: Reward | null }>(this.finishedUrlValue, {});
             endSaved(this.reviewLinks, this.figuresTarget, { reviewUrl: saved.reviewUrl ?? null, reward: saved.reward });
         } catch {

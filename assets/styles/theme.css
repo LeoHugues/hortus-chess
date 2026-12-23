@@ -93,7 +93,7 @@
   --color-curve: #0E0C0A;
 
   /* —— Type scale (px): label 11 · meta 13 · body 15 · title 17 · section 20 · page 26 · hero 34 —— */
-  --text-label: 11px;
+  --text-label: 12px;
   --text-label--line-height: 1.25;
   --text-meta: 13px;
   --text-meta--line-height: 1.35;

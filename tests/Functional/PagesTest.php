@@ -248,7 +248,7 @@ final class PagesTest extends WebTestCase
         $this->client->request('GET', '/jouer/en-ligne/parties', server: ['HTTP_TURBO_FRAME' => 'parties-en-cours']);
         self::assertSelectorTextContains('a[href="/jouer/en-ligne/partie/corresp1"]', '2 j 4 h pour jouer');
         self::assertSelectorTextContains('#parties-en-cours', 'Défis envoyés');
-        self::assertSelectorTextContains('#parties-en-cours', '3 j par coup');
+        self::assertSelectorTextContains('#parties-en-cours', '3 j/coup');
     }
 
     /** Lichess is asked for its part alone, in a frame: a page never waits for it. */
@@ -617,6 +617,31 @@ final class PagesTest extends WebTestCase
         // Each page keeps its own button: nothing is taken from it by the bar any more.
         self::assertSelectorExists('#online-launch button[type="submit"]');
         self::assertSelectorNotExists('[data-dock-action]');
+    }
+
+    /** What waits or runs against the clock has no tab to leave by mistake; what one looks for is one tap away. */
+    public function testTheWayBetweenTheScreens(): void
+    {
+        $this->signIn();
+        $this->client->request('GET', '/jouer');
+        self::assertSelectorExists('.page-header a[href="/jouer/en-ligne/parties"]');
+        self::assertSelectorTextContains('.against[data-kind="niveau"]', 'Mon niveau');
+        $this->client->request('GET', '/jouer/en-ligne/recherche?cadence=10%2B0');
+        self::assertResponseIsSuccessful();
+        self::assertSelectorNotExists('.tabbar');
+        $this->client->request('GET', '/regarder');
+        self::assertSelectorExists('.back[href="/apprendre"]');
+
+        // Signing out is with the account, in the settings, and nowhere else.
+        $this->client->request('GET', '/reglages');
+        self::assertSelectorCount(1, 'a[href="/deconnexion"]');
+        $this->client->request('GET', '/profil');
+        self::assertSelectorNotExists('a[href="/deconnexion"]');
+
+        // The end of a game: its review, another one. Reporting and blocking are in the game's options.
+        $this->client->request('GET', '/jouer/en-ligne/partie/corresp1');
+        self::assertSelectorCount(2, '.end-sheet a');
+        self::assertSelectorExists('.options-sheet [data-action~="player-sheet#block"]');
     }
 
     private function signIn(): void
