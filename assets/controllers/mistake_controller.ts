@@ -27,6 +27,7 @@ interface Mistake {
     moveLabel: string;
 }
 
+/* stimulusFetch: 'lazy' */
 export default class extends Controller<HTMLElement> {
     static targets = ['board', 'frame', 'coach', 'context', 'counter', 'progress', 'answer', 'next'];
     static values = { mistakes: Array, doneUrl: String };

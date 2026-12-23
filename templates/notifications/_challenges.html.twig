@@ -1,0 +1,59 @@
+{# The challenges waiting on Lichess, received then sent (InboxController), loaded apart; null when it does not say. #}
+<turbo-frame id="defis" target="_top">
+    {% set speeds = ['ultraBullet', 'bullet', 'blitz', 'rapid', 'classical', 'correspondence'] %}
+    {% if challenges is null %}
+        <p class="meta">Lichess ne répond pas : les défis en attente s’afficheront dès qu’il reviendra.</p>
+    {% endif %}
+    {% if (challenges.in ?? []) %}
+        <section class="flex flex-col gap-3" aria-labelledby="received-title">
+            <h2 class="section-title" id="received-title">Défis reçus <span class="count count-clay">{{ (challenges.in ?? [])|length }}</span></h2>
+            <div class="sheet sheet-list">
+                {% for challenge in (challenges.in ?? []) %}
+                    {{ _self.challenge_row(challenge, 'in', speeds) }}
+                {% endfor %}
+            </div>
+        </section>
+    {% endif %}
+
+    {% if (challenges.out ?? []) %}
+        <section class="flex flex-col gap-3" aria-labelledby="sent-title">
+            <h2 class="section-title" id="sent-title">Défis envoyés</h2>
+            <div class="sheet sheet-list">
+                {% for challenge in (challenges.out ?? []) %}
+                    {{ _self.challenge_row(challenge, 'out', speeds) }}
+                {% endfor %}
+            </div>
+        </section>
+    {% endif %}
+</turbo-frame>
+
+{# A challenge, received (accept, decline) or sent (cancel). #}
+{% macro challenge_row(challenge, kind, speeds) %}
+    {% from '_ui/icons.html.twig' import icon %}
+    {% import '_ui/player.html.twig' as player %}
+    {% set other = kind == 'in' ? challenge.challenger : (challenge.destUser ?? {}) %}
+    {% set them = person(other) %}
+    <div class="row">
+        {{ player.avatar(them, 'sm') }}
+        <div class="row-main">
+            <span class="row-title">{{ player.name(them, other.rating ?? null) }}</span>
+            <span class="meta row-meta is-whole">
+                {%- if challenge.speed is defined and challenge.speed in speeds %}{{ include('_ui/cadence.html.twig', {speed: challenge.speed, size: 14, label: false}) }}&nbsp;{% endif -%}
+                {{ challenge.timeControl.show ?? (challenge.timeControl.daysPerTurn is defined ? challenge.timeControl.daysPerTurn ~ ' j/coup' : 'Différé') }} · {{ challenge.rated ? 'classée' : 'amicale' }}
+            </span>
+        </div>
+        {% for answer in kind == 'in' ? ['refuser', 'accepter'] : ['annuler'] %}
+            <form method="post" action="{{ path('online_challenge_answer', {id: challenge.id, answer: answer}) }}">
+                <input type="hidden" name="_token" value="{{ csrf_token('challenge') }}">
+                <input type="hidden" name="retour" value="notifications">
+                {% if answer == 'accepter' %}
+                    <button class="btn btn-primary btn-sm">Accepter</button>
+                {% elseif answer == 'refuser' %}
+                    <button class="btn-icon-sm" aria-label="Refuser le défi de {{ them.name }}">{{ icon('close', 18) }}</button>
+                {% else %}
+                    <button class="btn btn-ghost btn-sm">Annuler</button>
+                {% endif %}
+            </form>
+        {% endfor %}
+    </div>
+{% endmacro %}

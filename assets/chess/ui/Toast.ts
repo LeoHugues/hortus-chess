@@ -12,6 +12,7 @@ export function toast(message: string, tone: 'info' | 'error' = 'info'): void {
     });
     const element = document.createElement('p');
     element.className = `toast toast-${tone}`;
+    element.dataset.turboTemporary = ''; // not kept with a page left (chess/ui/sheets.ts)
     element.setAttribute('role', tone === 'error' ? 'alert' : 'status');
     element.textContent = message;
     document.body.append(element);

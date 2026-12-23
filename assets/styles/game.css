@@ -179,7 +179,7 @@ body.is-screen {
 .captured .piece-img { width: 16px; height: 16px; margin-right: -7px; background-position: center; filter: drop-shadow(0 1px 1px rgba(0, 0, 0, .4)); animation: var(--animate-pop); }
 .captured .group .piece-img:last-child { margin-right: 0; }
 .captured .diff { font-size: 12px; font-weight: 800; color: var(--color-muted); margin-left: 4px; font-variant-numeric: tabular-nums; }
-.turn-chip { font-size: 11px; line-height: 14px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; padding: 4px 8px; border-radius: 8px; background: var(--color-clay); color: var(--color-ink); white-space: nowrap; animation: var(--animate-pop); }
+.turn-chip { font-size: 12px; line-height: 14px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; padding: 4px 8px; border-radius: 8px; background: var(--color-clay); color: var(--color-ink); white-space: nowrap; animation: var(--animate-pop); }
 
 /* —— A game's screen (online, against a bot): templates/_ui/game.html.twig —— */
 .screen-header[hidden] { display: none; }
@@ -190,7 +190,7 @@ body.is-screen {
 .cadence-tile svg { display: block; }
 /* Whether the game is followed live: a light at the tile's corner. */
 .cadence-tile > .live-dot { position: absolute; right: -3px; bottom: -3px; width: 8px; height: 8px; margin: 0; border: 2px solid var(--room, var(--color-ground)); box-sizing: content-box; }
-.platform-mark.is-tiny { display: inline-grid; width: 20px; height: 15px; border-radius: 5px; font-size: 10px; vertical-align: 1px; background: var(--color-muted); color: var(--color-ink); }
+.platform-mark.is-tiny { display: inline-grid; width: 22px; height: 16px; border-radius: 5px; font-size: 11px; vertical-align: 1px; background: var(--color-muted); color: var(--color-ink); }
 .has-dot { position: relative; }
 .btn-icon-sm > .action-dot { top: -3px; right: -3px; }
 
@@ -233,7 +233,7 @@ body.is-screen {
 .game-bar:has(.bar-steps) { align-items: center; gap: 4px; }
 .bar-key { flex: none; width: 60px; height: 52px; padding: 0; border: 0; border-radius: 14px; background: transparent; color: var(--color-soft); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; transition: var(--press), background var(--dur-fast) ease; -webkit-tap-highlight-color: transparent; }
 .bar-key-icon { position: relative; display: grid; place-items: center; }
-.bar-key-label { font-size: 11px; font-weight: 700; line-height: 13px; color: var(--color-muted); white-space: nowrap; }
+.bar-key-label { font-size: 12px; font-weight: 700; line-height: 13px; color: var(--color-muted); white-space: nowrap; }
 .bar-key:active { transform: scale(.92); background: rgba(255, 255, 255, .06); transition-duration: var(--dur-press); }
 .bar-key:disabled { opacity: .35; pointer-events: none; }
 .bar-key[hidden] { display: none; }
@@ -245,6 +245,8 @@ body.is-screen {
 .bar-center { flex: 1; min-width: 0; display: flex; justify-content: center; }
 .bar-main.bar-round { flex: none; width: 64px; height: 52px; padding: 0; border-radius: 26px; }
 .bar-main.bar-round > svg { color: var(--color-clay-soft); }
+.bar-round:has(.bar-round-name) { flex-direction: column; gap: 2px; width: 72px; }
+.bar-round-name { font-size: 12px; font-weight: 700; line-height: 14px; }
 .bar-main.bar-round.is-primary > svg { color: var(--color-cream); filter: drop-shadow(0 1px 1px rgba(122, 40, 4, .35)); }
 .bar-round:not([hidden]) { animation: round-in .34s var(--ease-spring) both; }
 .bar-round:not([hidden]) > svg { animation: round-sign .42s var(--ease-spring) both; }
@@ -321,9 +323,6 @@ body.is-screen {
 .bar-center > .end-key { flex: 0 1 148px; }
 .end-key.is-away { display: none; }
 .bar-main.end-key > svg { color: var(--color-cream); }
-.end-tools { display: flex; justify-content: center; gap: 8px; margin: -6px 0 -10px; }
-.end-tools[hidden] { display: none; }
-.end-tool { min-height: 44px; padding: 0 12px; border: 0; background: none; display: inline-flex; align-items: center; gap: 6px; font-size: var(--text-meta); font-weight: 600; color: var(--color-muted); }
 
 /* The moves, in a strip that follows the game */
 .move-strip { display: flex; align-items: center; gap: 4px; padding: 0 12px; height: 44px; flex: none; }
@@ -517,7 +516,7 @@ body.is-screen .page > * { animation: none; transform: none; }
 .chat-line { max-width: 82%; align-self: flex-start; display: flex; flex-direction: column; gap: 2px; padding: 8px 12px; border-radius: 16px 16px 16px 6px; background: var(--color-raised); line-height: 1.3; -webkit-user-select: text; user-select: text; overflow-wrap: anywhere; }
 .chat-line[data-from="me"] { align-self: flex-end; border-radius: 16px 16px 6px 16px; background: var(--color-clay); color: var(--color-ink); }
 .chat-line[data-from="lichess"] { align-self: center; max-width: 100%; padding: 2px 8px; background: none; color: var(--color-muted); font-size: 12px; font-style: italic; }
-.chat-name { font-size: 11px; font-weight: 800; color: var(--color-muted); }
+.chat-name { font-size: 12px; font-weight: 800; color: var(--color-muted); }
 .chat-empty { margin: 14px 0; text-align: center; }
 .chat-empty[hidden] { display: none; }
 .chat-form { display: flex; gap: 8px; }
@@ -549,7 +548,7 @@ dialog.plan-screen::backdrop { background: var(--room, var(--color-ground)); }
 .plan-card.is-current { background: var(--color-sun-tint); box-shadow: inset 0 0 0 1.5px rgba(246, 196, 83, .5); }
 .plan-card-pick { flex: 1; min-width: 0; min-height: 52px; padding: 10px 4px 11px 14px; border: 0; background: none; color: inherit; text-align: left; display: flex; flex-direction: column; gap: 4px; border-radius: 16px; -webkit-tap-highlight-color: transparent; }
 button.plan-card-pick:active { background: rgba(255, 255, 255, .04); }
-.plan-card-title { font-size: 11.5px; line-height: 14px; font-weight: 800; letter-spacing: .07em; text-transform: uppercase; color: var(--color-muted); }
+.plan-card-title { font-size: 12px; line-height: 14px; font-weight: 800; letter-spacing: .07em; text-transform: uppercase; color: var(--color-muted); }
 .plan-card.is-current .plan-card-title { color: var(--color-sun); }
 .plan-card-moves { display: flex; flex-wrap: wrap; gap: 2px 9px; font-size: 15px; line-height: 22px; font-weight: 600; color: var(--color-soft); }
 .plan-move[data-side="mine"] { color: var(--color-sun); font-weight: 800; }

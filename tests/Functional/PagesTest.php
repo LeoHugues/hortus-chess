@@ -136,6 +136,8 @@ final class PagesTest extends WebTestCase
     public function testTheDifficultyOfThePuzzlesIsKept(): void
     {
         $this->signIn();
+        // The level aimed at is told from the rating last known: 1500, given again by the frame.
+        $this->client->request('GET', '/problemes', server: ['HTTP_TURBO_FRAME' => 'niveau']);
         $crawler = $this->client->request('GET', '/problemes');
         self::assertSelectorTextContains('h1', 'Entraînement');
         self::assertSame('Entraînement', $crawler->filter('.tabbar [aria-current]')->attr('aria-label'));
@@ -233,7 +235,8 @@ final class PagesTest extends WebTestCase
     public function testARushKeepsOnlyThePuzzlesItServed(): void
     {
         $this->signIn();
-        $this->client->request('GET', '/problemes/rush');
+        $this->client->request('GET', '/problemes/rush', server: ['HTTP_TURBO_FRAME' => 'course']);
+        self::assertSelectorExists('#course [data-action="rush#start"]:not([disabled])');
         $answer = $this->postJson('/problemes/rush/resultat', ['minutes' => 3, 'results' => [['id' => 'jmoKJ', 'solved' => true], ['id' => 'autre', 'solved' => true]]]);
         self::assertSame(1, $answer['score']);
         self::assertSame(1816, $answer['highest']);
@@ -242,10 +245,61 @@ final class PagesTest extends WebTestCase
     public function testTheGamesUnderWayShowWhoseTurnItIsAndTheDaysLeft(): void
     {
         $this->signIn();
-        $this->client->request('GET', '/jouer/en-ligne/parties');
+        $this->client->request('GET', '/jouer/en-ligne/parties', server: ['HTTP_TURBO_FRAME' => 'parties-en-cours']);
         self::assertSelectorTextContains('a[href="/jouer/en-ligne/partie/corresp1"]', '2 j 4 h pour jouer');
-        self::assertSelectorTextContains('main', 'Défis envoyés');
-        self::assertSelectorTextContains('main', '3 j par coup');
+        self::assertSelectorTextContains('#parties-en-cours', 'Défis envoyés');
+        self::assertSelectorTextContains('#parties-en-cours', '3 j/coup');
+    }
+
+    /** Lichess is asked for its part alone, in a frame: a page never waits for it. */
+    #[DataProvider('framed')]
+    public function testAPageDoesNotWaitForLichess(string $url, string $frame): void
+    {
+        $this->signIn();
+        FakeLichess::$asked = [];
+        $this->client->request('GET', $url);
+        self::assertResponseIsSuccessful();
+        self::assertSame([], FakeLichess::$asked, 'The page itself asks nothing of Lichess.');
+        self::assertContains('Turbo-Frame', $this->client->getResponse()->getVary(), 'The browser keeps the page and its frame apart.');
+        self::assertSelectorExists(\sprintf('turbo-frame#%s[src="%s"]', $frame, $url));
+
+        $this->client->request('GET', $url, server: ['HTTP_TURBO_FRAME' => $frame]);
+        self::assertResponseIsSuccessful();
+        self::assertSelectorExists(\sprintf('turbo-frame#%s:not([src])', $frame));
+        self::assertNotSame([], FakeLichess::$asked);
+    }
+
+    public static function framed(): iterable
+    {
+        yield 'training, the rating' => ['/problemes', 'niveau'];
+        yield 'training, what is left to replay' => ['/problemes', 'a-refaire'];
+        yield 'themes' => ['/problemes/themes', 'themes'];
+        yield 'rush' => ['/problemes/rush', 'course'];
+        yield 'dashboard' => ['/problemes/tableau-de-bord', 'tableau-de-bord'];
+        yield 'games under way' => ['/jouer/en-ligne/parties', 'parties-en-cours'];
+        yield 'notifications' => ['/notifications', 'defis'];
+        yield 'a Lichess player' => ['/joueurs/lichess/Margot_L', 'compte-lichess'];
+    }
+
+    /** Lichess silent is not « no game »: the games it last gave, and when; without any, it is said. */
+    public function testTheGamesUnderWayOutliveASilenceOfLichess(): void
+    {
+        $this->signIn();
+        $this->client->request('GET', '/jouer/en-ligne/parties', server: ['HTTP_TURBO_FRAME' => 'parties-en-cours']);
+        FakeLichess::$silent = true;
+        try {
+            $this->client->request('GET', '/jouer/en-ligne/parties', server: ['HTTP_TURBO_FRAME' => 'parties-en-cours']);
+            self::assertSelectorExists('a[href="/jouer/en-ligne/partie/corresp1"]');
+            self::assertSelectorTextContains('.notice', 'Lichess ne répond pas : voici tes parties telles qu’à');
+            $this->client->request('GET', '/accueil/en-ligne');
+            self::assertSelectorExists('a[href="/jouer/en-ligne/partie/corresp1"]');
+
+            self::getContainer()->get('cache.app')->clear();
+            $this->client->request('GET', '/jouer/en-ligne/parties', server: ['HTTP_TURBO_FRAME' => 'parties-en-cours']);
+            self::assertSelectorTextContains('.empty-title', 'Lichess ne répond pas');
+        } finally {
+            FakeLichess::$silent = false;
+        }
     }
 
     /** The home page brings the games under way: lit where it is the player's turn. */
@@ -489,8 +543,8 @@ final class PagesTest extends WebTestCase
         FakeLichess::$refuses = true;
         try {
             // Each asks Lichess several things at once: the answers left unread must not bring the page down.
-            foreach (['/problemes', '/problemes/tableau-de-bord', '/problemes/rush'] as $path) {
-                $this->client->request('GET', $path);
+            foreach (['niveau' => '/problemes', 'tableau-de-bord' => '/problemes/tableau-de-bord', 'course' => '/problemes/rush'] as $frame => $path) {
+                $this->client->request('GET', $path, server: ['HTTP_TURBO_FRAME' => $frame]);
                 self::assertResponseIsSuccessful($path);
                 self::assertStringContainsString('relie-le à nouveau', html_entity_decode((string) $this->client->getResponse()->getContent()), $path);
             }
@@ -563,6 +617,31 @@ final class PagesTest extends WebTestCase
         // Each page keeps its own button: nothing is taken from it by the bar any more.
         self::assertSelectorExists('#online-launch button[type="submit"]');
         self::assertSelectorNotExists('[data-dock-action]');
+    }
+
+    /** What waits or runs against the clock has no tab to leave by mistake; what one looks for is one tap away. */
+    public function testTheWayBetweenTheScreens(): void
+    {
+        $this->signIn();
+        $this->client->request('GET', '/jouer');
+        self::assertSelectorExists('.page-header a[href="/jouer/en-ligne/parties"]');
+        self::assertSelectorTextContains('.against[data-kind="niveau"]', 'Mon niveau');
+        $this->client->request('GET', '/jouer/en-ligne/recherche?cadence=10%2B0');
+        self::assertResponseIsSuccessful();
+        self::assertSelectorNotExists('.tabbar');
+        $this->client->request('GET', '/regarder');
+        self::assertSelectorExists('.back[href="/apprendre"]');
+
+        // Signing out is with the account, in the settings, and nowhere else.
+        $this->client->request('GET', '/reglages');
+        self::assertSelectorCount(1, 'a[href="/deconnexion"]');
+        $this->client->request('GET', '/profil');
+        self::assertSelectorNotExists('a[href="/deconnexion"]');
+
+        // The end of a game: its review, another one. Reporting and blocking are in the game's options.
+        $this->client->request('GET', '/jouer/en-ligne/partie/corresp1');
+        self::assertSelectorCount(2, '.end-sheet a');
+        self::assertSelectorExists('.options-sheet [data-action~="player-sheet#block"]');
     }
 
     private function signIn(): void

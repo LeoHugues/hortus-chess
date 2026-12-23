@@ -73,7 +73,7 @@
                 {{ game.key('menu', 'Partie', 'data-action="game-options#open" aria-haspopup="dialog" aria-label="Options de la partie"') }}
                 {{ game.key('undo', 'Reprendre', 'data-action="bot-game#takeback" data-bot-game-target="takeback" aria-label="Reprendre mon coup"') }}
                 <div class="bar-center">
-                    <button class="bar-main bar-round" type="button" data-tone="sun" data-action="bot-game#hint" data-bot-game-target="hint" aria-label="Indice" title="Indice">{{ icon('bulb', 26) }}</button>
+                    <button class="bar-main bar-round" type="button" data-tone="sun" data-action="bot-game#hint" data-bot-game-target="hint" title="Indice">{{ icon('bulb', 22) }}<span class="bar-round-name">Indice</span></button>
                     <button class="bar-main bar-round is-primary" type="button" data-action="bot-game#backToGame" data-bot-game-target="backToGame" aria-label="Revenir au dernier coup" title="Revenir au dernier coup" hidden>{{ icon('refresh', 26) }}</button>
                     {# The game over: its review, a tap away once the end's sheet is closed (_ui/game_end.html.twig). #}
                     <a class="bar-main is-primary end-key is-pending" data-bot-game-target="endKey" data-ready="Bilan" data-pending="Bilan…" aria-disabled="true" hidden>{{ icon('chart', 22) }}<span>Bilan…</span></a>

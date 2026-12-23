@@ -41,6 +41,12 @@ final class FakeLichess
     /** Lichess refuses the player's token (revoked, expired): every request made with one answers 401. */
     public static bool $refuses = false;
 
+    /** Lichess does not answer: every request fails, as after the time a page gives it. */
+    public static bool $silent = false;
+
+    /** @var list<string> the paths asked of Lichess */
+    public static array $asked = [];
+
     /** @var list<array<string, mixed>> the games of /api/games/user, whoever asks (see game()) */
     public static array $games = [];
 
@@ -134,6 +140,10 @@ final class FakeLichess
             return new MockResponse('', ['http_code' => 404]);
         }
 
+        self::$asked[] = $path;
+        if (self::$silent) {
+            return new MockResponse('', ['error' => 'Timeout']);
+        }
         if (self::$refuses && isset($options['normalized_headers']['authorization'])) {
             return new JsonMockResponse(['error' => 'No such token'], ['http_code' => 401]);
         }

@@ -32,6 +32,7 @@ import { toast } from '../chess/ui/Toast.ts';
 import { isReturning, pageAddress, recall, remember } from '../chess/ui/history.ts';
 import { Coach, REACTION_DELAY, type SayOptions } from '../chess/ui/Coach.ts';
 import { analysing, commentLine, escapeHtml, moveExplanation, moveHeadline, type Line, reviewFailed, reviewOffer, reviewStart, reviewSummary, reviewUnanalysed, reviewVariation } from '../chess/domain/Michel.ts';
+import { openSheet } from '../chess/ui/sheets.ts';
 
 /**
  * The analysis screen. For a game: its report first (the result, Michel's verdict, the accuracies, the
@@ -73,6 +74,7 @@ type Accuracy = { white?: number | null; black?: number | null };
 type View = 'summary' | 'review';
 type State = 'offer' | 'progress' | 'done' | 'error';
 
+/* stimulusFetch: 'lazy' */
 export default class extends Controller<HTMLElement> {
     static targets = ['board', 'frame', 'badges', 'arrows', 'bestButton', 'previousButton', 'explainButton', 'retryButton', 'nextHint', 'evalBar', 'moves', 'lines', 'topLines', 'engineToggle', 'engineStatus', 'explorer', 'explorerTab', 'tablebase',
         'panelTab', 'panelBody', 'panelArea', 'panelCard', 'moveCard', 'miniGraph', 'coach', 'viewTab', 'reviewView', 'summaryView', 'summaryScroll',
@@ -667,7 +669,7 @@ export default class extends Controller<HTMLElement> {
     }
 
     openImport(): void {
-        this.importSheetTarget.showModal();
+        openSheet(this.importSheetTarget);
     }
 
     /** A PGN or a FEN pasted by the player. */

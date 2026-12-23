@@ -19,6 +19,7 @@ import { renderClocks, renderTurn, type StripSide } from '../chess/ui/PlayerStri
 import { Coach } from '../chess/ui/Coach.ts';
 import { gameOver } from '../chess/domain/Michel.ts';
 import { cheerEnd, endSaved, reviewReady, showFigures } from '../chess/ui/GameEnd.ts';
+import { openSheet } from '../chess/ui/sheets.ts';
 
 /**
  * A game against one of the app's bots, played in the browser. The game in progress survives leaving
@@ -35,6 +36,7 @@ interface SavedGame {
     clock: { white: number; black: number } | null;
 }
 
+/* stimulusFetch: 'lazy' */
 export default class extends Controller<HTMLElement> {
     static targets = ['board', 'frame', 'moves', 'status', 'clockTop', 'clockBottom', 'result', 'resultLabel', 'resultTitle', 'resultText', 'reviewLink', 'thinking', 'takeback', 'hint', 'playerTop', 'playerBottom', 'stripTop', 'stripBottom', 'turnChip', 'coach', 'resignButton', 'drawButton', 'backButton', 'forwardButton', 'backToGame', 'figures', 'endKey'];
     static values = { bot: String, botName: String, settings: Object, color: String, timeControl: String, saveUrl: String };
@@ -279,9 +281,11 @@ export default class extends Controller<HTMLElement> {
         this.renderControls();
         // A breath before the verdict: the last move is seen on the board first.
         await new Promise((resolve) => setTimeout(resolve, 650));
-        this.resultTarget.showModal();
-        new Coach(this.coachTarget).say(gameOver(result));
-        cheerEnd(result);
+        // Left already, there is no one to tell; the game is saved all the same.
+        if (openSheet(this.resultTarget)) {
+            new Coach(this.coachTarget).say(gameOver(result));
+            cheerEnd(result);
+        }
         try {
             const saved = await postJson<{ reviewUrl: string; reward: Reward | null }>(this.saveUrlValue, {
                 bot: this.botValue,

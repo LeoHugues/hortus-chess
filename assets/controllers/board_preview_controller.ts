@@ -6,6 +6,7 @@ import type { Key } from 'chessground/types';
 import { Chess } from 'chess.js';
 
 /** A small board that only shows a position (the games on the home page, the mistakes, the history). */
+/* stimulusFetch: 'lazy' */
 export default class extends Controller<HTMLElement> {
     static values = { fen: String, orientation: { type: String, default: 'white' }, lastMove: String, moves: Array };
 

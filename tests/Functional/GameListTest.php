@@ -12,7 +12,7 @@ use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
 use Symfony\Component\DomCrawler\Crawler;
 
-/** « Mes parties »: one site at a time, filtered, and a list that goes on as it is read. */
+/** « Parties jouées »: one site at a time, filtered, and a list that goes on as it is read. */
 final class GameListTest extends WebTestCase
 {
     private static int $count = 0;

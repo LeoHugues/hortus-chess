@@ -6,7 +6,7 @@
 {% block title %}Regarder · Hortus Chess{% endblock %}
 
 {% block body %}
-    <header class="page-header"><h1 class="page-title">Regarder</h1></header>
+    {{ include('_ui/header.html.twig', {title: 'Regarder', back: path('learn_index')}) }}
 
     <a class="sheet flex items-center gap-4" href="{{ path('watch_tv', {channel: 'best'}) }}">
         <span class="arch arch-md arch-icon tone-coral">{{ icon('tv', 28) }}</span>

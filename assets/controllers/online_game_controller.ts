@@ -20,9 +20,11 @@ import { boardPill } from '../chess/ui/BoardPill.ts';
 import { renderClocks, renderTurn, type StripSide } from '../chess/ui/PlayerStrips.ts';
 import { Coach } from '../chess/ui/Coach.ts';
 import { gameOver } from '../chess/domain/Michel.ts';
+import { recall, remember } from '../chess/ui/history.ts';
 import { cheerEnd, endSaved, reviewReady, showFigures } from '../chess/ui/GameEnd.ts';
 import { anyway, countLines, dueMove, MAX_PLANNED, mergeLine, plannedLength, planTree, readLine, type GamePoint, type LinePlan, type PlannedMove, type PlanNode } from '../chess/domain/Plan.ts';
 import type PlanEditor from './plan_editor_controller.ts';
+import { openSheet } from '../chess/ui/sheets.ts';
 
 /**
  * A game played on Lichess from the app: the board follows the game's stream, the player's moves are
@@ -64,6 +66,7 @@ type Mode = 'live' | 'history' | 'study';
 
 const PIECE_LETTER: Record<string, string> = { k: 'R', q: 'D', r: 'T', b: 'F', n: 'C', p: '' };
 
+/* stimulusFetch: 'lazy' */
 export default class extends Controller<HTMLElement> {
     static targets = ['board', 'frame', 'moves', 'status', 'clockTop', 'clockBottom', 'nameTop', 'nameBottom', 'ratingTop', 'ratingBottom', 'capturedTop', 'capturedBottom', 'stripTop', 'stripBottom', 'turnChip', 'live', 'drawOffer', 'takebackOffer', 'abort', 'resign', 'drawButton', 'takebackButton', 'result', 'resultTitle', 'resultText', 'reviewLink', 'coach', 'cadence', 'title', 'rated', 'header', 'studyHeader',
         'confirm', 'confirmText', 'confirmButton', 'backToGame', 'backToGameText', 'gone', 'goneTime', 'claim', 'studyButton', 'studyHere', 'more', 'backButton', 'forwardButton', 'chatButton', 'chatDot', 'chat', 'chatLines', 'chatInput', 'chatEmpty', 'plan', 'planText', 'studyPlan', 'planOption', 'planStudyButton', 'planCount', 'studyResetButton', 'portraitTop', 'portraitBottom', 'figures', 'endKey'];
@@ -418,7 +421,7 @@ export default class extends Controller<HTMLElement> {
 
     async openChat(): Promise<void> {
         this.chatDotTarget.hidden = true;
-        this.chatTarget.showModal();
+        openSheet(this.chatTarget);
         this.chatInputTarget.focus();
         if (!this.chatLoaded) await this.loadChat();
         this.renderChat();
@@ -622,11 +625,14 @@ export default class extends Controller<HTMLElement> {
     private async onFinished(state: OnlineGameState): Promise<void> {
         if (this.finished) return;
         this.finished = true;
+        // Told once: a game opened again after its end (« Retour », a notice) says its result, without the party.
+        const told = recall<boolean>('told') === true;
+        remember('told', true);
         this.lichess.unfollow();
         this.clock?.stop();
         this.absence.end();
         this.renderAbsence();
-        feedback().play('end');
+        if (!told) feedback().play('end');
         const how = state.status === 'timeout' && state.winner === opposite(this.color) ? 'tu as quitté la partie' : (STATUS_TEXT[state.status] ?? state.status);
         const title = state.winner === null ? (state.status === 'aborted' || state.status === 'noStart' ? 'Partie annulée' : 'Nulle') : state.winner === this.color ? 'Victoire !' : 'Défaite';
         this.statusTarget.textContent = `${title} · ${how}`;
@@ -647,14 +653,16 @@ export default class extends Controller<HTMLElement> {
             this.renderMode();
         }
         // A breath before the verdict: the last move is seen on the board first.
-        await new Promise((resolve) => setTimeout(resolve, 650));
-        this.resultTarget.showModal();
-        new Coach(this.coachTarget).say(aborted ? { text: 'Partie annulée. Pas de souci, on en relance une ?', mood: 'neutral' } : gameOver(result));
+        if (!told) await new Promise((resolve) => setTimeout(resolve, 650));
+        // Left already, there is no one to tell; the game is saved all the same.
+        if (!told && openSheet(this.resultTarget)) {
+            new Coach(this.coachTarget).say(aborted ? { text: 'Partie annulée. Pas de souci, on en relance une ?', mood: 'neutral' } : gameOver(result));
+            if (!aborted) cheerEnd(result);
+        }
         if (aborted) return;
-        cheerEnd(result);
         try {
             // Lichess needs a moment before the finished game can be exported.
-            await new Promise((resolve) => setTimeout(resolve, 1500));
+            if (!told) await new Promise((resolve) => setTimeout(resolve, 1500));
             const saved = await postJson<{ reviewUrl: string | null; reward: Reward | null }>(this.finishedUrlValue, {});
             endSaved(this.reviewLinks, this.figuresTarget, { reviewUrl: saved.reviewUrl ?? null, reward: saved.reward });
         } catch {

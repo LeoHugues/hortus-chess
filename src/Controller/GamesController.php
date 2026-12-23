@@ -23,7 +23,7 @@ use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
 use Symfony\Component\Security\Http\Attribute\CurrentUser;
 
-/** "Mes parties": every game played here or imported, and the review of each. */
+/** « Parties jouées »: every game played here or imported, and the review of each. */
 #[Route('/parties')]
 final class GamesController extends AbstractController
 {
@@ -82,8 +82,8 @@ final class GamesController extends AbstractController
     {
         $query = $request->query;
         $asked = GameSource::tryFrom($query->getString('source'));
-        // Not said: the site looked at last (_ui/platform_picker.html.twig), the bots for who plays on none.
-        $source = $asked ?? Habits::platform($user, $user) ?? GameSource::Bot;
+        // Not said: the site looked at last (_ui/platform_picker.html.twig), or else one where there are games.
+        $source = $asked ?? Habits::shown($user, $user, $this->games->sources($user));
         $speed = Speed::tryFrom($query->getString('cadence'));
         $result = GameResult::tryFrom($query->getString('resultat'));
         $after = GameCursor::read($query->getString('avant'));

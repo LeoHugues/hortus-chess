@@ -21,6 +21,8 @@ sur un appui long), l’onglet courant sur une pastille, « Jouer » toujours en
   a des notifications non lues (un point sur « Accueil ») : composant `tabs` (`TabsComponent.kt`,
   `assets/controllers/native_tabs_controller.ts`). Elles disent aussi qui est connecté : quand le joueur
   change, chaque onglet repart de sa première page.
+- **Un seul onglet demande au serveur** : pour Android, les cinq pages sont « à l’écran ». L’appli dit à chacune si son
+  onglet est affiché (`window.hortusAside`, événement `hortus:tab`, `MainActivity.tellTab`) ; les autres attendent.
 - **Les pages sans leur barre** : l’appli annonce le composant `tabs` dans son user agent ; le serveur ne lui
   envoie alors ni la barre web ni ses fondus (`src/Native/NativeTabs.php`, `templates/base.html.twig`), et
   chaque page garde son bouton en bas d’écran. Une appli plus ancienne garde la barre web.
@@ -35,6 +37,7 @@ Le bouton retour d’Android (ou le geste) fait, dans l’ordre :
    résultat, fiche d’un joueur, filtres…) ou une carte de célébration, comme Échap dans un navigateur
    (`assets/chess/ui/closeOnBack.ts`). La page dit à l’appli quand il y en a une (`navigation`, événement
    `layers`) ; une feuille peut retenir le retour (les coups prévus demandent avant de perdre un changement) ;
+   Si la page ne répond pas en 0,6 s (figée, ou fermée par Android), on passe à la suite ;
 2. revenir à l’écran d’avant dans l’onglet ;
 3. depuis le premier écran d’un autre onglet, revenir à Accueil ;
 4. depuis celui d’Accueil, quitter l’appli : Android s’en charge, avec son animation.

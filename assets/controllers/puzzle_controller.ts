@@ -67,6 +67,7 @@ interface ResultAnswer {
     streak: PuzzleStreak;
 }
 
+/* stimulusFetch: 'lazy' */
 export default class extends Controller<HTMLElement> {
     static targets = ['board', 'arrows', 'coach', 'playing', 'failed', 'done', 'rating', 'ratingDiff', 'explore', 'backButton', 'forwardButton', 'streak', 'streakCount', 'levelNumber', 'xpBar', 'xpText', 'xpNeed', 'explainButton'];
     static values = { puzzle: Object, resultUrl: String, nextUrl: String, analysisUrl: String, themes: Array };

@@ -92,7 +92,7 @@
 .coach-bubble[data-tone="good"] { background: #DCEBC9; }
 .coach-bubble[data-tone="bad"] { background: #F8D3C8; }
 .coach-bubble[data-tone="sun"] { background: #FBE6B0; }
-.coach-name { display: block; font-size: 11px; line-height: 15px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: #6B5D50; }
+.coach-name { display: block; font-size: 12px; line-height: 15px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: #6B5D50; }
 .coach-title { display: block; height: 16px; font-size: 13px; line-height: 16px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; transition: color .24s ease; }
 .coach-bubble[data-tone="good"] .coach-title { color: #3D6B27; }
 .coach-bubble[data-tone="bad"] .coach-title { color: #A3361F; }

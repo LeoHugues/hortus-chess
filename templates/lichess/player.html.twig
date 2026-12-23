@@ -5,8 +5,7 @@
  # Someone met on Lichess (App\Controller\LichessPlayerController): who they are there, their ratings and the curve of
  # one, what the two of us scored, then our games against them. Drawn like a profile of the app; lichess.org stays
  # a small link at the bottom.
- # name: their Lichess name; person: as the app knows them; player: App\Lichess\LichessPlayer, or null when Lichess
- # does not answer; speeds: their ratings by cadence, the most played first; speed: the one shown; curve: its curve.
+ # name: their Lichess name. What Lichess says comes in a frame (lichess/_player.html.twig).
  #}
 
 {% block fresh %}return{% endblock %}
@@ -14,59 +13,17 @@
 
 {% block body %}
     <header class="banner profile-banner">
-        <div class="profile-banner-bar"><a class="back" href="{{ path('games_index') }}" aria-label="Retour">{{ icon('back', 20) }}</a></div>
+        <div class="profile-banner-bar"><a class="back" href="{{ path('play_index') }}" aria-label="Retour">{{ icon('back', 20) }}</a></div>
     </header>
 
-    <section class="profile-id">
-        {{ include('_ui/initials.html.twig', {name: name, size: 'lg'}) }}
-        <h1 class="profile-name">
-            {% if player and player.title %}<span class="tag tag-sun">{{ player.title }}</span>{% endif %}
-            <span class="truncate">{{ name }}</span> {{ flag(player ? player.country : null) }}
-        </h1>
-        <p class="meta profile-meta">Joueur Lichess{% if player and player.since %} depuis {{ player.since|format_date(pattern: 'MMMM y', locale: 'fr') }}{% endif %}{% if player and player.seen and not player.closed %}{% set ago = player.seen|ago %} · vu {{ ago starts with 'il' or ago in ['hier', 'à l’instant'] ? ago : 'le ' ~ ago }}{% endif %}</p>
-        {% if player and player.bio %}<p class="profile-bio line-clamp-3">{{ player.bio }}</p>{% endif %}
-    </section>
-
-    {% if player and (player.marked or player.closed) %}
-        <p class="sheet-alert" role="note">{{ icon('flag', 20) }}<span>{{ player.marked ? 'Lichess a marqué ce compte : il n’a pas respecté les règles du jeu.' : 'Ce compte Lichess est fermé.' }}</span></p>
-    {% endif %}
-
-    {% if player and not player.closed and app.user.canPlayOnline %}
-        <a class="btn btn-primary btn-sm self-center -mt-2" href="{{ path('play_index', {defi: name}) }}">{{ icon('swords', 18) }} Défier</a>
-    {% endif %}
-
-    {% if player %}
-        <section class="sheet flex flex-col gap-4" aria-label="Sur Lichess">
-            <div class="stat-row">
-                <div class="stat"><strong class="num">{{ player.games|fr_number }}</strong><span class="meta">Parties</span></div>
-                <div class="stat"><strong class="num">{{ player.winShare is null ? '—' : player.winShare ~ ' %' }}</strong><span class="meta">Gagnées</span></div>
-                {# My points first, then theirs; a draw gives half a point. #}
-                {% set decimals = player.crosstable and player.crosstable[0] != player.crosstable[0]|round ? 1 : 0 %}
-                <div class="stat"><strong class="num">{{ player.crosstable ? player.crosstable[0]|fr_number(decimals) ~ ' – ' ~ player.crosstable[1]|fr_number(decimals) : '—' }}</strong><span class="meta truncate max-w-full">{{ player.crosstable ? 'Toi – ' ~ name : 'Entre vous' }}</span></div>
-            </div>
-
-            {% if speeds %}
-                {# Their ratings, a cadence each: the one chosen shows its curve. Links: a page of its own, kept in the history. #}
-                <nav class="families lichess-speeds" aria-label="Cadence">
-                    {% for key, rating in speeds %}
-                        {% set on = key == speed %}
-                        <a class="family {{ on ? 'is-active' }}" href="{{ path('lichess_player', {name: name, cadence: key}) }}" {% if on %}aria-current="true"{% endif %} title="{{ enum('App\\Enum\\Speed').from(key).label }}" data-turbo-action="replace">
-                            {{ include('_ui/cadence.html.twig', {speed: key, size: 24, label: false})|replace({'role="img"': 'aria-hidden="true"'})|raw }}
-                            <span class="sr-only">{{ enum('App\\Enum\\Speed').from(key).label }}</span><span class="num">{{ rating.rating|fr_number }}{{ rating.provisional ? '?' }}</span>
-                        </a>
-                    {% endfor %}
-                </nav>
-                {% set shown = speeds[speed] %}
-                <div class="flex items-baseline justify-between gap-3">
-                    <h2 class="title">{{ enum('App\\Enum\\Speed').from(speed).label }}</h2>
-                    <span class="meta num">{{ shown.games|fr_number }} partie{{ shown.games > 1 ? 's' }}{{ shown.provisional ? ' · provisoire' }}</span>
-                </div>
-                {{ include('_ui/chart.html.twig', {curve: curve, name: 'Classement ' ~ enum('App\\Enum\\Speed').from(speed).label|lower, empty: 'Lichess ne donne pas sa courbe dans cette cadence.'}, with_context = false) }}
-            {% endif %}
+    <turbo-frame id="compte-lichess" src="{{ app.request.requestUri }}" target="_top" refresh="morph">
+        <section class="profile-id">
+            {{ include('_ui/initials.html.twig', {name: name, size: 'lg'}) }}
+            <h1 class="profile-name"><span class="truncate">{{ name }}</span></h1>
+            <p class="meta profile-meta">Joueur Lichess</p>
         </section>
-    {% else %}
-        <p class="sheet muted">Lichess ne répond pas : sa fiche n’a pas pu être lue. Réessaie dans un instant.</p>
-    {% endif %}
+        {{ include('_ui/waiting.html.twig', {chart: true, rows: 1}) }}
+    </turbo-frame>
 
     {% set met = record.win + record.loss + record.draw %}
     {% if met > 0 %}

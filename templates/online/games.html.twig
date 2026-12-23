@@ -1,89 +1,19 @@
 {% extends 'base.html.twig' %}
 {% from '_ui/icons.html.twig' import icon %}
-{% import '_ui/player.html.twig' as player %}
 
 {% block fresh %}live{% endblock %}
-{% block title %}Mes parties en cours · Hortus Chess{% endblock %}
+{% block title %}Parties en cours · Hortus Chess{% endblock %}
 
 {#
  # The games under way on Lichess (OnlineController::games), correspondence ones included, as Lichess lists
  # them: the most urgent first. Then the challenges waiting for an answer, received and sent.
  #}
 {% block body %}
-    {{ include('_ui/header.html.twig', {title: 'Mes parties en cours', back: path('play_index'), subtitle: 'Sur Lichess, avec ton compte ' ~ app.user.lichessUsername}) }}
+    {{ include('_ui/header.html.twig', {title: 'Parties en cours', back: path('play_index'), subtitle: 'Sur Lichess, avec ton compte ' ~ app.user.lichessUsername}) }}
 
-    {% set speeds = ['ultraBullet', 'bullet', 'blitz', 'rapid', 'classical', 'correspondence'] %}
-    {% set my_turn = playing|filter(g => g.isMyTurn)|length %}
-
-    {% if playing %}
-        <section class="flex flex-col gap-3" aria-labelledby="games-title">
-            <h2 class="section-title" id="games-title">En cours {% if my_turn %}<span class="count count-clay" title="À toi de jouer">{{ my_turn }}</span>{% endif %}</h2>
-            <div class="sheet sheet-list">
-                {% for game in playing %}
-                    {% set opponent = person(game.opponent) %}
-                    <div class="row covered">
-                        <span class="w-14 shrink-0">{{ include('_ui/mini_board.html.twig', {fen: game.fen, orientation: game.color, last_move: game.lastMove ?? ''}) }}</span>
-                        {{ player.avatar(opponent, 'sm') }}
-                        <div class="row-main">
-                            <span class="row-title">{{ player.name(opponent, game.opponent.rating ?? null) }}</span>
-                            <a class="meta row-meta cover" href="{{ path('online_game', {id: game.gameId}) }}">
-                                <span class="sr-only">Partie contre {{ opponent.name }} : </span>
-                                {%- if game.speed in speeds %}{{ include('_ui/cadence.html.twig', {speed: game.speed, size: 14, label: false}) }}&nbsp;{% endif -%}
-                                {# The tag on the right already says whose turn it is. #}
-                                {%- if game.secondsLeft is defined and game.secondsLeft is not null %}{{ game.isMyTurn ? game.secondsLeft|time_left ~ ' pour jouer' : 'Son tour · ' ~ game.secondsLeft|time_left }}{% else %}{{ game.isMyTurn ? 'Quand tu veux' : 'Son tour' }}{% endif -%}
-                                {{- game.rated ?? false ? ' · classée' : '' -}}
-                            </a>
-                        </div>
-                        {% if game.isMyTurn %}<span class="tag tag-sun">À toi</span>{% endif %}
-                    </div>
-                {% endfor %}
-            </div>
-        </section>
-    {% else %}
-        <div class="sheet empty">
-            {{ include('_ui/arch.html.twig', {piece: 'K', tone: 'clay', class: 'arch-lg mb-2'}) }}
-            <h2 class="empty-title">Aucune partie en cours</h2>
-            <p class="meta">Cherche un adversaire, en direct ou en différé, ou défie un joueur.</p>
-            <a class="btn btn-primary w-full" href="{{ path('play_index') }}">Trouver un adversaire</a>
-        </div>
-    {% endif %}
-
-    {% for kind, list in {in: challenges.in, out: challenges.out} %}
-        {% if list %}
-            <section class="flex flex-col gap-3">
-                <h2 class="section-title">{{ kind == 'in' ? 'Défis reçus' : 'Défis envoyés' }}</h2>
-                <div class="sheet sheet-list">
-                    {% for challenge in list %}
-                        {% set other = kind == 'in' ? challenge.challenger : (challenge.destUser ?? {}) %}
-                        {% set them = person(other) %}
-                        <div class="row">
-                            {{ player.avatar(them, 'sm') }}
-                            <div class="row-main">
-                                <span class="row-title">{{ player.name(them, other.rating ?? null) }}</span>
-                                <span class="meta row-meta">
-                                    {%- if challenge.speed is defined and challenge.speed in speeds %}{{ include('_ui/cadence.html.twig', {speed: challenge.speed, size: 14, label: false}) }}&nbsp;{% endif -%}
-                                    {{ challenge.timeControl.show ?? (challenge.timeControl.daysPerTurn is defined ? challenge.timeControl.daysPerTurn ~ ' j par coup' : 'Différé') }} · {{ challenge.rated ? 'classée' : 'amicale' }}
-                                </span>
-                            </div>
-                            {% for answer in kind == 'in' ? ['refuser', 'accepter'] : ['annuler'] %}
-                                <form method="post" action="{{ path('online_challenge_answer', {id: challenge.id, answer: answer}) }}">
-                                    <input type="hidden" name="_token" value="{{ csrf_token('challenge') }}">
-                                    <input type="hidden" name="retour" value="parties">
-                                    {% if answer == 'accepter' %}
-                                        <button class="btn btn-sheet btn-sm">Accepter</button>
-                                    {% elseif answer == 'refuser' %}
-                                        <button class="btn-icon-sm" aria-label="Refuser le défi de {{ them.name }}">{{ icon('close', 18) }}</button>
-                                    {% else %}
-                                        <button class="btn btn-ghost btn-sm">Annuler</button>
-                                    {% endif %}
-                                </form>
-                            {% endfor %}
-                        </div>
-                    {% endfor %}
-                </div>
-            </section>
-        {% endif %}
-    {% endfor %}
+    <turbo-frame id="parties-en-cours" src="{{ app.request.requestUri }}" target="_top" refresh="morph">
+        {{ include('_ui/waiting.html.twig', {rows: 3}) }}
+    </turbo-frame>
 
     <p class="meta text-pretty">Une recherche en différé reste dans le salon de Lichess jusqu’à ce qu’un adversaire la prenne ; tu peux l’y retirer depuis lichess.org.</p>
 {% endblock %}

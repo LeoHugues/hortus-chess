@@ -21,6 +21,7 @@ use App\Tests\Lichess\FakeLichess;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
+use Symfony\Component\Cache\Adapter\ArrayAdapter;
 use Symfony\Component\HttpClient\MockHttpClient;
 use Symfony\Component\HttpClient\Response\JsonMockResponse;
 use Symfony\Component\HttpClient\Response\MockResponse;
@@ -43,12 +44,13 @@ final class NotificationsTest extends WebTestCase
         DemoDatabase::ensure(self::getContainer());
     }
 
-    public function testInTheAppEveryPageRegistersThePhoneAndTheProfileShowsTheNotifications(): void
+    public function testInTheAppEveryPageRegistersThePhoneAndTheSettingsShowTheNotifications(): void
     {
         $this->signIn();
         $this->client->request('GET', '/profil', server: ['HTTP_USER_AGENT' => self::APP]);
         self::assertResponseIsSuccessful();
         self::assertSelectorExists('[data-controller="notifications"][data-notifications-register-value="true"]');
+        $this->client->request('GET', '/reglages', server: ['HTTP_USER_AGENT' => self::APP]);
         self::assertSelectorExists('a[data-controller="notifications"] [data-notifications-target="meta"]');
 
         // In a browser: neither.
@@ -90,13 +92,14 @@ final class NotificationsTest extends WebTestCase
         $this->client->request('GET', '/deconnexion');
     }
 
-    public function testInABrowserTheProfileOffersTheWebAppsNotifications(): void
+    public function testInABrowserTheSettingsOfferTheWebAppsNotifications(): void
     {
         $this->signIn();
         $this->client->request('GET', '/profil');
         self::assertSelectorExists('[data-controller="web-push"][data-web-push-register-value="true"][data-web-push-key-value="'.self::VAPID_PUBLIC.'"]');
-        self::assertSelectorExists('a[data-controller="web-push"][hidden] [data-web-push-target="meta"]');
         self::assertSelectorExists('a.hide-installed[href$="/hortus-chess.apk"]');
+        $this->client->request('GET', '/reglages');
+        self::assertSelectorExists('a[data-controller="web-push"][hidden] [data-web-push-target="meta"]');
 
         // In the Android app: its own notifications, not the web's.
         $this->client->request('GET', '/profil', server: ['HTTP_USER_AGENT' => self::APP]);
@@ -177,10 +180,12 @@ final class NotificationsTest extends WebTestCase
         self::assertSelectorTextContains('a[href="/notifications"] .dot-count', '3', 'The two notices, and the friend request waiting.');
         $this->client->request('GET', '/notifications');
         self::assertResponseIsSuccessful();
-        self::assertSelectorTextContains('#received-title', 'Défis reçus');
-        self::assertSelectorExists('form[action="/jouer/en-ligne/defi/chalin01/accepter"]');
         self::assertSelectorTextContains('#requests-title', 'Demandes d’ami');
         self::assertCount(2, $this->client->getCrawler()->filter('.notice-row.is-new'));
+        // The challenges, as Lichess has them now, in their frame.
+        $this->client->request('GET', '/notifications', server: ['HTTP_TURBO_FRAME' => 'defis']);
+        self::assertSelectorTextContains('#received-title', 'Défis reçus');
+        self::assertSelectorExists('form[action="/jouer/en-ligne/defi/chalin01/accepter"]');
         $this->client->request('GET', '/notifications');
         self::assertCount(0, $this->client->getCrawler()->filter('.notice-row.is-new'));
         self::assertCount(2, $this->client->getCrawler()->filter('.notice-row'));
@@ -388,7 +393,7 @@ final class NotificationsTest extends WebTestCase
             str_contains($url, '/api/account/playing') => new JsonMockResponse(['nowPlaying' => $playing]),
             str_contains($url, '/api/challenge') => new JsonMockResponse(['in' => $challenges, 'out' => []]),
             default => new MockResponse('', ['http_code' => 404]),
-        }));
+        }), new ArrayAdapter());
     }
 
     private function watcher(PushSender $push, PlannedMoves $plannedMoves, ?LichessApi $lichess = null): TurnWatcher

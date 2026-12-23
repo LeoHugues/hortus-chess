@@ -33,7 +33,15 @@ use Symfony\Component\Security\Http\Attribute\CurrentUser;
 #[Route('/problemes')]
 final class PuzzleController extends AbstractController
 {
+    use Frames;
     use JsonApi;
+
+    /** What Lichess tells, each part in a frame of its page. */
+    private const STANDING = 'niveau';
+    private const REPLAY = 'a-refaire';
+    private const THEMES = 'themes';
+    private const DASHBOARD = 'tableau-de-bord';
+    private const RACE = 'course';
 
     public const RUSH_MINUTES = [3, 5];
 
@@ -53,28 +61,46 @@ final class PuzzleController extends AbstractController
     #[Route('', name: 'puzzle_index', methods: ['GET'])]
     public function index(#[CurrentUser] User $user, Request $request, MistakeRepository $mistakes): Response
     {
-        $overview = null;
-        $error = null;
-        if ($user->canSolvePuzzles()) {
-            try {
-                $overview = $this->lichess->overview($user);
-                $this->remember($user, $overview['rating']['rating'] ?? null);
-            } catch (LichessException $e) {
-                $error = $e->getMessage();
-            }
+        if ($user->canSolvePuzzles() && $this->asksFrame($request, self::STANDING)) {
+            return $this->standing($user);
         }
-        $rating = $overview['rating']['rating'] ?? $user->getLichessPuzzleRating();
-        $daily = $user->canSolvePuzzles() ? $this->lichess->daily() : null;
+        if ($user->canSolvePuzzles() && $this->asksFrame($request, self::REPLAY)) {
+            try {
+                $replay = \count($this->lichess->toReplay($user));
+            } catch (LichessException) {
+                $replay = 0;
+            }
+
+            return $this->render('puzzle/_replay.html.twig', ['replay' => $replay]);
+        }
+        // The rating as it was last known: Lichess corrects it in its frame.
+        $rating = $user->getLichessPuzzleRating();
 
         return $this->render('puzzle/index.html.twig', [
-            'overview' => $overview,
-            'error' => $error,
             'difficulty' => $this->chooseDifficulty($user, $request),
             'levels' => array_map(static fn (Difficulty $d): array => ['value' => $d->value, 'label' => $d->label(), 'around' => $d->around($rating)], Difficulty::cases()),
-            'daily' => $daily,
             'daily_solved' => $this->xp->countFor($user, ['daily_puzzle'], new \DateTimeImmutable('today')) > 0,
             'mistakes' => $mistakes->countPending($user),
             'level' => PuzzleLevel::of($rating),
+        ]);
+    }
+
+    /** Where the player stands, as Lichess has it now; or why it does not say. */
+    private function standing(User $user): Response
+    {
+        $rating = null;
+        $error = null;
+        try {
+            $rating = $this->lichess->standing($user);
+            $this->remember($user, $rating['rating'] ?? null);
+        } catch (LichessException $e) {
+            $error = $e->getMessage();
+        }
+
+        return $this->render('puzzle/_standing.html.twig', [
+            'rating' => $rating,
+            'error' => $error,
+            'level' => PuzzleLevel::of($rating['rating'] ?? $user->getLichessPuzzleRating()),
         ]);
     }
 
@@ -107,10 +133,13 @@ final class PuzzleController extends AbstractController
     }
 
     #[Route('/themes', name: 'puzzle_themes', methods: ['GET'])]
-    public function themes(#[CurrentUser] User $user): Response
+    public function themes(#[CurrentUser] User $user, Request $request): Response
     {
         if ($redirect = $this->guard($user)) {
             return $redirect;
+        }
+        if (!$this->asksFrame($request, self::THEMES)) {
+            return $this->render('puzzle/themes.html.twig', ['groups' => PuzzleThemes::GROUPS]);
         }
         try {
             $stats = $this->lichess->themes($user);
@@ -118,7 +147,7 @@ final class PuzzleController extends AbstractController
             $stats = [];
         }
 
-        return $this->render('puzzle/themes.html.twig', ['groups' => PuzzleThemes::GROUPS, 'stats' => $stats]);
+        return $this->render('puzzle/_themes.html.twig', ['groups' => PuzzleThemes::GROUPS, 'stats' => $stats]);
     }
 
     #[Route('/themes/{theme}', name: 'puzzle_theme', requirements: ['theme' => '[A-Za-z0-9]+'], methods: ['GET'])]
@@ -184,7 +213,23 @@ final class PuzzleController extends AbstractController
         if ($redirect = $this->guard($user)) {
             return $redirect;
         }
+        if ($this->asksFrame($request, self::RACE)) {
+            return $this->race($user, $request);
+        }
         $minutes = \in_array($request->query->getInt('minutes', 3), self::RUSH_MINUTES, true) ? $request->query->getInt('minutes', 3) : 3;
+
+        return $this->render('puzzle/rush.html.twig', [
+            'minutes' => $minutes,
+            'best' => $runs->best($user, $minutes),
+            'recent' => $runs->recent($user, 5),
+            'leaderboard' => $runs->leaderboard([$user, ...$friendships->friendsOf($user)], $minutes),
+            'chesscom' => $chesscom->of($user),
+        ]);
+    }
+
+    /** The puzzles of a race, and the button that starts it: made ready while the player reads the rules. */
+    private function race(User $user, Request $request): Response
+    {
         $error = null;
         try {
             $puzzles = $this->lichess->forRush($user);
@@ -194,15 +239,7 @@ final class PuzzleController extends AbstractController
         }
         $request->getSession()->set(self::RUSH, array_combine(array_map(fn (LichessPuzzle $p) => $p->id, $puzzles), array_map(fn (LichessPuzzle $p) => $p->rating, $puzzles)));
 
-        return $this->render('puzzle/rush.html.twig', [
-            'minutes' => $minutes,
-            'puzzles' => array_map(fn (LichessPuzzle $p) => $p->toArray(), $puzzles),
-            'error' => $error,
-            'best' => $runs->best($user, $minutes),
-            'recent' => $runs->recent($user, 5),
-            'leaderboard' => $runs->leaderboard([$user, ...$friendships->friendsOf($user)], $minutes),
-            'chesscom' => $chesscom->of($user),
-        ]);
+        return $this->render('puzzle/_race.html.twig', ['puzzles' => array_map(fn (LichessPuzzle $p) => $p->toArray(), $puzzles), 'error' => $error]);
     }
 
     #[Route('/rush/resultat', name: 'puzzle_rush_result', methods: ['POST'])]
@@ -220,15 +257,18 @@ final class PuzzleController extends AbstractController
 
     /** Lichess's dashboard: the rating and its curve, the last month and week, the themes, the last puzzles. */
     #[Route('/tableau-de-bord', name: 'puzzle_dashboard', methods: ['GET'])]
-    public function dashboard(#[CurrentUser] User $user, ChessComPuzzles $chesscom): Response
+    public function dashboard(#[CurrentUser] User $user, Request $request, ChessComPuzzles $chesscom): Response
     {
         if ($redirect = $this->guard($user)) {
             return $redirect;
         }
+        if (!$this->asksFrame($request, self::DASHBOARD)) {
+            return $this->render('puzzle/dashboard.html.twig', ['chesscom' => $chesscom->of($user)]);
+        }
         try {
             $dashboard = $this->lichess->dashboard($user);
         } catch (LichessException $e) {
-            return $this->render('puzzle/empty.html.twig', ['error' => $e->getMessage()]);
+            return $this->render('puzzle/_dashboard.html.twig', ['dashboard' => null, 'error' => $e->getMessage()]);
         }
         $this->remember($user, $dashboard['rating']['rating'] ?? null);
         // The themes played enough to say something, from the weakest performance to the strongest.
@@ -240,13 +280,12 @@ final class PuzzleController extends AbstractController
         }
         usort($themes, fn (array $a, array $b) => $a['performance'] <=> $b['performance']);
 
-        return $this->render('puzzle/dashboard.html.twig', [
+        return $this->render('puzzle/_dashboard.html.twig', [
             'dashboard' => $dashboard,
             'curve' => Curve::of($dashboard['history'], null, new \DateTimeImmutable()),
             'weakest' => \array_slice($themes, 0, 4),
             'strongest' => \array_slice(array_reverse($themes), 0, 4),
             'level' => PuzzleLevel::of($dashboard['rating']['rating'] ?? null),
-            'chesscom' => $chesscom->of($user),
         ]);
     }
 

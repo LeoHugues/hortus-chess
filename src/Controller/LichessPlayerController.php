@@ -23,6 +23,11 @@ use Symfony\Component\Security\Http\Attribute\CurrentUser;
  */
 final class LichessPlayerController extends AbstractController
 {
+    use Frames;
+
+    /** What Lichess tells of them (templates/lichess/_player.html.twig). */
+    private const ACCOUNT = 'compte-lichess';
+
     /** How far back the rating's curve goes. */
     private const CURVE_SPAN = '-1 year';
 
@@ -33,10 +38,17 @@ final class LichessPlayerController extends AbstractController
         if (null !== $person->user) {
             return $this->redirectToRoute('profile_show', ['username' => $person->user->getUsername()]);
         }
+        if (!$this->asksFrame($request, self::ACCOUNT)) {
+            return $this->render('lichess/player.html.twig', [
+                'name' => $name,
+                'record' => $games->record($user, $name, source: GameSource::Lichess),
+                'games' => $games->findAgainst($user, $name, GameSource::Lichess),
+            ]);
+        }
         $me = (string) $user->getLichessUsername();
         // Asked with the player's token (it tells whether they block them); without it if Lichess refuses that one.
-        $answer = $lichess->user($name, $user);
-        $player = $answer ? LichessPlayer::of($answer, '' !== $me && 0 !== strcasecmp($me, $name) ? $lichess->crosstable($me, $name) : null, $me) : null;
+        [$answer, $score] = $lichess->userAndScore($name, $user, '' !== $me && 0 !== strcasecmp($me, $name) ? $me : null);
+        $player = $answer ? LichessPlayer::of($answer, $score, $me) : null;
 
         // The cadence asked for, or the one they play most.
         $speeds = $player?->ratings ?? [];
@@ -49,15 +61,12 @@ final class LichessPlayerController extends AbstractController
             $curve = Curve::of($history->of($player->name)[$speed] ?? [], $now->modify(self::CURVE_SPAN), $now);
         }
 
-        return $this->render('lichess/player.html.twig', [
+        return $this->render('lichess/_player.html.twig', [
             'name' => $player->name ?? $name,
-            'person' => $person,
             'player' => $player,
             'speeds' => $speeds,
             'speed' => $speed,
             'curve' => $curve,
-            'record' => $games->record($user, $name, source: GameSource::Lichess),
-            'games' => $games->findAgainst($user, $name, GameSource::Lichess),
         ]);
     }
 }

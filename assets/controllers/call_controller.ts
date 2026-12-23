@@ -20,6 +20,7 @@ const ASK_EVERY = 2_500;
  * their friends: the time left, what becomes of it, then the game for the two who play it. The one who called
  * gives it up by leaving the page.
  */
+/* stimulusFetch: 'lazy' */
 export default class extends Controller<HTMLElement> {
     static targets = ['part', 'left', 'taker'];
     static values = {

@@ -15,6 +15,7 @@ interface Search {
  * Looking for an opponent on Lichess (templates/online/search.html.twig): the search starts with the page and lasts
  * as long as it stays open, then the game page.
  */
+/* stimulusFetch: 'lazy' */
 export default class extends Controller<HTMLElement> {
     static targets = ['status', 'hint', 'retry', 'cancel'];
     static values = {

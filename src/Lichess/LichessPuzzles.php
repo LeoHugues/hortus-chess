@@ -25,6 +25,10 @@ final readonly class LichessPuzzles
     /** The angle of the puzzles of no particular theme ("healthy mix" on Lichess). */
     public const MIX = 'mix';
 
+    /** How long a page waits for Lichess, in seconds. */
+    private const PATIENCE = 5;
+    private const DAILY = 'lichess.puzzle.daily';
+
     public function __construct(
         #[Autowire(service: 'lichess.client')]
         private HttpClientInterface $lichess,
@@ -85,7 +89,7 @@ final readonly class LichessPuzzles
     public function daily(): ?LichessPuzzle
     {
         try {
-            $data = $this->cache->get('lichess.puzzle.daily', function (ItemInterface $item): array {
+            $data = $this->cache->get(self::DAILY, function (ItemInterface $item): array {
                 $item->expiresAfter(1800);
 
                 return $this->read($this->get('/api/puzzle/daily')) ?? [];
@@ -93,6 +97,18 @@ final readonly class LichessPuzzles
         } catch (LichessException) {
             return null;
         }
+
+        return LichessPuzzle::fromApi($data);
+    }
+
+    /** The same if it was asked for lately, without asking Lichess: for a page that does without it. */
+    public function dailyIfKnown(): ?LichessPuzzle
+    {
+        $data = $this->cache->get(self::DAILY, static function (ItemInterface $item, bool &$save): array {
+            $save = false;
+
+            return [];
+        });
 
         return LichessPuzzle::fromApi($data);
     }
@@ -120,21 +136,15 @@ final readonly class LichessPuzzles
     }
 
     /**
-     * What the puzzle screen shows: the rating, and how many puzzles failed lately are left to replay.
+     * The player's puzzle rating, as Lichess has it now.
      *
-     * @return array{rating: array{rating: int, games: int, provisional: bool}|null, replay: int}
+     * @return array{rating: int, games: int, provisional: bool}|null
      *
      * @throws LichessException
      */
-    public function overview(User $player): array
+    public function standing(User $player): ?array
     {
-        $account = $this->get('/api/account', $player);
-        $replay = $this->get(\sprintf('/api/puzzle/replay/%d/%s', 30, self::MIX), $player);
-
-        return $this->together([$account, $replay], fn (): array => [
-            'rating' => self::rating($this->read($account)),
-            'replay' => \count($this->read($replay)['replay']['remaining'] ?? []),
-        ]);
+        return self::rating($this->read($this->get('/api/account', $player)));
     }
 
     /**
@@ -275,7 +285,7 @@ final readonly class LichessPuzzles
 
     private function get(string $path, ?User $player = null, string $accept = 'application/json'): ResponseInterface
     {
-        return $this->request('GET', $path, $player, ['headers' => ['Accept' => $accept]]);
+        return $this->request('GET', $path, $player, ['headers' => ['Accept' => $accept], 'timeout' => self::PATIENCE, 'max_duration' => self::PATIENCE]);
     }
 
     /** @param array<string, mixed> $options */

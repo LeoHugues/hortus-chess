@@ -10,6 +10,7 @@ import { celebrate, confetti, type Reward } from '../chess/ui/Celebration.ts';
 import { Coach, REACTION_DELAY } from '../chess/ui/Coach.ts';
 import { boardPill } from '../chess/ui/BoardPill.ts';
 import { escapeHtml, type Mood, type Tone } from '../chess/domain/Michel.ts';
+import { openSheet } from '../chess/ui/sheets.ts';
 
 /** How long the opponent "thinks" before its reply, for the player to see their own move land (ms). */
 const REPLY_DELAY = 450;
@@ -19,6 +20,7 @@ const REPLY_DELAY = 450;
  * that lets the win (or the draw) slip is taken back, with Michel saying why; the others get the tablebase's
  * best reply, the longest defence when lost. The goal reached, the endgame is saved as done.
  */
+/* stimulusFetch: 'lazy' */
 export default class extends Controller<HTMLElement> {
     static targets = ['board', 'frame', 'coach', 'verdict', 'hint', 'takeBack', 'finishButton', 'finish', 'finishCoach'];
     static values = { fen: String, goal: String, moves: Number, title: String, body: String, hint: String, success: String, doneUrl: String };
@@ -108,7 +110,7 @@ export default class extends Controller<HTMLElement> {
 
     finish(): void {
         if (this.finishTarget.open) return;
-        this.finishTarget.showModal();
+        openSheet(this.finishTarget);
         new Coach(this.finishCoachTarget).say({ text: escapeHtml(this.successValue), mood: 'cheer' });
         confetti();
     }

@@ -78,6 +78,27 @@ final class Habits
         return \in_array($last, $linked, true) ? $last : ($linked[0] ?? null);
     }
 
+    /**
+     * Whose games to show of [$player]: the site [$viewer] chose (the bots are one), or else the first where there are
+     * some. Lichess just linked, still empty, would otherwise hide the games already played against the bots.
+     *
+     * @param list<GameSource> $played where [$player] has games (App\Repository\GameRepository::sources)
+     */
+    public static function shown(User $viewer, User $player, array $played): GameSource
+    {
+        $chosen = GameSource::tryFrom(self::get($viewer, self::PLATFORM) ?? '');
+        if (null !== $chosen && \in_array($chosen, [...self::platforms($player), ...$played], true)) {
+            return $chosen;
+        }
+        foreach ([...self::platforms($player), GameSource::Bot] as $source) {
+            if (\in_array($source, $played, true)) {
+                return $source;
+            }
+        }
+
+        return self::platform($viewer, $player) ?? GameSource::Bot;
+    }
+
     public static function keepPlatform(User $viewer, GameSource $platform): void
     {
         self::keep($viewer, self::PLATFORM, $platform->value);

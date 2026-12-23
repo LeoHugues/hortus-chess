@@ -44,7 +44,8 @@ final class HomeController extends AbstractController
         // A bot at their measure: from the site they follow, the two are not on the same scale.
         $platform = Habits::platform($user, $user);
         $ratings = null === $platform ? [] : $games->latestRatings($user, $platform);
-        $daily = $puzzles->daily();
+        // Without asking Lichess, which would hold up the whole page.
+        $daily = $puzzles->dailyIfKnown();
         $recent = $games->findRecent($user, 6);
         $people->knowOpponents($recent);
         // Those who can be challenged first, in their order.
@@ -57,8 +58,8 @@ final class HomeController extends AbstractController
             'lesson' => $catalog->lessonOfTheDay($today),
             'mistakes' => $mistakes->countPending($user),
             'daily' => $daily,
-            'daily_solved' => $daily && $xp->countFor($user, ['daily_puzzle'], $today) > 0,
-            'recent' => $recent,
+            'daily_solved' => $xp->countFor($user, ['daily_puzzle'], $today) > 0,
+            'recent' => \array_slice($recent, 0, 3),
             'friends' => $friends,
             // The last game, while it waits for its review (within two days).
             'to_review' => array_find($recent, static fn ($game): bool => null === $game->getAccuracy() && $game->getPlayedAt() > $today->modify('-2 days')),
@@ -91,15 +92,18 @@ final class HomeController extends AbstractController
     public function online(#[CurrentUser] User $user, LichessApi $lichess, People $people, GameCalls $calls): Response
     {
         // The games where it is the player's turn first: lit, they lead; the others wait, dimmed.
-        $playing = $lichess->playing($user);
+        $online = $lichess->underWay($user);
+        $playing = $online['playing'] ?? [];
         usort($playing, static fn (array $a, array $b): int => (int) ($b['isMyTurn'] ?? false) <=> (int) ($a['isMyTurn'] ?? false));
 
-        $challenges = $lichess->challenges($user)['in'];
+        $challenges = $online['challenges']['in'] ?? [];
         $people->knowSides([...array_column($playing, 'opponent'), ...array_column($challenges, 'challenger')]);
 
         return $this->render('home/_online.html.twig', [
             'calls' => $calls->waitingFor($user),
             'playing' => $playing,
+            'since' => $online['since'],
+            'silent' => $user->canPlayOnline() && null === $online['playing'],
             'my_turn' => \count(array_filter($playing, static fn (array $game): bool => (bool) ($game['isMyTurn'] ?? false))),
             'challenges' => $challenges,
         ]);

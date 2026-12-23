@@ -9,15 +9,17 @@ import { Coach, REACTION_DELAY } from '../chess/ui/Coach.ts';
 import { boardPill } from '../chess/ui/BoardPill.ts';
 import { rushEnd, rushSolved, rushStart, rushWrong } from '../chess/domain/Michel.ts';
 import { puzzleStart, type LichessPuzzleData } from '../chess/domain/LichessPuzzle.ts';
+import { openSheet } from '../chess/ui/sheets.ts';
 
 /**
  * The puzzle rush: as many puzzles as possible before the time or the third mistake, Lichess's puzzles
  * from the easiest to the hardest. The run takes the whole screen (no page scroll, no tab bar), Michel
  * counts the points.
  */
+/* stimulusFetch: 'lazy' */
 export default class extends Controller<HTMLElement> {
-    static targets = ['intro', 'game', 'board', 'frame', 'clock', 'score', 'strikes', 'turn', 'rating', 'timebar', 'coach', 'end', 'endScore', 'endText', 'endRecord', 'endCoach'];
-    static values = { puzzles: Array, minutes: Number, resultUrl: String };
+    static targets = ['intro', 'puzzles', 'game', 'board', 'frame', 'clock', 'score', 'strikes', 'turn', 'rating', 'timebar', 'coach', 'end', 'endScore', 'endText', 'endRecord', 'endCoach'];
+    static values = { minutes: Number, resultUrl: String };
 
     declare readonly introTarget: HTMLElement;
     declare readonly gameTarget: HTMLElement;
@@ -35,19 +37,27 @@ export default class extends Controller<HTMLElement> {
     declare readonly endTextTarget: HTMLElement;
     declare readonly endRecordTarget: HTMLElement;
     declare readonly endCoachTarget: HTMLElement;
-    declare readonly puzzlesValue: LichessPuzzleData[];
+    declare readonly puzzlesTarget: HTMLElement;
     declare readonly minutesValue: number;
     declare readonly resultUrlValue: string;
 
     private rush: RushSession | null = null;
     private puzzle: PuzzleBoard | null = null;
     private coach!: Coach;
+    private puzzles: LichessPuzzleData[] = [];
     private index = 0;
     private streak = 0;
     private ticker = 0;
     private ended = false;
 
+    /** Come back to by « Retour », a race left in the middle is over: its page starts again from the rules. */
+    connect(): void {
+        this.introTarget.hidden = false;
+        this.gameTarget.hidden = true;
+    }
+
     start(): void {
+        this.puzzles = JSON.parse(this.puzzlesTarget.textContent ?? '[]') as LichessPuzzleData[];
         this.introTarget.hidden = true;
         this.gameTarget.hidden = false;
         document.body.classList.add('is-screen');
@@ -70,7 +80,7 @@ export default class extends Controller<HTMLElement> {
     }
 
     private load(): void {
-        const data = this.puzzlesValue[this.index];
+        const data = this.puzzles[this.index];
         this.puzzle?.destroy();
         if (!data || !this.rush || this.rush.isOver()) {
             void this.end();
@@ -134,7 +144,7 @@ export default class extends Controller<HTMLElement> {
             ? 'Trois erreurs : la course s’arrête.'
             : this.rush.timeLeft() > 0 ? 'Course arrêtée.' : 'Le temps est écoulé.';
         await new Promise((resolve) => setTimeout(resolve, 500));
-        this.endTarget.showModal();
+        openSheet(this.endTarget);
         const endCoach = new Coach(this.endCoachTarget);
         endCoach.say(rushEnd(this.rush.score, false));
         try {

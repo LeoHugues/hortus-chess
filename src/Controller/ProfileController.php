@@ -31,6 +31,8 @@ use Symfony\Component\Security\Http\Attribute\CurrentUser;
 
 final class ProfileController extends AbstractController
 {
+    use Frames;
+
     /** The frame of the figures, asked for alone with another cadence or another span (profile/_stats.html.twig). */
     private const FIGURES = 'statistiques';
 
@@ -50,7 +52,7 @@ final class ProfileController extends AbstractController
     public function me(#[CurrentUser] User $user, Request $request, EntityManagerInterface $em): Response
     {
         $this->keepChoices($user, $request, $em);
-        if (self::FIGURES === $request->headers->get('Turbo-Frame')) {
+        if ($this->asksFrame($request, self::FIGURES)) {
             return $this->render('profile/_stats.html.twig', ['stats' => $this->figures($user, $user), 'mine' => true]);
         }
 
@@ -65,7 +67,7 @@ final class ProfileController extends AbstractController
             return $this->redirectToRoute('profile_me');
         }
         $this->keepChoices($user, $request, $em);
-        if (self::FIGURES === $request->headers->get('Turbo-Frame')) {
+        if ($this->asksFrame($request, self::FIGURES)) {
             return $this->render('profile/_stats.html.twig', ['stats' => $this->figures($player, $user), 'mine' => false]);
         }
 
@@ -131,12 +133,12 @@ final class ProfileController extends AbstractController
         $em->flush();
     }
 
-    /** On the site the viewer follows; against the bots for a player who is on none. */
+    /** On the site the viewer follows, or else one where the player has games. */
     private function figures(User $player, User $viewer): PlayerStats
     {
         return $this->stats->read(
             $player,
-            Habits::platform($viewer, $player) ?? GameSource::Bot,
+            Habits::shown($viewer, $player, $this->games->sources($player)),
             Period::tryFrom(Habits::get($viewer, Habits::STATS_PERIOD) ?? '') ?? Period::Quarter,
             Habits::get($viewer, Habits::STATS_SPEED) ?? '',
         );
@@ -158,11 +160,14 @@ final class ProfileController extends AbstractController
         $recent = $this->games->findRecent($player, 5);
         $this->people->knowOpponents($recent);
 
+        $played = $this->games->sources($player);
+
         return [
             'player' => $player,
             'level' => Level::fromXp($player->getXp()),
             'platforms' => Habits::platforms($player),
-            'platform' => Habits::platform($viewer, $player),
+            'platform' => Habits::shown($viewer, $player, $played),
+            'bots' => \in_array(GameSource::Bot, $played, true),
             'stats' => $this->figures($player, $viewer),
             'head_to_head' => $player !== $viewer ? $this->games->recordAgainst($viewer, $player) : null,
             'puzzles_solved' => $this->xp->countFor($player, ['puzzle_clean', 'puzzle_helped']),

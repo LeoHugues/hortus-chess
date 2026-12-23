@@ -9,6 +9,8 @@ import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.widget.TextView
+import dev.hotwire.core.turbo.errors.HttpError
+import dev.hotwire.core.turbo.errors.LoadError
 import dev.hotwire.core.turbo.errors.VisitError
 import dev.hotwire.core.turbo.errors.WebError
 import dev.hotwire.core.turbo.visit.VisitAction
@@ -47,7 +49,10 @@ class WebFragment : HotwireWebFragment() {
     }
 
     override fun onWebViewDetached(webView: HotwireWebView) {
-        if (navigator.session.isRenderProcessGone) note("Page fermée par Android, remplacée")
+        if (navigator.session.isRenderProcessGone) {
+            note("Page fermée par Android, remplacée")
+            nothingOver()
+        }
         super.onWebViewDetached(webView)
     }
 
@@ -69,6 +74,12 @@ class WebFragment : HotwireWebFragment() {
         clock.removeCallbacksAndMessages(null)
     }
 
+    /** A page loaded from nothing has no sheet open: the one it replaces may not have had the time to say so. */
+    override fun onColdBootPageStarted(location: String) {
+        super.onColdBootPageStarted(location)
+        nothingOver()
+    }
+
     override fun onVisitStarted(location: String) {
         super.onVisitStarted(location)
         loading = true
@@ -83,6 +94,7 @@ class WebFragment : HotwireWebFragment() {
     override fun onVisitCompleted(location: String, completedOffline: Boolean) {
         super.onVisitCompleted(location, completedOffline)
         loaded()
+        (activity as? MainActivity)?.tellTab(navigator)
     }
 
     override fun onVisitErrorReceived(location: String, error: VisitError) {
@@ -93,6 +105,10 @@ class WebFragment : HotwireWebFragment() {
     override fun onVisitErrorReceivedWithCachedSnapshotAvailable(location: String, error: VisitError) {
         super.onVisitErrorReceivedWithCachedSnapshotAvailable(location, error)
         loaded()
+    }
+
+    private fun nothingOver() {
+        (activity as? MainActivity)?.onLayers(navigator, open = false)
     }
 
     private fun watch() {
@@ -142,12 +158,34 @@ class WebFragment : HotwireWebFragment() {
         context?.let { CrashReport.note(it, "$event : $location") }
     }
 
+    /** What went wrong, in the player's words: the page is not there, the server failed, or it is out of reach. */
     @SuppressLint("InflateParams")
-    override fun createErrorView(error: VisitError): View =
-        layoutInflater.inflate(R.layout.error_server, null).apply {
-            findViewById<TextView>(R.id.error_detail).text = getString(R.string.error_detail, error.description)
-            findViewById<View>(R.id.retry).setOnClickListener { retry() }
+    override fun createErrorView(error: VisitError): View {
+        val status = (error as? HttpError)?.statusCode
+        note("Écran d’erreur (${status ?: error.description})")
+        val gone = status in setOf(403, 404, 410)
+        val (title, detail) = when {
+            gone -> R.string.error_gone_title to R.string.error_gone_detail
+            status != null -> R.string.error_server_title to R.string.error_server_detail
+            error is LoadError -> R.string.error_title to R.string.error_partial_detail
+            else -> R.string.error_title to R.string.error_detail
         }
+        return layoutInflater.inflate(R.layout.error_server, null).apply {
+            findViewById<TextView>(R.id.error_title).setText(title)
+            findViewById<TextView>(R.id.error_detail).setText(detail)
+            val first = navigator.isAtStartDestination()
+            // Asking again for a page that is not there leads nowhere: the button then goes back, if it can.
+            val leave = gone && !first
+            findViewById<TextView>(R.id.retry).apply {
+                setText(if (leave) R.string.back else R.string.retry)
+                setOnClickListener { if (leave) navigator.pop() else retry() }
+            }
+            findViewById<View>(R.id.back).apply {
+                visibility = if (first || leave) View.GONE else View.VISIBLE
+                setOnClickListener { navigator.pop() }
+            }
+        }
+    }
 
     private companion object {
         const val PATIENCE = 20_000L // on screen, without the page

@@ -4,8 +4,11 @@ namespace App\Lichess;
 
 use App\Entity\User;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
+use Symfony\Contracts\Cache\CacheInterface;
+use Symfony\Contracts\Cache\ItemInterface;
 use Symfony\Contracts\HttpClient\Exception\ExceptionInterface;
 use Symfony\Contracts\HttpClient\HttpClientInterface;
+use Symfony\Contracts\HttpClient\ResponseInterface;
 
 /**
  * What the server asks Lichess (https://lichess.org/api). The live parts (a game being played, the
@@ -13,9 +16,13 @@ use Symfony\Contracts\HttpClient\HttpClientInterface;
  */
 final readonly class LichessApi
 {
+    /** How long a page waits for Lichess, in seconds: past it, the page says that Lichess does not answer. */
+    private const PATIENCE = 4;
+
     public function __construct(
         #[Autowire(service: 'lichess.client')]
         private HttpClientInterface $lichess,
+        private CacheInterface $cache,
     ) {
     }
 
@@ -29,10 +36,26 @@ final readonly class LichessApi
      */
     public function user(string $username, ?User $viewer = null): ?array
     {
+        return $this->userAndScore($username, $viewer)[0];
+    }
+
+    /**
+     * The profile of someone, as user(), and what they and [$me] scored against each other: asked together.
+     *
+     * @return array{array<string, mixed>|null, array<string, mixed>|null}
+     */
+    public function userAndScore(string $username, ?User $viewer = null, ?string $me = null): array
+    {
         $path = '/api/user/'.rawurlencode($username);
         $token = $viewer?->getLichessToken();
+        $profile = $this->get($path, $token);
+        $score = null === $me ? null : $this->get('/api/crosstable/'.rawurlencode($me).'/'.rawurlencode($username));
+        $user = $this->json($profile, $status);
+        if (401 === $status && null !== $token) {
+            $user = $this->json($this->get($path));
+        }
 
-        return $this->getJson($path, $token) ?? ($token ? $this->getJson($path) : null);
+        return [$user, null === $score ? null : $this->json($score)];
     }
 
     /**
@@ -43,16 +66,6 @@ final readonly class LichessApi
     public function ratingHistory(string $username): ?array
     {
         return $this->getJson('/api/user/'.rawurlencode($username).'/rating-history', timeout: 4);
-    }
-
-    /**
-     * What two accounts scored against each other.
-     *
-     * @return array<string, mixed>|null « users » (the points of each, by id) and « nbGames »
-     */
-    public function crosstable(string $one, string $other): ?array
-    {
-        return $this->getJson('/api/crosstable/'.rawurlencode($one).'/'.rawurlencode($other));
     }
 
     /**
@@ -94,17 +107,40 @@ final readonly class LichessApi
     }
 
     /**
-     * The games the account is playing right now (correspondence included), the most urgent first.
+     * What a page shows of the account's games on Lichess: those under way, and the challenges. Asked together, and
+     * not waited for long; null for what Lichess did not say. Silent, it leaves the games as it last gave them, for
+     * an hour, and when (« since »).
      *
-     * @return list<array<string, mixed>>
+     * @return array{playing: list<array<string, mixed>>|null, since: \DateTimeImmutable|null, challenges: array{in: list<array<string, mixed>>, out: list<array<string, mixed>>}|null}
      */
-    public function playing(User $player, int $max = 20): array
+    public function underWay(User $player, int $max = 20): array
     {
-        return $this->playingIfKnown($player, $max) ?? [];
+        if (!$player->canPlayOnline()) {
+            return ['playing' => null, 'since' => null, 'challenges' => null];
+        }
+        $playing = $this->get('/api/account/playing?nb='.max(1, min(50, $max)), $player->getLichessToken());
+        $challenges = $this->get('/api/challenge', $player->getLichessToken());
+
+        $games = self::nowPlaying($this->json($playing));
+        $key = 'lichess.playing.'.hash('xxh128', mb_strtolower((string) $player->getLichessUsername()));
+        // Asked for with INF, the answer replaces the one kept; without one, the one kept is read and nothing is saved.
+        $last = $this->cache->get($key, static function (ItemInterface $item, bool &$save) use ($games): array {
+            $save = null !== $games;
+            $item->expiresAfter(3600);
+
+            return ['at' => time(), 'games' => $games];
+        }, null === $games ? 0 : \INF);
+
+        return [
+            'playing' => $last['games'],
+            'since' => null === $games && null !== $last['games'] ? (new \DateTimeImmutable())->setTimestamp($last['at']) : null,
+            'challenges' => self::sides($this->json($challenges)),
+        ];
     }
 
     /**
-     * The same, null when Lichess does not say (out of reach, account refused): not to be taken for « no game ».
+     * The games the account is playing right now (correspondence included), the most urgent first; null when Lichess
+     * does not say (out of reach, account refused): not to be taken for « no game ».
      *
      * @return list<array<string, mixed>>|null
      */
@@ -113,9 +149,8 @@ final readonly class LichessApi
         if (!$player->canPlayOnline()) {
             return null;
         }
-        $answer = $this->getJson('/api/account/playing?nb='.max(1, min(50, $max)), $player->getLichessToken());
 
-        return \is_array($answer['nowPlaying'] ?? null) ? array_values($answer['nowPlaying']) : null;
+        return self::nowPlaying($this->getJson('/api/account/playing?nb='.max(1, min(50, $max)), $player->getLichessToken()));
     }
 
     /**
@@ -128,9 +163,34 @@ final readonly class LichessApi
         if (!$player->canPlayOnline()) {
             return ['in' => [], 'out' => []];
         }
-        $answer = $this->getJson('/api/challenge', $player->getLichessToken()) ?? [];
 
-        return ['in' => array_values($answer['in'] ?? []), 'out' => array_values($answer['out'] ?? [])];
+        return self::sides($this->getJson('/api/challenge', $player->getLichessToken())) ?? ['in' => [], 'out' => []];
+    }
+
+    /** The same for a page, which does not wait for long; null when Lichess does not say. */
+    public function challengesIfKnown(User $player): ?array
+    {
+        return $player->canPlayOnline() ? self::sides($this->getJson('/api/challenge', $player->getLichessToken(), self::PATIENCE)) : null;
+    }
+
+    /**
+     * @param array<mixed>|null $answer
+     *
+     * @return list<array<string, mixed>>|null
+     */
+    private static function nowPlaying(?array $answer): ?array
+    {
+        return \is_array($answer['nowPlaying'] ?? null) ? array_values($answer['nowPlaying']) : null;
+    }
+
+    /**
+     * @param array<mixed>|null $answer
+     *
+     * @return array{in: list<array<string, mixed>>, out: list<array<string, mixed>>}|null
+     */
+    private static function sides(?array $answer): ?array
+    {
+        return null === $answer ? null : ['in' => array_values($answer['in'] ?? []), 'out' => array_values($answer['out'] ?? [])];
     }
 
     /**
@@ -292,12 +352,6 @@ final readonly class LichessApi
         }
     }
 
-    /** @return array<string, mixed>|null the puzzle of the day on Lichess, with its game */
-    public function dailyPuzzle(): ?array
-    {
-        return $this->getJson('/api/puzzle/daily');
-    }
-
     /** @return list<string> the Lichess usernames the account follows */
     public function following(User $player): array
     {
@@ -320,6 +374,24 @@ final readonly class LichessApi
             return $names;
         } catch (ExceptionInterface) {
             return [];
+        }
+    }
+
+    /** A request of a page, on its way: read with json(), always (one never read throws when it is destroyed). */
+    private function get(string $path, ?string $token = null): ResponseInterface
+    {
+        return $this->lichess->request('GET', $path, array_filter(['auth_bearer' => $token, 'timeout' => self::PATIENCE, 'max_duration' => self::PATIENCE, 'headers' => ['Accept' => 'application/json']]));
+    }
+
+    /** @return array<mixed>|null null when Lichess refuses, or does not answer in time */
+    private function json(ResponseInterface $response, ?int &$status = null): ?array
+    {
+        try {
+            $status = $response->getStatusCode();
+
+            return 200 === $status ? $response->toArray() : null;
+        } catch (ExceptionInterface) {
+            return null;
         }
     }
 

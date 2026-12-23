@@ -2,7 +2,13 @@
 <resources>
     <string name="app_name">Hortus Chess</string>
     <string name="error_title">L’échiquier ne répond pas</string>
-    <string name="error_detail">Impossible de joindre Hortus Chess. Vérifie ta connexion à Internet, puis réessaie.\n\n(%1$s)</string>
+    <string name="error_detail">Impossible de joindre Hortus Chess. Vérifie ta connexion à Internet, puis réessaie.</string>
+    <string name="error_partial_detail">La page est arrivée incomplète. Réessaie : elle devrait revenir tout de suite.</string>
+    <string name="error_gone_title">Page introuvable</string>
+    <string name="error_gone_detail">Elle n’existe plus, ou elle n’est pas pour toi.</string>
+    <string name="error_server_title">Un souci de notre côté</string>
+    <string name="error_server_detail">Hortus Chess n’a pas pu préparer cette page. Réessaie dans un instant.</string>
+    <string name="back">Retour</string>
     <string name="retry">Réessayer</string>
     <string name="update_installing">Mise à jour de Hortus Chess…</string>
     <string name="update_done">Hortus Chess est passé en version %1$s</string>

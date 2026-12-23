@@ -135,7 +135,7 @@
                    position from a line tried on the study board. #}
                 <div class="bar-center">
                     <button class="bar-main bar-round is-primary" type="button" data-action="online-game#studyReset" data-online-game-target="studyResetButton" aria-label="Revenir à la position de la partie" title="Revenir à la position de la partie" hidden>{{ icon('refresh', 26) }}</button>
-                    <button class="bar-main bar-round" type="button" data-action="online-game#openStudy" data-online-game-target="studyButton" aria-label="Analyser la position" title="Analyser la position" disabled>{{ icon('analyse', 26) }}</button>
+                    <button class="bar-main bar-round" type="button" data-action="online-game#openStudy" data-online-game-target="studyButton" aria-label="Étudier la position" title="Étudier la position" disabled>{{ icon('analyse', 22) }}<span class="bar-round-name">Étudier</span></button>
                     <button class="bar-main bar-round is-primary" type="button" data-online-game-target="backToGame" data-action="online-game#backToGame" aria-label="Revenir au dernier coup" title="Revenir au dernier coup" hidden>{{ icon('refresh', 26) }}<span class="sr-only" data-online-game-target="backToGameText">Revenir</span></button>
                     {# The game over: its review, a tap away once the end's sheet is closed (_ui/game_end.html.twig). #}
                     <a class="bar-main is-primary end-key is-pending is-away" data-online-game-target="endKey" data-ready="Bilan" data-pending="Bilan…" aria-disabled="true" hidden>{{ icon('chart', 22) }}<span>Bilan…</span></a>
@@ -246,11 +246,6 @@
 
         {% set actions %}
             <a class="btn btn-sheet w-full" href="{{ path('play_index') }}">Nouvelle partie</a>
-            <a class="btn btn-ghost w-full" href="{{ path('app_home') }}">Retour à l’accueil</a>
-            <div class="end-tools" data-player-sheet-target="offered" hidden>
-                <a class="end-tool" href="https://lichess.org/report" target="_blank" rel="noopener" data-player-sheet-target="report">{{ icon('flag', 16) }} Signaler</a>
-                <button class="end-tool" type="button" data-action="player-sheet#block">{{ icon('block', 16) }} Bloquer</button>
-            </div>
         {% endset %}
         {{ include('_ui/game_end.html.twig', {ctrl: 'online-game', label: 'Partie sur Lichess', actions: actions}) }}
     </main>

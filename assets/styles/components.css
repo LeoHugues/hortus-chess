@@ -62,6 +62,8 @@
   .sheet-list { padding: 4px 0; overflow: hidden; }
   .sheet-list > * { padding-inline: var(--sheet-pad); }
   .sheet-list > * + * { border-top: 1px solid var(--color-line-soft); }
+  /* A row asked for apart, in its frame (without a box of its own). */
+  .sheet-list > turbo-frame > .row { padding-inline: var(--sheet-pad); border-top: 1px solid var(--color-line-soft); }
   .row { display: flex; align-items: center; gap: 12px; padding-block: 12px; min-height: 60px; transition: background-color var(--dur-fast) ease; }
   a.row, button.row, label.row { -webkit-tap-highlight-color: transparent; }
   a.row:active, button.row:active, label.row:active { background: rgba(255, 236, 214, .05); transition-duration: var(--dur-press); }
@@ -251,7 +253,7 @@
   .shortcut-meta.is-done, .shortcut-meta.is-online { color: var(--color-sage-soft); }
   /* What a suggestion is, in a corner of its arch (templates/home/_suggest.html.twig): live, a challenge, a review. */
   .shortcut { position: relative; }
-  .shortcut-badge { position: absolute; top: 18px; right: 18px; height: 24px; min-width: 24px; padding: 0 6px; border-radius: 8px; display: inline-flex; align-items: center; justify-content: center; gap: 5px; background: rgba(26, 22, 19, .78); -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px); color: var(--color-text); font-size: 10px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; }
+  .shortcut-badge { position: absolute; top: 18px; right: 18px; height: 24px; min-width: 24px; padding: 0 6px; border-radius: 8px; display: inline-flex; align-items: center; justify-content: center; gap: 5px; background: rgba(26, 22, 19, .78); -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px); color: var(--color-text); font-size: 12px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; }
   .shortcut-badge.is-live { color: var(--color-coral); }
   .shortcut-meta.is-live { display: inline-flex; align-items: center; gap: 6px; font-weight: 700; color: var(--color-coral); }
 
@@ -482,6 +484,8 @@
   .row-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; min-width: 0; }
   .row-when { font-size: var(--text-meta); color: var(--color-muted); white-space: nowrap; flex-shrink: 0; }
   .row-meta { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .row-meta.row-parts { display: flex; flex-wrap: wrap; column-gap: .3em; height: 1lh; }
+  .row-meta.is-whole { white-space: normal; text-wrap: pretty; }
   .row-meta .cadence { vertical-align: -2px; gap: 0; }
   .result-word { font-weight: 700; }
   .result-word[data-result="win"] { color: var(--color-sage-soft); }
@@ -573,13 +577,13 @@
   /* Against whom: four keys without a word, each its mark and its colour (templates/_ui/opponent_mark.html.twig): a
      stranger of one's level the clay, a friend the sage, a name the teal, a bot the lilac. On the friends' key, how many
      are here, in green, and in clay with crossed swords when one of them is playing. */
-  .family.against { --tone: #F29A62; height: 64px; padding: 0; justify-content: center; }
+  .family.against { --tone: #F29A62; height: 66px; }
   .family.against[data-kind="ami"] { --tone: var(--color-sage); }
   .family.against[data-kind="pseudo"] { --tone: var(--color-teal); }
   .family.against[data-kind="bot"] { --tone: #B79CF0; }
   .against :is(.opponent-mark, .cadence-mark) { opacity: .62; filter: saturate(.6); transition: opacity var(--dur-fast) ease, filter var(--dur-fast) ease, transform var(--dur-base) var(--ease-spring); }
   .family-choice.against:has(input:checked) :is(.opponent-mark, .cadence-mark) { opacity: 1; filter: none; transform: scale(1.1); }
-  .against-badge { position: absolute; top: 6px; right: 7px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; display: inline-flex; align-items: center; justify-content: center; gap: 2px; font-size: 11px; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; background: var(--color-sage); color: var(--color-ink); box-shadow: 0 0 0 2px var(--color-sheet); animation: var(--animate-pop); }
+  .against-badge { position: absolute; top: -6px; right: -4px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; display: inline-flex; align-items: center; justify-content: center; gap: 2px; font-size: 11px; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; background: var(--color-sage); color: var(--color-ink); box-shadow: 0 0 0 2px var(--color-sheet); animation: var(--animate-pop); }
   .against-badge.is-playing { background: var(--color-clay); color: var(--color-cream); }
   .family-choice:has(input:checked) .against-badge { box-shadow: 0 0 0 2px color-mix(in srgb, var(--tone) 15%, var(--color-raised)); }
   /* Against a stranger: what it is, and what the player is worth at the cadence chosen. */
@@ -623,7 +627,7 @@
   .side:has(input:checked) .side-sign { transform: scale(1.15); }
   .side:has(input:focus-visible) { outline: 2px solid var(--color-text); outline-offset: 2px; }
   .friend-pick-rating { margin-top: -5px; font-size: 12px; font-weight: 700; line-height: 14px; color: var(--color-faint); }
-  .friend-pick-rating.is-none, .friend-pick-all + .friend-pick-name + .friend-pick-rating { font-weight: 600; font-size: 11px; }
+  .friend-pick-rating.is-none, .friend-pick-all + .friend-pick-name + .friend-pick-rating { font-weight: 600; font-size: 12px; }
   .friend-pick:has(input:checked) .friend-pick-rating { color: var(--color-soft); }
   .friend-picks { gap: 4px; padding-block: 6px; margin-bottom: 0; }
   .friend-pick { position: relative; width: 72px; display: flex; flex-direction: column; align-items: center; gap: 6px; padding-block: 4px; font-size: 12px; font-weight: 600; line-height: 16px; color: var(--color-muted); cursor: pointer; transition: var(--press); -webkit-tap-highlight-color: transparent; }
@@ -637,7 +641,7 @@
   .friend-pick.is-off { cursor: default; }
   .friend-pick.is-off:active { transform: none; }
   .friend-pick.is-off .avatar { filter: grayscale(.9) brightness(.7); opacity: .6; }
-  .friend-pick-why { margin-top: -6px; font-size: 11px; line-height: 14px; white-space: nowrap; }
+  .friend-pick-why { margin-top: -6px; font-size: 12px; line-height: 14px; white-space: nowrap; }
   /* What is seldom changed, in a sheet; its value said on the line (templates/play/_online.html.twig). */
   .fold { width: 100%; display: flex; align-items: center; gap: 12px; min-height: 52px; padding-block: 0; text-align: left; }
   .fold-value { flex: 1; min-width: 0; text-align: right; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -658,7 +662,7 @@
   .game-row-review:active { transform: scale(.92); transition-duration: var(--dur-press); }
   .game-row-review.is-done { background: var(--tone-bg, var(--color-raised)); color: var(--tone-fg, var(--color-text)); }
   .game-row-review.is-done strong { font-size: 16px; font-weight: 800; line-height: 1; }
-  .game-row-review.is-done small { font-size: 11px; font-weight: 700; opacity: .8; align-self: flex-start; margin-top: 11px; }
+  .game-row-review.is-done small { font-size: 12px; font-weight: 700; opacity: .8; align-self: flex-start; margin-top: 11px; }
   .game-row-review.tone-sage { --tone-bg: var(--color-sage-tint); --tone-fg: var(--color-sage-soft); }
   .game-row-review.tone-sun { --tone-bg: var(--color-sun-tint); --tone-fg: var(--color-sun); }
   .game-row-review.tone-coral { --tone-bg: var(--color-coral-tint); --tone-fg: var(--color-coral); }
@@ -698,7 +702,7 @@
   .difficulty-bar[aria-checked="true"] > i { background: var(--color-clay); box-shadow: 0 0 0 2px rgba(232, 105, 44, .25), 0 4px 10px -3px rgba(240, 110, 45, .7); transform: scaleY(1.08); transform-origin: bottom; }
   .difficulty-bar:active > i { transform: scale(.86); }
 
-  /* —— Mes parties (templates/games/) —— */
+  /* —— Parties jouées (templates/games/) —— */
   .filter-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
   /* The three choices and the button, on one line at 375 px. */
   .filter-bar .platforms { gap: 1px; }
@@ -763,7 +767,7 @@
   /* A Lichess player's cadences (templates/lichess/player.html.twig), inside a sheet: as many as they play, side by side. */
   .lichess-speeds > .family { font-size: 13px; }
   .family-all { height: 24px; display: grid; place-items: center; }
-  turbo-frame[busy] > .sheet { opacity: .55; transition: opacity var(--dur-fast) 120ms ease; }
+  turbo-frame[busy] > .sheet:not(.waiting) { opacity: .55; transition: opacity var(--dur-fast) 120ms ease; }
   .sheet-part { border-top: 1px solid var(--color-line-soft); padding-top: 20px; }
   .change { display: inline-flex; align-items: baseline; gap: 5px; padding-bottom: 2px; }
   .change strong { font-size: var(--text-title); font-weight: 800; }
@@ -771,6 +775,8 @@
   .change[data-way="down"] strong { color: var(--color-coral); }
 
   /* —— Strikes (rush) —— */
+  /* Against the clock, no tab to touch by mistake. */
+  body:has([data-rush-target="game"]:not([hidden])) .tabbar { display: none; }
   .strikes { display: flex; gap: 6px; }
   .strikes span { width: 26px; height: 26px; border-radius: 8px; background: var(--color-raised); display: inline-flex; align-items: center; justify-content: center; color: var(--color-faint); font-weight: 800; transition: background-color var(--dur-fast) ease; }
   .strikes span.is-on { background: var(--color-coral); color: var(--color-ink); animation: var(--animate-pop); }
@@ -788,6 +794,20 @@
   @keyframes hop { 40% { transform: translateY(-8px); } }
 
   turbo-frame { display: contents; }
+  /* A page long to come: Turbo's bar, in the app's colour, clear of the notch. */
+  .turbo-progress-bar { top: var(--safe-top, 0px); height: 3px; background: var(--color-clay); }
+  /* The place of what is asked for apart, until it comes (templates/_ui/waiting.html.twig): shown after a moment
+     only, so that a quick answer does not flash. */
+  .waiting { display: flex; flex-direction: column; gap: 18px; animation: waiting-in 240ms ease 160ms backwards; }
+  .waiting i, .waiting b { display: block; border-radius: 8px; background: var(--color-raised); animation: waiting-breath 1.4s ease-in-out infinite; }
+  .waiting-block { height: 132px; border-radius: 12px !important; }
+  .waiting-row { display: flex; align-items: center; gap: 14px; }
+  .waiting-row > i { flex: none; width: 44px; height: 44px; border-radius: 12px; }
+  .waiting-row > b { width: 62%; height: 14px; }
+  .waiting-row:nth-of-type(even) > b { width: 44%; }
+  @keyframes waiting-in { from { opacity: 0; } }
+  @keyframes waiting-breath { 50% { opacity: .5; } }
+  @media (prefers-reduced-motion: reduce) { .waiting, .waiting i, .waiting b { animation: none; } }
   /* Not the one refreshed in place: what it shows stays as it is until the answer comes. */
   turbo-frame[busy]:not([refresh]) > * { opacity: .6; transition: opacity var(--dur-base) ease; }
   .big-number { font-size: 64px; font-weight: 800; line-height: 1; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }

@@ -8,6 +8,7 @@ import { feedback, moveCue, playerSettings } from '../chess/ui/page.ts';
 import { MAX_PLANNED, type GamePoint, type PlannedMove } from '../chess/domain/Plan.ts';
 import { answerElsewhere, linesOfPlan, planOfDraft, writeLine, type PlanDraft } from '../chess/domain/PlanLines.ts';
 import { parseUci, type Color, type Uci } from '../chess/domain/types.ts';
+import { openSheet } from '../chess/ui/sheets.ts';
 
 /** What the game (online_game_controller.ts) gives the screen, and how it keeps the lines. */
 export interface PlanRequest {
@@ -32,6 +33,7 @@ const ECHO_MS = 380;
  * and « Confirmer », which keeps every line at once. A position has one answer (chess/domain/PlanLines.ts): where
  * another line answers already, its answer is played here too, and a different one is refused.
  */
+/* stimulusFetch: 'lazy' */
 export default class extends Controller<HTMLDialogElement> {
     static targets = ['board', 'frame', 'guide', 'lines', 'card', 'anyway', 'deleteMove', 'addLine', 'confirm', 'leave', 'sub'];
 
@@ -77,7 +79,7 @@ export default class extends Controller<HTMLDialogElement> {
         this.opened = this.signature();
         this.subTarget.textContent = `Contre ${request.opponent}`;
         this.leaveTarget.hidden = true;
-        this.element.showModal();
+        openSheet(this.element);
         // Drawn once the screen is shown: the board measures itself.
         this.board?.destroy();
         this.board = new BoardView(this.boardTarget, {

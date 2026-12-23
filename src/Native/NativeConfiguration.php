@@ -21,7 +21,8 @@ final class NativeConfiguration
 {
     /**
      * The screens without the tab bar: the pages with `is-screen` (a game, a puzzle, a lesson, an analysis, a game
-     * watched) and the welcome. Matched against the path, with or without a query.
+     * watched), the rush, the waits for an opponent (behind another tab, the game would start unseen) and
+     * the welcome. Matched against the path, with or without a query.
      */
     public const SCREENS = [
         '/analyse',
@@ -33,6 +34,8 @@ final class NativeConfiguration
         '/problemes/(entrainement|du-jour|a-refaire)',
         '/problemes/themes/[A-Za-z0-9]+',
         '/problemes/(?!themes(\?|$))[A-Za-z0-9]{5,8}',
+        '/problemes/rush',
+        '/jouer/en-ligne/(recherche|defi|appel/\d+)',
         '/regarder/(partie|tv)/[^/?]+',
         '/bienvenue',
     ];
@@ -56,7 +59,7 @@ final class NativeConfiguration
     public function androidWithTabs(): Configuration
     {
         return new Configuration(rules: [
-            ...$this->rules(signInReplacesRoot: false),
+            ...$this->rules(withTabs: true),
             new Rule(patterns: array_map(static fn (string $screen): string => $screen.'(\?.*)?$', self::SCREENS), properties: ['tab_bar' => 'hidden']),
         ]);
     }
@@ -68,18 +71,21 @@ final class NativeConfiguration
     }
 
     /**
-     * [signInReplacesRoot]: the sign-in page takes the place of every screen, so that back cannot lead to a page of
-     * the player who left. The app with tabs starts every tab afresh itself when the player changes (MainActivity):
-     * for it, the sign-in page is an ordinary screen, and back from it comes back to the welcome page.
+     * Without tabs, the sign-in page takes the place of every screen, so that back cannot lead to a page of the player
+     * who left. The app with tabs starts every tab afresh itself when the player changes (MainActivity): for it, the
+     * sign-in page is an ordinary screen, and back from it comes back to the welcome page.
+     *
+     * The settings and the linked accounts are ordinary screens for it too: they lead further (the theme, Lichess's
+     * page), and a sheet closes when it does, so that back from there skipped them.
      *
      * @return list<Rule>
      */
-    private function rules(bool $signInReplacesRoot = true): array
+    private function rules(bool $withTabs = false): array
     {
         return [
             new Rule(patterns: ['.*'], properties: ['context' => 'default', 'pull_to_refresh_enabled' => false]),
-            new Rule(patterns: ['/nouveau$', '/modifier$', '/reglages$', '/comptes$'], properties: ['context' => 'modal']),
-            ...($signInReplacesRoot ? [new Rule(patterns: ['/connexion$'], properties: ['context' => 'default', 'presentation' => 'replace_root'])] : []),
+            new Rule(patterns: ['/nouveau$', '/modifier$', ...($withTabs ? [] : ['/reglages$', '/comptes$'])], properties: ['context' => 'modal']),
+            ...($withTabs ? [] : [new Rule(patterns: ['/connexion$'], properties: ['context' => 'default', 'presentation' => 'replace_root'])]),
         ];
     }
 }

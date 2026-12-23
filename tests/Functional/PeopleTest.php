@@ -78,8 +78,8 @@ final class PeopleTest extends WebTestCase
 
     public function testTheGamesUnderWayAndTheChallengesNameThePlayersOfHortus(): void
     {
-        foreach (['/accueil/en-ligne', '/jouer/en-ligne/parties', '/notifications'] as $url) {
-            $this->client->request('GET', $url);
+        foreach (['/accueil/en-ligne' => 'home-online', '/jouer/en-ligne/parties' => 'parties-en-cours', '/notifications' => 'defis'] as $url => $frame) {
+            $this->client->request('GET', $url, server: ['HTTP_TURBO_FRAME' => $frame]);
             self::assertSelectorExists('.player-link[href="/joueur/margot_k"]', $url);
             self::assertSelectorNotExists('[href="https://lichess.org/@/Margot"]', $url);
         }
@@ -150,7 +150,7 @@ final class PeopleTest extends WebTestCase
         $this->client->followRedirect();
         self::assertSelectorTextContains('.platform.is-active', 'Chess.com');
         self::assertSelectorTextContains('#statistiques .figure', "1\u{202F}100");
-        // « Mes parties » follows; the bots are a third choice there.
+        // « Parties jouées » follows; the bots are a third choice there.
         $crawler = $this->client->request('GET', '/parties');
         self::assertSelectorTextContains('.platform.is-active', 'Chess.com');
         self::assertStringNotContainsString('EtrangerX', $crawler->filter('main')->text());
@@ -189,9 +189,13 @@ final class PeopleTest extends WebTestCase
     {
         $this->bothSites(false);
         $this->client->request('GET', '/profil');
-        // Nothing to choose, but whose figures these are is seen at a glance.
-        self::assertSelectorNotExists('.platforms button');
+        // Whose figures these are is seen at a glance; the games against the bots have theirs.
         self::assertSelectorTextContains('.platforms .platform.is-active', 'Lichess');
+        $this->client->submit($this->client->getCrawler()->filter('.platforms button[value="bot"]')->form());
+        self::assertResponseRedirects('/profil');
+        $this->client->followRedirect();
+        self::assertSelectorTextContains('.platforms .platform.is-active', 'Bots');
+        $this->client->submit($this->client->getCrawler()->filter('.platforms button[value="lichess"]')->form());
         $this->client->request('GET', '/parties');
         // Their site first, the games against the bots beside it.
         self::assertSelectorCount(1, 'button.platform');

@@ -6,26 +6,5 @@
 {% block body %}
     {{ include('_ui/header.html.twig', {title: 'Par thème', back: path('puzzle_index')}) }}
 
-    {% for group, themes in groups %}
-        <section class="flex flex-col gap-3">
-            <h2 class="section-title">{{ group }}</h2>
-            <div class="sheet sheet-list">
-                {% for tag, theme in themes %}
-                    {% set stat = stats[tag] ?? null %}
-                    <a class="row" href="{{ path('puzzle_theme', {theme: tag}) }}">
-                        <span class="row-main">
-                            <span class="row-title">{{ theme[0] }}</span>
-                            <span class="meta">{{ theme[1] }}</span>
-                        </span>
-                        {# The last 30 days on Lichess: the share solved at the first try. #}
-                        {% if stat and stat.nb %}
-                            {% set rate = stat.firstWins / stat.nb %}
-                            <span class="tag num {{ rate >= 0.7 ? 'tag-sage' : (rate >= 0.5 ? 'tag-sun' : 'tag-coral') }}" title="{{ stat.firstWins }} réussis du premier coup sur {{ stat.nb }}, ces 30 derniers jours">{{ (rate * 100)|round }} %</span>
-                        {% endif %}
-                        <span class="chevron">{{ icon('chevron', 18) }}</span>
-                    </a>
-                {% endfor %}
-            </div>
-        </section>
-    {% endfor %}
+    {{ include('puzzle/_themes.html.twig') }}
 {% endblock %}

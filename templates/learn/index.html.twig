@@ -34,8 +34,25 @@
         <span class="btn btn-primary w-full">{{ start }}</span>
     </a>
 
-    <section class="flex flex-col gap-3">
-        <h2 class="section-title">Leçons</h2>
+    {# Lichess TV: out of the tab bar, its way in is here. #}
+    <a class="sheet row" href="{{ path('watch_index') }}">
+        <span class="row-main">
+            <span class="row-title">Regarder</span>
+            <span class="meta">Lichess TV et les parties de tes amis</span>
+        </span>
+        <span class="chevron">{{ icon('chevron', 18) }}</span>
+    </a>
+
+    {# One thing at a time, a touch away: the lessons, the endgames, the openings (segmented_controller.ts). #}
+    <div class="flex flex-col gap-5" data-controller="segmented">
+    <div class="segmented" role="tablist" aria-label="Apprendre">
+        {% for panel, name in {lecons: 'Leçons', finales: 'Finales', ouvertures: 'Ouvertures'} %}
+            <button type="button" role="tab" class="{{ loop.first ? 'is-active' }}" data-segmented-target="tab" data-panel="{{ panel }}" data-action="segmented#choose">{{ name }}</button>
+        {% endfor %}
+    </div>
+
+    <section class="flex flex-col gap-3" data-segmented-target="panel" data-panel="lecons">
+        <h2 class="sr-only">Leçons</h2>
         <div class="grid grid-cols-2 gap-3">
             {% for lesson in lessons %}
                 {% set p = progress['lesson:' ~ lesson.slug] ?? null %}
@@ -59,7 +76,7 @@
         {% set endgames_total = endgames_total + 1 %}
         {% if (progress['endgame:' ~ e.slug] ?? null) and progress['endgame:' ~ e.slug].completed %}{% set endgames_done = endgames_done + 1 %}{% endif %}
     {% endfor %}{% endfor %}
-    <section class="flex flex-col gap-3" id="finales">
+    <section class="flex flex-col gap-3" id="finales" data-segmented-target="panel" data-panel="finales" hidden>
         <div class="section-head">
             <h2 class="section-title">Finales</h2>
             <span class="meta num">{{ endgames_done }} / {{ endgames_total }}</span>
@@ -91,10 +108,9 @@
         {% endfor %}
     </section>
 
+    <div data-segmented-target="panel" data-panel="ouvertures" hidden>
     <section class="flex flex-col gap-3" data-controller="segmented">
-        <div class="section-head">
-            <h2 class="section-title">Ouvertures</h2>
-        </div>
+        <h2 class="sr-only">Ouvertures</h2>
         <div class="segmented" role="tablist">
             <button type="button" role="tab" data-segmented-target="tab" data-panel="blancs" data-action="segmented#choose">Avec les Blancs</button>
             <button type="button" role="tab" data-segmented-target="tab" data-panel="noirs" data-action="segmented#choose">Avec les Noirs</button>
@@ -126,13 +142,6 @@
             </div>
         {% endfor %}
     </section>
-
-    {# Lichess TV: out of the tab bar, a quiet way in at the end of « Apprendre ». #}
-    <a class="sheet row" href="{{ path('watch_index') }}">
-        <span class="row-main">
-            <span class="row-title">Regarder</span>
-            <span class="meta">Lichess TV en direct, et les parties de tes amis</span>
-        </span>
-        <span class="chevron">{{ icon('chevron', 18) }}</span>
-    </a>
+    </div>
+    </div>
 {% endblock %}

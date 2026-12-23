@@ -1,4 +1,5 @@
 import { Controller } from '@hotwired/stimulus';
+import { openSheet } from '../chess/ui/sheets.ts';
 
 /** Opens and closes a <dialog> (the sheets that slide up from the bottom). */
 export default class extends Controller<HTMLElement> {
@@ -7,7 +8,7 @@ export default class extends Controller<HTMLElement> {
     declare readonly dialogTarget: HTMLDialogElement;
 
     open(): void {
-        this.dialogTarget.showModal();
+        openSheet(this.dialogTarget);
     }
 
     close(): void {
