@@ -21,6 +21,7 @@ use App\Tests\Lichess\FakeLichess;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
+use Symfony\Component\Cache\Adapter\ArrayAdapter;
 use Symfony\Component\HttpClient\MockHttpClient;
 use Symfony\Component\HttpClient\Response\JsonMockResponse;
 use Symfony\Component\HttpClient\Response\MockResponse;
@@ -177,10 +178,12 @@ final class NotificationsTest extends WebTestCase
         self::assertSelectorTextContains('a[href="/notifications"] .dot-count', '3', 'The two notices, and the friend request waiting.');
         $this->client->request('GET', '/notifications');
         self::assertResponseIsSuccessful();
-        self::assertSelectorTextContains('#received-title', 'Défis reçus');
-        self::assertSelectorExists('form[action="/jouer/en-ligne/defi/chalin01/accepter"]');
         self::assertSelectorTextContains('#requests-title', 'Demandes d’ami');
         self::assertCount(2, $this->client->getCrawler()->filter('.notice-row.is-new'));
+        // The challenges, as Lichess has them now, in their frame.
+        $this->client->request('GET', '/notifications', server: ['HTTP_TURBO_FRAME' => 'defis']);
+        self::assertSelectorTextContains('#received-title', 'Défis reçus');
+        self::assertSelectorExists('form[action="/jouer/en-ligne/defi/chalin01/accepter"]');
         $this->client->request('GET', '/notifications');
         self::assertCount(0, $this->client->getCrawler()->filter('.notice-row.is-new'));
         self::assertCount(2, $this->client->getCrawler()->filter('.notice-row'));
@@ -388,7 +391,7 @@ final class NotificationsTest extends WebTestCase
             str_contains($url, '/api/account/playing') => new JsonMockResponse(['nowPlaying' => $playing]),
             str_contains($url, '/api/challenge') => new JsonMockResponse(['in' => $challenges, 'out' => []]),
             default => new MockResponse('', ['http_code' => 404]),
-        }));
+        }), new ArrayAdapter());
     }
 
     private function watcher(PushSender $push, PlannedMoves $plannedMoves, ?LichessApi $lichess = null): TurnWatcher

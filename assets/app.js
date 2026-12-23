@@ -5,6 +5,7 @@ import { centreBoards } from './chess/ui/BoardCentring.ts';
 import { trackVisits } from './chess/ui/history.ts';
 import { closeOnBack } from './chess/ui/closeOnBack.ts';
 import { closeSheetsOnLeave } from './chess/ui/sheets.ts';
+import { watchFrames } from './chess/ui/frames.ts';
 import { michelLife } from './chess/ui/MichelLife.ts';
 import { keepPagesFresh } from './chess/ui/freshness.ts';
 import { keepNoticesTrue } from './chess/ui/phoneNotices.ts';
@@ -35,6 +36,9 @@ closeOnBack();
 
 // A page left is kept without its sheets: they would come back open, and dead.
 closeSheetsOnLeave();
+
+// What a page asks for apart says when it does not come.
+watchFrames();
 
 // …and up to date: asked for again behind what is shown, as when the app comes back to the foreground.
 keepPagesFresh();

@@ -62,6 +62,8 @@
   .sheet-list { padding: 4px 0; overflow: hidden; }
   .sheet-list > * { padding-inline: var(--sheet-pad); }
   .sheet-list > * + * { border-top: 1px solid var(--color-line-soft); }
+  /* A row asked for apart, in its frame (without a box of its own). */
+  .sheet-list > turbo-frame > .row { padding-inline: var(--sheet-pad); border-top: 1px solid var(--color-line-soft); }
   .row { display: flex; align-items: center; gap: 12px; padding-block: 12px; min-height: 60px; transition: background-color var(--dur-fast) ease; }
   a.row, button.row, label.row { -webkit-tap-highlight-color: transparent; }
   a.row:active, button.row:active, label.row:active { background: rgba(255, 236, 214, .05); transition-duration: var(--dur-press); }
@@ -763,7 +765,7 @@
   /* A Lichess player's cadences (templates/lichess/player.html.twig), inside a sheet: as many as they play, side by side. */
   .lichess-speeds > .family { font-size: 13px; }
   .family-all { height: 24px; display: grid; place-items: center; }
-  turbo-frame[busy] > .sheet { opacity: .55; transition: opacity var(--dur-fast) 120ms ease; }
+  turbo-frame[busy] > .sheet:not(.waiting) { opacity: .55; transition: opacity var(--dur-fast) 120ms ease; }
   .sheet-part { border-top: 1px solid var(--color-line-soft); padding-top: 20px; }
   .change { display: inline-flex; align-items: baseline; gap: 5px; padding-bottom: 2px; }
   .change strong { font-size: var(--text-title); font-weight: 800; }
@@ -788,6 +790,18 @@
   @keyframes hop { 40% { transform: translateY(-8px); } }
 
   turbo-frame { display: contents; }
+  /* The place of what is asked for apart, until it comes (templates/_ui/waiting.html.twig): shown after a moment
+     only, so that a quick answer does not flash. */
+  .waiting { display: flex; flex-direction: column; gap: 18px; animation: waiting-in 240ms ease 160ms backwards; }
+  .waiting i, .waiting b { display: block; border-radius: 8px; background: var(--color-raised); animation: waiting-breath 1.4s ease-in-out infinite; }
+  .waiting-block { height: 132px; border-radius: 12px !important; }
+  .waiting-row { display: flex; align-items: center; gap: 14px; }
+  .waiting-row > i { flex: none; width: 44px; height: 44px; border-radius: 12px; }
+  .waiting-row > b { width: 62%; height: 14px; }
+  .waiting-row:nth-of-type(even) > b { width: 44%; }
+  @keyframes waiting-in { from { opacity: 0; } }
+  @keyframes waiting-breath { 50% { opacity: .5; } }
+  @media (prefers-reduced-motion: reduce) { .waiting, .waiting i, .waiting b { animation: none; } }
   /* Not the one refreshed in place: what it shows stays as it is until the answer comes. */
   turbo-frame[busy]:not([refresh]) > * { opacity: .6; transition: opacity var(--dur-base) ease; }
   .big-number { font-size: 64px; font-weight: 800; line-height: 1; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }

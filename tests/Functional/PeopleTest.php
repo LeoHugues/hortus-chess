@@ -78,8 +78,8 @@ final class PeopleTest extends WebTestCase
 
     public function testTheGamesUnderWayAndTheChallengesNameThePlayersOfHortus(): void
     {
-        foreach (['/accueil/en-ligne', '/jouer/en-ligne/parties', '/notifications'] as $url) {
-            $this->client->request('GET', $url);
+        foreach (['/accueil/en-ligne' => 'home-online', '/jouer/en-ligne/parties' => 'parties-en-cours', '/notifications' => 'defis'] as $url => $frame) {
+            $this->client->request('GET', $url, server: ['HTTP_TURBO_FRAME' => $frame]);
             self::assertSelectorExists('.player-link[href="/joueur/margot_k"]', $url);
             self::assertSelectorNotExists('[href="https://lichess.org/@/Margot"]', $url);
         }

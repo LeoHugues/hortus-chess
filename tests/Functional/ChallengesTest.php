@@ -116,7 +116,7 @@ final class ChallengesTest extends WebTestCase
     public function testDecliningAChallengeTellsTheOneWhoSentIt(): void
     {
         $this->signIn('demo');
-        $crawler = $this->client->request('GET', '/notifications');
+        $crawler = $this->client->request('GET', '/notifications', server: ['HTTP_TURBO_FRAME' => 'defis']);
         $form = $crawler->filter('form[action="/jouer/en-ligne/defi/chalin01/refuser"]')->form();
         FakeLichess::$posted = [];
         $this->client->submit($form);
@@ -132,7 +132,7 @@ final class ChallengesTest extends WebTestCase
     public function testAcceptingAChallengeOpensTheGameAndTellsTheOneWhoSentIt(): void
     {
         $this->signIn('demo');
-        $crawler = $this->client->request('GET', '/notifications');
+        $crawler = $this->client->request('GET', '/notifications', server: ['HTTP_TURBO_FRAME' => 'defis']);
         $this->client->submit($crawler->filter('form[action="/jouer/en-ligne/defi/chalin01/accepter"]')->form());
         self::assertResponseRedirects('/jouer/en-ligne/partie/chalin01');
         self::assertSame('/jouer/en-ligne/partie/chalin01', $this->inbox('margot_k')[0]->getPath());
@@ -141,7 +141,7 @@ final class ChallengesTest extends WebTestCase
     public function testAnAnswerToAChallengeGoneSaysSo(): void
     {
         $this->signIn('demo');
-        $crawler = $this->client->request('GET', '/notifications');
+        $crawler = $this->client->request('GET', '/notifications', server: ['HTTP_TURBO_FRAME' => 'defis']);
         $token = $crawler->filter('form[action="/jouer/en-ligne/defi/chalin01/accepter"] input[name="_token"]')->attr('value');
         $this->client->request('POST', '/jouer/en-ligne/defi/disparu1/accepter', ['_token' => $token, 'retour' => 'notifications']);
         self::assertResponseRedirects('/notifications');

@@ -28,14 +28,14 @@ final class PlayerSheetController extends AbstractController
     {
         $me = (string) $user->getLichessUsername();
         // Asked with the player's token (it tells whether they block them); without it if Lichess refuses that one.
-        $answer = $lichess->user($name, $user);
+        [$answer, $score] = $lichess->userAndScore($name, $user, '' !== $me ? $me : null);
         $game = $request->query->getString('partie');
 
         return $this->render('online/_player_sheet.html.twig', [
             'name' => $name,
             'person' => $people->person($name),
             // Null when Lichess does not answer: the sheet still leads to their page.
-            'player' => $answer ? LichessPlayer::of($answer, '' !== $me ? $lichess->crosstable($me, $name) : null, $me) : null,
+            'player' => $answer ? LichessPlayer::of($answer, $score, $me) : null,
             'speed' => Speed::tryFrom($request->query->getString('cadence')),
             'game' => preg_match('/^[A-Za-z0-9]{8}$/', $game) ? $game : null,
             'done' => $request->query->getString('fait'),

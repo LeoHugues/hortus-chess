@@ -10,7 +10,6 @@
  # difficulty chosen (difficulty_controller.ts, data-solve).
  #}
 {% block body %}
-    {% set rating = overview.rating ?? null %}
     <header class="page-header">
         <h1 class="page-title">Entraînement</h1>
     </header>
@@ -21,35 +20,13 @@
             : 'Les problèmes viennent de Lichess : des millions, choisis à ton niveau, et ton classement y est gardé. Relie ton compte Lichess pour commencer.'}) }}
         <a class="btn btn-primary btn-lg w-full" href="{{ path('accounts_index', {besoin: 'problemes'}) }}">{{ icon('link', 20) }} {{ app.user.canPlayOnline ? 'Autoriser les problèmes' : 'Relier mon compte Lichess' }}</a>
     {% else %}
-        {% if error %}
-            <p class="notice notice-sun">{{ icon('info', 20) }}<span>{{ error }}</span></p>
-        {% endif %}
-
         {% set index = levels|map(l => l.value)|keys|filter(i => levels[i].value == difficulty.value)|first %}
-        {% set streak = app.user.puzzleStreak %}
         {# The puzzles: where the player stands (the milestone, its piece, the way to the next one), how hard the
            next ones are (five bars, as Lichess's five difficulties), and « Résoudre » at that difficulty. #}
         <section class="flex flex-col gap-3">
             <h2 class="section-title">Problèmes</h2>
             <div class="sheet train-card">
-                <a class="train-level" href="{{ path('puzzle_dashboard') }}" aria-label="{{ level.title }} : voir le tableau de bord">
-                    {{ include('_ui/arch.html.twig', {piece: level.toArray.piece ?? 'P', tone: 'clay', class: 'arch-md'}) }}
-                    <span class="train-level-text">
-                        <span class="row-title">{{ level.title }}</span>
-                        <span class="meta">
-                            {%- set known = rating ? rating.rating : app.user.lichessPuzzleRating -%}
-                            {%- if known %}<strong class="num text-[var(--color-text)]">{{ known|fr_number }}{{ rating and rating.provisional ? ' ?' }}</strong> · {% endif -%}
-                            {%- set next = level.nextName ? level.nextName|slice(0, 1)|upper ~ level.nextName|slice(1) : null -%}
-                            {%- if level.next and level.rating %}{{ next }} dans {{ level.toGo|fr_number }} pts
-                            {%- elseif level.next %}{{ next }} à {{ level.next.puzzleRating|fr_number }}
-                            {%- else %}le dernier palier{% endif -%}
-                        </span>
-                        <span class="bar bar-thin"><span style="width: {{ (level.progress * 100)|round }}%"></span></span>
-                    </span>
-                    {% if streak > 0 %}
-                        <span class="train-streak" title="Réussis d’affilée · record {{ app.user.bestPuzzleStreak }}" aria-label="{{ streak }} réussis d’affilée">{{ icon('bolt', 15) }}<strong class="num">{{ streak }}</strong></span>
-                    {% endif %}
-                </a>
+                {{ include('puzzle/_standing.html.twig') }}
                 <div class="train-difficulty" data-controller="difficulty" data-difficulty-levels-value="{{ levels|json_encode }}" data-difficulty-index-value="{{ index }}" data-difficulty-url-value="{{ path('puzzle_difficulty') }}">
                     <span class="train-difficulty-text" aria-live="polite">
                         <span class="train-difficulty-name" data-difficulty-target="label">{{ levels[index].label }}</span>
@@ -72,13 +49,11 @@
         <h2 class="section-title">Autres exercices</h2>
         <div class="sheet sheet-list">
             {% if app.user.canSolvePuzzles %}
-                {% if daily %}
-                    <a class="row" href="{{ path('puzzle_daily') }}">
-                        {{ include('_ui/arch.html.twig', {piece: 'Q', tone: 'sun', class: 'arch-sm'}) }}
-                        <span class="row-main"><span class="row-title">Problème du jour</span>{% if daily_solved %}<span class="meta inline-flex items-center gap-1 text-[var(--color-sage-soft)]">{{ icon('check', 14) }} Résolu aujourd’hui</span>{% else %}<span class="meta">Le même pour tout Lichess · +20 XP</span>{% endif %}</span>
-                        <span class="chevron">{{ icon('chevron', 18) }}</span>
-                    </a>
-                {% endif %}
+                <a class="row" href="{{ path('puzzle_daily') }}">
+                    {{ include('_ui/arch.html.twig', {piece: 'Q', tone: 'sun', class: 'arch-sm'}) }}
+                    <span class="row-main"><span class="row-title">Problème du jour</span>{% if daily_solved %}<span class="meta inline-flex items-center gap-1 text-[var(--color-sage-soft)]">{{ icon('check', 14) }} Résolu aujourd’hui</span>{% else %}<span class="meta">Le même pour tout Lichess · +20 XP</span>{% endif %}</span>
+                    <span class="chevron">{{ icon('chevron', 18) }}</span>
+                </a>
                 <a class="row" href="{{ path('puzzle_themes') }}">
                     {{ include('_ui/arch.html.twig', {piece: 'N', tone: 'sage', class: 'arch-sm'}) }}
                     <span class="row-main"><span class="row-title">Par thème</span><span class="meta">Fourchettes, clouages, finales de tours…</span></span>
@@ -96,15 +71,8 @@
                 {% if mistakes %}<span class="count count-clay">{{ mistakes }}</span>{% endif %}
                 <span class="chevron">{{ icon('chevron', 18) }}</span>
             </a>
-            {% if overview and overview.replay %}
-                <a class="row" href="{{ path('puzzle_replay') }}">
-                    {{ include('_ui/arch.html.twig', {piece: 'K', tone: 'sand', class: 'arch-sm'}) }}
-                    <span class="row-main"><span class="row-title">À refaire</span><span class="meta">Les problèmes manqués ces 30 derniers jours</span></span>
-                    <span class="count">{{ overview.replay }}</span>
-                    <span class="chevron">{{ icon('chevron', 18) }}</span>
-                </a>
-            {% endif %}
             {% if app.user.canSolvePuzzles %}
+                <turbo-frame id="a-refaire" src="{{ app.request.requestUri }}" target="_top" refresh="morph"></turbo-frame>
                 <a class="row" href="{{ path('puzzle_dashboard') }}">
                     <span class="arch arch-sm arch-icon tone-sand">{{ icon('chart', 22) }}</span>
                     <span class="row-main"><span class="row-title">Tableau de bord</span><span class="meta">Ta progression, tes points forts et faibles</span></span>

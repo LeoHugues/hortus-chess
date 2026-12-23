@@ -33,7 +33,11 @@ use Symfony\Component\Security\Http\Attribute\CurrentUser;
 #[Route('/jouer/en-ligne')]
 final class OnlineController extends AbstractController
 {
+    use Frames;
     use JsonApi;
+
+    /** The frame of « Mes parties en cours » (templates/online/_games.html.twig). */
+    private const GAMES = 'parties-en-cours';
 
     /** Where the pieces stand: the first field of a FEN. */
     private const POSITION = '#^[1-8pnbrqkPNBRQK/]{15,90}$#';
@@ -172,17 +176,20 @@ final class OnlineController extends AbstractController
 
     /** The games under way on Lichess, correspondence ones included: those where it is the player's turn first. */
     #[Route('/parties', name: 'online_games', methods: ['GET'])]
-    public function games(#[CurrentUser] User $user, LichessApi $lichess, People $people): Response
+    public function games(#[CurrentUser] User $user, Request $request, LichessApi $lichess, People $people): Response
     {
         if (!$user->canPlayOnline()) {
             return $this->redirectToRoute('accounts_index', ['besoin' => 'lichess']);
         }
+        if (!$this->asksFrame($request, self::GAMES)) {
+            return $this->render('online/games.html.twig');
+        }
 
-        $playing = $lichess->playing($user, 50);
-        $challenges = $lichess->challenges($user);
-        $people->knowSides([...array_column($playing, 'opponent'), ...array_column($challenges['in'], 'challenger'), ...array_column($challenges['out'], 'destUser')]);
+        $online = $lichess->underWay($user, 50);
+        $challenges = $online['challenges'] ?? ['in' => [], 'out' => []];
+        $people->knowSides([...array_column($online['playing'] ?? [], 'opponent'), ...array_column($challenges['in'], 'challenger'), ...array_column($challenges['out'], 'destUser')]);
 
-        return $this->render('online/games.html.twig', ['playing' => $playing, 'challenges' => $challenges]);
+        return $this->render('online/_games.html.twig', ['playing' => $online['playing'], 'since' => $online['since'], 'challenges' => $challenges]);
     }
 
     #[Route('/partie/{id}', name: 'online_game', requirements: ['id' => '[A-Za-z0-9]{8,12}'], methods: ['GET'])]

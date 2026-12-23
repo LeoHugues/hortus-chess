@@ -31,6 +31,8 @@ use Symfony\Component\Security\Http\Attribute\CurrentUser;
 
 final class ProfileController extends AbstractController
 {
+    use Frames;
+
     /** The frame of the figures, asked for alone with another cadence or another span (profile/_stats.html.twig). */
     private const FIGURES = 'statistiques';
 
@@ -50,7 +52,7 @@ final class ProfileController extends AbstractController
     public function me(#[CurrentUser] User $user, Request $request, EntityManagerInterface $em): Response
     {
         $this->keepChoices($user, $request, $em);
-        if (self::FIGURES === $request->headers->get('Turbo-Frame')) {
+        if ($this->asksFrame($request, self::FIGURES)) {
             return $this->render('profile/_stats.html.twig', ['stats' => $this->figures($user, $user), 'mine' => true]);
         }
 
@@ -65,7 +67,7 @@ final class ProfileController extends AbstractController
             return $this->redirectToRoute('profile_me');
         }
         $this->keepChoices($user, $request, $em);
-        if (self::FIGURES === $request->headers->get('Turbo-Frame')) {
+        if ($this->asksFrame($request, self::FIGURES)) {
             return $this->render('profile/_stats.html.twig', ['stats' => $this->figures($player, $user), 'mine' => false]);
         }
 

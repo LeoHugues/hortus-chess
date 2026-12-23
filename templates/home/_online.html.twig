@@ -53,6 +53,9 @@
             </div>
         </section>
     {% endif %}
+    {% if silent or since %}
+        <p class="meta">Lichess ne répond pas{{ since ? ' : voici tes parties telles qu’à ' ~ since|date('H:i') ~ '.' : ' : tes parties en cours s’afficheront dès qu’il reviendra.' }}</p>
+    {% endif %}
     {% if playing %}
         <section class="online-section flex flex-col gap-3" aria-labelledby="playing-title">
             <div class="section-head">

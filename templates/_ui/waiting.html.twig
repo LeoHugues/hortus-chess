@@ -1,0 +1,9 @@
+{#
+ # The place of what Lichess is asked for, while it answers (src/Controller/Frames.php): lines of the shape of what
+ # comes. rows: how many (3). chart: a large block first. For a sheet of its own, inside a <turbo-frame>.
+ #}
+<div class="sheet waiting" role="status">
+    <span class="sr-only">Lichess répond…</span>
+    {% if chart|default(false) %}<i class="waiting-block"></i>{% endif %}
+    {% for row in 1..rows|default(3) %}<span class="waiting-row"><i></i><b></b></span>{% endfor %}
+</div>

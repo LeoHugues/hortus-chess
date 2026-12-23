@@ -7,67 +7,10 @@
 {# Lichess's puzzle dashboard (PuzzleController::dashboard): its rating, its history, its results by theme. #}
 {% block body %}
     {{ include('_ui/header.html.twig', {title: 'Tableau de bord', back: path('puzzle_index')}) }}
-    {% set rating = dashboard.rating %}
-
-    <section class="sheet flex flex-col gap-4">
-        <div class="flex items-end justify-between gap-3">
-            <div class="flex flex-col gap-2">
-                <span class="label">Classement problèmes · Lichess</span>
-                <span class="figure">{{ rating ? rating.rating|fr_number : '—' }}{% if rating and rating.provisional %}<span class="muted text-section align-top ml-1" title="Provisoire">?</span>{% endif %}</span>
-            </div>
-            <a class="btn btn-sheet btn-sm" href="{{ path('puzzle_training') }}">Résoudre</a>
-        </div>
-        {{ include('_ui/chart.html.twig', {curve: curve, name: 'Classement aux problèmes', empty: 'Résous quelques problèmes classés pour voir ta courbe.'}) }}
-        {% if rating and rating.provisional %}<p class="meta">Le « ? » disparaîtra après quelques problèmes classés : ton classement sera alors fiable.</p>{% endif %}
-        {{ include('puzzle/_level.html.twig', {level: level, streak: app.user.puzzleStreak, best: app.user.bestPuzzleStreak}) }}
-    </section>
-
-    <section class="grid grid-cols-2 gap-3">
-        {% for label, t in {'Cette semaine': dashboard.week, 'Ces 30 jours': dashboard.month} %}
-            <div class="sheet flex flex-col gap-1.5">
-                <span class="label">{{ label }}</span>
-                <strong class="stat-value">{{ (t.nb ?? 0)|fr_number }}</strong>
-                <span class="meta num">{{ t and t.nb ? (t.firstWins / t.nb * 100)|round ~ ' % du premier coup' : 'Aucun problème' }}{% if t and t.nb %} · performance {{ t.performance|fr_number }}{% endif %}</span>
-            </div>
-        {% endfor %}
-    </section>
-
-    {% if weakest %}
-        <section class="flex flex-col gap-3">
-            <h2 class="section-title">À travailler</h2>
-            <div class="sheet sheet-list">
-                {% for row in weakest %}
-                    {{ include('puzzle/_theme_row.html.twig', {row: row}) }}
-                {% endfor %}
-            </div>
-        </section>
-        <section class="flex flex-col gap-3">
-            <h2 class="section-title">Tes points forts</h2>
-            <div class="sheet sheet-list">
-                {% for row in strongest %}
-                    {{ include('puzzle/_theme_row.html.twig', {row: row}) }}
-                {% endfor %}
-            </div>
-        </section>
-    {% endif %}
-
-    {% if dashboard.recent %}
-        <section class="flex flex-col gap-3">
-            <h2 class="section-title">Derniers problèmes</h2>
-            <div class="sheet sheet-list">
-                {% for played in dashboard.recent %}
-                    <a class="row" href="{{ path('puzzle_show', {id: played.id}) }}">
-                        <span class="result-dot" data-result="{{ played.win ? 'win' : 'loss' }}"></span>
-                        <span class="row-main">
-                            <span class="row-title">{{ played.rating|fr_number }} · {{ puzzle_motifs(played.themes)|first|default('Problème') }}</span>
-                            <span class="meta">{{ played.win ? 'Réussi' : 'Manqué' }} · {{ played.date|ago }}</span>
-                        </span>
-                        <span class="chevron">{{ icon('chevron', 18) }}</span>
-                    </a>
-                {% endfor %}
-            </div>
-        </section>
-    {% endif %}
+    <turbo-frame id="tableau-de-bord" src="{{ app.request.requestUri }}" target="_top" refresh="morph">
+        {{ include('_ui/waiting.html.twig', {chart: true, rows: 2}) }}
+        {{ include('_ui/waiting.html.twig', {rows: 4}) }}
+    </turbo-frame>
 
     {% if chesscom %}
         <section class="flex flex-col gap-3">

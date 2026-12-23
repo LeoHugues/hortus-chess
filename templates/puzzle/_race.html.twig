@@ -1,0 +1,11 @@
+{# The puzzles of a race and its button (PuzzleController::race): in the rush's page, once Lichess has chosen them. #}
+{% from '_ui/icons.html.twig' import icon %}
+<turbo-frame id="course" target="_top">
+    {% if puzzles %}
+        <script type="application/json" data-rush-target="puzzles">{{ puzzles|json_encode(constant('JSON_HEX_TAG') b-or constant('JSON_HEX_AMP'))|raw }}</script>
+        <button class="btn btn-primary btn-lg w-full" type="button" data-action="rush#start">{{ icon('bolt', 22) }} Lancer la course</button>
+    {% else %}
+        <p class="notice notice-sun">{{ icon('info', 20) }}<span>{{ error ?? 'Lichess n’a pas de problème nouveau pour toi en ce moment.' }}</span></p>
+        <a class="btn btn-sheet btn-lg w-full" href="{{ app.request.requestUri }}" data-turbo-action="replace">{{ icon('refresh', 20) }} Réessayer</a>
+    {% endif %}
+</turbo-frame>
