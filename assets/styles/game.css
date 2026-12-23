@@ -119,6 +119,9 @@ body.is-screen {
 /* The progress of the screen (a path, a lesson, a line), drawn along the header's foot: no room taken. */
 .screen-progress { position: absolute; left: 16px; right: 16px; bottom: 0; height: 4px; border-radius: 2px; background: rgba(255, 255, 255, .08); overflow: hidden; }
 .screen-progress > span { display: block; height: 100%; border-radius: inherit; background: var(--color-clay); transition: width .5s var(--ease-out); }
+.screen-pips { position: absolute; left: 16px; right: 16px; bottom: 0; }
+.screen-pips .session-pips > i { height: 4px; border-radius: 2px; opacity: .45; }
+.screen-pips .session-pips > :is([data-result], .is-current) { opacity: 1; }
 .screen-progress.is-sage > span { background: var(--color-sage); }
 .screen-steps { position: absolute; left: 16px; right: 16px; bottom: 0; height: 4px; display: flex; gap: 4px; }
 .screen-steps > .stepper-dot { flex: 1; height: 4px; border-radius: 2px; background: rgba(255, 255, 255, .1); transition: background-color .3s ease; }
@@ -140,7 +143,7 @@ body.is-screen {
    below him, the same on every screen, so that his words and the board read together. */
 .screen:has(> .coach-dock) .board-area > .board-stage { margin-top: clamp(0px, var(--dock-gap), 100cqh - var(--stage-h) - var(--rest-min)); }
 /* A progress drawn along the header's foot keeps a breath of room above Michel's bubble. */
-.screen-header:has(> .screen-progress, > .screen-steps) + .coach-dock { margin-top: 8px; }
+.screen-header:has(> .screen-progress, > .screen-steps, > .screen-pips) + .coach-dock { margin-top: 8px; }
 .board-area .board-frame { width: 100%; }
 .board-rest { flex: 1 1 0; min-height: 0; width: 100%; display: flex; flex-direction: column; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
 .board-rest::-webkit-scrollbar { display: none; }
@@ -383,6 +386,9 @@ body.is-screen .page > * { animation: none; transform: none; }
 .rush-rules-strikes i { width: 18px; height: 18px; border-radius: 6px; background: var(--color-coral); color: var(--color-ink); font-style: normal; font-size: 11px; font-weight: 800; display: inline-flex; align-items: center; justify-content: center; }
 .rush-record { display: flex; align-items: baseline; justify-content: space-between; padding: 10px 16px; border-radius: 16px; background: rgba(246, 196, 83, .1); }
 .rush-record strong { font-size: 30px; font-weight: 800; line-height: 1; color: var(--color-sun); font-variant-numeric: tabular-nums; }
+.rush-missed { width: 100%; display: flex; flex-direction: column; gap: 8px; text-align: left; }
+.rush-missed[hidden] { display: none; }
+.rush-missed-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px; }
 .rush-timebar { flex: none; margin: 12px 16px 8px; height: 8px; border-radius: 4px; background: rgba(255, 255, 255, .08); overflow: hidden; }
 .rush-timebar i { display: block; height: 100%; background: linear-gradient(90deg, var(--color-clay), var(--color-sun)); transform-origin: left; transition: transform .1s linear; border-radius: 4px; }
 .rush-timebar i.is-low { background: var(--color-red); animation: blink-low 1s steps(2) infinite; }
@@ -418,6 +424,11 @@ body.is-screen .page > * { animation: none; transform: none; }
 /* The room left: a third between the board and the panel, two thirds over the bar (--rows: the two rows' height). */
 .puzzle-panel { --rows: 108px; flex: none; height: 56px; margin: max(8px, (100cqh - var(--rows)) / 3) 0 8px; display: flex; align-items: center; gap: 4px; }
 .puzzle-panel-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; padding-right: 12px; }
+/* In a session: its pips in the place of the level and its gauge. */
+.session-panel { padding-left: 8px; }
+.session-panel .session-pips > i { opacity: .4; }
+.session-panel .session-pips > :is([data-result], .is-current) { opacity: 1; }
+.session-panel .session-pips > .is-current { box-shadow: 0 0 0 2px rgba(255, 255, 255, .14); }
 .puzzle-panel-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; font-size: 16px; line-height: 19px; white-space: nowrap; }
 .puzzle-panel-head strong { font-weight: 800; color: var(--color-text); }
 .puzzle-xp-text { font-size: 12px; font-weight: 700; color: var(--color-muted); }
@@ -571,3 +582,8 @@ button.plan-card-pick:active { background: rgba(255, 255, 255, .04); }
 .move-line .move[data-tone="line"]:not(.is-current) { color: var(--color-clay-soft); }
 .move[data-tone="wrong"] { color: var(--color-coral, #F08A7A); text-decoration: line-through; text-decoration-thickness: 2px; }
 .move-strip .btn-icon-sm:disabled { opacity: .35; }
+
+/* On a computer, the board takes the height it is given. */
+@media (min-width: 1024px) and (min-height: 820px) {
+  .screen:not(.analysis-screen) { max-width: 40rem; }
+}

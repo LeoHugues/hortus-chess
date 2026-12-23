@@ -20,7 +20,10 @@
   .page > :nth-child(3) { animation-delay: 48ms; }
   .page > :nth-child(4) { animation-delay: 72ms; }
   .page > :nth-child(n+5) { animation-delay: 96ms; }
-  .is-settled .page > * { animation: none; }
+  /* The two columns of a wide page: on a phone, as if they were not there. */
+  .page-col { display: contents; }
+  .page-col > * { animation: page-in var(--dur-base) var(--ease-out) 48ms both; }
+  .is-settled :is(.page, .page-col) > * { animation: none; }
   /* A block that arrives after the page (a lazy Turbo frame) rises the same way when it lands. */
   .online-section { animation: page-in var(--dur-base) var(--ease-out) both; }
   .is-settled .online-section { animation: none; }
@@ -684,16 +687,68 @@
   /* —— Entraînement (templates/puzzle/index.html.twig) ——
      The puzzles' card: the milestone as the rows below show their exercises (a piece in an arch), its way to the next
      one; then the difficulty, five bars of rising height, and « Résoudre ». */
+  /* —— « Ta séance »: one pip a position. To come, in the colour of where it comes from; done, in how it went. —— */
+  .session-card { display: flex; flex-direction: column; gap: 14px; }
+  .session-pips { display: flex; gap: 5px; }
+  .session-pips > i { flex: 1; height: 9px; border-radius: 3px; background: var(--c, var(--color-line)); transition: background-color var(--dur-base) ease; }
+  .session-pips > [data-kind="mistake"], .session-parts [data-kind="mistake"] { --c: var(--color-coral); }
+  .session-pips > [data-kind="replay"], .session-parts [data-kind="replay"] { --c: var(--color-sun); }
+  .session-pips > [data-kind="motif"], .session-parts [data-kind="motif"] { --c: var(--color-lilac); }
+  .session-pips > [data-kind="challenge"], .session-parts [data-kind="challenge"] { --c: var(--color-clay); }
+  .session-pips > [data-result="clean"], .session-parts [data-result="clean"] { --c: var(--color-sage); }
+  .session-pips > [data-result="helped"], .session-parts [data-result="helped"] { --c: var(--color-sun); }
+  .session-pips > [data-result="missed"], .session-parts [data-result="missed"] { --c: var(--color-coral); }
+  .session-pips > [data-result="skipped"] { --c: var(--color-line); }
+  .session-card.is-waiting .session-pips > i { animation: skeleton-breathe 1.4s ease-in-out infinite; }
+  @keyframes skeleton-breathe { 50% { opacity: .45; } }
+  .session-parts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 14px; font-size: 14.5px; font-weight: 600; color: var(--color-soft); }
+  .session-parts > li { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
+  .session-parts i { flex: none; width: 9px; height: 9px; border-radius: 3px; background: var(--c); }
+  .session-score { display: flex; align-items: center; justify-content: space-between; }
+  .session-score small { font-size: 20px; color: var(--color-muted); }
+
+  /* —— The puzzle of the day: its board, and who found it —— */
+  .daily-card { display: grid; grid-template-columns: 116px minmax(0, 1fr); gap: 14px; align-items: center; color: inherit; }
+  .daily-board { display: block; border-radius: 8px; overflow: hidden; }
+  .daily-board > .cg-wrap-host { display: block; width: 100%; aspect-ratio: 1; }
+  .daily-friends { display: flex; align-items: center; gap: 8px; margin-top: 6px; min-width: 0; }
+  .daily-faces { display: inline-flex; flex: none; }
+  .daily-faces > .avatar + .avatar { margin-left: -9px; }
+  .daily-faces > .avatar { box-shadow: 0 0 0 2px var(--color-sheet); }
+
+  /* —— The motifs: five steps each, from « à travailler » to « acquis » —— */
+  .motif-steps { flex: none; display: grid; grid-template-columns: repeat(5, 15px); gap: 4px; --c: var(--color-sage); }
+  .motif-steps > i { height: 8px; border-radius: 3px; background: var(--color-line); }
+  .motif-steps > .is-on { background: var(--c); }
+  .motif-list [data-strength="1"] .motif-steps, .motif-list [data-strength="2"] .motif-steps { --c: var(--color-coral); }
+  .motif-list [data-strength="3"] .motif-steps { --c: var(--color-sun); }
+
+  /* —— A mistake: found once, twice, three times —— */
+  .mistake-steps { display: flex; align-items: center; gap: 8px; min-height: 18px; }
+  .mistake-steps > span:first-child { display: inline-flex; gap: 4px; }
+  .mistake-steps i { width: 8px; height: 8px; border-radius: 50%; background: var(--color-line); }
+  .mistake-steps i.is-on { background: var(--color-sage); }
+
+  /* —— Folded lists —— */
+  .fold > summary { display: flex; align-items: center; gap: 10px; min-height: 44px; cursor: pointer; list-style: none; -webkit-tap-highlight-color: transparent; }
+  .fold > summary::-webkit-details-marker { display: none; }
+  .fold > summary > .chevron { margin-left: auto; }
+  .fold[open] > summary > .chevron { transform: rotate(90deg); }
+  .fold[open]:not(.sheet) > summary { margin-bottom: 8px; }
+
+  /* —— Badges —— */
+  .badge-card { width: 148px; padding: 16px 12px 14px; border-radius: var(--radius-sheet); background: var(--color-sheet); box-shadow: var(--depth-1); display: flex; flex-direction: column; align-items: center; gap: 4px; text-align: center; }
+  .badge-title { margin-top: 6px; font-weight: 700; line-height: 1.2; }
+  .badge-card .meta { text-wrap: pretty; }
+  .badge-list { display: flex; flex-direction: column; gap: 12px; padding: 8px 0 4px; }
+  .badge-list > li { display: flex; flex-direction: column; gap: 1px; }
+
+  /* —— Michel on the home page, and his button —— */
+  .home-michel { display: flex; flex-direction: column; gap: 12px; }
+
   .train-card { display: flex; flex-direction: column; gap: 14px; }
-  .train-level { display: flex; align-items: center; gap: 14px; margin: -4px -4px 0; padding: 4px; border-radius: 12px; color: inherit; transition: var(--press); }
-  .train-level:active { transform: scale(.98); transition-duration: var(--dur-press); }
-  .train-level-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
-  .train-level-text > .bar { margin-top: 6px; }
-  .train-level-text > .bar > span { display: block; height: 100%; border-radius: inherit; background: var(--color-sun); }
-  .train-streak { flex: none; align-self: flex-start; display: inline-flex; align-items: center; gap: 3px; height: 28px; padding: 0 9px; border-radius: 9px; background: var(--color-sun-tint); color: var(--color-sun); font-size: 14px; font-weight: 800; }
   .train-difficulty { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 6px 10px 14px; border-radius: 12px; background: rgba(0, 0, 0, .18); box-shadow: inset 0 1px 2px rgba(0, 0, 0, .35), 0 1px 0 rgba(255, 255, 255, .035); }
   .train-difficulty-text { min-width: 0; display: flex; flex-direction: column; gap: 1px; }
-  .train-difficulty-name { font-size: 16px; font-weight: 800; color: var(--color-text); }
   .difficulty-bars { flex: none; display: flex; align-items: flex-end; height: 44px; }
   /* Each bar has a finger's room around it; the bar itself is drawn inside, from the bottom. */
   .difficulty-bar { width: 30px; height: 44px; display: flex; align-items: flex-end; justify-content: center; padding-bottom: 9px; -webkit-tap-highlight-color: transparent; }
@@ -845,11 +900,19 @@
     @keyframes dialog-in { from { opacity: 0; transform: translateY(24px) scale(.96); } }
   }
 
+  /* —— On a computer, the pages one starts from (.is-wide) take two columns under their top. —— */
+  @media (min-width: 1024px) {
+    .page.is-wide { max-width: 62rem; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 28px 40px; align-items: start; }
+    .page.is-wide > * { grid-column: 1 / -1; }
+    .page.is-wide > .page-col { grid-column: auto; display: flex; flex-direction: column; gap: 28px; }
+    .page.is-wide .scroller { margin-inline: 0; padding-inline: 0; -webkit-mask-image: linear-gradient(to right, #000 calc(100% - var(--gutter)), transparent); mask-image: linear-gradient(to right, #000 calc(100% - var(--gutter)), transparent); }
+  }
+
   /* —— In the Android app that draws the tab bar itself (html.has-native-tabs, base.html.twig) ——
      The bar is the app's, outside the page: at the foot, only the page's own button to keep clear of. The app
      moves from screen to screen itself: the blocks are there at once, without the cascade. */
   .has-native-tabs .page { padding-bottom: calc(32px + var(--safe-bottom)); }
-  .has-native-tabs .page > *, .has-native-tabs .online-section { animation: none; }
+  .has-native-tabs :is(.page, .page-col) > *, .has-native-tabs .online-section { animation: none; }
   .has-native-tabs .bottom-cta { bottom: calc(16px + var(--safe-bottom)); }
   .has-native-tabs body:not(.is-screen) .toast { bottom: calc(24px + var(--safe-bottom)); }
   .has-native-tabs body:not(.is-screen):has(.bottom-cta) .toast { bottom: calc(96px + var(--safe-bottom)); }
