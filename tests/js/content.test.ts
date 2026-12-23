@@ -39,6 +39,25 @@ describe('openings', () => {
         }
         expect(['white', 'black']).toContain(opening.color);
     });
+
+    it.each(openings.map((o) => [o.slug, o]))('%s says what each move is for', (_slug, opening) => {
+        expect(opening.reasons).toHaveLength(opening.moves.length);
+        // Two of them hold in Michel's bubble.
+        for (const reason of opening.reasons) expect(reason.length, reason).toBeLessThanOrEqual(90);
+    });
+
+    it.each(openings.map((o) => [o.slug, o]))('%s knows other good moves, of the learner’s side', (_slug, opening) => {
+        for (const [rank, others] of Object.entries(opening.others as Record<string, Record<string, string>>)) {
+            const chess = new Chess();
+            for (const san of opening.moves.slice(0, Number(rank))) chess.move(san);
+            expect(chess.turn() === 'w' ? 'white' : 'black', `${opening.slug} ${rank}`).toBe(opening.color);
+            for (const [san, what] of Object.entries(others)) {
+                expect(() => new Chess(chess.fen()).move(san), `${opening.slug} ${rank}: ${san}`).not.toThrow();
+                expect(san).not.toBe(opening.moves[Number(rank)]);
+                expect(what).toBeTruthy();
+            }
+        }
+    });
 });
 
 describe('endgames', () => {

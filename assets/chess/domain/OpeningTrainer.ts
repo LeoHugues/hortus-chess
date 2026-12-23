@@ -3,9 +3,15 @@ import { toUci, type Color, type Uci } from './types.ts';
 
 /**
  * Learning an opening line: the player plays their side's moves, the trainer answers with the other
- * side's. A wrong move is taken back and counted; the line is learnt once played without one.
+ * side's. A wrong move is taken back and counted; the line is learnt once played without one. Another good move
+ * (`others`: by the rank of the move it replaces, its SAN and what it is) is taken back too, but is no mistake.
  */
-export type TrainerVerdict = { kind: 'correct'; reply: Uci | null; done: boolean } | { kind: 'wrong'; expectedSan: string };
+export type TrainerVerdict =
+    | { kind: 'correct'; reply: Uci | null; done: boolean }
+    | { kind: 'other'; expectedSan: string; san: string; what: string }
+    | { kind: 'wrong'; expectedSan: string };
+
+export type OtherMoves = Record<string, Record<string, string>>;
 
 export class OpeningTrainer {
     readonly chess = new Chess();
@@ -15,6 +21,7 @@ export class OpeningTrainer {
     constructor(
         readonly line: string[], // SAN
         readonly color: Color,
+        private readonly others: OtherMoves = {},
     ) {}
 
     /** Plays the trainer's moves until it is the player's turn (the first move when learning Black). */
@@ -34,6 +41,9 @@ export class OpeningTrainer {
         }
         const expected = new Chess(this.chess.fen()).move(expectedSan);
         if (toUci(expected) !== uci) {
+            for (const [san, what] of Object.entries(this.others[this.index] ?? {})) {
+                if (toUci(new Chess(this.chess.fen()).move(san)) === uci) return { kind: 'other', expectedSan, san, what };
+            }
             this.mistakes++;
             return { kind: 'wrong', expectedSan };
         }
@@ -51,6 +61,11 @@ export class OpeningTrainer {
 
     isDone(): boolean {
         return this.index >= this.line.length;
+    }
+
+    /** The rank of the move to play now, in the line. */
+    get at(): number {
+        return this.index;
     }
 
     get progress(): { played: number; total: number } {
