@@ -3,6 +3,8 @@ package app.hortuschess
 import android.Manifest
 import android.content.Intent
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.view.View
 import android.webkit.CookieManager
 import androidx.activity.OnBackPressedCallback
@@ -74,6 +76,12 @@ class MainActivity : HotwireActivity() {
     /** Something open over the page, per tab (each has its own web view): back closes it first. */
     private val layersOpen = mutableMapOf<String, Boolean>()
 
+    /** The tabs' navigators, by name, as they get ready. */
+    private val navigators = mutableMapOf<String, Navigator>()
+
+    /** Back waits for the page's answer only so long. */
+    private val clock = Handler(Looper.getMainLooper())
+
     private val back = object : OnBackPressedCallback(true) {
         override fun handleOnBackPressed() = goBack(askPage = true)
     }
@@ -98,6 +106,8 @@ class MainActivity : HotwireActivity() {
         tabBar.setOnTabSelectedListener { _, _ ->
             showTabBar()
             updateBack()
+            // Once the tab is changed for good.
+            bar.post { navigators.values.forEach(::tellTab) }
         }
 
         // The pages keep clear of the status bar, and of the navigation bar when the tab bar is not there to; the
@@ -126,6 +136,7 @@ class MainActivity : HotwireActivity() {
 
     override fun onNavigatorReady(navigator: Navigator) {
         super.onNavigatorReady(navigator)
+        navigators[navigator.configuration.name] = navigator
         if (navigator.configuration.name != tabs.first().configuration.name) return
         opening?.let { (location, options) -> navigator.route(location, options) }
         opening = null
@@ -176,14 +187,33 @@ class MainActivity : HotwireActivity() {
     }
 
     /**
+     * Tells a tab's page whether it is the one on screen: Android holds them all for visible, and each went on asking
+     * the server behind the others (assets/chess/ui/freshness.ts). Told again to every page that has just loaded.
+     */
+    fun tellTab(navigator: Navigator) {
+        val aside = navigator !== delegate.currentNavigator
+        navigator.session.webView.evaluateJavascript("window.hortusAside=$aside;document.dispatchEvent(new Event('hortus:tab'))", null)
+    }
+
+    /**
      * Back. [askPage]: first, the page closes what is open over it, if it said there was something; it answers
-     * `pass` when there was nothing after all, and back goes on without it.
+     * `pass` when there was nothing after all, and back goes on without it. So it does when the page says nothing
+     * (Android closed it, it is frozen): back always leads somewhere.
      */
     fun goBack(askPage: Boolean) {
         val navigator = delegate.currentNavigator
         when {
-            askPage && navigator != null && layersOpen[navigator.configuration.name] == true ->
-                navigator.session.webView.evaluateJavascript("document.dispatchEvent(new Event('hortus:back'))", null)
+            askPage && navigator != null && layersOpen[navigator.configuration.name] == true -> {
+                val silent = Runnable {
+                    layersOpen[navigator.configuration.name] = false
+                    if (navigator === delegate.currentNavigator) goBack(askPage = false)
+                }
+                clock.postDelayed(silent, ANSWER)
+                // The answer: the page has heard, whatever it does of it.
+                navigator.session.webView.evaluateJavascript("window.hortusReady===true&&(document.dispatchEvent(new Event('hortus:back')),true)") { heard ->
+                    if (heard == "true") clock.removeCallbacks(silent)
+                }
+            }
             navigator != null && !navigator.isAtStartDestination() -> navigator.pop()
             tabBar.currentTab != tabs.first() && signedIn != false -> tabBar.selectTab(0)
             else -> {
@@ -298,4 +328,8 @@ class MainActivity : HotwireActivity() {
         iconResId = icon,
         configuration = NavigatorConfiguration(name = name, startLocation = start, navigatorHostId = host),
     )
+
+    private companion object {
+        const val ANSWER = 600L // for a page to say it has heard « back »
+    }
 }

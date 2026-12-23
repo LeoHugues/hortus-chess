@@ -47,7 +47,9 @@ export function reloadOnce(): void {
  * board opened then finds them. Only fetched, not run; once per version of the app.
  */
 export function fetchTheRest(): void {
-    const start = () => window.setTimeout(() => { void fetchAll(); }, 2500);
+    // One page at a time: the Android app has five of them, one per tab.
+    const alone = () => (navigator.locks ? navigator.locks.request('hortus:modules', fetchAll) : fetchAll());
+    const start = () => window.setTimeout(() => { void alone(); }, 2500);
     if (document.readyState === 'complete') start();
     else window.addEventListener('load', start, { once: true });
 }
