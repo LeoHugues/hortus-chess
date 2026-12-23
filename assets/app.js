@@ -8,6 +8,7 @@ import { closeSheetsOnLeave } from './chess/ui/sheets.ts';
 import { watchFrames } from './chess/ui/frames.ts';
 import { michelLife } from './chess/ui/MichelLife.ts';
 import { keepPagesFresh } from './chess/ui/freshness.ts';
+import { releaseCelebrations } from './chess/ui/Celebration.ts';
 import { keepNoticesTrue } from './chess/ui/phoneNotices.ts';
 import { installPullToRefresh } from './chess/ui/PullToRefresh.ts';
 
@@ -48,6 +49,9 @@ installPullToRefresh();
 
 // What has been seen in the app leaves the phone's notifications too.
 keepNoticesTrue();
+
+// A level, a streak or a badge won in the middle of an exercise is told once it is over.
+releaseCelebrations();
 
 // The board in the middle of the screen, wherever one plays.
 centreBoards();

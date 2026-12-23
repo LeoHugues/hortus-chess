@@ -32,16 +32,12 @@ const side = (color: Color) => (color === 'white' ? 'les Blancs' : 'les Noirs');
 
 // —— Everyday ——
 
-export function greeting(hour: number, rawName: string, random: Random = Math.random): Line {
-    const name = escapeHtml(rawName);
-    const moment = hour < 5 ? 'nuit' : hour < 12 ? 'matin' : hour < 18 ? 'après-midi' : 'soir';
-    const lines: Record<string, string[]> = {
-        nuit: [`Encore debout, ${name} ? Un petit problème et au lit !`, `La nuit, les fous se promènent en diagonale… On joue ?`],
-        matin: [`Bonjour ${name} ! Un café, un problème, et la journée est lancée.`, `Ah, ${name} ! Les cases sont fraîches ce matin. On s’y met ?`, `Bien dormi, ${name} ? Moi j’ai rêvé d’un gambit dame.`],
-        'après-midi': [`Te voilà, ${name} ! J’ai mis l’échiquier en place.`, `Bon après-midi, ${name}. Une petite partie pour digérer ?`, `${name} ! Justement, je cherchais un adversaire.`],
-        soir: [`Bonsoir ${name} ! L’heure des grandes parties.`, `Ah, ${name}, le soir c’est l’heure des finales. On en fait une ?`, `Bonsoir ! Rien de tel qu’une fourchette avant le dîner.`],
-    };
-    return { text: pick(lines[moment]!, random), mood: 'happy' };
+/** The useful thing of the moment (App\Home\Advisor), after a hello when he sees the player for the first time. */
+export function advice(text: string, mood: Mood, hello: { hour: number; name: string } | null): Line {
+    const said = escapeHtml(text);
+    if (!hello) return { text: said, mood };
+    const word = hello.hour < 5 ? 'Encore debout' : hello.hour < 18 ? 'Bonjour' : 'Bonsoir';
+    return { text: `${word}, ${escapeHtml(hello.name)}${hello.hour < 5 ? ' ?' : ' !'} ${said}`, mood };
 }
 
 export const TIPS: readonly string[] = [
@@ -91,9 +87,10 @@ export function puzzleCorrect(random: Random = Math.random): Line {
     };
 }
 
+/** At once, before the engine has found the answer to the move (domain/coach/Refutation.ts says it then). */
 export function puzzleWrong(random: Random = Math.random): Line {
     return {
-        text: pick(['Aïe, pas celui-là ! Regarde encore.', 'Hmm, ce n’est pas le bon coup. Réessaie !', 'Presque ! Mais l’adversaire a une réponse.', 'Oh là ! Ça ne marche pas. Cherche encore.'], random),
+        text: pick(['Aïe, pas celui-là ! Regarde bien…', 'Hmm, ce n’est pas le bon coup…', 'Oh là ! Voyons ce que ça donne…'], random),
         mood: 'oops',
         tone: 'bad',
     };
@@ -113,10 +110,13 @@ export interface PuzzleStreak {
     milestone: boolean;
     /** The streak a miss has just ended (0 when it goes on). */
     broken: number;
+    /** Whether this puzzle counted in it (one seen before does not). */
+    counted: boolean;
 }
 
 /** After the result, a word on the streak when there is one to say; else null. */
 export function puzzleStreakLine(streak: PuzzleStreak): Line | null {
+    if (!streak.counted) return null;
     const n = streak.current;
     if (streak.milestone && streak.record) return { text: `<strong>${n}</strong> d’affilée, et c’est ton record ! Bonus de série.`, mood: 'wow', tone: 'good' };
     if (streak.milestone) return { text: `<strong>${n}</strong> problèmes d’affilée ! Bonus de série.`, mood: 'cheer', tone: 'good' };
@@ -148,7 +148,9 @@ export function puzzleRetry(): Line {
 
 // —— The player's own mistakes ——
 
-export function mistakeStart(rawOpponent: string, played: string, random: Random = Math.random): Line {
+/** @param friend the one who sent the position (« bats ma position »), when it is not the player's own */
+export function mistakeStart(rawOpponent: string, played: string, random: Random = Math.random, friend = ''): Line {
+    if (friend) return { text: `${escapeHtml(friend)} a joué ${played} ici, et l’a regretté. Trouve le bon coup !`, mood: 'think' };
     const opponent = escapeHtml(rawOpponent);
     return {
         text: pick([
@@ -164,17 +166,17 @@ export function mistakeChecking(): Line {
     return { text: 'Hmm, laisse-moi vérifier ton coup…', mood: 'think' };
 }
 
-export function mistakeFound(exact: boolean, mastered: boolean): Line {
+/** @param rest the days before the position comes back, when the find counted */
+export function mistakeFound(exact: boolean, mastered: boolean, rest: number | null = null): Line {
     const base = exact ? 'Exactement ! C’est le coup qu’il fallait.' : 'Très bien ! Pas le coup du moteur, mais tout aussi bon.';
-    return { text: mastered ? `${base} Erreur corrigée : elle quitte ta liste !` : base, mood: 'cheer', tone: 'good' };
-}
-
-export function mistakeMissed(best: string): Line {
-    return { text: `Pas encore… Il fallait jouer ${best}. Regarde la flèche, et retiens l’idée.`, mood: 'oops', tone: 'bad' };
+    const then = mastered
+        ? ' Erreur corrigée : elle quitte ta liste !'
+        : rest ? ` Je te la remontre dans ${rest === 7 ? 'une semaine' : `${rest} jours`}, pour être sûr.` : '';
+    return { text: `${base}${then}`, mood: 'cheer', tone: 'good' };
 }
 
 export function mistakeAnswer(best: string): Line {
-    return { text: `La réponse : ${best}. Elle reviendra, et cette fois tu la trouveras !`, mood: 'neutral', tone: 'sun' };
+    return { text: `La réponse : ${best}. Touche « Comprendre », je t’explique pourquoi.`, mood: 'neutral', tone: 'sun' };
 }
 
 // —— The rush ——

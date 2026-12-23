@@ -5,7 +5,7 @@ import {
     commentMove,
     escapeHtml,
     gameOver,
-    greeting,
+    advice,
     mistakeStart,
     puzzleCorrect,
     puzzleTrait,
@@ -42,14 +42,15 @@ describe('Material', () => {
 
 describe('Michel', () => {
     it('greets the player for the time of day, by name', () => {
-        expect(greeting(8, 'Léa', first).text).toContain('Léa');
-        expect(greeting(8, 'Léa', first).mood).toBe('happy');
-        expect(greeting(21, 'Léa', first).text).toMatch(/soir/i);
+        expect(advice('On joue ?', 'happy', { hour: 8, name: 'Léa' }).text).toBe('Bonjour, Léa ! On joue ?');
+        expect(advice('On joue ?', 'happy', { hour: 21, name: 'Léa' }).text).toContain('Bonsoir, Léa');
+        // Hello once: what comes later goes straight to the point.
+        expect(advice('Tim a joué : c’est à toi !', 'wow', null)).toEqual({ text: 'Tim a joué : c’est à toi !', mood: 'wow' });
     });
 
     it('escapes the names: his lines are shown as HTML', () => {
         expect(escapeHtml('<b>"x" & \'y\'</b>')).toBe('&lt;b&gt;&quot;x&quot; &amp; &#39;y&#39;&lt;/b&gt;');
-        expect(greeting(10, '<img src=x>', first).text).not.toContain('<img');
+        expect(advice('<img src=x>', 'happy', { hour: 10, name: '<img src=x>' }).text).not.toContain('<img');
         expect(mistakeStart('<script>', 'Cf3', first).text).not.toContain('<script>');
     });
 
@@ -93,7 +94,7 @@ describe('Michel', () => {
 });
 
 describe('the puzzles solved in a row', () => {
-    const streak = { current: 0, best: 0, record: false, milestone: false, broken: 0 };
+    const streak = { current: 0, best: 0, record: false, milestone: false, broken: 0, counted: true };
 
     it('says a milestone, a record, a streak that ends', () => {
         expect(puzzleStreakLine({ ...streak, current: 5, best: 5, milestone: true, record: true })?.text).toContain('ton record');
@@ -105,5 +106,6 @@ describe('the puzzles solved in a row', () => {
     it('keeps quiet otherwise', () => {
         expect(puzzleStreakLine({ ...streak, current: 2, best: 9 })).toBeNull();
         expect(puzzleStreakLine({ ...streak, broken: 2 })).toBeNull();
+        expect(puzzleStreakLine({ ...streak, current: 5, best: 5, milestone: true, record: true, counted: false }), 'a puzzle seen before').toBeNull();
     });
 });

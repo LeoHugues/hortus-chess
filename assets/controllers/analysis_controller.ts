@@ -13,6 +13,7 @@ import { StockfishEngine } from '../chess/infrastructure/StockfishEngine.ts';
 import { LichessData, pieceCount, type ExplorerResult } from '../chess/infrastructure/LichessData.ts';
 import { gameAccuracy, LABELS, review, type MoveClass, type PositionEval, type ReviewedPly } from '../chess/domain/Review.ts';
 import { explainMistake, explainMove, isRecapture, type InsightShape } from '../chess/domain/Insight.ts';
+import { gameIdea } from '../chess/domain/coach/PuzzleCoach.ts';
 import { investigate, type LineSearch, type PlyEvidence, type ProbeLine } from '../chess/domain/coach/Evidence.ts';
 import { type CoachedPly, type CoachOptions, commentLineMove, GameCoach } from '../chess/domain/coach/GameCoach.ts';
 import { levelOf } from '../chess/domain/coach/Pedagogy.ts';
@@ -815,7 +816,7 @@ export default class extends Controller<HTMLElement> {
         if (this.saveUrlValue && this.pristine) {
             try {
                 const feats = this.isGame ? (this.gameCoach()?.feats(this.player).map((f) => f.code) ?? []) : [];
-                const answer = await postJson<{ reward: Reward; mistakes: number }>(this.saveUrlValue, { plies: reviewedPlies.map((p, i) => toPayload(p, evidence[i])), accuracy: this.accuracy, feats });
+                const answer = await postJson<{ reward: Reward; mistakes: number }>(this.saveUrlValue, { plies: reviewedPlies.map((p, i) => toPayload(p, evidence[i], reviewedPlies[i - 1])), accuracy: this.accuracy, feats });
                 this.renderNext(answer.mistakes);
                 // The rewards come once the report has shown itself.
                 this.later(() => celebrate(answer.reward), TIMING.celebrate);
@@ -1953,6 +1954,8 @@ function countUp(element: Element, value: number | null, duration: number): void
     requestAnimationFrame(step);
 }
 
-function toPayload(ply: ReviewedPly, evidence: PlyEvidence | undefined): Record<string, unknown> {
-    return { fen: ply.fen, san: ply.san, uci: ply.uci, cp: ply.cp, mate: ply.mate, best: ply.best, bestSan: ply.bestSan, class: ply.class, loss: ply.loss, ...(evidence ? { evidence } : {}) };
+/** What the server keeps of a move: with, for an error, the idea it missed (« Mes erreurs », the session's motifs). */
+function toPayload(ply: ReviewedPly, evidence: PlyEvidence | undefined, before: ReviewedPly | undefined): Record<string, unknown> {
+    const missed = before && evidence?.best && ERRORS.includes(ply.class) ? gameIdea(before.fen, [before.uci, ...evidence.best.moves]) : null;
+    return { fen: ply.fen, san: ply.san, uci: ply.uci, cp: ply.cp, mate: ply.mate, best: ply.best, bestSan: ply.bestSan, class: ply.class, loss: ply.loss, ...(evidence ? { evidence } : {}), ...(missed ? { motif: missed } : {}) };
 }

@@ -41,7 +41,7 @@ const IDEAS: readonly Theme[] = [
 ];
 
 /** What the idea is, said once the puzzle is over. */
-const MEANING: Partial<Record<Theme, string>> = {
+export const MEANING: Partial<Record<Theme, string>> = {
     smotheredMate: 'le roi, entouré de ses propres pièces, ne peut plus fuir le cavalier',
     backRankMate: 'le roi est enfermé derrière ses propres pions, sur la dernière rangée',
     anastasiaMate: 'un cavalier et une tour enferment le roi au bord de l’échiquier',
@@ -173,13 +173,22 @@ function wonText(moves: readonly PlayedMove[], me: 'w' | 'b', gain: number): str
 }
 
 /** The idea: the most telling of Lichess's themes, else of the tagger's. */
-function ideaOf(fen: string, moves: readonly Uci[], themes: readonly string[]): Theme | null {
+export function mainIdea(fen: string, moves: readonly Uci[], themes: readonly string[] = []): Theme | null {
     const given = IDEAS.find((theme) => themes.includes(theme));
     if (given) return given;
     const line = TacticalLine.play(fen, moves);
     if (!line) return null;
     const found = cook(line);
     return IDEAS.find((theme) => found.includes(theme)) ?? null;
+}
+
+/**
+ * The same for a move missed in a game. There, a « quiet move » is no idea: nearly every good move of a game is one,
+ * the word only tells something of a puzzle, where the quiet move wins.
+ */
+export function gameIdea(fen: string, moves: readonly Uci[]): Theme | null {
+    const theme = mainIdea(fen, moves);
+    return theme === 'quietMove' ? null : theme;
 }
 
 /**
@@ -203,7 +212,7 @@ export function readPuzzle(fen: string, moves: readonly Uci[], themes: readonly 
         fens.push(chess.fen());
     }
     const player: Color = sideOf(fen) === 'white' ? 'black' : 'white';
-    const theme = ideaOf(fen, played.map((m) => m.lan), themes);
+    const theme = mainIdea(fen, played.map((m) => m.lan), themes);
     const phases = phaseStarts(fens);
     const options = { viewer: player, level };
     const comments = played.map((_, i) => commentLineMove(played, i, phases, options));
@@ -250,6 +259,11 @@ export function readPuzzle(fen: string, moves: readonly Uci[], themes: readonly 
                 : `Tout part de ${key} : ta position devient gagnante.`;
     if (played.length > 1) steps[steps.length - 1] = { text: `${idea}${result}`.trim(), mood: 'cheer', tone: 'good', shapes: steps.at(-1)!.shapes };
 
-    const hint = theme && HINT[theme] ? { text: `${capital(HINT[theme]!)}${/[?!.]$/.test(HINT[theme]!) ? '' : '.'}`, mood: 'think' as const, tone: 'sun' as const } : null;
-    return { theme, steps, hint };
+    return { theme, steps, hint: hintOf(theme) };
+}
+
+/** An idea as a hint: where to look, never the move. */
+export function hintOf(theme: string | null | undefined): Line | null {
+    const text = theme ? HINT[theme as Theme] : undefined;
+    return text ? { text: `${capital(text)}${/[?!.]$/.test(text) ? '' : '.'}`, mood: 'think', tone: 'sun' } : null;
 }
