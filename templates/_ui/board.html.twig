@@ -1,0 +1,21 @@
+{#
+ # A position drawn by the server, with the elements the board itself is made of (Chessground,
+ # assets/chess/ui/BoardView.ts): it is there from the first image, and nothing moves when the board takes its place.
+ #
+ #   {{ include('_ui/board.html.twig', {fen: …, orientation: 'black', last_move: 'e7e5', attributes: '…'}) }}
+ #
+ # Without a fen, the squares alone.
+ #}
+{% set orientation = orientation|default('white') %}
+{% set settings = player_settings(app.user) %}
+{% set turned = orientation == 'black' ? ' black' : '' %}
+<div class="board-wrap cg-wrap orientation-{{ orientation }}" {{ attributes|default('')|raw }}><cg-container>
+    <cg-board>
+        {%- if last_move|default(null) and settings.lastMove %}{% for square in [last_move[0:2], last_move[2:2]] %}{% set at = board_place(square, orientation) %}<square class="last-move" style="transform: translate({{ at.x * 100 }}%, {{ at.y * 100 }}%)"></square>{% endfor %}{% endif -%}
+        {%- for piece in fen|default(null) ? board_pieces(fen, orientation) : [] %}<piece class="{{ piece.class }}" style="transform: translate({{ piece.x * 100 }}%, {{ piece.y * 100 }}%)"></piece>{% endfor -%}
+    </cg-board>
+    {%- if settings.coordinates -%}
+        <coords class="ranks{{ turned }}">{% for rank in 1..8 %}<coord>{{ rank }}</coord>{% endfor %}</coords>
+        <coords class="files{{ turned }}">{% for file in 'a'..'h' %}<coord>{{ file }}</coord>{% endfor %}</coords>
+    {%- endif -%}
+</cg-container></div>

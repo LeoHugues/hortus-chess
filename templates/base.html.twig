@@ -12,6 +12,7 @@
            controller and empty its board. #}
         <meta name="turbo-refresh-method" content="{% block refresh_method %}morph{% endblock %}">
         <meta name="turbo-refresh-scroll" content="preserve">
+        {% block meta %}{% endblock %}
         {% if not native_tabs %}<meta name="view-transition" content="same-origin">{% endif %}
         <meta name="csrf-token" content="{{ csrf_token('api') }}">
         {% if app.user %}
