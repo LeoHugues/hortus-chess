@@ -1,14 +1,18 @@
 import { showSteps } from '../chess/ui/steps.ts';
 import { Controller } from '@hotwired/stimulus';
-import { Chess } from 'chess.js';
+import { Chess, type Move } from 'chess.js';
 import { BoardView } from '../chess/ui/BoardView.ts';
 import { frenchSan, renderMoveList } from '../chess/ui/MoveList.ts';
 import { LichessBoard } from '../chess/infrastructure/LichessBoard.ts';
+import { bringTo, bringToGlance, lastMoveOf, places, type Glance, type Scene } from '../chess/domain/Arrival.ts';
 import { Clock, describePace, formatDelay } from '../chess/domain/Clock.ts';
 import { Absence, formatCountdown } from '../chess/domain/Absence.ts';
-import { opposite, parseUci, type Color, type Uci } from '../chess/domain/types.ts';
+import { colorOfTurn, opposite, parseUci, type Color, type Uci } from '../chess/domain/types.ts';
 import type { OnlineGameFull, OnlineGameState } from '../chess/ports/OnlineGame.ts';
 import { feedback, moveCue, playerSettings } from '../chess/ui/page.ts';
+import { MoveTeller } from '../chess/ui/MoveTeller.ts';
+import { keepSeen, lastSeen } from '../chess/ui/seenGames.ts';
+import { isShown, onceShown } from '../chess/ui/shown.ts';
 import { getJson, postJson } from '../chess/ui/http.ts';
 import { NEWS, RETURN, tellIfLeft } from '../chess/ui/news.ts';
 import { dismissNotices } from '../chess/ui/phoneNotices.ts';
@@ -29,6 +33,10 @@ import { openSheet } from '../chess/ui/sheets.ts';
 /**
  * A game played on Lichess from the app: the board follows the game's stream, the player's moves are
  * sent to Lichess. When the game ends it is fetched by the server, kept and rewarded.
+ *
+ * What the server knew of the game is on the page from the start, its board included (src/Play/GameGlance.php). The
+ * game is never replayed on it: whoever comes, or comes back, sees the position, then the opponent's last move played
+ * once, if they had not seen it (chess/domain/Arrival.ts, chess/ui/MoveTeller.ts).
  *
  * The screen keeps to the board, the clocks and whose turn it is. Under the thumb, one bar: ‹ ›, « Étudier »
  * (« Revenir à la partie » when the board shows something else), and « ⋯ » for what is seldom needed
@@ -61,6 +69,13 @@ const STATUS_TEXT: Record<string, string> = {
     variantEnd: 'fin de partie',
 };
 
+/** How long a board is looked at before the opponent's last move is played on it, on coming to a game (in ms). */
+const BEAT = 400;
+/** The last move is seen before the verdict (in ms)… */
+const BREATH = 650;
+/** … and Lichess needs a moment before the finished game can be exported. */
+const EXPORT = 2_150;
+
 /** What the board shows: the game as it stands, a past position of it, or the free board. */
 type Mode = 'live' | 'history' | 'study';
 
@@ -71,7 +86,7 @@ export default class extends Controller<HTMLElement> {
     static targets = ['board', 'frame', 'moves', 'status', 'clockTop', 'clockBottom', 'nameTop', 'nameBottom', 'ratingTop', 'ratingBottom', 'capturedTop', 'capturedBottom', 'stripTop', 'stripBottom', 'turnChip', 'live', 'drawOffer', 'takebackOffer', 'abort', 'resign', 'drawButton', 'takebackButton', 'result', 'resultTitle', 'resultText', 'reviewLink', 'coach', 'cadence', 'title', 'rated', 'header', 'studyHeader',
         'confirm', 'confirmText', 'confirmButton', 'backToGame', 'backToGameText', 'gone', 'goneTime', 'claim', 'studyButton', 'studyHere', 'more', 'backButton', 'forwardButton', 'chatButton', 'chatDot', 'chat', 'chatLines', 'chatInput', 'chatEmpty', 'plan', 'planText', 'studyPlan', 'planOption', 'planStudyButton', 'planCount', 'studyResetButton', 'portraitTop', 'portraitBottom', 'figures', 'endKey'];
     static outlets = ['plan-editor'];
-    static values = { gameId: String, username: String, pseudo: String, finishedUrl: String, planUrl: String, seenUrl: String };
+    static values = { gameId: String, username: String, pseudo: String, finishedUrl: String, planUrl: String, seenUrl: String, glance: Object, opponent: String };
 
     declare readonly cadenceTarget: HTMLElement;
     declare readonly titleTarget: HTMLElement;
@@ -143,9 +158,18 @@ export default class extends Controller<HTMLElement> {
     declare readonly usernameValue: string;
     declare readonly pseudoValue: string;
     declare readonly finishedUrlValue: string;
+    /** What the server knew of the game, and the opponent's name in the app; absent when it knew nothing. */
+    declare readonly glanceValue: Glance;
+    declare readonly hasGlanceValue: boolean;
+    declare readonly opponentValue: string;
 
     private lichess!: LichessBoard;
     private board: BoardView | null = null;
+    /** Tells on the board where the game has got to. */
+    private teller: MoveTeller | null = null;
+    /** What waits for the player's eyes, let go on leaving. */
+    private readonly leaving: (() => void)[] = [];
+    /** As Lichess tells them; null until it has. */
     private game: OnlineGameFull | null = null;
     private state: OnlineGameState | null = null;
     private chess = new Chess();
@@ -211,7 +235,9 @@ export default class extends Controller<HTMLElement> {
         }, 200);
         document.addEventListener(RETURN, this.onReturn);
         document.addEventListener(NEWS, this.onNews);
-        this.tellSeen();
+        this.leaving.push(onceShown(() => this.tellSeen()));
+        // Last: should the server's position be one the board cannot show, Lichess's will do.
+        if (this.hasGlanceValue) this.showGlance(this.glanceValue);
     }
 
     disconnect(): void {
@@ -219,6 +245,8 @@ export default class extends Controller<HTMLElement> {
         document.removeEventListener(NEWS, this.onNews);
         this.lichess?.unfollow();
         window.clearInterval(this.ticker);
+        this.teller?.drop();
+        this.leaving.splice(0).forEach((letGo) => letGo());
         this.board?.destroy();
     }
 
@@ -236,7 +264,7 @@ export default class extends Controller<HTMLElement> {
      * game the server is told the position too: no « À toi de jouer » for a move just seen on the board.
      */
     private tellSeen(position: string | null = null): void {
-        if (document.visibilityState === 'hidden') return;
+        if (!isShown()) return;
         if (position !== null) this.seenPosition = position;
         postJson(this.seenUrlValue, { position }).catch(() => undefined); // only a notice left unread
         dismissNotices(`game-${this.gameIdValue}`);
@@ -376,6 +404,7 @@ export default class extends Controller<HTMLElement> {
     openStudy(): void {
         if (!this.board || !this.game) return;
         this.cancelMove();
+        this.teller?.drop();
         const from = this.mode === 'history' ? this.viewedPly : this.moves.length;
         this.study = { moves: [...this.moves], cursor: from, from };
         this.mode = 'study';
@@ -450,9 +479,15 @@ export default class extends Controller<HTMLElement> {
 
     // —— The stream ——
 
+    /** The game as the server, or this phone, last knew it: there is a board to look at before Lichess answers. */
+    private showGlance(glance: Glance): void {
+        this.color = glance.color;
+        this.show(bringToGlance(glance, lastSeen(this.gameIdValue)), true);
+    }
+
     private onFull(game: OnlineGameFull): void {
         void this.loadChat();
-        if (this.board && this.game?.id === game.id) {
+        if (this.game?.id === game.id) {
             this.catchUp(game);
             return;
         }
@@ -465,36 +500,23 @@ export default class extends Controller<HTMLElement> {
         this.clock = game.clock ? new Clock(game.clock.initial, game.clock.increment) : game.daysPerTurn ? new Clock(game.daysPerTurn * 86_400_000, 0) : null;
         // No chat with Lichess's Stockfish.
         this.chatAvailable = game[opposite(this.color)].aiLevel === null;
-        this.chatButtonTarget.hidden = !this.chatAvailable || this.mode === 'study';
-        this.board?.destroy();
-        this.board = new BoardView(this.boardTarget, {
-            fen: game.initialFen,
-            orientation: this.color,
-            movable: 'none',
-            settings: playerSettings(),
-            onMove: (uci) => void this.onBoardMove(uci),
-            // In correspondence, a move made during the opponent's turn is planned « whatever he plays ».
-            ...(this.isCorrespondence ? { onPremove: (uci: Uci) => this.onPremove(uci) } : {}),
-        });
-        this.moves = [];
-        this.mode = 'live';
-        this.study = null;
-        this.confirmAction = this.cancelAction = null;
+        this.chatButtonTarget.hidden = !this.chatAvailable;
         if (this.isCorrespondence && this.planUrlValue) void this.loadPlan();
         this.chess = new Chess(game.initialFen);
-        this.renderPlayers();
         // The opponent's sheet (player_sheet_controller.ts): for someone, not for Lichess's Stockfish.
         const them = game[opposite(this.color)];
         this.element.dataset.playerSheetSpeedValue = game.speed;
         this.element.dataset.playerSheetNameValue = them.aiLevel === null ? them.name : '';
         void this.meetOpponent(game);
-        this.onState(game.state);
+        this.onState(game.state, 'first');
+        this.renderPlayers();
     }
 
     /** Lichess gives the opponent's name there: who they are here, their face. */
     private async meetOpponent(game: OnlineGameFull): Promise<void> {
         const them = game[opposite(this.color)];
-        if (them.aiLevel !== null) return;
+        // Drawn with the page already, when the server knew the game.
+        if (them.aiLevel !== null || this.opponentValue) return;
         const person = await whoIs(them.name);
         if (!person || this.game !== game || !this.element.isConnected) return;
         this.opponent = person;
@@ -503,63 +525,104 @@ export default class extends Controller<HTMLElement> {
         this.chatLinesTarget.querySelectorAll('.chat-name').forEach((name) => (name.textContent = person.name));
     }
 
-    /** The stream opened again (back in the app, the network back): what was missed, the board left as it is. */
+    /** The stream opened again (back in the app, the network back), after what was missed. */
     private catchUp(game: OnlineGameFull): void {
         this.game = game;
-        this.onState(game.state);
-        // A move shown on the board that Lichess never got.
-        if (this.mode === 'live' && !this.confirmAction && !this.finished && this.board?.chess.fen() !== this.chess.fen()) this.showLive();
+        this.onState(game.state, 'again');
         if (this.isCorrespondence && this.planUrlValue) void this.loadPlan();
     }
 
-    private onState(state: OnlineGameState): void {
-        if (!this.board || !this.game) return;
-        this.state = state;
-        // Moves not yet shown are played on the board; a takeback rebuilds it.
+    /** @param opened the stream has just been opened, and says where the game stands: for the first time, or again */
+    private onState(state: OnlineGameState, opened: 'first' | 'again' | null = null): void {
+        if (!this.game) return;
         const known = this.moves;
-        const isContinuation = state.moves.length >= known.length && known.every((m, i) => state.moves[i] === m);
-        const live = this.mode === 'live';
-        if (!isContinuation) {
-            this.chess = new Chess(this.game.initialFen);
-            state.moves.forEach((m) => this.chess.move(parseUci(m)));
-            if (live) this.board.setPosition(this.chess.fen(), state.moves.at(-1) ?? null);
-        } else {
-            for (const uci of state.moves.slice(known.length)) {
-                const move = this.chess.move(parseUci(uci));
-                if (live && this.board.chess.fen() !== this.chess.fen()) this.board.play(uci);
-                if (live) feedback().play(moveCue(move));
-            }
-        }
-        const arrived = state.moves.length !== known.length || !isContinuation;
-        // Whoever plays is there, whatever was said before.
-        if (known.length > 0 && state.moves.length > known.length && this.turn() === this.color) this.absence.end();
-        this.moves = [...state.moves];
-        const position = this.chess.fen().split(' ')[0] ?? '';
-        if (this.isCorrespondence && position !== this.seenPosition) this.tellSeen(position);
+        const first = opened === 'first';
+        const goesOn = known.every((move, i) => state.moves[i] === move);
+        const moved = !goesOn || state.moves.length > known.length;
         // What the bar asked is no longer the question once the game has moved; nor are the lines being written.
-        if (arrived && this.confirmAction) this.cancelMove();
-        if (arrived && known.length && this.hasPlanEditorOutlet) this.planEditorOutlet.gameMoved();
-        // Away from the game (a past position, the free board), the opponent's move is told, not shown.
-        if (!live && arrived && state.moves.length > known.length && this.turn() === this.color) {
-            feedback().play('notify');
-            boardPill(this.frameTarget, 'L’adversaire a joué', 'sun', 2200);
-        }
-        this.liveTarget.classList.remove('is-off');
+        if (moved && this.confirmAction) this.cancelMove();
+        this.state = state;
+        if (!goesOn) this.chess = new Chess(this.game.initialFen);
+        state.moves.slice(goesOn ? known.length : 0).forEach((uci) => this.chess.move(parseUci(uci)));
+        this.moves = [...state.moves];
         const turn = this.turn();
+        const answered = !first && goesOn && moved && turn === this.color; // the opponent has just played
+        const live = this.mode === 'live';
+        // The board follows the game; a move being made on it is left alone, unless the stream says it never came.
+        if (live && (moved || first || (opened && !this.confirmAction))) {
+            const shown = this.board ? places(this.board.chess.fen()) : null;
+            const seen = lastSeen(this.gameIdValue);
+            // The player's own move, made on this board, has reached Lichess.
+            if (!first && goesOn && moved && shown === places(this.chess.fen())) feedback().play(moveCue(lastMoveOf(this.chess)!));
+            this.show(bringTo(this.chess, this.moves, this.color, { moves: known, shown, seen: seen && places(seen.fen) }), first);
+        }
+        // Whoever plays is there, whatever was said before.
+        if (answered) this.absence.end();
+        if (moved && !first && this.hasPlanEditorOutlet) this.planEditorOutlet.gameMoved();
+        // Away from the game (a past position, the free board), the opponent's move is told, not shown.
+        if (answered && !live) this.tellAway();
+        this.liveTarget.classList.remove('is-off');
         this.clock?.sync(state.wtime, state.btime, state.status === 'started' && (state.moves.length >= 2 || this.isCorrespondence) ? turn : null);
         const playing = state.status === 'started';
-        if (live && !this.confirmAction) this.board.setMovable(playing ? this.color : 'none');
-        this.showOffer(this.drawOfferTarget, playing && state.drawOffer === opposite(this.color));
-        this.showOffer(this.takebackOfferTarget, playing && state.takebackOffer === opposite(this.color));
+        if (live && !this.confirmAction) this.board?.setMovable(this.movable);
+        this.showOffer(this.drawOfferTarget, playing && state.drawOffer === opposite(this.color), first);
+        this.showOffer(this.takebackOfferTarget, playing && state.takebackOffer === opposite(this.color), first);
         this.renderOptions(state);
         this.renderTurn(playing ? turn : null);
-        if (live) renderCaptured(this.element, this.chess.fen());
-        if (live && playing && this.chess.inCheck() && turn === this.color && isContinuation && state.moves.length > known.length) boardPill(this.frameTarget, 'Échec !', 'check');
         this.renderPlan();
         this.renderMode();
         if (!playing) void this.onFinished(state);
-        else if (arrived && turn === this.color) void this.playPlanned();
+        else if (moved && turn === this.color) void this.playPlanned();
         this.renderClocks();
+    }
+
+    /**
+     * The game's board brought there. In correspondence, its last move is played when the player sees it, and after a
+     * beat when they have yet to look at the board it is played on: they have just come, or the game has jumped ahead.
+     * A clock does not wait for them, nor do its moves: played at once, wherever they look.
+     */
+    private show(scene: Scene, coming: boolean): void {
+        const jumps = this.board !== null && places(this.board.chess.fen()) !== places(scene.fen);
+        const teller = this.teller ?? this.layBoard(scene);
+        teller.show(scene, !this.isCorrespondence ? null : coming || jumps || !isShown() ? BEAT : 0);
+        this.renderTaken();
+    }
+
+    /** The game's position is before the player's eyes, by the move just played on the board when there was one. */
+    private onShown(move: Move | null): void {
+        const { board } = this;
+        if (!board) return;
+        if (move) {
+            feedback().play(moveCue(move));
+            this.renderTaken();
+            const { chess } = board;
+            if (chess.inCheck() && !chess.isGameOver() && colorOfTurn(chess.turn()) === this.color) boardPill(this.frameTarget, 'Échec !', 'check');
+            board.setMovable(this.movable);
+        }
+        this.noteSeen();
+    }
+
+    /** The opponent has played while the board shows something else: a word over it, once the player looks. */
+    private tellAway(): void {
+        const tell = (): void => {
+            feedback().play('notify');
+            boardPill(this.frameTarget, 'L’adversaire a joué', 'sun', 2200);
+            this.noteSeen();
+        };
+        if (this.isCorrespondence) this.leaving.push(onceShown(tell));
+        else tell();
+    }
+
+    /**
+     * Where the game stands was seen by the player: it is not told again, on this phone or, in correspondence, by a
+     * notice. Before Lichess has answered, that is what the board shows.
+     */
+    private noteSeen(): void {
+        if (!this.board) return;
+        const seen = this.game ? { fen: this.chess.fen(), lastMove: this.moves.at(-1) ?? null } : { fen: this.board.chess.fen(), lastMove: this.board.lastMove };
+        keepSeen(this.gameIdValue, seen);
+        const position = places(seen.fen);
+        if (this.isCorrespondence && position !== this.seenPosition) this.tellSeen(position);
     }
 
     private onChat(user: string, text: string): void {
@@ -627,19 +690,19 @@ export default class extends Controller<HTMLElement> {
         this.finished = true;
         // Told once: a game opened again after its end (« Retour », a notice) says its result, without the party.
         const told = recall<boolean>('told') === true;
-        remember('told', true);
+        this.cancelMove();
         this.lichess.unfollow();
         this.clock?.stop();
         this.absence.end();
         this.renderAbsence();
-        if (!told) feedback().play('end');
         const how = state.status === 'timeout' && state.winner === opposite(this.color) ? 'tu as quitté la partie' : (STATUS_TEXT[state.status] ?? state.status);
         const title = state.winner === null ? (state.status === 'aborted' || state.status === 'noStart' ? 'Partie annulée' : 'Nulle') : state.winner === this.color ? 'Victoire !' : 'Défaite';
         this.statusTarget.textContent = `${title} · ${how}`;
         this.resultTitleTarget.textContent = title;
         this.resultTextTarget.textContent = `Contre ${this.opponentName} · ${how}`;
         this.study = null;
-        this.showLive();
+        // Its end is seen on its board; the last move first, when it has yet to be played there.
+        if (!this.teller?.isWaiting) this.showLive();
         this.renderOptions(state);
         this.board?.setMovable('none');
         this.renderPlayers();
@@ -652,24 +715,43 @@ export default class extends Controller<HTMLElement> {
             reviewReady(this.reviewLinks, undefined);
             this.renderMode();
         }
-        // A breath before the verdict: the last move is seen on the board first.
-        if (!told) await new Promise((resolve) => setTimeout(resolve, 650));
-        // Left already, there is no one to tell; the game is saved all the same.
-        if (!told && openSheet(this.resultTarget)) {
-            new Coach(this.coachTarget).say(aborted ? { text: 'Partie annulée. Pas de souci, on en relance une ?', mood: 'neutral' } : gameOver(result));
-            if (!aborted) cheerEnd(result);
-        }
+        const verdict = told ? null : this.giveVerdict(aborted ? null : result);
         if (aborted) return;
+        // The game is saved meanwhile, even if the page is left.
         try {
-            // Lichess needs a moment before the finished game can be exported.
-            if (!told) await new Promise((resolve) => setTimeout(resolve, 1500));
+            if (!told) await new Promise((resolve) => setTimeout(resolve, EXPORT));
             const saved = await postJson<{ reviewUrl: string | null; reward: Reward | null }>(this.finishedUrlValue, {});
+            await verdict;
             endSaved(this.reviewLinks, this.figuresTarget, { reviewUrl: saved.reviewUrl ?? null, reward: saved.reward });
         } catch {
             // The game will come with the next import.
             reviewReady(this.reviewLinks, null);
         }
         this.renderMode();
+    }
+
+    /** The verdict (null: the game was called off), a breath after the player has seen the last move. */
+    private async giveVerdict(result: 'win' | 'draw' | 'loss' | null): Promise<void> {
+        await this.teller?.settled;
+        await this.untilShown(BREATH);
+        // Left already, there is no one to tell.
+        if (!this.element.isConnected) return;
+        remember('told', true);
+        if (!openSheet(this.resultTarget)) return;
+        new Coach(this.coachTarget).say(result ? gameOver(result) : { text: 'Partie annulée. Pas de souci, on en relance une ?', mood: 'neutral' });
+        if (result) cheerEnd(result);
+        else feedback().play('end');
+    }
+
+    /** Once the page has been before the player's eyes for [beat] milliseconds; or left. */
+    private untilShown(beat: number): Promise<void> {
+        return new Promise((resolve) => {
+            const callOff = onceShown(resolve, beat);
+            this.leaving.push(() => {
+                callOff();
+                resolve();
+            });
+        });
     }
 
     /** The ways to the review: in the end's sheet, and in the bar once it is closed. */
@@ -724,6 +806,8 @@ export default class extends Controller<HTMLElement> {
      * whatever the board shows. An opponent who left the lines foreseen ends them all.
      */
     private async playPlanned(): Promise<void> {
+        // The opponent's move is seen on the board first, by whoever is looking at it.
+        if (isShown()) await this.teller?.settled;
         if (!this.isCorrespondence || !this.plan.length || this.confirmAction || this.playingPlanned) return;
         const { ply } = this.point;
         const due = dueMove(this.point, this.plan);
@@ -832,12 +916,13 @@ export default class extends Controller<HTMLElement> {
 
     /** A past position of the game, picked in the moves; its last one is the game as it stands. */
     private viewPly(ply: number): void {
-        if (!this.board || this.mode === 'study' || ply < 0 || ply === this.shownPly()) return;
+        if (!this.board || !this.game || this.mode === 'study' || ply < 0 || ply === this.shownPly()) return;
         if (ply >= this.moves.length) {
             this.showLive();
             return;
         }
         this.cancelMove();
+        this.teller?.drop();
         this.mode = 'history';
         this.viewedPly = ply;
         feedback().play('select');
@@ -847,9 +932,30 @@ export default class extends Controller<HTMLElement> {
         this.renderMode();
     }
 
+    /** The board, laid on a position of the game. No one moves on it until Lichess has said where the game stands. */
+    private layBoard({ fen, lastMove }: Scene): MoveTeller {
+        this.board = new BoardView(this.boardTarget, {
+            fen,
+            lastMove,
+            orientation: this.color,
+            movable: 'none',
+            settings: playerSettings(),
+            onMove: (uci) => void this.onBoardMove(uci),
+            // In correspondence, a move made during the opponent's turn is planned « whatever he plays ».
+            ...(this.isCorrespondence ? { onPremove: (uci: Uci) => this.onPremove(uci) } : {}),
+        });
+        return (this.teller = new MoveTeller(this.board, (move) => this.onShown(move)));
+    }
+
+    /** Who may move on the game's board: the player, once the opponent's last move has been played on it. */
+    private get movable(): Color | 'none' {
+        return this.state?.status === 'started' && !this.finished && !this.teller?.isWaiting ? this.color : 'none';
+    }
+
     /** The game as it stands, the player's to move if it is their turn. */
     private showLive(): void {
-        if (!this.board) return;
+        if (!this.board || !this.game) return;
+        this.teller?.drop();
         this.mode = 'live';
         if (this.board.orientation !== this.color) {
             this.board.setOrientation(this.color);
@@ -857,10 +963,10 @@ export default class extends Controller<HTMLElement> {
         }
         this.board.setShapes([]);
         this.board.setPosition(this.chess.fen(), this.moves.at(-1) ?? null);
-        const playing = this.state?.status === 'started' && !this.finished;
-        this.board.setMovable(playing ? this.color : 'none');
+        this.board.setMovable(this.movable);
         renderCaptured(this.element, this.chess.fen());
         this.renderMode();
+        this.noteSeen();
     }
 
     private fenAt(ply: number): string {
@@ -899,7 +1005,7 @@ export default class extends Controller<HTMLElement> {
     }
 
     private turn(): Color {
-        return this.chess.turn() === 'w' ? 'white' : 'black';
+        return colorOfTurn(this.chess.turn());
     }
 
     private get topSide(): StripSide {
@@ -912,11 +1018,11 @@ export default class extends Controller<HTMLElement> {
 
     /** The opponent, by the name they go by here. */
     private get opponentName(): string {
-        return this.opponent?.name ?? this.game?.[opposite(this.color)].name ?? 'ton adversaire';
+        return this.opponent?.name ?? (this.opponentValue || this.game?.[opposite(this.color)].name) ?? 'ton adversaire';
     }
 
     private get isCorrespondence(): boolean {
-        return Boolean(this.game?.daysPerTurn) || this.game?.speed === 'correspondence';
+        return this.game ? Boolean(this.game.daysPerTurn) || this.game.speed === 'correspondence' : this.hasGlanceValue && this.glanceValue.correspondence;
     }
 
     // —— Display ——
@@ -1015,13 +1121,20 @@ export default class extends Controller<HTMLElement> {
         this.renderPerson(bottom, this.nameBottomTarget, this.portraitBottomTarget);
         this.ratingTopTarget.textContent = player(top).rating?.toString() ?? '';
         this.ratingBottomTarget.textContent = player(bottom).rating?.toString() ?? '';
-        // The taken pieces follow the colours around the board.
-        this.capturedTopTarget.dataset.captured = top;
-        this.capturedBottomTarget.dataset.captured = bottom;
-        delete this.capturedTopTarget.dataset.key;
-        delete this.capturedBottomTarget.dataset.key;
-        renderCaptured(this.element, this.board.chess.fen());
+        this.renderTaken();
         if (!this.finished) this.renderTurn(this.turn());
+    }
+
+    /** The taken pieces, of what the board shows: they follow the colours around it. */
+    private renderTaken(): void {
+        if (!this.board) return;
+        const bottom = this.board.orientation;
+        for (const [element, color] of [[this.capturedTopTarget, opposite(bottom)], [this.capturedBottomTarget, bottom]] as const) {
+            if (element.dataset.captured === color) continue;
+            element.dataset.captured = color;
+            delete element.dataset.key;
+        }
+        renderCaptured(this.element, this.board.chess.fen());
     }
 
     /** A name and a face. The opponent's open their sheet, over the board: the game is never left. */
@@ -1029,7 +1142,7 @@ export default class extends Controller<HTMLElement> {
         this.faces ??= { theirs: [...this.portraitTopTarget.childNodes], mine: [...this.portraitBottomTarget.childNodes] };
         const { title, name: lichessName, aiLevel } = this.game![color];
         const them = color !== this.color ? this.opponent : null;
-        const shown = `${title ? `${title} ` : ''}${them?.name ?? (color === this.color ? this.pseudoValue : lichessName)}`;
+        const shown = `${title ? `${title} ` : ''}${them?.name ?? (color === this.color ? this.pseudoValue : this.opponentValue || lichessName)}`;
         if (color === this.color || aiLevel !== null) name.textContent = shown;
         else {
             const button = document.createElement('button');
@@ -1051,11 +1164,11 @@ export default class extends Controller<HTMLElement> {
         this.turnChipTarget.hidden = turn !== this.color || bottom !== this.color;
     }
 
-    /** An offer from the opponent slides over the bottom of the board, with a gentle nudge. */
-    private showOffer(element: HTMLElement, shown: boolean): void {
+    /** An offer from the opponent slides over the bottom of the board, with a gentle nudge unless it was there before the player. */
+    private showOffer(element: HTMLElement, shown: boolean, quietly = false): void {
         if (element.hidden === !shown) return;
         element.hidden = !shown;
-        if (shown) feedback().play('notify');
+        if (shown && !quietly) feedback().play('notify');
     }
 
     private addChatLine(user: string, text: string): void {
@@ -1126,7 +1239,7 @@ export default class extends Controller<HTMLElement> {
     }
 
     private renderClocks(): void {
-        if (!this.board) return;
+        if (!this.board || !this.game) return;
         if (!this.clock) {
             this.clockTopTarget.hidden = this.clockBottomTarget.hidden = true;
             return;
