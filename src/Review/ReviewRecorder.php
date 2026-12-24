@@ -6,6 +6,7 @@ use App\Entity\Game;
 use App\Entity\Mistake;
 use App\Progress\Reward;
 use App\Progress\Rewarder;
+use App\Puzzle\PuzzleThemes;
 use App\Repository\MistakeRepository;
 use Doctrine\ORM\EntityManagerInterface;
 
@@ -75,8 +76,8 @@ final readonly class ReviewRecorder
             isset($accuracy[$other]) ? (float) $accuracy[$other] : null,
         );
 
-        // The player's mistakes, again from scratch.
-        $this->mistakes->removeForGame($game);
+        // The player's mistakes. Reviewed again, the ones already known keep what the player learnt of them.
+        $known = null === $game->getId() ? [] : $this->mistakes->ofGame($game);
         $found = 0;
         foreach (array_values($plies) as $i => $ply) {
             $plyNumber = $i + 1;
@@ -85,8 +86,20 @@ final readonly class ReviewRecorder
             if (!$mine || !\in_array($class, ['mistake', 'miss', 'blunder'], true) || !isset($ply['fen']) || null === $clean[$i]['best']) {
                 continue;
             }
-            $this->em->persist(new Mistake($game->getPlayer(), $game, $plyNumber, (string) $ply['fen'], $clean[$i]['san'], $clean[$i]['best'], $class, $clean[$i]['loss']));
+            $motif = \is_string($ply['motif'] ?? null) && PuzzleThemes::exists($ply['motif']) ? $ply['motif'] : null;
+            $mistake = $known[$plyNumber] ?? null;
+            // A game's moves never change: the same ply is the same mistake.
+            if (null !== $mistake) {
+                $mistake->reviewAgain($clean[$i]['best'], $class, $clean[$i]['loss'])->setMotif($motif ?? $mistake->getMotif());
+                unset($known[$plyNumber]);
+            } else {
+                $this->em->persist((new Mistake($game->getPlayer(), $game, $plyNumber, (string) $ply['fen'], $clean[$i]['san'], $clean[$i]['best'], $class, $clean[$i]['loss']))->setMotif($motif));
+            }
             ++$found;
+        }
+        // No longer mistakes for this review.
+        foreach ($known as $mistake) {
+            $this->em->remove($mistake);
         }
 
         $reward = $firstTime ? $this->rewarder->grant($game->getPlayer(), 'review') : new Reward();

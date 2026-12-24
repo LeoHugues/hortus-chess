@@ -172,8 +172,9 @@ final class ProfileController extends AbstractController
             'head_to_head' => $player !== $viewer ? $this->games->recordAgainst($viewer, $player) : null,
             'puzzles_solved' => $this->xp->countFor($player, ['puzzle_clean', 'puzzle_helped']),
             'recent' => $recent,
-            'badges' => Badge::cases(),
-            'earned' => $earned,
+            // The badges earned, the latest first, then the ones still to earn.
+            'earned' => array_values(array_filter(array_map(Badge::tryFrom(...), array_keys($earned)))),
+            'to_earn' => array_values(array_filter(Badge::cases(), static fn (Badge $b): bool => !isset($earned[$b->value]))),
             'heat' => $heat,
             'friends' => $this->friendships->friendsOf($player),
             'lessons_done' => $this->lessons->countCompleted($player, 'lesson:'),

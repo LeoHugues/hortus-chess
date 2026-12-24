@@ -23,8 +23,17 @@ final readonly class Bot
         public int $movetime,
         /** Stockfish's own strength limit ("UCI_Elo", 1320 and up); null to rely on skill and depth. */
         public ?int $uciElo = null,
-        /** The chance, from 0 to 1, of playing a random legal move instead: how beginners play. */
+        /** The chance, from 0 to 1, of a slip instead: how beginners play. */
         public float $randomness = 0.0,
+        /** The same in an endgame, when it differs: who is fragile there, or at home. */
+        public ?float $endgameRandomness = null,
+        /**
+         * What it likes, among moves about as good: « knights », « attack », « tactics » (it never leaves a piece
+         * standing there), « trades » (towards an endgame); null for the engine's own choice.
+         */
+        public ?string $taste = null,
+        /** @var list<string> The openings it knows: lines in SAN, played as long as the game follows them. */
+        public array $repertoire = [],
     ) {
     }
 
@@ -37,6 +46,9 @@ final readonly class Bot
             'movetime' => $this->movetime,
             'uciElo' => $this->uciElo,
             'randomness' => $this->randomness,
+            'endgameRandomness' => $this->endgameRandomness ?? $this->randomness,
+            'taste' => $this->taste,
+            'repertoire' => $this->repertoire,
         ];
     }
 }

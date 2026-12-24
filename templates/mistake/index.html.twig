@@ -6,28 +6,27 @@
 {% block title %}Mes erreurs · Hortus Chess{% endblock %}
 
 {% block body %}
-    {{ include('_ui/header.html.twig', {title: 'Mes erreurs', back: path('puzzle_index'), subtitle: pending ? pending ~ ' position' ~ (pending > 1 ? 's') ~ ' à revoir' : null}) }}
+    {{ include('_ui/header.html.twig', {title: 'Mes erreurs', back: path('puzzle_index'), subtitle: due_count ? due_count ~ ' position' ~ (due_count > 1 ? 's') ~ ' à revoir aujourd’hui' : null}) }}
 
-    <div class="sheet flex items-center gap-4">
-        {{ include('_ui/arch.html.twig', {piece: 'P', tone: 'coral', class: 'arch-md'}) }}
-        <p class="meta flex-1 text-pretty">Chaque partie analysée ajoute ici tes erreurs et tes gaffes. Trouve le bon coup deux fois de suite : l’erreur est corrigée.</p>
-    </div>
+    {{ include('_ui/coach.html.twig', due_count
+        ? {mood: 'think', text: 'Trouve le bon coup : je te remontre la position deux jours après, puis une semaine. Trois fois trouvée, l’erreur est corrigée.'}
+        : (pending
+            ? {mood: 'happy', tone: 'good', text: 'Rien à revoir aujourd’hui. Tes positions se reposent : c’est comme ça qu’on les retient.'}
+            : {mood: 'happy', text: 'Chaque partie analysée ajoute ici tes erreurs et tes gaffes, pour ne plus les refaire.'})) }}
 
-    {% if mistakes %}
-        <div class="sheet sheet-list">
-            {% for mistake in mistakes %}
-                <a class="row" href="{{ path('games_show', {id: mistake.game.id}) }}">
-                    <div class="board-thumb">{{ include('_ui/mini_board.html.twig', {fen: mistake.fen, orientation: mistake.game.color}) }}</div>
-                    <span class="row-main">
-                        <span class="flex items-center gap-2 min-w-0"><span class="row-title">{{ mistake.moveLabel|french_san }}</span><span class="tag {{ mistake.severity == 'blunder' ? 'tag-coral' : 'tag-clay' }}">{{ mistake.severity == 'blunder' ? 'Gaffe' : 'Erreur' }}</span></span>
-                        <span class="meta truncate">Contre {{ opponent_of(mistake.game).name }} · {{ mistake.game.playedAt|ago }}</span>
-                        {% if mistake.tries %}<span class="meta num">{{ mistake.streak }}/2 réussi{{ mistake.streak > 1 ? 's' }} · {{ mistake.tries }} essai{{ mistake.tries > 1 ? 's' }}</span>{% endif %}
-                    </span>
-                    <span class="chevron">{{ icon('chevron', 18) }}</span>
-                </a>
-            {% endfor %}
-        </div>
-    {% else %}
+    {% if due %}
+        <section class="flex flex-col gap-3">
+            <h2 class="section-title">À revoir</h2>
+            <div class="sheet sheet-list">{% for mistake in due %}{{ include('mistake/_row.html.twig') }}{% endfor %}</div>
+        </section>
+    {% endif %}
+    {% if resting %}
+        <section class="flex flex-col gap-3">
+            <h2 class="section-title">Au repos</h2>
+            <div class="sheet sheet-list">{% for mistake in resting %}{{ include('mistake/_row.html.twig') }}{% endfor %}</div>
+        </section>
+    {% endif %}
+    {% if not due and not resting %}
         <div class="sheet empty">
             <p class="empty-title">Aucune erreur à revoir</p>
             <p class="meta">{{ unreviewed ? 'Analyse tes parties pour trouver les coups à revoir.' : 'Joue ou importe des parties, puis analyse-les.' }}</p>
@@ -53,7 +52,7 @@
         </section>
     {% endif %}
 
-    {% if mistakes %}
+    {% if due %}
         <div class="bottom-cta">
             <a class="btn btn-primary btn-lg w-full" href="{{ path('mistake_train') }}">{{ icon('target', 22) }} S’entraîner</a>
         </div>

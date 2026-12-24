@@ -1,0 +1,29 @@
+{# The puzzle of the day (PuzzleController::dailyCard): the same for all, so what the friends made of it is told, once
+   the player has had their try. Asked for apart when Lichess has not given it lately. #}
+{% from '_ui/icons.html.twig' import icon %}
+<turbo-frame id="du-jour" target="_top" {% if not daily and not asked|default(false) %}src="{{ app.request.requestUri }}"{% endif %}>
+    {% if daily %}
+        {% set mine = app.user.lichessPuzzleRating %}
+        {% set gap = mine ? daily.rating - mine : 0 %}
+        {% set found = daily_friends|filter(r => r.clean) %}
+        <a class="sheet daily-card" href="{{ path('puzzle_daily') }}">
+            <span class="daily-board"><span class="cg-wrap-host" data-controller="board-preview" data-board-preview-moves-value="{{ daily.pgn|split(' ')|slice(0, daily.initialPly + 1)|json_encode }}" data-board-preview-orientation-value="{{ daily.playerColor() }}"></span></span>
+            <span class="flex flex-col gap-1 min-w-0">
+                <span class="section-title">Problème du jour</span>
+                {% if daily_mine %}
+                    <span class="meta {{ daily_mine.clean ? 'text-[var(--color-sage-soft)] font-semibold' }}">{{ daily_mine.clean ? 'Trouvé du premier coup' : 'Vu, pas du premier coup' }}</span>
+                {% else %}
+                    <span class="meta">{{ daily.playerColor() == 'white' ? 'Les Blancs jouent' : 'Les Noirs jouent' }} · {{ not mine ? daily.rating|fr_number : (gap >= 450 ? 'très dur pour toi' : (gap >= 150 ? 'costaud pour toi' : (gap > -150 ? 'à ta mesure' : 'facile pour toi'))) }}</span>
+                {% endif %}
+                {% if daily_friends %}
+                    <span class="daily-friends">
+                        <span class="daily-faces" aria-hidden="true">{% for r in daily_friends|slice(0, 4) %}{{ include('_ui/avatar.html.twig', {user: r.player, size: 'xs'}) }}{% endfor %}</span>
+                        <span class="meta">{% if not daily_mine %}{{ daily_friends|length }} ami{{ daily_friends|length > 1 ? 's' }} y {{ daily_friends|length > 1 ? 'ont' : 'a' }} joué{% elseif found %}{{ found|map(r => r.player.username)|join(', ', ' et ') }} {{ found|length > 1 ? 'l’ont' : 'l’a' }} trouvé{% else %}Aucun ami ne l’a trouvé{% endif %}</span>
+                    </span>
+                {% else %}
+                    <span class="meta">Le même pour tes amis · +20 XP</span>
+                {% endif %}
+            </span>
+        </a>
+    {% endif %}
+</turbo-frame>

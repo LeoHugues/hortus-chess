@@ -122,6 +122,8 @@ final class GamesController extends AbstractController
             'bot' => null !== $game->getBot() ? BotRoster::find($game->getBot()) : null,
             'auto_review' => $mine && !$game->isReviewed() && $request->query->getBoolean('revoir'),
             'include_lichess_token' => true,
+            // The move to open it at: the one of a mistake gone over (mistake/train.html.twig).
+            'ply' => $request->query->getInt('coup', -1),
         ]);
     }
 

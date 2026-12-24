@@ -3,21 +3,30 @@
 namespace App\Controller;
 
 use App\ChessCom\ChessComPuzzles;
+use App\Entity\DailyResult;
+use App\Entity\RushRun;
 use App\Entity\User;
 use App\Enum\PuzzleMode;
 use App\Lichess\LichessException;
 use App\Lichess\LichessPuzzles;
+use App\Progress\Reward;
+use App\Puzzle\DailyRace;
 use App\Puzzle\Difficulty;
 use App\Puzzle\LichessPuzzle;
 use App\Puzzle\PuzzleLevel;
 use App\Puzzle\PuzzleResultRecorder;
 use App\Puzzle\PuzzleThemes;
+use App\Repository\DailyResultRepository;
 use App\Repository\FriendshipRepository;
 use App\Repository\MistakeRepository;
+use App\Repository\PositionChallengeRepository;
 use App\Repository\RushRunRepository;
-use App\Repository\XpEntryRepository;
+use App\Repository\TrainingSessionRepository;
 use App\Settings\Habits;
 use App\Stats\Curve;
+use App\Training\Motifs;
+use App\Training\SessionComposer;
+use App\Training\SessionKeeper;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\JsonResponse;
@@ -35,73 +44,118 @@ final class PuzzleController extends AbstractController
 {
     use Frames;
     use JsonApi;
+    use ServesPuzzles;
 
     /** What Lichess tells, each part in a frame of its page. */
-    private const STANDING = 'niveau';
-    private const REPLAY = 'a-refaire';
+    private const SESSION = 'seance';
+    private const DAILY = 'du-jour';
+    private const MOTIFS = 'motifs';
     private const THEMES = 'themes';
     private const DASHBOARD = 'tableau-de-bord';
     private const RACE = 'course';
 
     public const RUSH_MINUTES = [3, 5];
 
-    /** The puzzles served lately, waiting for their result: [id => [mode, angle]] (no result for one never served). */
-    private const SERVED = 'puzzles.served';
-    /** The puzzles of the rush under way: [id => rating]. */
+    /** The race under way: its day (null for a race of one's own), and its puzzles, [id => rating]. */
     private const RUSH = 'puzzles.rush';
 
     public function __construct(
         private readonly LichessPuzzles $lichess,
-        private readonly XpEntryRepository $xp,
+        private readonly DailyResultRepository $dailies,
         private readonly EntityManagerInterface $em,
     ) {
     }
 
-    /** « Entraînement »: the puzzles at the difficulty chosen, and the other ways to train below. */
+    /**
+     * « Entraînement »: the session made for the player first, then the puzzle of the day, the endless puzzles, the
+     * race, their mistakes and their motifs. What needs Lichess comes in frames.
+     */
     #[Route('', name: 'puzzle_index', methods: ['GET'])]
-    public function index(#[CurrentUser] User $user, Request $request, MistakeRepository $mistakes): Response
-    {
-        if ($user->canSolvePuzzles() && $this->asksFrame($request, self::STANDING)) {
-            return $this->standing($user);
+    public function index(
+        #[CurrentUser] User $user,
+        Request $request,
+        MistakeRepository $mistakes,
+        TrainingSessionRepository $sessions,
+        SessionComposer $composer,
+        Motifs $motifs,
+        RushRunRepository $runs,
+        PositionChallengeRepository $positions,
+        FriendshipRepository $friendships,
+    ): Response {
+        if ($this->asksFrame($request, self::SESSION)) {
+            return $this->render('training/_session.html.twig', $this->session($user, $sessions, $composer, true));
         }
-        if ($user->canSolvePuzzles() && $this->asksFrame($request, self::REPLAY)) {
+        $friends = $friendships->friendsOf($user);
+        if ($user->canSolvePuzzles() && $this->asksFrame($request, self::DAILY)) {
+            return $this->render('puzzle/_daily.html.twig', $this->dailyCard($user, $friends, $this->lichess->daily()) + ['asked' => true]);
+        }
+        if ($user->canSolvePuzzles() && $this->asksFrame($request, self::MOTIFS)) {
+            // The rating too, as Lichess knows it now: the levels of difficulty are told from it.
             try {
-                $replay = \count($this->lichess->toReplay($user));
+                $this->remember($user, $this->lichess->standing($user)['rating'] ?? null);
             } catch (LichessException) {
-                $replay = 0;
             }
 
-            return $this->render('puzzle/_replay.html.twig', ['replay' => $replay]);
+            return $this->render('puzzle/_motifs.html.twig', ['motifs' => \array_slice($motifs->of($user), 0, 6)]);
         }
-        // The rating as it was last known: Lichess corrects it in its frame.
+        // The rating as it was last known.
         $rating = $user->getLichessPuzzleRating();
+        $race = $runs->race([$user, ...$friends], DailyRace::today());
 
         return $this->render('puzzle/index.html.twig', [
             'difficulty' => $this->chooseDifficulty($user, $request),
             'levels' => array_map(static fn (Difficulty $d): array => ['value' => $d->value, 'label' => $d->label(), 'around' => $d->around($rating)], Difficulty::cases()),
-            'daily_solved' => $this->xp->countFor($user, ['daily_puzzle'], new \DateTimeImmutable('today')) > 0,
-            'mistakes' => $mistakes->countPending($user),
-            'level' => PuzzleLevel::of($rating),
-        ]);
+            'mistakes_due' => $mistakes->countDue($user),
+            'mistakes_pending' => $mistakes->countPending($user),
+            'positions' => $positions->waitingFor($user),
+            'answers' => $positions->answeredFor($user),
+            'race' => $race,
+            'raced' => array_find($race, static fn (RushRun $r): bool => $r->getPlayer() === $user),
+        ] + $this->session($user, $sessions, $composer, !$user->canSolvePuzzles()) + $this->dailyCard($user, $friends, $this->lichess->dailyIfKnown()));
     }
 
-    /** Where the player stands, as Lichess has it now; or why it does not say. */
-    private function standing(User $user): Response
+    /**
+     * The session's card: under way, or what the next one is made of ($compose: without it, a frame asks for it).
+     *
+     * @return array<string, mixed>
+     */
+    private function session(User $user, TrainingSessionRepository $sessions, SessionComposer $composer, bool $compose): array
     {
-        $rating = null;
-        $error = null;
-        try {
-            $rating = $this->lichess->standing($user);
-            $this->remember($user, $rating['rating'] ?? null);
-        } catch (LichessException $e) {
-            $error = $e->getMessage();
+        $underWay = $sessions->underWay($user);
+        $steps = $trouble = null;
+        if (null === $underWay && $compose) {
+            try {
+                $steps = $composer->compose($user);
+            } catch (LichessException $e) {
+                $steps = $composer->fromGames($user);
+                $trouble = $e->getMessage();
+            }
         }
 
-        return $this->render('puzzle/_standing.html.twig', [
-            'rating' => $rating,
-            'error' => $error,
-            'level' => PuzzleLevel::of($rating['rating'] ?? $user->getLichessPuzzleRating()),
-        ]);
+        return [
+            'under_way' => $underWay,
+            'finished' => $sessions->finishedToday($user),
+            'steps' => $steps,
+            'trouble' => $trouble,
+            'parts' => null === $steps ? [] : SessionComposer::parts($steps),
+            'minutes' => null === $steps ? null : SessionComposer::minutes($steps),
+        ];
+    }
+
+    /**
+     * @param list<User> $friends
+     *
+     * @return array<string, mixed>
+     */
+    private function dailyCard(User $user, array $friends, ?LichessPuzzle $daily): array
+    {
+        $results = null === $daily ? [] : $this->dailies->among([$user, ...$friends], $daily->id);
+
+        return [
+            'daily' => $daily,
+            'daily_mine' => array_find($results, static fn (DailyResult $r): bool => $r->getPlayer() === $user),
+            'daily_friends' => array_values(array_filter($results, static fn (DailyResult $r): bool => $r->getPlayer() !== $user)),
+        ];
     }
 
     /** The difficulty chosen on the page, kept for the next puzzles (assets/controllers/difficulty_controller.ts). */
@@ -126,8 +180,8 @@ final class PuzzleController extends AbstractController
         }
         $difficulty = $this->chooseDifficulty($user, $request);
 
-        return $this->serve($request, fn () => $this->lichess->next($user, null, $difficulty), PuzzleMode::Training, LichessPuzzles::MIX, 'puzzle_training', [
-            'title' => 'Problèmes',
+        return $this->serve($request, fn () => $this->lichess->next($user, null, $difficulty), PuzzleMode::Training, LichessPuzzles::MIX, $this->generateUrl('puzzle_training'), [
+            'title' => 'Sans fin',
             'sub' => $difficulty->label(),
         ]);
     }
@@ -139,7 +193,7 @@ final class PuzzleController extends AbstractController
             return $redirect;
         }
         if (!$this->asksFrame($request, self::THEMES)) {
-            return $this->render('puzzle/themes.html.twig', ['groups' => PuzzleThemes::GROUPS]);
+            return $this->render('puzzle/themes.html.twig', ['chapters' => PuzzleThemes::chapters()]);
         }
         try {
             $stats = $this->lichess->themes($user);
@@ -147,7 +201,7 @@ final class PuzzleController extends AbstractController
             $stats = [];
         }
 
-        return $this->render('puzzle/_themes.html.twig', ['groups' => PuzzleThemes::GROUPS, 'stats' => $stats]);
+        return $this->render('puzzle/_themes.html.twig', ['chapters' => PuzzleThemes::chapters(), 'stats' => $stats]);
     }
 
     #[Route('/themes/{theme}', name: 'puzzle_theme', requirements: ['theme' => '[A-Za-z0-9]+'], methods: ['GET'])]
@@ -161,11 +215,11 @@ final class PuzzleController extends AbstractController
         }
         $difficulty = $this->chooseDifficulty($user, $request);
 
-        return $this->serve($request, fn () => $this->lichess->next($user, $theme, $difficulty), PuzzleMode::Theme, $theme, 'puzzle_theme', [
+        return $this->serve($request, fn () => $this->lichess->next($user, $theme, $difficulty), PuzzleMode::Theme, $theme, $this->generateUrl('puzzle_theme', ['theme' => $theme]), [
             'title' => PuzzleThemes::name($theme),
             'sub' => $difficulty->label(),
             'theme' => $theme,
-        ], ['theme' => $theme]);
+        ]);
     }
 
     #[Route('/du-jour', name: 'puzzle_daily', methods: ['GET'])]
@@ -175,7 +229,7 @@ final class PuzzleController extends AbstractController
             return $redirect;
         }
 
-        return $this->serve($request, fn () => $this->lichess->daily(), PuzzleMode::Daily, LichessPuzzles::MIX, 'puzzle_index', [
+        return $this->serve($request, fn () => $this->lichess->daily(), PuzzleMode::Daily, LichessPuzzles::MIX, $this->generateUrl('puzzle_index'), [
             'title' => 'Problème du jour',
         ]);
     }
@@ -201,45 +255,54 @@ final class PuzzleController extends AbstractController
         }
         $id = $remaining[0];
 
-        return $this->serve($request, fn () => $this->lichess->find($id), PuzzleMode::Replay, LichessPuzzles::MIX, 'puzzle_replay', [
+        return $this->serve($request, fn () => $this->lichess->find($id), PuzzleMode::Replay, LichessPuzzles::MIX, $this->generateUrl('puzzle_replay', ['vus' => implode(',', [...$skip, $id])]), [
             'title' => 'À refaire',
             'sub' => \sprintf('%d à refaire', \count($remaining)),
-        ], ['vus' => implode(',', [...$skip, $id])]);
+        ]);
     }
 
+    /** The rush: the race of the day (the same for all, one try), or one's own, in 3 or 5 minutes. */
     #[Route('/rush', name: 'puzzle_rush', methods: ['GET'])]
-    public function rush(#[CurrentUser] User $user, Request $request, RushRunRepository $runs, FriendshipRepository $friendships, ChessComPuzzles $chesscom): Response
+    public function rush(#[CurrentUser] User $user, Request $request, RushRunRepository $runs, FriendshipRepository $friendships, ChessComPuzzles $chesscom, DailyRace $races): Response
     {
         if ($redirect = $this->guard($user)) {
             return $redirect;
         }
+        $day = DailyRace::today();
+        $mine = $runs->ofRace($user, $day);
+        $asked = $request->query->getInt('minutes');
+        $own = \in_array($asked, self::RUSH_MINUTES, true);
         if ($this->asksFrame($request, self::RACE)) {
-            return $this->race($user, $request);
+            return $this->race($user, $request, $own || null !== $mine ? null : $races);
         }
-        $minutes = \in_array($request->query->getInt('minutes', 3), self::RUSH_MINUTES, true) ? $request->query->getInt('minutes', 3) : 3;
+        $minutes = $own ? $asked : DailyRace::MINUTES;
 
         return $this->render('puzzle/rush.html.twig', [
+            'daily' => !$own,
+            'mine' => $mine,
+            'race' => $runs->race([$user, ...$friendships->friendsOf($user)], $day),
             'minutes' => $minutes,
             'best' => $runs->best($user, $minutes),
             'recent' => $runs->recent($user, 5),
-            'leaderboard' => $runs->leaderboard([$user, ...$friendships->friendsOf($user)], $minutes),
             'chesscom' => $chesscom->of($user),
         ]);
     }
 
     /** The puzzles of a race, and the button that starts it: made ready while the player reads the rules. */
-    private function race(User $user, Request $request): Response
+    private function race(User $user, Request $request, ?DailyRace $races): Response
     {
         $error = null;
         try {
-            $puzzles = $this->lichess->forRush($user);
+            $puzzles = null === $races
+                ? array_map(static fn (LichessPuzzle $p): array => $p->toArray(), $this->lichess->forRush($user))
+                : $races->for($user)->getPuzzles();
         } catch (LichessException $e) {
             $puzzles = [];
             $error = $e->getMessage();
         }
-        $request->getSession()->set(self::RUSH, array_combine(array_map(fn (LichessPuzzle $p) => $p->id, $puzzles), array_map(fn (LichessPuzzle $p) => $p->rating, $puzzles)));
+        $request->getSession()->set(self::RUSH, ['day' => null === $races ? null : DailyRace::today(), 'ratings' => array_column($puzzles, 'rating', 'id')]);
 
-        return $this->render('puzzle/_race.html.twig', ['puzzles' => array_map(fn (LichessPuzzle $p) => $p->toArray(), $puzzles), 'error' => $error]);
+        return $this->render('puzzle/_race.html.twig', ['puzzles' => $puzzles, 'error' => $error]);
     }
 
     #[Route('/rush/resultat', name: 'puzzle_rush_result', methods: ['POST'])]
@@ -247,12 +310,12 @@ final class PuzzleController extends AbstractController
     {
         $data = $this->readJson($request);
         $minutes = (int) ($data['minutes'] ?? 0);
-        $ratings = $request->getSession()->remove(self::RUSH);
-        if (!\in_array($minutes, self::RUSH_MINUTES, true) || !\is_array($data['results'] ?? null) || !\is_array($ratings)) {
+        $race = $request->getSession()->remove(self::RUSH);
+        if (!\in_array($minutes, self::RUSH_MINUTES, true) || !\is_array($data['results'] ?? null) || !\is_array($race['ratings'] ?? null)) {
             return $this->jsonError('Résultat invalide.');
         }
 
-        return new JsonResponse($recorder->recordRush($user, $minutes, \array_slice(array_values($data['results']), 0, 200), $ratings));
+        return new JsonResponse($recorder->recordRush($user, $minutes, \array_slice(array_values($data['results']), 0, 200), $race['ratings'], $race['day'] ?? null));
     }
 
     /** Lichess's dashboard: the rating and its curve, the last month and week, the themes, the last puzzles. */
@@ -289,7 +352,7 @@ final class PuzzleController extends AbstractController
         ]);
     }
 
-    /** One puzzle by its id (from the history, a link…): unrated. */
+    /** One puzzle by its id (from the history, a link…): to look at it, nothing counts. */
     #[Route('/{id}', name: 'puzzle_show', requirements: ['id' => '[A-Za-z0-9]{5,8}'], methods: ['GET'], priority: -10)]
     public function show(#[CurrentUser] User $user, Request $request, string $id): Response
     {
@@ -297,14 +360,14 @@ final class PuzzleController extends AbstractController
             return $redirect;
         }
 
-        return $this->serve($request, fn () => $this->lichess->find($id), PuzzleMode::Replay, LichessPuzzles::MIX, 'puzzle_training', [
+        return $this->serve($request, fn () => $this->lichess->find($id), PuzzleMode::Open, LichessPuzzles::MIX, $this->generateUrl('puzzle_index'), [
             'title' => 'Problème '.$id,
         ]);
     }
 
     /** The result of a puzzle served here: sent to Lichess, then the XP. */
     #[Route('/{id}/resultat', name: 'puzzle_result', requirements: ['id' => '[A-Za-z0-9]{5,8}'], methods: ['POST'])]
-    public function result(#[CurrentUser] User $user, string $id, Request $request, PuzzleResultRecorder $recorder): JsonResponse
+    public function result(#[CurrentUser] User $user, string $id, Request $request, PuzzleResultRecorder $recorder, SessionKeeper $sessions): JsonResponse
     {
         $data = $this->readJson($request);
         $served = $request->getSession()->get(self::SERVED, []);
@@ -314,50 +377,27 @@ final class PuzzleController extends AbstractController
         }
         unset($served[$id]);
         $request->getSession()->set(self::SERVED, $served);
+        $solved = (bool) ($data['solved'] ?? false);
+        $helped = (bool) ($data['helped'] ?? false);
+        $step = $context[2] ?? null;
         try {
-            return new JsonResponse($recorder->record($user, $id, $mode, (string) $context[1], (bool) ($data['solved'] ?? false), (bool) ($data['helped'] ?? false)));
+            $answer = $recorder->record($user, $id, $mode, (string) $context[1], $solved, $helped);
         } catch (LichessException $e) {
+            // Lichess did not take it: the session goes on all the same.
+            if (null !== $step) {
+                $sessions->note($user, (int) $step, SessionKeeper::result($solved, $helped), new Reward());
+                $this->em->flush();
+            }
+
             return $this->jsonError($e->getMessage(), 502);
         }
-    }
-
-    /**
-     * Shows a puzzle, and notes it as served (its result will be taken once).
-     *
-     * @param callable(): ?LichessPuzzle $fetch
-     * @param array<string, mixed>       $context   what the page shows above the board
-     * @param array<string, string>      $nextQuery the query of the "next" link
-     */
-    private function serve(Request $request, callable $fetch, PuzzleMode $mode, string $angle, string $nextRoute, array $context, array $nextQuery = []): Response
-    {
-        try {
-            $puzzle = $fetch();
-        } catch (LichessException $e) {
-            return $this->render('puzzle/empty.html.twig', ['error' => $e->getMessage()]);
+        $reward = $answer['reward'];
+        if (null !== $step) {
+            $sessions->note($user, (int) $step, SessionKeeper::result($solved, $helped), $reward);
+            $this->em->flush();
         }
-        if (null === $puzzle) {
-            return $this->render('puzzle/empty.html.twig', ['error' => null]);
-        }
-        $session = $request->getSession();
-        $served = $session->get(self::SERVED, []);
-        unset($served[$puzzle->id]);
-        $served[$puzzle->id] = [$mode->value, $angle];
-        $session->set(self::SERVED, \array_slice($served, -30, preserve_keys: true));
 
-        return $this->render('puzzle/play.html.twig', [
-            'puzzle' => $puzzle,
-            'mode' => $mode,
-            'context' => $context,
-            'next_url' => $this->generateUrl($nextRoute, $nextQuery),
-            'result_url' => $this->generateUrl('puzzle_result', ['id' => $puzzle->id]),
-            'themes' => array_map(fn (array $theme): array => $theme + ['url' => $this->generateUrl('puzzle_theme', ['theme' => $theme['tag']])], PuzzleThemes::labels($puzzle->themes)),
-        ]);
-    }
-
-    /** Without a Lichess account allowed to solve puzzles, to the linked accounts first. */
-    private function guard(User $user): ?Response
-    {
-        return $user->canSolvePuzzles() ? null : $this->redirectToRoute('accounts_index', ['besoin' => 'problemes']);
+        return new JsonResponse(['reward' => $reward->toArray()] + $answer);
     }
 
     /** The difficulty asked in the query (?difficulte=), kept for the next puzzles; else the one kept. */

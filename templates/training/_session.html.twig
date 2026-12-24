@@ -1,0 +1,50 @@
+{# « Ta séance » (PuzzleController::session): what Michel makes of it, and its card. Asked for apart when the choice is
+   not known yet (steps is null): it takes Lichess a moment. #}
+{% from '_ui/icons.html.twig' import icon %}
+<turbo-frame id="seance" target="_top" {% if under_way is null and steps is null %}src="{{ app.request.requestUri }}"{% endif %}>
+    {# Why Lichess gave nothing: a refused account is to be linked again. #}
+    {% if trouble|default(null) %}<p class="notice notice-sun">{{ icon('info', 20) }}<span>{{ trouble }}</span></p>{% endif %}
+    {% if under_way %}
+        {% set done = under_way.steps|filter(s => s.result is defined)|length %}
+        {{ include('_ui/coach.html.twig', {mood: 'think', text: done ? 'On s’est arrêtés à la position ' ~ (done + 1) ~ '. On reprend là où on en était ?' : 'Ta séance est prête, il n’y a plus qu’à s’y mettre !'}) }}
+        <section class="sheet session-card" aria-labelledby="session-title">
+            <div><h2 class="section-title" id="session-title">Ta séance</h2><p class="meta num">{{ done ? done ~ ' position' ~ (done > 1 ? 's') ~ ' sur ' ~ under_way.steps|length : under_way.steps|length ~ ' positions' }}</p></div>
+            {{ include('training/_pips.html.twig', {steps: under_way.steps, at: done}, with_context = false) }}
+            <a class="btn btn-primary btn-lg w-full" href="{{ path('training_step') }}" data-turbo-prefetch="false">{{ icon('play', 20) }} {{ done ? 'Reprendre' : 'Commencer' }}</a>
+        </section>
+    {% elseif steps is null %}
+        {{ include('_ui/coach.html.twig', {mood: 'think', text: 'Je regarde où tu en es, et je te prépare ta séance…'}) }}
+        <section class="sheet session-card is-waiting" aria-busy="true">
+            <div><h2 class="section-title">Ta séance</h2><p class="meta">Dix positions, choisies pour toi</p></div>
+            <span class="session-pips" aria-hidden="true">{% for i in 1..10 %}<i></i>{% endfor %}</span>
+            <button class="btn btn-primary btn-lg w-full" type="button" disabled>Michel choisit tes positions…</button>
+        </section>
+    {% elseif steps %}
+        {% set mine = parts|filter(p => p.kind == 'mistake')|first %}
+        {% set motif = parts|filter(p => p.kind == 'motif')|first %}
+        {% if finished %}
+            {% set found = finished.count('clean') + finished.count('helped') %}
+            {% set word = {mood: 'cheer', text: 'Séance du jour bouclée : ' ~ found ~ ' sur ' ~ finished.count() ~ '. Si tu en veux encore, j’en ai une autre !'} %}
+        {% elseif mine and motif %}
+            {% set word = {mood: 'think', text: (mine.count == 1 ? 'Une position' : mine.count ~ ' positions') ~ ' de tes parties d’abord, tu les as encore en tête. Puis ' ~ motif.label ~ ' : c’est là que tu perds le plus de points.'} %}
+        {% elseif motif %}
+            {% set word = {mood: 'happy', text: 'Aujourd’hui, on travaille ta vision : ' ~ motif.label ~ ' au programme, et un défi pour finir.'} %}
+        {% else %}
+            {% set word = {mood: 'think', text: 'J’ai repris les coups qui t’ont échappé dans tes parties. À toi de trouver mieux !'} %}
+        {% endif %}
+        {{ include('_ui/coach.html.twig', word) }}
+        <section class="sheet session-card" aria-labelledby="session-title">
+            <div><h2 class="section-title" id="session-title">{{ finished ? 'Une autre séance' : 'Ta séance' }}</h2><p class="meta num">{{ steps|length }} position{{ steps|length > 1 ? 's' }} · environ {{ minutes }} min</p></div>
+            {{ include('training/_pips.html.twig', {steps: steps}, with_context = false) }}
+            <ul class="session-parts">
+                {% for part in parts %}<li data-kind="{{ part.kind }}"><i aria-hidden="true"></i>{{ part.label }}</li>{% endfor %}
+            </ul>
+            <form method="post" action="{{ path('training_start') }}">
+                <input type="hidden" name="_token" value="{{ csrf_token('training') }}">
+                <button class="btn {{ finished ? 'btn-sheet' : 'btn-primary' }} btn-lg w-full">{{ icon('play', 20) }} Commencer</button>
+            </form>
+        </section>
+    {% elseif app.user.canSolvePuzzles and not trouble|default(null) %}
+        {{ include('_ui/coach.html.twig', {mood: 'happy', text: 'Rien à revoir pour l’instant. Joue une partie : j’y trouverai de quoi t’entraîner !'}) }}
+    {% endif %}
+</turbo-frame>

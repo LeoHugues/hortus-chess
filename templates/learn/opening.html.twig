@@ -1,5 +1,6 @@
 {% extends 'base.html.twig' %}
 {% from '_ui/icons.html.twig' import icon %}
+{% import '_ui/game.html.twig' as game %}
 
 {% block title %}{{ opening.name }} · Apprendre{% endblock %}
 {% block body_class %}is-screen{% endblock %}
@@ -8,6 +9,8 @@
     <main class="screen"
           data-controller="opening"
           data-opening-line-value="{{ opening.moves|json_encode }}"
+          data-opening-reasons-value="{{ (opening.reasons ?? [])|json_encode }}"
+          data-opening-others-value="{{ (opening.others ?? {})|json_encode(constant('JSON_FORCE_OBJECT')) }}"
           data-opening-color-value="{{ opening.color }}"
           data-opening-summary-value="{{ opening.summary }}"
           data-opening-done-url-value="{{ path('learn_opening_done', {slug: opening.slug}) }}">
@@ -40,11 +43,12 @@
         </div>
 
         <div class="board-dock">
-            <div class="flex gap-2">
-                <button class="btn-icon btn-icon-lg" type="button" data-action="opening#demo" data-opening-target="replay" aria-label="Revoir la ligne">{{ icon('play', 22) }}</button>
-                <button class="btn btn-primary btn-lg flex-1" type="button" data-action="opening#practise" data-opening-target="start" disabled>À moi de jouer</button>
-                <button class="btn btn-sheet btn-lg flex-1" type="button" data-action="opening#hint" data-opening-target="hint" hidden>{{ icon('bulb', 20) }} Indice</button>
-                <button class="btn btn-primary btn-lg flex-1" type="button" data-action="opening#practise" data-opening-target="restart" hidden>{{ icon('undo', 20) }} Rejouer</button>
+            <div class="game-bar puzzle-actions">
+                {{ game.key('play', 'Revoir', 'data-action="opening#demo" data-opening-target="replay" aria-label="Revoir la ligne"') }}
+                <button class="bar-main" type="button" data-action="opening#practise" data-opening-target="start"><span>À moi</span></button>
+                <button class="bar-main is-primary" type="button" data-action="opening#forward" data-opening-target="step" aria-label="Coup suivant"><span>Suivant</span>{{ icon('next', 22) }}</button>
+                <button class="bar-main is-compact" type="button" data-tone="sun" data-action="opening#hint" data-opening-target="hint" hidden>{{ icon('bulb', 20) }}<span>Indice</span></button>
+                <button class="bar-main is-primary" type="button" data-action="opening#practise" data-opening-target="restart" hidden>{{ icon('undo', 22) }}<span>Rejouer</span></button>
             </div>
         </div>
     </main>

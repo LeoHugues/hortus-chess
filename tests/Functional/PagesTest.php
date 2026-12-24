@@ -137,7 +137,7 @@ final class PagesTest extends WebTestCase
     {
         $this->signIn();
         // The level aimed at is told from the rating last known: 1500, given again by the frame.
-        $this->client->request('GET', '/problemes', server: ['HTTP_TURBO_FRAME' => 'niveau']);
+        $this->client->request('GET', '/problemes', server: ['HTTP_TURBO_FRAME' => 'motifs']);
         $crawler = $this->client->request('GET', '/problemes');
         self::assertSelectorTextContains('h1', 'Entraînement');
         self::assertSame('Entraînement', $crawler->filter('.tabbar [aria-current]')->attr('aria-label'));
@@ -271,10 +271,10 @@ final class PagesTest extends WebTestCase
 
     public static function framed(): iterable
     {
-        yield 'training, the rating' => ['/problemes', 'niveau'];
-        yield 'training, what is left to replay' => ['/problemes', 'a-refaire'];
+        yield 'training, the session' => ['/problemes', 'seance'];
+        yield 'training, the motifs' => ['/problemes', 'motifs'];
         yield 'themes' => ['/problemes/themes', 'themes'];
-        yield 'rush' => ['/problemes/rush', 'course'];
+        yield 'rush' => ['/problemes/rush?minutes=3', 'course'];
         yield 'dashboard' => ['/problemes/tableau-de-bord', 'tableau-de-bord'];
         yield 'games under way' => ['/jouer/en-ligne/parties', 'parties-en-cours'];
         yield 'notifications' => ['/notifications', 'defis'];
@@ -540,10 +540,12 @@ final class PagesTest extends WebTestCase
     public function testWhenLichessRefusesTheAccountThePuzzlePagesSayWhy(): void
     {
         $this->signIn();
+        // The session a test before may have had made is kept for a while.
+        self::getContainer()->get('cache.app')->clear();
         FakeLichess::$refuses = true;
         try {
             // Each asks Lichess several things at once: the answers left unread must not bring the page down.
-            foreach (['niveau' => '/problemes', 'tableau-de-bord' => '/problemes/tableau-de-bord', 'course' => '/problemes/rush'] as $frame => $path) {
+            foreach (['seance' => '/problemes', 'tableau-de-bord' => '/problemes/tableau-de-bord', 'course' => '/problemes/rush'] as $frame => $path) {
                 $this->client->request('GET', $path, server: ['HTTP_TURBO_FRAME' => $frame]);
                 self::assertResponseIsSuccessful($path);
                 self::assertStringContainsString('relie-le à nouveau', html_entity_decode((string) $this->client->getResponse()->getContent()), $path);

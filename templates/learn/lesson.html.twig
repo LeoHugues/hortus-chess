@@ -1,5 +1,6 @@
 {% extends 'base.html.twig' %}
 {% from '_ui/icons.html.twig' import icon %}
+{% import '_ui/game.html.twig' as game %}
 
 {% block title %}{{ lesson.title }} · Apprendre{% endblock %}
 {% block body_class %}is-screen{% endblock %}
@@ -33,12 +34,12 @@
         </div>
 
         <div class="board-dock">
-            <div class="flex gap-2">
-                <button class="btn-icon btn-icon-lg" type="button" data-action="lesson#previous" data-lesson-target="previous" aria-label="Étape précédente">{{ icon('prev', 22) }}</button>
-                <button class="btn btn-sheet btn-lg flex-1" type="button" data-action="lesson#hint" data-lesson-target="hint">{{ icon('bulb', 20) }} Indice</button>
-                <button class="btn btn-sheet btn-lg flex-1" type="button" data-action="lesson#retry" data-lesson-target="retry" hidden>{{ icon('undo', 20) }} Recommencer</button>
-                <button class="btn btn-primary btn-lg flex-1" type="button" data-action="lesson#next" data-lesson-target="next">Suivant {{ icon('next', 20) }}</button>
-                <button class="btn btn-primary btn-lg flex-1" type="button" data-action="lesson#finish" data-lesson-target="finishButton" hidden>Terminer {{ icon('check', 20) }}</button>
+            <div class="game-bar puzzle-actions">
+                {{ game.key('prev', 'Avant', 'data-action="lesson#previous" data-lesson-target="previous" aria-label="Étape précédente"') }}
+                <button class="bar-key" type="button" data-tone="sun" data-action="lesson#hint" data-lesson-target="hint"><span class="bar-key-icon">{{ icon('bulb', 21) }}</span><span class="bar-key-label">Indice</span></button>
+                {{ game.key('undo', 'Refaire', 'data-action="lesson#retry" data-lesson-target="retry" hidden') }}
+                <button class="bar-main is-primary" type="button" data-action="lesson#next" data-lesson-target="next"><span>Suivant</span>{{ icon('next', 22) }}</button>
+                <button class="bar-main is-primary" type="button" data-action="lesson#finish" data-lesson-target="finishButton" hidden><span>Terminer</span>{{ icon('check', 22) }}</button>
             </div>
         </div>
 

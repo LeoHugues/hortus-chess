@@ -49,18 +49,23 @@ final readonly class LichessPuzzles
         return LichessPuzzle::fromApi($this->read($this->get('/api/puzzle/next?'.http_build_query($query), $player)) ?? []);
     }
 
+    /** How many puzzles of each difficulty a race asks for: a few easy ones to start, then it climbs. */
+    private const CLIMB = ['easiest' => 6, 'easier' => 8, 'normal' => 12, 'harder' => 14, 'hardest' => 20];
+
     /**
      * Puzzles for the rush: some of each difficulty, from the easiest to the hardest, by rating.
+     *
+     * @param array<string, int> $climb how many of each difficulty (App\Puzzle\Difficulty)
      *
      * @return list<LichessPuzzle>
      *
      * @throws LichessException
      */
-    public function forRush(User $player, int $perDifficulty = 25): array
+    public function forRush(User $player, array $climb = self::CLIMB): array
     {
         $responses = [];
-        foreach ([Difficulty::Easiest, Difficulty::Normal, Difficulty::Hardest] as $difficulty) {
-            $responses[] = $this->get(\sprintf('/api/puzzle/batch/%s?%s', self::MIX, http_build_query(['nb' => $perDifficulty, 'difficulty' => $difficulty->value])), $player);
+        foreach ($climb as $difficulty => $nb) {
+            $responses[] = $this->get(\sprintf('/api/puzzle/batch/%s?%s', self::MIX, http_build_query(['nb' => $nb, 'difficulty' => $difficulty])), $player);
         }
         $puzzles = [];
         foreach ($this->together($responses, fn (): array => array_map($this->read(...), $responses)) as $batch) {

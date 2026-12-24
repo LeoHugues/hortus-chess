@@ -1,0 +1,61 @@
+{% extends 'base.html.twig' %}
+{% from '_ui/icons.html.twig' import icon %}
+
+{# The end of a session: what came of it, what to look at again, and what comes next. #}
+{% block title %}Bilan de ta séance · Entraînement{% endblock %}
+
+{% block body %}
+    {% set found = summary.clean + summary.helped %}
+    {% set part = summary.total ? found / summary.total : 0 %}
+    {{ include('_ui/header.html.twig', {title: 'Ta séance', back: path('puzzle_index')}) }}
+
+    {% set worked = summary.motifs|first %}
+    {% if summary.total == 0 %}
+        {% set word = {mood: 'think', text: 'Lichess ne m’a rien donné à te montrer cette fois. On réessaie un peu plus tard ?'} %}
+    {% elseif part == 1 and summary.helped == 0 %}
+        {% set word = {mood: 'cheer', tone: 'good', text: 'Un sans-faute ! La prochaine fois, je corse les choses.'} %}
+    {% elseif worked and worked.clean == worked.total %}
+        {% set word = {mood: 'cheer', tone: 'good', text: worked.name ~ ' : tout trouvé du premier coup. On changera de motif, celui-là commence à rentrer.'} %}
+    {% elseif part >= 0.7 %}
+        {% set word = {mood: 'happy', tone: 'good', text: 'Du bon travail. ' ~ (summary.missed ? 'Regarde encore ce qui t’a échappé, puis va jouer : c’est frais.' : 'Et maintenant, va jouer : c’est frais.')} %}
+    {% elseif worked and worked.clean < worked.total / 2 %}
+        {% set word = {mood: 'think', text: worked.name ~ ' : c’est encore là que ça coince. On y reviendra demain, un peu à la fois.'} %}
+    {% else %}
+        {% set word = {mood: 'think', text: 'Pas facile, aujourd’hui. C’est en se trompant ici qu’on ne se trompe plus en partie.'} %}
+    {% endif %}
+    {{ include('_ui/coach.html.twig', word) }}
+
+    <section class="sheet session-card" aria-label="Résultat">
+        <div class="session-score">
+            <span class="figure">{{ found }}<small> / {{ summary.total }}</small></span>
+            {% if summary.xp %}<span class="tag tag-sun num">+{{ summary.xp }} XP</span>{% endif %}
+        </div>
+        {{ include('training/_pips.html.twig', {steps: session.steps}, with_context = false) }}
+        <ul class="session-parts">
+            <li data-result="clean"><i aria-hidden="true"></i>{{ summary.clean }} du premier coup</li>
+            {% if summary.helped %}<li data-result="helped"><i aria-hidden="true"></i>{{ summary.helped }} avec un indice</li>{% endif %}
+            {% if summary.missed %}<li data-result="missed"><i aria-hidden="true"></i>{{ summary.missed }} manquée{{ summary.missed > 1 ? 's' }}</li>{% endif %}
+        </ul>
+    </section>
+
+    {% if summary.again %}
+        <section class="flex flex-col gap-3">
+            <h2 class="section-title">À revoir</h2>
+            <div class="sheet sheet-list">
+                {% for item in summary.again %}
+                    <a class="row" href="{{ item.kind == 'mistake' ? path('mistake_train', {position: item.id}) : path('puzzle_show', {id: item.id}) }}">
+                        {% if item.fen is defined %}<div class="board-thumb">{{ include('_ui/mini_board.html.twig', {fen: item.fen, orientation: item.color}) }}</div>
+                        {% else %}{{ include('_ui/arch.html.twig', {piece: 'N', tone: 'coral', class: 'arch-sm'}) }}{% endif %}
+                        <span class="row-main"><span class="row-title">{{ item.title|french_san }}</span><span class="meta">{{ item.detail }}</span></span>
+                        <span class="chevron">{{ icon('chevron', 18) }}</span>
+                    </a>
+                {% endfor %}
+            </div>
+        </section>
+    {% endif %}
+
+    <div class="flex flex-col gap-2">
+        <a class="btn btn-primary btn-lg w-full" href="{{ path('play_index') }}">{{ icon('swords', 20) }} Jouer une partie</a>
+        <a class="btn btn-ghost w-full" href="{{ path('puzzle_index') }}">Retour à l’entraînement</a>
+    </div>
+{% endblock %}

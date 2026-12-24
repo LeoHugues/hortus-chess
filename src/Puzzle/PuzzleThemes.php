@@ -85,6 +85,29 @@ final class PuzzleThemes
         ],
     ];
 
+    /** What the themes page offers: the motifs and mates worth a training first; the rest, folded. The objectives and lengths (« Écrasant », « Très long ») say nothing to a player: they keep their name, not a line. */
+    private const CHAPTERS = [
+        'Tactiques essentielles' => ['fork', 'pin', 'skewer', 'discoveredAttack', 'hangingPiece', 'trappedPiece', 'deflection', 'capturingDefender', 'sacrifice', 'defensiveMove'],
+        'Mats essentiels' => ['mateIn1', 'mateIn2', 'mateIn3', 'backRankMate', 'smotheredMate'],
+        'Finales' => ['pawnEndgame', 'rookEndgame', 'queenEndgame', 'bishopEndgame', 'knightEndgame', 'promotion'],
+        'Pour aller plus loin' => ['attraction', 'doubleCheck', 'intermezzo', 'interference', 'clearance', 'xRayAttack', 'zugzwang', 'quietMove', 'exposedKing', 'kingsideAttack', 'queensideAttack', 'attackingF2F7', 'advancedPawn', 'underPromotion', 'enPassant', 'castling', 'opening', 'middlegame', 'queenRookEndgame'],
+        'Les mats qui ont un nom' => ['mateIn4', 'mateIn5', 'anastasiaMate', 'arabianMate', 'bodenMate', 'doubleBishopMate', 'dovetailMate', 'hookMate', 'killBoxMate', 'vukovicMate'],
+    ];
+    /** The chapters after these are folded. */
+    private const OPEN_CHAPTERS = 3;
+
+    /** @return list<array{title: string, open: bool, themes: array<string, array{0: string, 1: string}>}> */
+    public static function chapters(): array
+    {
+        $all = array_merge(...array_values(self::GROUPS));
+        $chapters = [];
+        foreach (self::CHAPTERS as $title => $tags) {
+            $chapters[] = ['title' => $title, 'open' => \count($chapters) < self::OPEN_CHAPTERS, 'themes' => array_intersect_key(array_replace(array_flip($tags), $all), array_flip($tags))];
+        }
+
+        return $chapters;
+    }
+
     public static function name(string $tag): string
     {
         foreach (self::GROUPS as $themes) {

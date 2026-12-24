@@ -69,4 +69,14 @@
             {{ include('play/_bots.html.twig') }}
         </div>
     </div>
+
+    {# Lichess TV: out of the tab bar, its way in is here, with the games. #}
+    <a class="sheet row" href="{{ path('watch_index') }}">
+        <span class="row-icon">{{ icon('tv', 20) }}</span>
+        <span class="row-main">
+            <span class="row-title">Regarder</span>
+            <span class="meta">Lichess TV et les parties de tes amis</span>
+        </span>
+        <span class="chevron">{{ icon('chevron', 18) }}</span>
+    </a>
 {% endblock %}

@@ -7,6 +7,7 @@ use Doctrine\ORM\Mapping as ORM;
 
 /** One run of the puzzle rush: as many puzzles as possible in the time, three mistakes and it ends. */
 #[ORM\Entity(repositoryClass: RushRunRepository::class)]
+#[ORM\UniqueConstraint(name: 'rush_run_race', columns: ['player_id', 'race_day'])]
 class RushRun
 {
     public const DURATIONS = [3 => '3 minutes', 5 => '5 minutes'];
@@ -29,11 +30,16 @@ class RushRun
     #[ORM\Column]
     private int $highestRating;
 
+    /** The race of the day it was (App\Entity\RushRace), « 2026-12-24 »; null for a race of one's own. */
+    #[ORM\Column(length: 10, nullable: true)]
+    private ?string $raceDay;
+
     #[ORM\Column]
     private \DateTimeImmutable $createdAt;
 
-    public function __construct(User $player, int $minutes, int $score, int $highestRating)
+    public function __construct(User $player, int $minutes, int $score, int $highestRating, ?string $raceDay = null)
     {
+        $this->raceDay = $raceDay;
         $this->player = $player;
         $this->minutes = $minutes;
         $this->score = max(0, $score);
@@ -64,6 +70,11 @@ class RushRun
     public function getHighestRating(): int
     {
         return $this->highestRating;
+    }
+
+    public function getRaceDay(): ?string
+    {
+        return $this->raceDay;
     }
 
     public function getCreatedAt(): \DateTimeImmutable

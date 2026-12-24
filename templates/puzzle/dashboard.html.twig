@@ -12,6 +12,12 @@
         {{ include('_ui/waiting.html.twig', {rows: 4}) }}
     </turbo-frame>
 
+    <a class="sheet row" href="{{ path('puzzle_replay') }}">
+        {{ include('_ui/arch.html.twig', {piece: 'N', tone: 'sand', class: 'arch-sm'}) }}
+        <span class="row-main"><span class="row-title">Refaire les problèmes manqués</span><span class="meta">Ceux de ces 30 derniers jours</span></span>
+        <span class="chevron">{{ icon('chevron', 18) }}</span>
+    </a>
+
     {% if chesscom %}
         <section class="flex flex-col gap-3">
             <h2 class="section-title">Sur Chess.com</h2>

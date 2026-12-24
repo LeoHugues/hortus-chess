@@ -1,6 +1,7 @@
 import { Controller } from '@hotwired/stimulus';
+import { Chess } from 'chess.js';
 import { BoardView } from '../chess/ui/BoardView.ts';
-import { OpeningTrainer } from '../chess/domain/OpeningTrainer.ts';
+import { OpeningTrainer, type OtherMoves } from '../chess/domain/OpeningTrainer.ts';
 import { renderMoveList } from '../chess/ui/MoveList.ts';
 import { feedback, moveCue, playerSettings } from '../chess/ui/page.ts';
 import { frenchSan } from '../chess/ui/MoveList.ts';
@@ -13,19 +14,23 @@ import { confetti } from '../chess/ui/Celebration.ts';
 import { escapeHtml, type Mood, type Tone } from '../chess/domain/Michel.ts';
 
 /**
- * Learning an opening: first the line is shown, then the player plays their side's moves until they
- * know it by heart (a run without a mistake). Michel tells the story of the line and corrects.
+ * Learning an opening: first the line, a move at each tap, Michel saying what each is for; then the player plays
+ * their side's moves until they know it by heart (a run without a mistake). Another good move is no mistake: he says
+ * what it is, and the line goes on.
  */
 /* stimulusFetch: 'lazy' */
 export default class extends Controller<HTMLElement> {
-    static targets = ['board', 'frame', 'moves', 'coach', 'progress', 'start', 'restart', 'hint', 'replay'];
-    static values = { line: Array, color: String, summary: String, doneUrl: String };
+    static targets = ['board', 'frame', 'moves', 'coach', 'progress', 'start', 'restart', 'hint', 'replay', 'step'];
+    static values = { line: Array, reasons: Array, others: Object, color: String, summary: String, doneUrl: String };
 
     declare readonly boardTarget: HTMLElement;
     declare readonly movesTarget: HTMLElement;
     declare readonly frameTarget: HTMLElement;
     declare readonly coachTarget: HTMLElement;
     declare readonly replayTarget: HTMLButtonElement;
+    declare readonly stepTarget: HTMLButtonElement;
+    declare readonly reasonsValue: string[];
+    declare readonly othersValue: OtherMoves;
     declare readonly summaryValue: string;
     declare readonly progressTarget: HTMLElement;
     declare readonly startTarget: HTMLButtonElement;
@@ -37,46 +42,58 @@ export default class extends Controller<HTMLElement> {
 
     private board: BoardView | null = null;
     private trainer: OpeningTrainer | null = null;
+    /** How many moves of the line are shown, while it is looked at. */
+    private shown = 0;
     private coach!: Coach;
-    private coachTone: Tone = null;
 
     connect(): void {
         this.coach = new Coach(this.coachTarget);
-        void this.demo();
+        this.demo();
     }
 
     disconnect(): void {
         this.board?.destroy();
     }
 
-    /** The whole line played on its own, slowly. */
-    async demo(): Promise<void> {
+    /** The line looked at, from its first move. */
+    demo(): void {
         this.reset('none');
         this.trainer = null;
+        this.shown = 0;
         this.progressTarget.style.width = '0%';
-        this.say('Regarde la ligne', this.summaryValue || 'Les coups défilent : repère les idées, puis ce sera à toi.', 'happy');
         this.startTarget.hidden = false;
-        this.startTarget.disabled = true;
-        const trainer = new OpeningTrainer(this.lineValue, this.colorValue);
-        const board = this.board!;
-        for (const san of this.lineValue) {
-            await new Promise((resolve) => setTimeout(resolve, 650));
-            if (this.board !== board) return;
-            const move = board.play(trainer.chess.move(san).lan);
-            feedback().play(moveCue(move));
-            this.renderMoves(trainer.chess.history());
+        this.startTarget.classList.remove('is-primary');
+        this.stepTarget.hidden = false;
+        this.say('La ligne, coup par coup', this.summaryValue, 'happy');
+    }
+
+    /** « Coup suivant »: the next move, and what it is for. */
+    forward(): void {
+        const san = this.lineValue[this.shown];
+        if (!san || !this.board || this.trainer) return;
+        const move = this.board.play(new Chess(this.board.chess.fen()).move(san).lan);
+        feedback().play(moveCue(move));
+        const reason = this.reasonsValue[this.shown];
+        this.shown++;
+        this.renderMoves(this.lineValue.slice(0, this.shown));
+        this.progressTarget.style.width = `${(this.shown / this.lineValue.length) * 100}%`;
+        const mine = (move.color === 'w') === (this.colorValue === 'white');
+        this.say(`${mine ? 'Ton coup' : 'Sa réponse'} : ${frenchSan(san)}`, escapeHtml(reason ?? ''), 'neutral');
+        // The line seen to its end: playing it is what comes next.
+        if (this.shown === this.lineValue.length) {
+            this.stepTarget.hidden = true;
+            this.startTarget.classList.add('is-primary');
         }
-        this.startTarget.disabled = false;
-        this.say('À toi maintenant !', `Tu as vu la ligne. Rejoue les coups des ${this.colorValue === 'white' ? 'Blancs' : 'Noirs'} de mémoire.`, 'cheer');
     }
 
     /** The player's turn to play the line. */
     practise(): void {
         this.reset(this.colorValue);
-        this.trainer = new OpeningTrainer(this.lineValue, this.colorValue);
+        this.trainer = new OpeningTrainer(this.lineValue, this.colorValue, this.othersValue);
         for (const uci of this.trainer.advance()) this.board!.play(uci);
         this.say('À toi', `Joue les coups des ${this.colorValue === 'white' ? 'Blancs' : 'Noirs'}. Je te réponds avec l’autre camp.`, 'neutral');
         this.startTarget.hidden = true;
+        this.stepTarget.hidden = true;
         this.hintTarget.hidden = false;
         this.update();
     }
@@ -93,10 +110,18 @@ export default class extends Controller<HTMLElement> {
         const board = this.board;
         if (!trainer || !board) return;
         board.setShapes([]);
+        const at = trainer.at;
         const verdict = trainer.tryMove(uci);
-        if (verdict.kind === 'wrong') {
-            feedback().play('error');
-            this.say('Pas dans la ligne', `Ici, on joue <strong>${frenchSan(verdict.expectedSan)}</strong>. Regarde la flèche.`, 'oops', true, 'bad', true);
+        if (verdict.kind !== 'correct') {
+            const reason = escapeHtml(this.reasonsValue[at] ?? 'Regarde la flèche.');
+            const expected = `<strong>${frenchSan(verdict.expectedSan)}</strong>`;
+            if (verdict.kind === 'other') {
+                feedback().play('notify');
+                this.say('Bon coup aussi !', `<strong>${frenchSan(verdict.san)}</strong>, c’est ${escapeHtml(verdict.what)}. Dans cette ligne, on joue ${expected}.`, 'happy', true, 'sun', true);
+            } else {
+                feedback().play('error');
+                this.say('Pas dans la ligne', `Ici, on joue ${expected}. ${reason}`, 'oops', true, 'bad', true);
+            }
             await board.bounce(uci).catch(() => undefined);
             board.setPosition(trainer.chess.fen(), trainer.chess.history({ verbose: true }).at(-1)?.lan ?? null);
             board.setMovable(this.colorValue);
@@ -105,8 +130,11 @@ export default class extends Controller<HTMLElement> {
         }
         const last = board.chess.history({ verbose: true }).at(-1);
         if (last) feedback().play(moveCue(last));
-        // Back in the line after a slip, or after a hint: Michel lets it go.
-        if (this.coachTone !== null && !verdict.done) this.say('C’est ça', 'On continue la ligne. Je te réponds.', 'happy', true, null, true);
+        // What the move is for, then what the answer to it is for.
+        if (!verdict.done) {
+            const answer = verdict.reply ? ` <strong>${frenchSan(this.lineValue[at + 1]!)}</strong> : ${escapeHtml(small(this.reasonsValue[at + 1] ?? ''))}` : '';
+            this.say('C’est ça', `${escapeHtml(this.reasonsValue[at] ?? 'On continue la ligne.')}${answer}`, 'happy', true, null, true);
+        }
         if (verdict.reply) {
             board.setMovable('none');
             await new Promise((resolve) => setTimeout(resolve, 400));
@@ -154,7 +182,6 @@ export default class extends Controller<HTMLElement> {
      */
     private say(title: string, html: string, mood: Mood, animate = true, tone: Tone = null, react = false): void {
         const text = html === this.summaryValue ? escapeHtml(html) : html;
-        this.coachTone = tone;
         this.coach.say({ text, mood, tone }, { title, animate, delay: react ? REACTION_DELAY : 0 });
     }
 
@@ -169,3 +196,6 @@ export default class extends Controller<HTMLElement> {
         renderMoveList(this.movesTarget, sans.map((san) => ({ san })), sans.length, () => undefined);
     }
 }
+
+/** « Le cavalier sort » after a colon: a small letter. */
+const small = (text: string): string => text.charAt(0).toLowerCase() + text.slice(1);

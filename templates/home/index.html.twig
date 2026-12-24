@@ -5,6 +5,7 @@
    who says hello, what waits for the player (friends who look for a game, challenges, games in progress),
    today's things in one swipe, then the last games. « Jouer » is the round button of the tab bar. #}
 {% block fresh %}live{% endblock %}
+{% block page_class %}is-wide{% endblock %}
 {% block body %}
     {% set streak = streak(app.user) %}
     {% set level = level(app.user) %}
@@ -37,10 +38,22 @@
         </div>
     </header>
 
-    <button class="coach coach-home" type="button" data-controller="michel" data-keep data-michel-name-value="{{ app.user.username }}" data-action="michel#next" aria-label="Un conseil de Michel">
-        <span class="coach-face">{{ include('_ui/michel.html.twig', {mood: 'happy'}) }}</span>
-        <span class="coach-bubble" aria-live="polite"><span class="coach-name">Michel · ton coach</span><span class="coach-text">Bonjour {{ app.user.username }} !</span></span>
-    </button>
+    {# Two columns on a computer (.is-wide); on a phone, one after the other. #}
+    <div class="page-col">
+
+    {#
+     # Michel says the one useful thing of the moment (App\Home\Advisor), and carries the button that does it. What
+     # Lichess knows (a challenge, a turn to play) comes first when it lands (home/_online.html.twig). A tap on him: a tip.
+     #}
+    <section class="home-michel" data-controller="michel" data-action="turbo:frame-load@document->michel#online"
+             data-michel-name-value="{{ app.user.username }}" data-michel-text-value="{{ advice.text }}" data-michel-mood-value="{{ advice.mood }}"
+             data-michel-label-value="{{ advice.action }}" data-michel-url-value="{{ advice.url }}">
+        <button class="coach coach-home" type="button" data-keep data-michel-target="coach" data-action="michel#next" aria-label="Un conseil de Michel">
+            <span class="coach-face">{{ include('_ui/michel.html.twig', {mood: advice.mood}) }}</span>
+            <span class="coach-bubble" aria-live="polite"><span class="coach-name">Michel · ton coach</span><span class="coach-text">{{ advice.text }}</span></span>
+        </button>
+        <a class="btn btn-primary w-full" href="{{ advice.url }}" data-michel-target="action"><span>{{ advice.action }}</span>{{ icon('next', 18) }}</a>
+    </section>
 
     {# What waits for the player comes first: the challenges, the games where it is their turn (lit). #}
     {% if app.user.canPlayOnline %}
@@ -51,6 +64,8 @@
         <turbo-frame id="home-online" src="{{ path('app_home_online') }}" target="_top" refresh="morph"></turbo-frame>
     {% endif %}
 
+    </div>
+    <div class="page-col">
     {#
      # What could be done now, in one swipe: first what the friends bring (a game to watch live, a friend to
      # challenge: home/_suggest.html.twig, loaded apart), the last game to review, then the day's things. What is
@@ -83,18 +98,18 @@
                 <span class="shortcut-title">Jouer contre {{ bot.name }}</span>
                 <span class="shortcut-meta">{{ bot.elo|fr_number }} · à ta mesure</span>
             </a>
-            <a class="shortcut" href="{{ path('learn_lesson', {slug: lesson.slug}) }}">
+            {% if lesson %}<a class="shortcut" href="{{ path('learn_lesson', {slug: lesson.slug}) }}">
                 {{ include('_ui/arch.html.twig', {piece: lesson.piece, tone: lesson.tone, class: 'arch-card'}) }}
                 <span class="shortcut-title">{{ lesson.title }}</span>
                 <span class="shortcut-meta">Leçon · {{ lesson.minutes }} min</span>
-            </a>
+            </a>{% endif %}
             {% if mistakes %}<a class="shortcut" href="{{ path('mistake_train') }}">
-                {{ include('_ui/arch.html.twig', {piece: 'R', tone: 'coral', class: 'arch-card'}) }}
+                {{ include('_ui/arch.html.twig', {piece: 'P', tone: 'coral', class: 'arch-card'}) }}
                 <span class="shortcut-title">Mes erreurs</span>
                 <span class="shortcut-meta">{{ mistakes }} à revoir</span>
             </a>{% endif %}
             <a class="shortcut" href="{{ path('puzzle_rush') }}">
-                {{ include('_ui/arch.html.twig', {piece: 'N', tone: 'lilac', class: 'arch-card'}) }}
+                {{ include('_ui/arch.html.twig', {piece: 'R', tone: 'lilac', class: 'arch-card'}) }}
                 <span class="shortcut-title">Rush</span>
                 <span class="shortcut-meta">{{ app.user.bestRush ? 'Record : ' ~ app.user.bestRush : '3 minutes chrono' }}</span>
             </a>
@@ -120,5 +135,5 @@
             </div>
         {% endif %}
     </section>
-
+    </div>
 {% endblock %}

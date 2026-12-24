@@ -1,23 +1,35 @@
 {% extends 'base.html.twig' %}
 {% from '_ui/icons.html.twig' import icon %}
+{% import '_ui/game.html.twig' as game %}
 
-{% block title %}Mes erreurs · Entraînement{% endblock %}
+{# The positions to correct: « Mes erreurs », a step of the session (context.session), a friend's (context.title). #}
+{% block title %}{{ context.title }} · Entraînement{% endblock %}
 {% block body_class %}is-screen{% endblock %}
+{# The next step of a session has the same address: a new page, not a morph of this one. #}
+{% block refresh_method %}replace{% endblock %}
 
 {% block main %}
-    <main class="screen"
+    {% set friends = friends|default([]) %}
+    <main class="screen puzzle-screen"
           data-controller="mistake"
+          data-state="playing"
           data-mistake-mistakes-value="{{ mistakes|json_encode }}"
-          data-mistake-done-url-value="{{ path('mistake_index') }}">
+          data-mistake-send-url-value="{{ path('position_send') }}"
+          data-mistake-done-url-value="{{ done_url }}">
 
         <header class="screen-header">
-            <a class="back" href="{{ path('mistake_index') }}" aria-label="Retour">{{ icon('back', 20) }}</a>
+            <a class="back" href="{{ back_url }}" aria-label="Retour">{{ icon('back', 20) }}</a>
             <div class="min-w-0">
-                <p class="screen-title">Mes erreurs</p>
-                <p class="screen-sub" data-mistake-target="context"></p>
+                <p class="screen-title">{{ context.title }}</p>
+                <p class="screen-sub" data-mistake-target="context">{{ context.sub|default('') }}</p>
             </div>
-            <span class="screen-count" data-mistake-target="counter"></span>
-            <div class="screen-progress"><span data-mistake-target="progress" style="width: 0%"></span></div>
+            {% if context.session is defined %}
+                <span class="screen-count">{{ context.step + 1 }} / {{ context.session.steps|length }}</span>
+                <div class="screen-pips">{{ include('training/_pips.html.twig', {steps: context.session.steps, at: context.step}, with_context = false) }}</div>
+            {% elseif mistakes|length > 1 %}
+                <span class="screen-count" data-mistake-target="counter"></span>
+                <div class="screen-progress"><span data-mistake-target="progress" style="width: 0%"></span></div>
+            {% endif %}
         </header>
 
         {{ include('_ui/coach.html.twig', {size: 'dock', attrs: 'data-mistake-target="coach"'}) }}
@@ -26,16 +38,50 @@
             <div class="board-stage">
                 <div class="board-frame" data-mistake-target="frame">
                     <div class="board-wrap" data-mistake-target="board"></div>
+                    {# Michel's drawings: the answer to a wrong move, the right one (ui/BoardArrows.ts). #}
+                    <div class="insight-host" data-mistake-target="arrows"></div>
                 </div>
             </div>
-            <div class="board-rest"></div>
-        </div>
-
-        <div class="board-dock">
-            <div class="grid grid-cols-2 gap-2">
-                <button class="btn btn-sheet btn-lg" type="button" data-action="mistake#showAnswer" data-mistake-target="answer">{{ icon('eye', 20) }} Réponse</button>
-                <button class="btn btn-primary btn-lg" type="button" data-action="mistake#next" data-mistake-target="next" disabled>Suivante {{ icon('next', 20) }}</button>
+            <div class="board-rest puzzle-deck">
+                <div class="game-bar puzzle-actions" data-mistake-target="playing">
+                    {{ game.key('eye', 'Réponse', 'data-action="mistake#showAnswer"') }}
+                    <button class="bar-main is-compact" type="button" data-tone="sun" data-action="mistake#hint" data-mistake-target="hint">{{ icon('bulb', 20) }}<span>Indice</span></button>
+                </div>
+                <div class="game-bar puzzle-actions" data-mistake-target="failed" hidden>
+                    {{ game.key('eye', 'Réponse', 'data-action="mistake#showAnswer"') }}
+                    <button class="bar-main is-primary" type="button" data-action="mistake#retry">{{ icon('undo', 22) }}<span>Réessayer</span></button>
+                </div>
+                <div class="game-bar puzzle-actions" data-mistake-target="done" hidden>
+                    <button class="bar-key puzzle-explain" type="button" data-action="mistake#explain" data-mistake-target="explain">
+                        <span data-step="start"><span class="bar-key-icon">{{ icon('learn', 21) }}</span><span class="bar-key-label">Comprendre</span></span>
+                        <span data-step="next" hidden><span class="bar-key-icon">{{ icon('next', 21) }}</span><span class="bar-key-label">{{ mistakes[0].friend is defined ? 'Son coup' : 'Ton coup' }}</span></span>
+                        <span data-step="again" hidden><span class="bar-key-icon">{{ icon('undo', 21) }}</span><span class="bar-key-label">Revoir</span></span>
+                    </button>
+                    {% if mistakes[0].gameUrl is defined %}
+                        <a class="bar-key" href="{{ mistakes[0].gameUrl }}" data-mistake-target="game"><span class="bar-key-icon">{{ icon('search', 21) }}</span><span class="bar-key-label">La partie</span></a>
+                    {% endif %}
+                    {% if friends %}{{ game.key('swords', 'Défier', 'data-action="mistake#share" aria-haspopup="dialog"') }}{% endif %}
+                    <button class="bar-main is-primary" type="button" data-action="mistake#next"><span>{{ context.session is defined or mistakes|length > 1 ? 'Suivant' : 'Terminer' }}</span>{{ icon('next', 22) }}</button>
+                </div>
             </div>
         </div>
+
+        {% if friends %}
+            {# « Bats ma position »: who will find better? #}
+            <dialog class="sheet-dialog" data-mistake-target="friends" aria-labelledby="challenge-title">
+                <div class="dialog-handle"></div>
+                <h2 class="title" id="challenge-title">Qui trouvera le bon coup ?</h2>
+                <p class="meta mb-3">Ton ami reçoit la position. Tu sauras s’il fait mieux que toi.</p>
+                <div class="sheet-list">
+                    {% for friend in friends %}
+                        <button class="row w-full text-left" type="button" data-action="mistake#send" data-mistake-friend-param="{{ friend.id }}">
+                            {{ include('_ui/avatar.html.twig', {user: friend, size: 'sm'}) }}
+                            <span class="row-main"><span class="row-title">{{ friend.username }}</span></span>
+                            <span class="chevron">{{ icon('chevron', 18) }}</span>
+                        </button>
+                    {% endfor %}
+                </div>
+            </dialog>
+        {% endif %}
     </main>
 {% endblock %}

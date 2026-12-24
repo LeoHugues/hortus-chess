@@ -5,6 +5,16 @@
 {% import '_ui/player.html.twig' as player %}
 {% set speeds = ['ultraBullet', 'bullet', 'blitz', 'rapid', 'classical', 'correspondence'] %}
 <turbo-frame id="home-online" target="_top">
+    {# What Michel says of it, before anything else (assets/controllers/michel_controller.ts). #}
+    {% set turn = playing|default([])|filter(g => g.isMyTurn)|first %}
+    {% if challenges %}
+        {% set from = person((challenges|first).challenger ?? null) %}
+        <template data-michel-news data-text="{{ from.name }} te lance un défi. Tu le relèves ?" data-label="Voir le défi" data-url="#challenges-title" data-mood="cheer"></template>
+    {% elseif turn %}
+        <template data-michel-news data-text="{{ person(turn.opponent).name }} a joué : c’est à toi !" data-label="Jouer mon coup" data-url="{{ path('online_game', {id: turn.gameId}) }}" data-mood="wow"></template>
+    {% elseif calls %}
+        <template data-michel-news data-text="{{ (calls|first).player.username }} cherche une partie, là, maintenant. Tu y vas ?" data-label="Voir" data-url="#calls-title" data-mood="cheer"></template>
+    {% endif %}
     {% if calls %}
         <section class="online-section flex flex-col gap-3" aria-labelledby="calls-title">
             <h2 class="section-title" id="calls-title">Qui vient jouer ? <span class="count count-clay">{{ calls|length }}</span></h2>

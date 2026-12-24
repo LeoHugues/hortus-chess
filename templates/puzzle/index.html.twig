@@ -2,35 +2,70 @@
 {% from '_ui/icons.html.twig' import icon %}
 
 {% block fresh %}return{% endblock %}
+{% block page_class %}is-wide{% endblock %}
 {% block title %}Entraînement · Hortus Chess{% endblock %}
 
 {#
- # « Entraînement ». The puzzles are Lichess's (PuzzleController), at the difficulty chosen (relative to the
- # player's Lichess puzzle rating, as on lichess.org): « Résoudre », under the difficulty, keeps its link at the
- # difficulty chosen (difficulty_controller.ts, data-solve).
+ # « Entraînement »: one thing to do, said by Michel (the session, training/_session.html.twig); then the puzzle of the
+ # day, what the friends sent, the free training, and the motifs. The puzzles are Lichess's (PuzzleController), the
+ # endless ones at the difficulty chosen (relative to the player's rating, as on lichess.org): « Résoudre » keeps its
+ # link at the difficulty chosen (difficulty_controller.ts, data-solve).
  #}
 {% block body %}
+    {% set solves = app.user.canSolvePuzzles %}
     <header class="page-header">
         <h1 class="page-title">Entraînement</h1>
+        {% if solves %}<a class="chip num" href="{{ path('puzzle_dashboard') }}" aria-label="Ton tableau de bord{{ app.user.lichessPuzzleRating ? ' : ' ~ app.user.lichessPuzzleRating ~ ' points' }}">{{ icon('chart', 18) }}{{ app.user.lichessPuzzleRating ? app.user.lichessPuzzleRating|fr_number : 'Bilan' }}</a>{% endif %}
     </header>
 
-    {% if not app.user.canSolvePuzzles %}
+    {# Two columns on a computer (.is-wide); on a phone, one after the other. #}
+    <div class="page-col">
+    {% if solves or steps or under_way %}{{ include('training/_session.html.twig') }}{% endif %}
+
+    {% if not solves %}
         {{ include('_ui/coach.html.twig', {mood: 'happy', text: app.user.canPlayOnline
             ? 'Les problèmes viennent de Lichess, et tes résultats y comptent : autorise Hortus Chess à les envoyer, et c’est parti.'
             : 'Les problèmes viennent de Lichess : des millions, choisis à ton niveau, et ton classement y est gardé. Relie ton compte Lichess pour commencer.'}) }}
         <a class="btn btn-primary btn-lg w-full" href="{{ path('accounts_index', {besoin: 'problemes'}) }}">{{ icon('link', 20) }} {{ app.user.canPlayOnline ? 'Autoriser les problèmes' : 'Relier mon compte Lichess' }}</a>
-    {% else %}
-        {% set index = levels|map(l => l.value)|keys|filter(i => levels[i].value == difficulty.value)|first %}
-        {# The puzzles: where the player stands (the milestone, its piece, the way to the next one), how hard the
-           next ones are (five bars, as Lichess's five difficulties), and « Résoudre » at that difficulty. #}
-        <section class="flex flex-col gap-3">
-            <h2 class="section-title">Problèmes</h2>
+    {% endif %}
+
+    {% if positions or answers %}
+        <section class="flex flex-col gap-3" aria-labelledby="positions-title">
+            <h2 class="section-title" id="positions-title">Entre amis</h2>
+            <div class="sheet sheet-list">
+                {% for position in positions %}
+                    <a class="row" href="{{ path('position_show', {id: position.id}) }}">
+                        <div class="board-thumb">{{ include('_ui/mini_board.html.twig', {fen: position.fen, orientation: position.color}) }}</div>
+                        <span class="row-main"><span class="row-title">Le défi de {{ position.sender.username }}</span><span class="meta">Trouve mieux que {{ position.played|french_san }} · {{ position.createdAt|ago }}</span></span>
+                        <span class="chevron">{{ icon('chevron', 18) }}</span>
+                    </a>
+                {% endfor %}
+                {% for answer in answers %}
+                    <div class="row">
+                        {{ include('_ui/avatar.html.twig', {user: answer.receiver, size: 'sm'}) }}
+                        <span class="row-main"><span class="row-title">{{ answer.receiver.username }} {{ answer.found ? 'a trouvé' : 'n’a pas trouvé' }}</span><span class="meta">Ta position, {{ answer.answeredAt|ago }}</span></span>
+                        <span class="{{ answer.found ? 'text-[var(--color-sage-soft)]' : 'muted' }}">{{ icon(answer.found ? 'check' : 'close', 18) }}</span>
+                    </div>
+                {% endfor %}
+            </div>
+        </section>
+    {% endif %}
+
+    {% if solves %}{{ include('puzzle/_daily.html.twig') }}{% endif %}
+
+    </div>
+    <div class="page-col">
+    <section class="flex flex-col gap-3">
+        <h2 class="section-title">À ta guise</h2>
+        {% if solves %}
+            {% set index = levels|map(l => l.value)|keys|filter(i => levels[i].value == difficulty.value)|first %}
+            {# The endless puzzles: how hard the next ones are (five bars, as Lichess's five difficulties), and « Résoudre »
+               at that difficulty. #}
             <div class="sheet train-card">
-                {{ include('puzzle/_standing.html.twig') }}
                 <div class="train-difficulty" data-controller="difficulty" data-difficulty-levels-value="{{ levels|json_encode }}" data-difficulty-index-value="{{ index }}" data-difficulty-url-value="{{ path('puzzle_difficulty') }}">
                     <span class="train-difficulty-text" aria-live="polite">
-                        <span class="train-difficulty-name" data-difficulty-target="label">{{ levels[index].label }}</span>
-                        <span class="meta num" data-difficulty-target="around">{{ levels[index].around }}</span>
+                        <span class="row-title">Sans fin</span>
+                        <span class="meta num"><span data-difficulty-target="label">{{ levels[index].label }}</span> · <span data-difficulty-target="around">{{ levels[index].around }}</span></span>
                     </span>
                     {# Five bars, from the easiest to the hardest: a tap on one chooses it (without this script, a link). #}
                     <span class="difficulty-bars" role="radiogroup" aria-label="Difficulté">
@@ -40,46 +75,31 @@
                         {%- endfor -%}
                     </span>
                 </div>
-                <a class="btn btn-primary w-full" href="{{ path('puzzle_training', {difficulte: difficulty.value}) }}" data-solve data-turbo-prefetch="false">{{ icon('puzzle-fill', 20) }} Résoudre</a>
+                <a class="btn btn-sheet w-full" href="{{ path('puzzle_training', {difficulte: difficulty.value}) }}" data-solve data-turbo-prefetch="false">{{ icon('puzzle-fill', 20) }} Résoudre</a>
             </div>
-        </section>
-    {% endif %}
-
-    <section class="flex flex-col gap-3">
-        <h2 class="section-title">Autres exercices</h2>
+        {% endif %}
         <div class="sheet sheet-list">
-            {% if app.user.canSolvePuzzles %}
-                <a class="row" href="{{ path('puzzle_daily') }}">
-                    {{ include('_ui/arch.html.twig', {piece: 'Q', tone: 'sun', class: 'arch-sm'}) }}
-                    <span class="row-main"><span class="row-title">Problème du jour</span>{% if daily_solved %}<span class="meta inline-flex items-center gap-1 text-[var(--color-sage-soft)]">{{ icon('check', 14) }} Résolu aujourd’hui</span>{% else %}<span class="meta">Le même pour tout Lichess · +20 XP</span>{% endif %}</span>
-                    <span class="chevron">{{ icon('chevron', 18) }}</span>
-                </a>
-                <a class="row" href="{{ path('puzzle_themes') }}">
-                    {{ include('_ui/arch.html.twig', {piece: 'N', tone: 'sage', class: 'arch-sm'}) }}
-                    <span class="row-main"><span class="row-title">Par thème</span><span class="meta">Fourchettes, clouages, finales de tours…</span></span>
-                    <span class="chevron">{{ icon('chevron', 18) }}</span>
-                </a>
+            {% if solves %}
+                {% set first = race|first %}
                 <a class="row" href="{{ path('puzzle_rush') }}">
                     {{ include('_ui/arch.html.twig', {piece: 'R', tone: 'lilac', class: 'arch-sm'}) }}
-                    <span class="row-main"><span class="row-title">Rush</span><span class="meta">{{ app.user.bestRush ? 'Record : ' ~ app.user.bestRush : 'Le plus possible en 3 minutes' }}</span></span>
+                    <span class="row-main"><span class="row-title">Rush</span><span class="meta">
+                        {%- if raced %}Course du jour : {{ raced.score }}{% if first and first.player != app.user %} · {{ first.player.username }} mène avec {{ first.score }}{% elseif race|length > 1 %} · tu mènes !{% endif %}
+                        {%- elseif first %}{{ first.player.username }} a fait {{ first.score }} à la course du jour. Et toi ?
+                        {%- else %}La course du jour t’attend{% endif -%}
+                    </span></span>
                     <span class="chevron">{{ icon('chevron', 18) }}</span>
                 </a>
             {% endif %}
             <a class="row" href="{{ path('mistake_index') }}">
                 {{ include('_ui/arch.html.twig', {piece: 'P', tone: 'coral', class: 'arch-sm'}) }}
-                <span class="row-main"><span class="row-title">Mes erreurs</span><span class="meta">Les positions ratées de tes parties</span></span>
-                {% if mistakes %}<span class="count count-clay">{{ mistakes }}</span>{% endif %}
+                <span class="row-main"><span class="row-title">Mes erreurs</span><span class="meta">{{ mistakes_due ? mistakes_due ~ ' à revoir aujourd’hui' : (mistakes_pending ? 'Rien aujourd’hui, ' ~ mistakes_pending ~ ' au repos' : 'Celles de tes parties, à corriger') }}</span></span>
+                {% if mistakes_due %}<span class="count count-clay">{{ mistakes_due }}</span>{% endif %}
                 <span class="chevron">{{ icon('chevron', 18) }}</span>
             </a>
-            {% if app.user.canSolvePuzzles %}
-                <turbo-frame id="a-refaire" src="{{ app.request.requestUri }}" target="_top" refresh="morph"></turbo-frame>
-                <a class="row" href="{{ path('puzzle_dashboard') }}">
-                    <span class="arch arch-sm arch-icon tone-sand">{{ icon('chart', 22) }}</span>
-                    <span class="row-main"><span class="row-title">Tableau de bord</span><span class="meta">Ta progression, tes points forts et faibles</span></span>
-                    <span class="chevron">{{ icon('chevron', 18) }}</span>
-                </a>
-            {% endif %}
         </div>
     </section>
 
+    {% if solves %}{{ include('puzzle/_motifs.html.twig') }}{% endif %}
+    </div>
 {% endblock %}

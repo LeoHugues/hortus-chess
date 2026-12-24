@@ -33,6 +33,18 @@ const CARD_LEAVE = 160;
 
 const queue: HTMLDialogElement[] = [];
 
+/** What a card says. */
+interface Moment {
+    kind: 'level' | 'streak' | 'badge';
+    title: string;
+    text: string;
+    piece: string;
+    tone: string;
+}
+
+/** The cards kept for the next page, while the player is in the middle of an exercise (options.later). */
+const KEPT = 'hortus:cards';
+
 /** The card shown, if any. */
 let shown: HTMLDialogElement | null = null;
 
@@ -56,18 +68,20 @@ function showOver(element: HTMLElement): void {
 /**
  * @param options.floatXp false when the page tells the XP itself (the end of a game, in its sheet): no « +30 XP »
  *                        floating over it
+ * @param options.later   the cards wait until the player leaves the boards (releaseCelebrations): a puzzle's solution, or
+ *                        Michel's word on a mistake, is not covered by « 3 jours de suite »
  */
-export function celebrate(reward: Reward | null | undefined, options: { floatXp?: boolean } = {}): void {
+export function celebrate(reward: Reward | null | undefined, options: { floatXp?: boolean; later?: boolean } = {}): void {
     if (!reward) return;
-    const moments: HTMLDialogElement[] = [];
+    const moments: Moment[] = [];
     if (reward.levelReached) {
-        moments.push(card('level', `Niveau ${reward.levelReached}`, 'Tu passes un niveau. Continue comme ça !', 'K', 'sun'));
+        moments.push({ kind: 'level', title: `Niveau ${reward.levelReached}`, text: 'Tu passes un niveau. Continue comme ça !', piece: 'K', tone: 'sun' });
     }
     if (reward.streak && reward.streak > 1) {
-        moments.push(card('streak', `${reward.streak} jours de suite`, 'Ta série continue. Reviens demain pour la prolonger.', 'P', 'clay'));
+        moments.push({ kind: 'streak', title: `${reward.streak} jours de suite`, text: 'Ta série continue. Reviens demain pour la prolonger.', piece: 'P', tone: 'clay' });
     }
     for (const badge of reward.badges) {
-        moments.push(card('badge', badge.title, badge.description, badge.piece, badge.tone));
+        moments.push({ kind: 'badge', title: badge.title, text: badge.description, piece: badge.piece, tone: badge.tone });
     }
 
     setTimeout(() => {
@@ -80,14 +94,45 @@ export function celebrate(reward: Reward | null | undefined, options: { floatXp?
             setTimeout(() => chip.remove(), XP_FLOAT);
         }
         if (moments.length === 0) return;
+        if (options.later && keep(moments)) return;
         setTimeout(() => {
-            queue.push(...moments);
+            queue.push(...moments.map(card));
             if (!shown) showNext();
         }, reward.xp > 0 ? AFTER_XP : 0);
     }, REWARD_DELAY);
 }
 
-function card(kind: string, title: string, text: string, piece: string, tone: string): HTMLDialogElement {
+/** @return whether they could be kept (private browsing: no) */
+function keep(moments: Moment[]): boolean {
+    try {
+        const kept = JSON.parse(sessionStorage.getItem(KEPT) ?? '[]') as Moment[];
+        sessionStorage.setItem(KEPT, JSON.stringify([...kept, ...moments]));
+        return true;
+    } catch {
+        return false;
+    }
+}
+
+/** The cards kept, shown at last on the first page that is not a board (assets/app.js). */
+export function releaseCelebrations(): void {
+    const release = () => {
+        // The preview Turbo shows while the page comes is not the page.
+        if (document.body.classList.contains('is-screen') || document.documentElement.hasAttribute('data-turbo-preview')) return;
+        let kept: Moment[] = [];
+        try {
+            kept = JSON.parse(sessionStorage.getItem(KEPT) ?? '[]') as Moment[];
+            sessionStorage.removeItem(KEPT);
+        } catch { /* nothing kept */ }
+        if (!kept.length) return;
+        setTimeout(() => {
+            queue.push(...kept.map(card));
+            if (!shown) showNext();
+        }, REWARD_DELAY);
+    };
+    document.addEventListener('turbo:load', release);
+}
+
+function card({ kind, title, text, piece, tone }: Moment): HTMLDialogElement {
     const dialog = document.createElement('dialog');
     dialog.className = 'celebration';
     dialog.dataset.turboTemporary = '';

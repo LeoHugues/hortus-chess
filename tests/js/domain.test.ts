@@ -275,3 +275,60 @@ describe('PuzzleSession for a lesson', () => {
         expect(puzzle.isClean()).toBe(true);
     });
 });
+
+describe('A bot in character', () => {
+    const settings = { skill: 5, depth: 5, movetime: 100, uciElo: null, randomness: 0 };
+    /** An engine that finds these lines, the first the best. */
+    const finding = (...lines: Array<[string, number]>): Engine => ({
+        search: async () => ({ best: lines[0]![0], lines: lines.map(([move, cp]) => ({ cp, mate: null, depth: 5, pv: [move] })) }),
+        stop: () => {},
+        terminate: () => {},
+    });
+    const start = new Chess().fen();
+
+    it('plays the openings it knows, whatever the order of the moves', async () => {
+        const bot = new BotPlayer(finding(['a2a3', 0]), { ...settings, repertoire: ['d4 d5 c4 e6 Nc3'] }, () => 0.5);
+        expect(await bot.choose(start)).toBe('d2d4');
+        const other = new Chess();
+        for (const san of ['c4', 'e6', 'd4', 'd5']) other.move(san);
+        expect(await bot.choose(other.fen())).toBe('b1c3');
+        other.move('Nf3');
+        expect(await bot.choose(other.fen())).toBe('a2a3');
+    });
+
+    it('prefers a move to its liking, when it is about as good', async () => {
+        const lines: Array<[string, number]> = [['e2e4', 40], ['g1f3', 20]];
+        expect(await new BotPlayer(finding(...lines), { ...settings, taste: 'knights' }).choose(start)).toBe('g1f3');
+        expect(await new BotPlayer(finding(...lines), settings).choose(start)).toBe('e2e4');
+        // Not at any price.
+        expect(await new BotPlayer(finding(['e2e4', 400], ['g1f3', 20]), { ...settings, taste: 'knights' }).choose(start)).toBe('e2e4');
+    });
+
+    it('takes a piece left alone even when it slips, if it likes tactics', async () => {
+        const hanging = '4k3/8/8/3n4/8/8/8/3RK3 w - - 0 1';
+        const bot = new BotPlayer(finding(['e1e2', 0]), { ...settings, randomness: 1, endgameRandomness: 1, taste: 'tactics' }, () => 0.99);
+        expect(await bot.choose(hanging)).toBe('d1d5');
+    });
+
+    it('is more fragile in the endgame than before, when told so', async () => {
+        const fragile = { ...settings, randomness: 0, endgameRandomness: 1 };
+        const middlegame = 'r1bqkbnr/pppp1ppp/2n5/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R w KQkq - 2 3';
+        expect(await new BotPlayer(finding(['d2d4', 0]), fragile, () => 0).choose(middlegame)).toBe('d2d4');
+        const endgame = '4k3/pp6/8/8/8/8/PP6/3RK3 w - - 0 1';
+        expect(await new BotPlayer(finding(['d1d7', 0]), fragile, () => 0).choose(endgame)).not.toBe('d1d7');
+    });
+});
+
+describe('An opening learnt', () => {
+    const line = ['e4', 'e5', 'Nf3', 'Nc6'];
+
+    it('lets another good move go, but comes back to the line', () => {
+        const trainer = new OpeningTrainer(line, 'white', { 2: { Nc3: 'la partie viennoise' } });
+        trainer.tryMove('e2e4');
+        expect(trainer.tryMove('b1c3')).toEqual({ kind: 'other', expectedSan: 'Nf3', san: 'Nc3', what: 'la partie viennoise' });
+        expect(trainer.mistakes).toBe(0);
+        expect(trainer.tryMove('a2a3')).toEqual({ kind: 'wrong', expectedSan: 'Nf3' });
+        expect(trainer.mistakes).toBe(1);
+        expect(trainer.tryMove('g1f3')).toEqual({ kind: 'correct', reply: 'b8c6', done: true });
+    });
+});

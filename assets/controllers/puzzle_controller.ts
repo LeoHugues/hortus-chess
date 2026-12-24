@@ -8,11 +8,12 @@ import { toast } from '../chess/ui/Toast.ts';
 import { Coach, REACTION_DELAY } from '../chess/ui/Coach.ts';
 import { confetti } from '../chess/ui/Celebration.ts';
 import { BoardArrows } from '../chess/ui/BoardArrows.ts';
+import { Refuter } from '../chess/ui/Refuter.ts';
 import { escapeHtml, type Line, puzzleAgain, puzzleCorrect, puzzleHint, puzzleRetry, puzzleSolution, puzzleSolved, puzzleStart, type PuzzleStreak, puzzleStreakLine, puzzleTrait, puzzleWrong } from '../chess/domain/Michel.ts';
 import { puzzleStart as lichessPuzzleStart, type LichessPuzzleData, type PuzzleStart } from '../chess/domain/LichessPuzzle.ts';
 import { type PuzzleReading, readPuzzle } from '../chess/domain/coach/PuzzleCoach.ts';
 import { levelOf } from '../chess/domain/coach/Pedagogy.ts';
-import { parseUci } from '../chess/domain/types.ts';
+import { parseUci, type Uci } from '../chess/domain/types.ts';
 import { showSteps } from '../chess/ui/steps.ts';
 import { Chess } from 'chess.js';
 
@@ -75,6 +76,7 @@ export default class extends Controller<HTMLElement> {
     declare readonly boardTarget: HTMLElement;
     declare readonly arrowsTarget: HTMLElement;
     declare readonly levelNumberTargets: HTMLElement[];
+    declare readonly hasXpBarTarget: boolean;
     declare readonly xpBarTarget: HTMLElement;
     declare readonly xpTextTarget: HTMLElement;
     declare readonly xpNeedTarget: HTMLElement;
@@ -101,6 +103,7 @@ export default class extends Controller<HTMLElement> {
     private coach!: Coach;
     private arrows!: BoardArrows;
     private start!: PuzzleStart;
+    private readonly refuter = new Refuter();
     private reading: PuzzleReading | null = null;
     private recorded = false;
     private hints = 0;
@@ -149,6 +152,7 @@ export default class extends Controller<HTMLElement> {
             } satisfies SavedPuzzle, this.address);
         }
         this.puzzle?.destroy();
+        this.refuter.destroy();
     }
 
     /** The puzzle on the board: from the start, or as it was left (back from the explorer). */
@@ -158,9 +162,10 @@ export default class extends Controller<HTMLElement> {
                 this.found = progress.found;
                 this.coach.say(puzzleCorrect(), { delay: REACTION_DELAY });
             },
-            onWrong: () => {
+            onWrong: (uci, fen) => {
                 this.coach.say(puzzleWrong(), { delay: REACTION_DELAY });
                 this.show('failed');
+                void this.refute(fen, uci);
                 void this.record(false);
             },
             onSolved: () => {
@@ -179,6 +184,16 @@ export default class extends Controller<HTMLElement> {
             },
             onView: () => this.renderView(),
         }, replay ? { replay } : {});
+    }
+
+    /** What the wrong move allows: Michel says it, the answer drawn on the board. */
+    private async refute(fen: string, wrong: Uci): Promise<void> {
+        const puzzle = this.puzzle;
+        const said = await this.refuter.explain(fen, wrong);
+        // Tried again, or the solution asked for, meanwhile.
+        if (!said || !this.element.isConnected || this.puzzle !== puzzle || puzzle.wrongMove !== wrong || this.element.dataset.state !== 'failed') return;
+        this.coach.say(said);
+        if (puzzle.shown === puzzle.line.length) this.arrows.draw(said.shapes, puzzle.board.orientation);
     }
 
     /**
@@ -370,10 +385,11 @@ export default class extends Controller<HTMLElement> {
             }
             this.renderStreak(answer.streak);
             this.renderXp(answer.reward);
-            const word = puzzleStreakLine(answer.streak);
+            // After a miss, Michel is explaining it: the streak in the header says it is over.
+            const word = solved ? puzzleStreakLine(answer.streak) : null;
             if (word) this.coach.say(this.withThemes(word), { delay: STREAK_DELAY });
             // The reward comes last, once Michel has spoken.
-            window.setTimeout(() => celebrate(answer.reward), Math.max(0, REWARD_DELAY - (performance.now() - verdictAt)));
+            window.setTimeout(() => celebrate(answer.reward, { later: true }), Math.max(0, REWARD_DELAY - (performance.now() - verdictAt)));
         } catch (error) {
             toast(error instanceof Error ? error.message : 'Le résultat n’a pas été enregistré.', 'error');
         }
@@ -381,6 +397,7 @@ export default class extends Controller<HTMLElement> {
 
     /** The streak in the header: one more (a bump), or back to nothing (a shake, then it goes). */
     private renderStreak(streak: PuzzleStreak): void {
+        if (!streak.counted) return;
         const pill = this.streakTarget;
         pill.classList.remove('is-up', 'is-broken');
         void pill.offsetWidth; // to play the animation again
@@ -398,7 +415,7 @@ export default class extends Controller<HTMLElement> {
 
     /** The XP won fills the gauge under the board (over the top: the next level, the gauge starting again). */
     private renderXp(reward: Reward): void {
-        if (!reward.xp || !reward.level) return;
+        if (!reward.xp || !reward.level || !this.hasXpBarTarget) return;
         const { number, into, need } = reward.level;
         window.setTimeout(() => {
             this.levelNumberTargets.forEach((target) => (target.textContent = String(number)));

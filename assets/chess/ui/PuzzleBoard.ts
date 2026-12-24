@@ -14,7 +14,8 @@ import { parseUci, type Color, type Uci } from '../domain/types.ts';
  */
 export interface PuzzleEvents {
     onCorrect?(progress: { found: number; total: number }): void;
-    onWrong?(): void;
+    /** The wrong move, and the position it was played in. */
+    onWrong?(uci: Uci, fen: string): void;
     onSolved?(clean: boolean): void;
     /** A move played, or another position shown: what tells the moves (the list, the arrows) follows. */
     onView?(): void;
@@ -236,7 +237,7 @@ export class PuzzleBoard {
             // The sound and the verdict at once (Michel speaks just after), while the piece goes back.
             feedback().play('error');
             this.setLiveMovable('none');
-            this.events.onWrong?.();
+            this.events.onWrong?.(uci, this.session.chess.fen());
             if (this.bounceWrong) {
                 await this.board.bounce(uci).catch(() => undefined);
                 this.board.setPosition(this.session.chess.fen());

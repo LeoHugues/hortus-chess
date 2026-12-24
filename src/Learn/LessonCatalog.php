@@ -2,6 +2,7 @@
 
 namespace App\Learn;
 
+use App\Entity\LessonProgress;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\Yaml\Yaml;
 
@@ -41,8 +42,22 @@ final class LessonCatalog
         return null;
     }
 
-    /** The lesson of the day: the same for everyone on a given day, in turn. */
-    public function lessonOfTheDay(\DateTimeImmutable $day): array
+    /**
+     * The lesson to do now: the one begun and left, else the first not done, in their order. Null once all are done.
+     *
+     * @param array<string, LessonProgress> $progress LessonProgressRepository::bySlug
+     *
+     * @return array<string, mixed>|null
+     */
+    public function lessonToDo(array $progress): ?array
+    {
+        $left = array_values(array_filter($this->lessons(), static fn (array $l): bool => !($progress['lesson:'.$l['slug']] ?? null)?->isCompleted()));
+
+        return array_find($left, static fn (array $l): bool => isset($progress['lesson:'.$l['slug']])) ?? $left[0] ?? null;
+    }
+
+    /** Once all are done, one to go over again: another each day, in turn. */
+    public function lessonAgain(\DateTimeImmutable $day): array
     {
         $lessons = $this->lessons();
 

@@ -19,6 +19,7 @@ final readonly class Rewarder
         'puzzle_failed' => 1,
         'puzzle_streak' => 10,
         'daily_puzzle' => 20,
+        'session_done' => 20,
         'rush_point' => 2,
         'game_win' => 30,
         'game_draw' => 15,

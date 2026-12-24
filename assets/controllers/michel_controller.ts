@@ -1,29 +1,52 @@
 import { Controller } from '@hotwired/stimulus';
 import { Coach } from '../chess/ui/Coach.ts';
-import { greeting, tip } from '../chess/domain/Michel.ts';
+import { advice, type Mood, tip } from '../chess/domain/Michel.ts';
 
 /**
- * Michel on a page outside the boards (the home page): he greets the player for the time of day, then,
- * on a tap, gives one of his tips.
+ * Michel on the home page: he says hello and the one useful thing of the moment, with the button that does it. The
+ * server finds it (App\Home\Advisor); what Lichess tells a little later (a challenge, a turn to play) takes its place
+ * when it lands. On a tap, he gives one of his tips.
  */
 /* stimulusFetch: 'lazy' */
 export default class extends Controller<HTMLElement> {
-    static values = { name: String };
+    static targets = ['coach', 'action'];
+    static values = { name: String, text: String, mood: { type: String, default: 'happy' }, label: String, url: String };
 
+    declare readonly coachTarget: HTMLElement;
+    declare readonly actionTarget: HTMLAnchorElement;
     declare readonly nameValue: string;
-    private coach!: Coach;
-    private greeted = false;
+    declare readonly textValue: string;
+    declare readonly moodValue: string;
+    declare readonly labelValue: string;
+    declare readonly urlValue: string;
+    private coach: Coach | null = null;
+    private said = '';
 
     connect(): void {
-        this.coach = new Coach(this.element);
-        // The page is morphed back after a form: Michel does not greet twice in a row.
-        if (this.greeted) return;
-        this.greeted = true;
-        this.coach.say(greeting(new Date().getHours(), this.nameValue));
+        this.coach = new Coach(this.coachTarget);
+        this.online();
     }
 
-    /** Tapping Michel: another tip. */
+    /** The page morphed: something may have been done meanwhile. */
+    textValueChanged(): void {
+        if (this.coach) this.online();
+    }
+
+    /** What the online part brings goes first; without it, the server's advice. */
+    online(): void {
+        const news = document.querySelector<HTMLTemplateElement>('template[data-michel-news]')?.dataset;
+        const { text, label, url, mood } = news ?? { text: this.textValue, label: this.labelValue, url: this.urlValue, mood: this.moodValue };
+        // The morph gives the button back as the server draws it: set again each time.
+        this.actionTarget.setAttribute('href', url ?? '');
+        this.actionTarget.querySelector('span')!.textContent = label ?? '';
+        if (!text || text === this.said) return;
+        // Hello, once.
+        this.coach?.say(advice(text, (mood ?? 'happy') as Mood, this.said ? null : { hour: new Date().getHours(), name: this.nameValue }));
+        this.said = text;
+    }
+
+    /** Tapping Michel: a tip. */
     next(): void {
-        this.coach.say(tip());
+        this.coach?.say(tip());
     }
 }

@@ -18,7 +18,8 @@ en bas, cartes de raccourcis, échiquier pleine largeur) sans leur identité, et
   comme les cartes de tâches de Companero. Palette « potager d’automne », en aplats sans dégradé ni halo, une
   ombre douce au sol sous la pièce : terre cuite `#D97A4E`, moutarde `#D9A644`, sauge `#8DB07A`, ardoise
   `#7D9DB4`, prune `#A98CB0`, lin `#CFB28E`, vieux rose `#CC8A7C` (classes `tone-clay`, `sun`, `sage`, `teal`,
-  `lilac`, `sand`, `coral`).
+  `lilac`, `sand`, `coral`). Une activité garde sa pièce et sa couleur partout : la tour prune pour le Rush, le pion
+  vieux rose pour Mes erreurs.
 - **Typographie** : Bricolage Grotesque, 500 par défaut, 700–800 pour les titres et les chiffres.
   Étiquettes en capitales espacées (`.label`). Nombres à la française (espace fine insécable).
 - **Notation française** : R, D, T, F, C dans toutes les listes de coups.
@@ -112,16 +113,29 @@ progression court à son pied), Michel (`size: 'dock'`), puis la zone de l’éc
 actions (`.board-dock`, 76 px). Dans `.board-area`, l’échiquier et les bandeaux des joueurs (52 px) forment
 `.board-stage` : l’échiquier y prend **toute la largeur** tant que la hauteur le permet ; le reste
 (`.board-rest` : coups, statut, détails) prend ce qui reste et peut défiler. La taille de l’échiquier ne dépend
-donc que de l’écran : rien de ce qui s’affiche ne le fait bouger. Sur grand écran, la colonne fait 34 rem et
-l’échiquier y reste centré. La page porte la classe `is-screen` (bloc `body_class`), qui masque la barre d’onglets.
+donc que de l’écran : rien de ce qui s’affiche ne le fait bouger. Sur grand écran, la colonne fait 34 rem
+(40 rem dès 1 024 px de large et 820 px de haut) et l’échiquier y reste centré. La page porte la classe `is-screen` (bloc `body_class`), qui masque la barre d’onglets.
 **L’échiquier est au milieu de l’écran** sur tous ces écrans : `ui/BoardCentring.ts` donne à chaque zone la
 distance de son haut au milieu de l’écran, et la feuille de style y place le milieu de l’échiquier, tant que le
 reste garde sa place dessous (lue une fois par mise en page : l’échiquier ne bouge pas pendant qu’on joue).
 
 - **Pièces capturées** et différence de matériel sous le nom de chaque joueur.
-- **Entraînement** (`templates/puzzle/index.html.twig`) : « Résoudre » fixé en bas, comme « Jouer » ; au-dessus, le
-  palier et la difficulté sur une ligne. Celle-ci dit ce que Lichess va chercher (« autour de 1 540 »), pas
-  seulement « Difficile », et se retrouve la fois suivante.
+- **Sur un ordinateur** (dès 1 024 px), les pages de départ (Accueil, Entraînement, Apprendre, Profil) portent
+  `is-wide` (bloc `page_class`) : deux colonnes sous leur en-tête, une par `.page-col`. Sur un téléphone, ces
+  colonnes n’existent pas (`display: contents`) : tout se suit.
+- **Entraînement** (`templates/puzzle/index.html.twig`) : d’abord « Ta séance », la seule chose en terre cuite de la
+  page ; puis les positions d’un ami, le problème du jour, et « À ta guise » (sans fin, Rush, Mes erreurs). La
+  difficulté dit ce que Lichess va chercher (« autour de 1 540 »), pas seulement « Difficile », et se retrouve la
+  fois suivante.
+- **Ta séance** : une pastille par position, à la couleur de ce qu’elle est (corail : tes parties ; soleil : à
+  refaire ; prune : le motif du jour ; terre cuite : le défi), puis à celle de son résultat (sauge trouvée, soleil
+  avec un indice, corail manquée). Les mêmes pastilles sur la carte, au pied de l’en-tête et au bilan.
+- **Un coup manqué** (problèmes, séance, Mes erreurs) : la bulle passe en corail, une flèche montre ce que
+  l’adversaire répond, et Michel dit ce qu’on y perd (`domain/coach/Refutation.ts`). On réessaie, ou on regarde.
+- **Barre du bas** : la même partout où l’on s’exerce. À gauche les aides, sans relief ; à droite le geste principal.
+  « Suivant » est toujours en terre cuite, y compris dans la revue d’une partie.
+- **Une série, un niveau, un badge** gagnés au milieu d’un exercice attendent la fin de l’exercice pour s’afficher
+  (`ui/Celebration.ts`, `later`) : jamais par-dessus une solution.
 - **Profil** (`templates/profile/_stats.html.twig`) : les chiffres d’un site à la fois, jamais mêlés. La cadence et la
   période choisies, le classement en grand et ce qu’il a gagné ou perdu, sa courbe, puis les résultats en colonnes.
   Chez un ami, d’abord le bilan entre vous deux. Quand l’historique n’est pas encore tout importé, la page dit depuis
@@ -205,8 +219,8 @@ humeur, sautille de joie (`cheer`) et secoue la tête quand ça rate (`oops`).
 - **Sa voix** : il tutoie, phrases courtes, chaleureux, jamais méchant, un peu vieille France (« disait mon vieux
   maître »). Les coups sont en gras. Toutes ses répliques sont dans `assets/chess/domain/Michel.ts`, testées.
 - **Où il parle** : consignes des problèmes, réactions dans le Rush, corrections dans « Mes erreurs » et les
-  ouvertures, la leçon entière, le bilan et chaque coup de l’analyse. Sur l’accueil, il salue selon l’heure et
-  donne un conseil quand on le touche.
+  ouvertures, la leçon entière, le bilan et chaque coup de l’analyse. Sur l’accueil, il dit la chose la plus
+  utile du moment, son bouton dessous (`src/Home/`), et donne un conseil quand on le touche.
 - **Bulle** : feuille claire, texte encre (13:1 et plus sur chaque teinte), teintée en sauge (réussite), corail
   (erreur) ou soleil. Sur les écrans et dans les dialogues, elle a une **hauteur fixe** (3 lignes, 4 pour une
   leçon, plus une ligne de titre si besoin) : une réplique trop longue descend d’abord dans la place libre

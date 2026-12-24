@@ -1,17 +1,379 @@
-# Les ouvertures à apprendre (onglet « Apprendre »). "color" est le camp que l'on joue ; le coach
-# joue l'autre. Les coups sont en notation algébrique anglaise (SAN), comme les donne chess.js.
-- { slug: italienne, name: Partie italienne, eco: C54, color: white, moves: [e4, e5, Nf3, Nc6, Bc4, Bc5, c3, Nf6, d4], summary: "Le fou vise f7, le pion c3 prépare d4 : le centre et l'initiative." }
-- { slug: espagnole, name: Partie espagnole, eco: C88, color: white, moves: [e4, e5, Nf3, Nc6, Bb5, a6, Ba4, Nf6, O-O, Be7, Re1, b5, Bb3, d6, c3, O-O], summary: "La plus classique des ouvertures : une pression lente sur le cavalier c6 et le pion e5." }
-- { slug: ecossaise, name: Partie écossaise, eco: C45, color: white, moves: [e4, e5, Nf3, Nc6, d4, exd4, Nxd4, Nf6, Nxc6, bxc6, e5, Qe7, Qe2, Nd5, c4], summary: "Ouvrir le centre tout de suite et chasser les pièces noires." }
-- { slug: gambit-dame, name: Gambit dame refusé, eco: D55, color: white, moves: [d4, d5, c4, e6, Nc3, Nf6, Bg5, Be7, e3, O-O, Nf3], summary: "Le pion c4 conteste le centre ; les Noirs le refusent et tiennent d5." }
-- { slug: londonienne, name: Système de Londres, eco: D02, color: white, moves: [d4, d5, Bf4, Nf6, e3, c5, c3, Nc6, Nd2, e6, Ngf3, Bd6, Bg3], summary: "Une structure solide qu'on joue contre presque tout." }
-- { slug: anglaise, name: Partie anglaise, eco: A29, color: white, moves: [c4, e5, Nc3, Nf6, g3, d5, cxd5, Nxd5, Bg2, Nb6, Nf3, Nc6], summary: "Une sicilienne avec les Blancs : le fou g2 domine la grande diagonale." }
-- { slug: sicilienne-najdorf, name: Sicilienne Najdorf, eco: B90, color: black, moves: [e4, c5, Nf3, d6, d4, cxd4, Nxd4, Nf6, Nc3, a6], summary: "La défense combative par excellence : a6 prépare e5 ou b5." }
-- { slug: francaise, name: Défense française, eco: C13, color: black, moves: [e4, e6, d4, d5, Nc3, Nf6, Bg5, Be7, e5, Nfd7], summary: "Une chaîne de pions solide ; on attaque la base d4 ensuite." }
-- { slug: caro-kann, name: Défense Caro-Kann, eco: B19, color: black, moves: [e4, c6, d4, d5, Nc3, dxe4, Nxe4, Bf5, Ng3, Bg6, h4, h6, Nf3, Nd7], summary: "Solide et saine : le fou sort avant de fermer la chaîne." }
-- { slug: scandinave, name: Défense scandinave, eco: B01, color: black, moves: [e4, d5, exd5, Qxd5, Nc3, Qa5, d4, Nf6, Nf3, c6], summary: "On conteste e4 dès le premier coup ; la dame se réfugie en a5." }
-- { slug: petrov, name: Défense Petrov, eco: C42, color: black, moves: [e4, e5, Nf3, Nf6, Nxe5, d6, Nf3, Nxe4, d4, d5, Bd3], summary: "La symétrie, et un piège à connaître : ne pas reprendre e4 trop vite." }
-- { slug: est-indienne, name: Défense est-indienne, eco: E92, color: black, moves: [d4, Nf6, c4, g6, Nc3, Bg7, e4, d6, Nf3, O-O, Be2, e5], summary: "Laisser le centre aux Blancs pour mieux le frapper ensuite." }
-- { slug: nimzo-indienne, name: Défense nimzo-indienne, eco: E53, color: black, moves: [d4, Nf6, c4, e6, Nc3, Bb4, e3, O-O, Bd3, d5, Nf3, c5], summary: "Le fou cloue le cavalier c3 et empêche e4." }
-- { slug: slave, name: Défense slave, eco: D17, color: black, moves: [d4, d5, c4, c6, Nf3, Nf6, Nc3, dxc4, a4, Bf5], summary: "Tenir d5 avec c6, puis sortir le fou dame avant e6." }
-- { slug: hollandaise, name: Défense hollandaise, eco: A90, color: black, moves: [d4, f5, g3, Nf6, Bg2, e6, Nf3, Be7, O-O, O-O, c4, d6], summary: "Le pion f5 contrôle e4 et prépare une attaque à l'aile roi." }
+# Les ouvertures à apprendre (onglet « Apprendre »). "color" est le camp que l’on joue ; Michel joue l’autre.
+# Les coups sont en notation algébrique anglaise (SAN), comme les donne chess.js.
+#   reasons : l’idée de chaque coup, dans l’ordre des coups ; Michel la dit quand le coup est joué (deux courtes à la
+#             fois tiennent dans sa bulle : rester sous 90 signes) ;
+#   others  : à la place d’un coup de l’élève (son rang, à partir de 0), les autres bons coups. Joués, ils ne comptent
+#             pas comme une erreur : Michel dit ce qu’ils sont, puis on revient à la ligne.
+- slug: italienne
+  name: Partie italienne
+  eco: C54
+  color: white
+  moves: [e4, e5, Nf3, Nc6, Bc4, Bc5, c3, Nf6, d4]
+  summary: "Le fou vise f7, le pion c3 prépare d4 : le centre et l’initiative."
+  reasons:
+    - "Le pion prend le centre, et ouvre la voie au fou et à la dame."
+    - "Les Noirs réclament leur part du centre."
+    - "Le cavalier sort en attaquant le pion e5."
+    - "Un cavalier sort, et défend e5."
+    - "Le fou vise f7, la case que seul le roi protège."
+    - "Le fou noir en fait autant vers f2."
+    - "Il prépare d4 : si on prend, un autre pion viendra au centre."
+    - "Le cavalier sort en attaquant e4."
+    - "Le centre avance et bouscule le fou : c’est toute l’idée de l’italienne."
+  others:
+    0: { d4: "l’autre grand premier coup", c4: "la partie anglaise", Nf3: "un début souple" }
+    2: { Nc3: "la partie viennoise", Bc4: "le fou d’abord, cela se joue", f4: "le gambit du roi, plus risqué" }
+    4: { Bb5: "la partie espagnole", d4: "la partie écossaise", Nc3: "la partie des quatre cavaliers" }
+    6: { d3: "l’italienne lente, très jouée", O-O: "le roi à l’abri d’abord", b4: "le gambit Evans, un pion pour l’attaque" }
+    8: { d3: "plus calme, et très solide", O-O: "le roi à l’abri d’abord" }
+- slug: espagnole
+  name: Partie espagnole
+  eco: C88
+  color: white
+  moves: [e4, e5, Nf3, Nc6, Bb5, a6, Ba4, Nf6, O-O, Be7, Re1, b5, Bb3, d6, c3, O-O]
+  summary: "La plus classique des ouvertures : une pression lente sur le cavalier c6 et le pion e5."
+  reasons:
+    - "Le pion prend le centre, et ouvre la voie au fou et à la dame."
+    - "Les Noirs réclament leur part du centre."
+    - "Le cavalier sort en attaquant le pion e5."
+    - "Un cavalier sort, et défend e5."
+    - "Le fou presse le cavalier qui défend e5."
+    - "Les Noirs demandent au fou ce qu’il veut."
+    - "Le fou garde la pression, un cran plus loin."
+    - "Le cavalier sort en attaquant e4."
+    - "Le roi à l’abri : le pion e4 se regagnerait."
+    - "Le fou sort, et prépare le roque."
+    - "La tour défend e4 pour de bon."
+    - "Les Noirs chassent le fou avant que e5 ne tombe."
+    - "Le fou se replie sur la diagonale qui vise f7."
+    - "Le pion consolide e5."
+    - "Il prépare d4, et une case de repli au fou."
+    - "Les deux rois sont à l’abri : la vraie partie commence."
+  others:
+    0: { d4: "l’autre grand premier coup", c4: "la partie anglaise", Nf3: "un début souple" }
+    2: { Nc3: "la partie viennoise", Bc4: "le fou d’abord, cela se joue" }
+    4: { Bc4: "la partie italienne", d4: "la partie écossaise", Nc3: "la partie des quatre cavaliers" }
+    6: { Bxc6: "la variante d’échange, simple et solide" }
+    8: { d3: "plus prudent, et bien joué aussi", Nc3: "un développement naturel" }
+    10: { d3: "plus calme : il défend e4 lui aussi", Nc3: "le cavalier défend e4 lui aussi" }
+    14: { h3: "utile aussi : pas de clouage en g4", a4: "une pression immédiate sur b5" }
+- slug: ecossaise
+  name: Partie écossaise
+  eco: C45
+  color: white
+  moves: [e4, e5, Nf3, Nc6, d4, exd4, Nxd4, Nf6, Nxc6, bxc6, e5, Qe7, Qe2, Nd5, c4]
+  summary: "Ouvrir le centre tout de suite et chasser les pièces noires."
+  reasons:
+    - "Le pion prend le centre, et ouvre la voie au fou et à la dame."
+    - "Les Noirs réclament leur part du centre."
+    - "Le cavalier sort en attaquant le pion e5."
+    - "Un cavalier sort, et défend e5."
+    - "On ouvre le centre sans attendre."
+    - "Les Noirs prennent : sinon, e5 tombe."
+    - "Le cavalier reprend, au milieu de l’échiquier."
+    - "Le cavalier sort en attaquant e4."
+    - "On échange pour pouvoir pousser e5."
+    - "Le pion reprend vers le centre."
+    - "Le pion chasse le cavalier."
+    - "La dame cloue le pion e5 contre le roi."
+    - "La dame défend e5, et le cavalier doit partir."
+    - "Le cavalier se réfugie au centre."
+    - "Et on le chasse encore : du temps gagné."
+  others:
+    0: { d4: "l’autre grand premier coup", c4: "la partie anglaise", Nf3: "un début souple" }
+    2: { Nc3: "la partie viennoise", Bc4: "le fou d’abord, cela se joue" }
+    4: { Bb5: "la partie espagnole", Bc4: "la partie italienne", Nc3: "la partie des quatre cavaliers" }
+    6: { Bc4: "le gambit écossais, un pion pour l’attaque", c3: "le gambit Göring" }
+    8: { Nc3: "les quatre cavaliers, plus calme" }
+- slug: gambit-dame
+  name: Gambit dame refusé
+  eco: D55
+  color: white
+  moves: [d4, d5, c4, e6, Nc3, Nf6, Bg5, Be7, e3, O-O, Nf3]
+  summary: "Le pion c4 conteste le centre ; les Noirs le refusent et tiennent d5."
+  reasons:
+    - "Le pion prend le centre, défendu par la dame."
+    - "Les Noirs empêchent e4."
+    - "On attaque d5 : le pion c4 n’est pas vraiment donné."
+    - "Les Noirs tiennent d5, et enferment un peu leur fou."
+    - "Le cavalier ajoute une pression sur d5."
+    - "Le cavalier défend d5 à son tour."
+    - "Le fou cloue le cavalier qui défend d5."
+    - "Le fou lève le clouage."
+    - "Le pion ouvre la voie à l’autre fou, et tient d4."
+    - "Le roi noir se met à l’abri."
+    - "Le dernier cavalier sort : tout est prêt pour le roque."
+  others:
+    0: { e4: "l’autre grand premier coup", c4: "la partie anglaise", Nf3: "un début souple" }
+    2: { Nf3: "le cavalier d’abord, c4 viendra", Bf4: "le système de Londres" }
+    4: { Nf3: "l’autre cavalier d’abord, très bien aussi", cxd5: "la variante d’échange" }
+    6: { cxd5: "la variante d’échange", Nf3: "un développement naturel", Bf4: "le fou sort sans clouer, c’est bon aussi" }
+    8: { Nf3: "l’ordre des coups importe peu ici" }
+    10: { Rc1: "la tour prend sa colonne, le cavalier suivra", Bd3: "le fou d’abord, cela revient au même", Qc2: "la dame se place derrière ses pièces" }
+- slug: londonienne
+  name: Système de Londres
+  eco: D02
+  color: white
+  moves: [d4, d5, Bf4, Nf6, e3, c5, c3, Nc6, Nd2, e6, Ngf3, Bd6, Bg3]
+  summary: "Une structure solide qu’on joue contre presque tout."
+  reasons:
+    - "Le pion prend le centre, défendu par la dame."
+    - "Les Noirs empêchent e4."
+    - "Le fou sort avant que e3 ne l’enferme."
+    - "Un cavalier sort et surveille le centre."
+    - "Le pion soutient d4, et libère l’autre fou."
+    - "Les Noirs attaquent d4."
+    - "Une pyramide de pions : d4 ne bougera plus."
+    - "Le cavalier ajoute sa pression sur d4."
+    - "Le cavalier va soutenir e4, un jour."
+    - "Les Noirs libèrent leur fou de cases noires."
+    - "Le cavalier vise e5, la grande case du Londres."
+    - "Les Noirs proposent d’échanger ton bon fou."
+    - "On le garde : si on prend, la colonne h s’ouvre pour toi."
+  others:
+    0: { e4: "l’autre grand premier coup", c4: "la partie anglaise", Nf3: "un début souple" }
+    2: { c4: "le gambit dame", Nf3: "le cavalier d’abord, le fou suivra" }
+    4: { Nf3: "l’ordre des coups importe peu ici", Nd2: "l’ordre des coups importe peu ici" }
+    6: { Nf3: "le cavalier défend d4 lui aussi", dxc5: "jouable, mais on rend le centre" }
+    8: { Nf3: "l’autre cavalier d’abord, cela revient au même" }
+    10: { Bd3: "le fou d’abord, cela revient au même" }
+    12: { Bxd6: "l’échange est jouable, et solide", Bd3: "on laisse les Noirs choisir" }
+- slug: anglaise
+  name: Partie anglaise
+  eco: A29
+  color: white
+  moves: [c4, e5, Nc3, Nf6, g3, d5, cxd5, Nxd5, Bg2, Nb6, Nf3, Nc6]
+  summary: "Une sicilienne avec les Blancs : le fou g2 domine la grande diagonale."
+  reasons:
+    - "Un pion de côté surveille d5."
+    - "Les Noirs prennent le centre qu’on leur laisse."
+    - "Le cavalier surveille d5, lui aussi."
+    - "Les Noirs préparent d5."
+    - "Le fou ira en g2, sur la grande diagonale."
+    - "Les Noirs ouvrent le centre."
+    - "Un pion de côté contre un pion du centre : bonne affaire."
+    - "Le cavalier reprend."
+    - "Le fou attaque aussitôt le cavalier."
+    - "Il se retire, et surveille c4."
+    - "Le cavalier sort en attaquant e5."
+    - "Les Noirs défendent e5."
+  others:
+    0: { e4: "un grand premier coup, mais une autre partie", d4: "un grand premier coup, mais une autre partie", Nf3: "un début souple" }
+    2: { g3: "le fou d’abord, cela revient au même", Nf3: "jouable, le cavalier attaque e5" }
+    4: { Nf3: "la variante des quatre cavaliers", e3: "plus discret, et solide" }
+    8: { Nf3: "l’ordre des coups importe peu ici" }
+    10: { d3: "utile aussi : le fou de cases noires respire" }
+- slug: sicilienne-najdorf
+  name: Sicilienne Najdorf
+  eco: B90
+  color: black
+  moves: [e4, c5, Nf3, d6, d4, cxd4, Nxd4, Nf6, Nc3, a6]
+  summary: "La défense combative par excellence : a6 prépare e5 ou b5."
+  reasons:
+    - "Les Blancs prennent le centre."
+    - "Un pion de côté surveille d4 : pas de symétrie, de la bagarre."
+    - "Les Blancs préparent d4."
+    - "Il surveille e5, et ouvre la voie au fou."
+    - "Les Blancs ouvrent le centre."
+    - "Un pion de côté contre un pion du centre : bonne affaire."
+    - "Le cavalier reprend, au milieu de l’échiquier."
+    - "Le cavalier sort en attaquant e4."
+    - "Les Blancs défendent e4."
+    - "Le coup de Najdorf : plus de pièce blanche en b5, et b5 se prépare."
+  others:
+    1: { e5: "la réponse classique, une autre partie", e6: "la défense française", c6: "la Caro-Kann", d5: "la scandinave" }
+    3: { Nc6: "une autre grande sicilienne", e6: "la sicilienne avec e6, très jouée", g6: "le dragon accéléré" }
+    7: { Nc6: "le cavalier d’abord, c’est jouable" }
+    9: { g6: "la sicilienne du dragon", Nc6: "la sicilienne classique", e6: "la Scheveningue" }
+- slug: francaise
+  name: Défense française
+  eco: C13
+  color: black
+  moves: [e4, e6, d4, d5, Nc3, Nf6, Bg5, Be7, e5, Nfd7]
+  summary: "Une chaîne de pions solide ; on attaque la base d4 ensuite."
+  reasons:
+    - "Les Blancs prennent le centre."
+    - "Il prépare d5, bien soutenu."
+    - "Les Blancs occupent tout le centre."
+    - "On conteste e4 aussitôt."
+    - "Le cavalier défend e4."
+    - "Le cavalier attaque e4 une fois de plus."
+    - "Le fou cloue le cavalier."
+    - "Le fou lève le clouage."
+    - "Le pion avance et chasse le cavalier."
+    - "Il se replie : ensuite, c5 attaquera la base de la chaîne."
+  others:
+    1: { e5: "la réponse classique, une autre partie", c5: "la sicilienne", c6: "la Caro-Kann", d5: "la scandinave" }
+    3: { c5: "jouable, mais cela mène à une sicilienne" }
+    5: { Bb4: "la Winawer, plus tranchante", dxe4: "la Rubinstein, plus simple" }
+    7: { dxe4: "la variante Burn, très solide", Bb4: "la Mac Cutcheon, plus risquée" }
+- slug: caro-kann
+  name: Défense Caro-Kann
+  eco: B19
+  color: black
+  moves: [e4, c6, d4, d5, Nc3, dxe4, Nxe4, Bf5, Ng3, Bg6, h4, h6, Nf3, Nd7]
+  summary: "Solide et saine : le fou sort avant de fermer la chaîne."
+  reasons:
+    - "Les Blancs prennent le centre."
+    - "Il prépare d5, sans enfermer le fou."
+    - "Les Blancs occupent tout le centre."
+    - "On conteste e4 aussitôt."
+    - "Le cavalier défend e4."
+    - "On prend, pour libérer le fou."
+    - "Le cavalier reprend, au centre."
+    - "Le fou sort en attaquant le cavalier."
+    - "Le cavalier chasse le fou."
+    - "Il se replie, et garde sa diagonale."
+    - "Les Blancs menacent d’enfermer le fou avec h5."
+    - "Une case de fuite, h7, pour le fou."
+    - "Le cavalier vise e5."
+    - "On empêche justement Ce5."
+  others:
+    1: { e5: "la réponse classique, une autre partie", c5: "la sicilienne", e6: "la défense française", d5: "la scandinave" }
+    7: { Nd7: "la variante Karpov, très solide", Nf6: "jouable, avec des pions doublés" }
+    13: { Nf6: "l’autre cavalier : jouable, mais Ce5 devient gênant", e6: "solide aussi" }
+- slug: scandinave
+  name: Défense scandinave
+  eco: B01
+  color: black
+  moves: [e4, d5, exd5, Qxd5, Nc3, Qa5, d4, Nf6, Nf3, c6]
+  summary: "On conteste e4 dès le premier coup ; la dame se réfugie en a5."
+  reasons:
+    - "Les Blancs prennent le centre."
+    - "On l’attaque dès le premier coup."
+    - "Les Blancs prennent."
+    - "La dame reprend, un peu tôt : elle devra bouger."
+    - "Le cavalier sort en attaquant la dame."
+    - "La dame se met hors d’atteinte, et cloue presque le cavalier."
+    - "Les Blancs prennent tout le centre."
+    - "Un cavalier sort et surveille e4."
+    - "Un développement naturel."
+    - "Une case de repli pour la dame, et un pion solide."
+  others:
+    1: { e5: "la réponse classique, une autre partie", c5: "la sicilienne", e6: "la défense française", c6: "la Caro-Kann" }
+    3: { Nf6: "la scandinave moderne : le cavalier reprendra" }
+    5: { Qd6: "la dame reste au centre, c’est très joué", Qd8: "prudent, mais on perd un temps" }
+    7: { c6: "l’ordre des coups importe peu ici" }
+    9: { Bf5: "le fou sort d’abord, c6 suivra", Bg4: "le fou cloue le cavalier, jouable" }
+- slug: petrov
+  name: Défense Petrov
+  eco: C42
+  color: black
+  moves: [e4, e5, Nf3, Nf6, Nxe5, d6, Nf3, Nxe4, d4, d5, Bd3]
+  summary: "La symétrie, et un piège à connaître : ne pas reprendre e4 trop vite."
+  reasons:
+    - "Les Blancs prennent le centre."
+    - "On prend notre part du centre."
+    - "Le cavalier attaque e5."
+    - "Plutôt que défendre, on attaque e4 !"
+    - "Les Blancs prennent les premiers."
+    - "D’abord chasser le cavalier : prendre e4 tout de suite serait un piège."
+    - "Le cavalier se retire."
+    - "Maintenant, on peut reprendre le pion."
+    - "Les Blancs prennent le centre."
+    - "Un pion soutient le cavalier, bien planté en e4."
+    - "Le fou vient contester ce cavalier."
+  others:
+    1: { c5: "la sicilienne", e6: "la défense française", c6: "la Caro-Kann", d5: "la scandinave" }
+    3: { Nc6: "la défense la plus classique", d6: "la défense Philidor, plus passive" }
+    9: { Be7: "plus discret, et jouable", Nf6: "prudent : le cavalier se retire" }
+- slug: est-indienne
+  name: Défense est-indienne
+  eco: E92
+  color: black
+  moves: [d4, Nf6, c4, g6, Nc3, Bg7, e4, d6, Nf3, O-O, Be2, e5]
+  summary: "Laisser le centre aux Blancs pour mieux le frapper ensuite."
+  reasons:
+    - "Les Blancs prennent le centre."
+    - "Le cavalier empêche e4, pour l’instant."
+    - "Les Blancs gagnent de l’espace."
+    - "Le fou ira en g7, sur la grande diagonale."
+    - "Les Blancs préparent e4."
+    - "Le fou vise d4, à travers tout l’échiquier."
+    - "Le grand centre est là."
+    - "On empêche e5, et on prépare notre riposte."
+    - "Un développement naturel."
+    - "Le roi à l’abri avant la bataille."
+    - "Les Blancs préparent leur roque."
+    - "Et on frappe : prendre en e5 ne gagnerait pas de pion."
+  others:
+    1: { d5: "la réponse classique, une autre partie", f5: "la hollandaise", e6: "souple : plusieurs défenses restent possibles" }
+    3: { e6: "la voie de la nimzo-indienne", c6: "la voie de la slave" }
+    5: { d5: "la défense Grünfeld" }
+    7: { O-O: "le roque d’abord, cela revient au même" }
+    11: { c5: "l’autre façon de frapper le centre", Nbd7: "on prépare e5, plus lentement", Bg4: "le fou sort d’abord, jouable" }
+- slug: nimzo-indienne
+  name: Défense nimzo-indienne
+  eco: E53
+  color: black
+  moves: [d4, Nf6, c4, e6, Nc3, Bb4, e3, O-O, Bd3, d5, Nf3, c5]
+  summary: "Le fou cloue le cavalier c3 et empêche e4."
+  reasons:
+    - "Les Blancs prennent le centre."
+    - "Le cavalier empêche e4, pour l’instant."
+    - "Les Blancs gagnent de l’espace."
+    - "Il libère le fou de cases noires."
+    - "Les Blancs préparent e4."
+    - "Le fou cloue le cavalier : e4 n’est plus possible."
+    - "Les Blancs se développent calmement."
+    - "Le roi à l’abri."
+    - "Le fou vise h7."
+    - "On prend notre part du centre."
+    - "Un développement naturel."
+    - "Et on attaque d4 par le côté."
+  others:
+    1: { d5: "la réponse classique, une autre partie", f5: "la hollandaise", e6: "souple, le cavalier suivra" }
+    3: { g6: "la voie de l’est-indienne", c6: "la voie de la slave" }
+    5: { d5: "le gambit dame refusé, très solide" }
+    7: { c5: "on attaque d4 sans attendre", b6: "le fou ira en b7, un bon plan aussi", d5: "le centre d’abord, le roque suivra" }
+    9: { c5: "l’ordre des coups importe peu ici", b6: "le fou ira en b7, jouable" }
+    11: { b6: "plus lent, et jouable" }
+- slug: slave
+  name: Défense slave
+  eco: D17
+  color: black
+  moves: [d4, d5, c4, c6, Nf3, Nf6, Nc3, dxc4, a4, Bf5]
+  summary: "Tenir d5 avec c6, puis sortir le fou dame avant e6."
+  reasons:
+    - "Les Blancs prennent le centre."
+    - "On empêche e4."
+    - "Les Blancs attaquent d5."
+    - "On tient d5 sans enfermer le fou dame."
+    - "Un développement naturel."
+    - "Le cavalier défend d5."
+    - "Encore une pression sur d5."
+    - "Maintenant on prend : b5 défendrait le pion."
+    - "Les Blancs empêchent b5."
+    - "Le fou sort avant e6, et surveille e4."
+  others:
+    1: { Nf6: "la voie des défenses indiennes", f5: "la hollandaise" }
+    3: { e6: "le gambit dame refusé", dxc4: "le gambit dame accepté" }
+    5: { e6: "la semi-slave, solide aussi" }
+    7: { e6: "la semi-slave, très jouée", a6: "la variante Tchebanenko" }
+    9: { Bg4: "l’autre sortie du fou, jouable", e6: "jouable, mais le fou reste enfermé" }
+- slug: hollandaise
+  name: Défense hollandaise
+  eco: A90
+  color: black
+  moves: [d4, f5, g3, Nf6, Bg2, e6, Nf3, Be7, O-O, O-O, c4, d6]
+  summary: "Le pion f5 contrôle e4 et prépare une attaque à l’aile roi."
+  reasons:
+    - "Les Blancs prennent le centre."
+    - "Un pion de côté contrôle e4, et annonce l’attaque."
+    - "Le fou ira en g2, contre e4."
+    - "Le cavalier surveille e4, lui aussi."
+    - "Le fou tient la grande diagonale."
+    - "Il ouvre la voie au fou."
+    - "Un développement naturel."
+    - "Le fou sort, et prépare le roque."
+    - "Le roi blanc à l’abri."
+    - "Le nôtre aussi : f5 l’a un peu découvert."
+    - "Les Blancs gagnent de l’espace."
+    - "Il prépare e5, la grande poussée des Noirs."
+  others:
+    1: { d5: "la réponse classique, une autre partie", Nf6: "la voie des défenses indiennes", e6: "souple, f5 peut suivre" }
+    3: { g6: "la hollandaise de Leningrad", e6: "l’ordre des coups importe peu ici" }
+    5: { g6: "la hollandaise de Leningrad", d6: "la voie de Leningrad, jouable" }
+    7: { d5: "le mur de pierre (stonewall)", d6: "l’ordre des coups importe peu ici" }
+    9: { d6: "le pion d’abord, le roque suivra", d5: "le mur de pierre (stonewall)" }
+    11: { d5: "le mur de pierre (stonewall)", Ne4: "le cavalier s’installe au centre, jouable" }
