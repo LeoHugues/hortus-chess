@@ -86,7 +86,11 @@ class MainActivity : HotwireActivity() {
         override fun handleOnBackPressed() = goBack(askPage = true)
     }
 
-    /** The page the app was opened for (a notification tapped, the shared account's sign-in), once « Accueil » is ready. */
+    /**
+     * The page the app was opened for (a notification tapped, the shared account's sign-in), until « Accueil » is on
+     * screen and can lead to it. Not as soon as its navigator says it is ready: its screen is not created yet, and
+     * leaving a screen that does not exist closed the app.
+     */
     private var opening: Pair<String, VisitOptions>? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -137,9 +141,6 @@ class MainActivity : HotwireActivity() {
     override fun onNavigatorReady(navigator: Navigator) {
         super.onNavigatorReady(navigator)
         navigators[navigator.configuration.name] = navigator
-        if (navigator.configuration.name != tabs.first().configuration.name) return
-        opening?.let { (location, options) -> navigator.route(location, options) }
-        opening = null
     }
 
     override fun onStart() {
@@ -178,6 +179,9 @@ class MainActivity : HotwireActivity() {
         if (destination.navigator !== delegate.currentNavigator) return
         showTabBar(destination)
         updateBack()
+        val (location, options) = opening ?: return
+        opening = null
+        destination.navigator.route(location, options)
     }
 
     /** The page says whether something is open over it (NavigationComponent). */
