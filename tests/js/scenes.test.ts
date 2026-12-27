@@ -59,10 +59,15 @@ function faults({ text, shapes }: MoveScene, fen: string): string[] {
     if (tones.includes('best') && tones.includes('threat')) found.push('la menace et le coup à jouer ensemble');
     for (const shape of shapes) {
         if (shape.kind === 'line' && !there(shape.from)) found.push(`un trait part de ${shape.from}, vide`);
-        if (shape.kind === 'ring' && !there(shape.square)) found.push(`un cercle autour de ${shape.square}, vide`);
+        // A square of its own (a knight bears on e5), when the sentence names it.
+        if (shape.kind === 'ring' && !there(shape.square) && !text.includes(shape.square)) found.push(`un cercle autour de ${shape.square}, vide`);
         // Round the piece aimed at, not round the one that goes for it.
         if (shape.kind === 'ring' && arrows.some((arrow, i) => arrow.from === shape.square && arrow.tone !== 'reply' && !arrows.slice(i).some((later) => later.to === shape.square))) found.push(`un cercle autour de ${shape.square}, que la pièce quitte`);
     }
+    // The word in colour and the drawing say the same: a danger, or an idea.
+    const words = [...text.matchAll(/<b class="tone-(idea|threat)">/g)].map(([, tone]) => tone);
+    const drawn = shapes.filter((shape) => shape.kind !== 'arrow').map((shape) => shape.tone);
+    if (words.length && drawn.length && !drawn.some((tone) => words.includes(tone))) found.push(`les mots en ${words.join(' et ')}, le dessin en ${drawn[0]}`);
     const [, target] = text.replace(/<[^>]+>/g, '').match(/de prendre (?:ta|ton|sa|son) [a-z]+(?: ([a-h][1-8]))?/) ?? [];
     if (target && !shapes.some((shape) => shape.kind === 'ring' && shape.square === target)) found.push(`la pièce à prendre en ${target} n’est pas cerclée`);
     if (NAMED.test(text) && !shapes.length) found.push('une tactique nommée, et rien de dessiné');

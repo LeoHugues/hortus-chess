@@ -81,6 +81,9 @@ export function tinted(scene: Scene): Scene {
     return { ...scene, phrases: scene.phrases.map(paint) };
 }
 
+/** What a move is good for and threatens nobody with: an idea, the opponent's too, as in its words. */
+const QUIET: ReadonlySet<Idea['kind']> = new Set<Idea['kind']>(['develops', 'passedPawn', 'trade', 'unpins', 'parries']);
+
 /**
  * What Michel says and draws for an idea.
  * @param answer the best answer to the move, when the engine gave it: green as soon as the reader is the one to play it
@@ -102,7 +105,7 @@ export function panelsOf(idea: Idea, boards: Boards, voice: Voice, answer?: Uci)
             return [{ on: 'after', phrases, shapes: idea.detail?.includes('told') ? [] : toPlay(boards.after, idea.line!.moves[0]!, idea.remedy) }];
         default: {
             const sketch = new Sketch(boards.after);
-            const tone = toneFor(idea.by, voice);
+            const tone = QUIET.has(idea.kind) ? 'idea' : toneFor(idea.by, voice);
             // The trap closed: the move that wins is the one to play.
             draw(sketch, idea, tone, tone === 'idea' && idea.branch === 'fell' && idea.line?.moves[2] === answer ? 'best' : tone);
             return [{ on: 'after', phrases, shapes: sketch.done() }];
