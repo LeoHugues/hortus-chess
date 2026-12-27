@@ -198,7 +198,9 @@ function hunted(blow: Blow, voice: Voice, past: boolean): string {
     const lead = blow.branch ? opening(blow, voice, past) : blow.at > 0 ? `${move(blow.line.sans[0]!)}, puis ` : '';
     const home = rankOf(king.square) === (king.side === 'w' ? 0 : 7) && [3, 4].includes(fileOf(king.square));
     const how = home ? (past ? 'était resté au centre' : 'est resté au centre') : past ? 'n’avait plus d’abri' : 'n’a plus d’abri';
-    return `${capital(`${lead}${checks.map(move).join(', puis ')}`)} : ${nameOf(king, voice)} ${how}, sous les ${key('échecs', blow.by, voice)}.`;
+    const told = `${nameOf(king, voice)} ${how}, sous les ${key('échecs', blow.by, voice)}.`;
+    // Four moves and a cause make two sentences: the bubble has a page for each.
+    return `${capital(`${lead}${checks.map(move).join(', puis ')}`)}${blow.branch ? `. ${capital(told)}` : ` : ${told}`}`;
 }
 
 /** The piece that moved, where it stood: what it was doing there. */
