@@ -274,7 +274,7 @@ export function commentMove(cls: MoveClass, san: string, mine: boolean, random: 
 /** The headline of a move in the review's bubble: « e6 est le meilleur », « Df6 est une erreur ». */
 const VERDICTS: Record<Exclude<MoveClass, 'miss'>, string> = {
     great: 'est très bien', best: 'est le meilleur', excellent: 'est excellent', good: 'est un bon coup', book: 'est théorique',
-    inaccuracy: 'est une imprécision', mistake: 'est une erreur', blunder: 'est une gaffe', forced: 'est forcé',
+    inaccuracy: 'est imprécis', mistake: 'est une erreur', blunder: 'est une gaffe', forced: 'est forcé',
 };
 
 export function moveHeadline(cls: MoveClass, san: string): string {
@@ -312,17 +312,16 @@ export function moveScenes(cls: MoveClass, san: string, best: { uci: Uci; san: s
 }
 
 /**
- * A move of a line shown by Michel (the best line, the punishment, the chance missed), then what he says of it.
+ * A move of a line shown by Michel (the best line, the punishment, the chance missed), as he names it.
  * @param why the reason of the best move, in a clause: « qui défend ton cavalier d5 »
  */
-export function commentLine(kind: 'best' | 'explain' | 'chance', san: string, said: string[], first: boolean, why = ''): Line {
+export function commentLine(kind: 'best' | 'explain' | 'chance', san: string, first: boolean, why = ''): Line {
     const heads = {
         best: `Le meilleur coup : <strong>${san}</strong>${why ? `, ${why}` : ''}.`,
         explain: `Voilà pourquoi : <strong>${san}</strong> !`,
         chance: `L’occasion : <strong>${san}</strong> !`,
     };
-    const head = first ? heads[kind] : `Puis <strong>${san}</strong>.`;
-    return { text: [head, ...said].join(' '), mood: kind === 'best' ? 'happy' : 'think', tone: first && kind === 'best' ? 'good' : null };
+    return { text: first ? heads[kind] : `Puis <strong>${san}</strong>.`, mood: kind === 'best' ? 'happy' : 'think', tone: first && kind === 'best' ? 'good' : null };
 }
 
 export function reviewStart(): Line {

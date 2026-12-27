@@ -57,6 +57,11 @@ export class SceneBoard {
         this.redraw();
     }
 
+    /** Whether something is drawn, or about to be. */
+    get drawn(): boolean {
+        return !!this.scenes[this.index]?.shapes.length;
+    }
+
     /** Back to the first scene, when Michel starts again from there. */
     rewind(): void {
         if (this.index > 0) this.turnTo(0);

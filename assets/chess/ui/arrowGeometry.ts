@@ -42,14 +42,21 @@ export function centre(square: Square, orientation: Color): Point {
     return [x, y];
 }
 
-/** @param busy whether a piece stands on the arrival square, or another arrow ends there */
-export function arrowOutline(from: Square, to: Square, orientation: Color, busy: boolean, size: ArrowSize): ArrowOutline {
+/** Where a knight's jump turns, the long leg first; nothing for the other moves. */
+function bend(from: Square, to: Square, orientation: Color): Point[] {
     const a = centre(from, orientation);
     const b = centre(to, orientation);
     const files = Math.abs(from.charCodeAt(0) - to.charCodeAt(0));
     const ranks = Math.abs(Number(from[1]) - Number(to[1]));
-    const jump = files * ranks === 2;
-    const corner: Point[] = jump ? [ranks === 2 ? [a[0], b[1]] : [b[0], a[1]]] : [];
+    return files * ranks === 2 ? [ranks === 2 ? [a[0], b[1]] : [b[0], a[1]]] : [];
+}
+
+/** @param busy whether a piece stands on the arrival square, or another arrow ends there */
+export function arrowOutline(from: Square, to: Square, orientation: Color, busy: boolean, size: ArrowSize): ArrowOutline {
+    const a = centre(from, orientation);
+    const b = centre(to, orientation);
+    const corner = bend(from, to, orientation);
+    const jump = corner.length > 0;
     const before = corner[0] ?? a;
     const after = corner[0] ?? b;
 
@@ -76,4 +83,33 @@ export function arrowOutline(from: Square, to: Square, orientation: Color, busy:
         head: [tip, [base[0] - uy * half, base[1] + ux * half], [base[0] + uy * half, base[1] - ux * half]],
         length: shaft.slice(1).reduce((sum, p, i) => sum + distance(shaft[i]!, p), 0),
     };
+}
+
+export interface Corner {
+    left: boolean;
+    low: boolean;
+}
+
+/** Where a badge goes on its square, by preference; the distance from the middle of the square to its own. */
+const CORNERS: readonly Corner[] = [{ left: false, low: false }, { left: true, low: false }, { left: false, low: true }, { left: true, low: true }];
+const TO_CORNER = 39;
+/** Nearer than this, a badge hides a stroke. */
+const CLEAR = 36;
+
+/** The corner of a square where a badge hides none of the strokes: the top right one, else the next that is free. */
+export function freeCorner(square: Square, strokes: readonly { from: Square; to: Square }[], orientation: Color): Corner {
+    const [x, y] = centre(square, orientation);
+    const paths = strokes.map(({ from, to }) => [centre(from, orientation), ...bend(from, to, orientation), centre(to, orientation)]);
+    const free = ({ left, low }: Corner): boolean => {
+        const middle: Point = [x + (left ? -TO_CORNER : TO_CORNER), y + (low ? TO_CORNER : -TO_CORNER)];
+        return paths.every((path) => path.slice(1).every((end, i) => apart(middle, path[i]!, end) >= CLEAR));
+    };
+    return CORNERS.find(free) ?? CORNERS[0]!;
+}
+
+/** From a point to a segment. */
+function apart(point: Point, a: Point, b: Point): number {
+    const [dx, dy] = [b[0] - a[0], b[1] - a[1]];
+    const share = Math.max(0, Math.min(1, ((point[0] - a[0]) * dx + (point[1] - a[1]) * dy) / (dx * dx + dy * dy || 1)));
+    return distance(point, [a[0] + share * dx, a[1] + share * dy]);
 }

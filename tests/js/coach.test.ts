@@ -316,6 +316,11 @@ describe('a mate no one can stop', () => {
         expect(said('gaspard-capucine/29.Ff6', 'white')).toBe('Tu menaces mat (Td8#), et plus rien ne peut l’empêcher.');
         expect(said('basile-margaux/31…Tc1+', 'black')).toBe('Mat en deux coups, quoi qu’il joue : Re2 Tc2+ Re1 Dxh1#.');
     });
+
+    it('is told rather than what the move takes, once the opponent has it', () => {
+        expect(said('opera/16…Cxb8', 'black')).toBe('Il peut mater tout de suite : Td8#.');
+        expect(said('opera/16…Cxb8', 'white')).toBe('Tu peux mater tout de suite : Td8#.');
+    });
 });
 
 describe('the board', () => {

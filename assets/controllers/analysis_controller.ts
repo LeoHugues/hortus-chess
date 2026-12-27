@@ -20,8 +20,9 @@ import { type CoachedPly, type CoachOptions, commentLineMove, GameCoach } from '
 import { levelOf } from '../chess/domain/coach/Pedagogy.ts';
 import { readLine } from '../chess/domain/coach/LineReading.ts';
 import type { Idea } from '../chess/domain/coach/Reasoning.ts';
-import type { Scene } from '../chess/domain/coach/Staging.ts';
-import { betterReason, lineSentences } from '../chess/domain/coach/Words.ts';
+import { lineScenes, type Scene, served } from '../chess/domain/coach/Staging.ts';
+import { betterReason } from '../chess/domain/coach/Words.ts';
+import { freeCorner } from '../chess/ui/arrowGeometry.ts';
 import { BoardArrows } from '../chess/ui/BoardArrows.ts';
 import { SceneBoard, type Shown } from '../chess/ui/SceneBoard.ts';
 import {
@@ -202,8 +203,10 @@ export default class extends Controller<HTMLElement> {
     /** « Suivant » playing the moves one by one up to a moment: where it stops, and its timer. */
     private playTarget: number | null = null;
     private playTimer = 0;
-    /** The next comment is the praise of a move found again: the ply of the mistake it was better than. */
+    /** The ply of the move just found again (« Réessayer »), as long as it is shown: Michel praises it. */
     private praised: number | null = null;
+    /** The engine's best move from the position on the board. */
+    private engineMove: Uci | null = null;
     /** « Réessayer »: the player's move to find again (its ply, and the move to find). */
     private retrying: { ply: number; best: Uci; bestSan: string; played: string } | null = null;
     private held = false;
@@ -1003,6 +1006,8 @@ export default class extends Controller<HTMLElement> {
         }
         this.stage.close();
         this.current = ply;
+        if (this.praised !== ply) this.praised = null;
+        this.engineMove = null;
         this.board.setShapes([]);
         this.renderMoves();
         if (passing) this.badgesTarget.replaceChildren();
@@ -1048,6 +1053,8 @@ export default class extends Controller<HTMLElement> {
 
     /** The board has gone back before the move shown, or returned to it: what goes with a position follows. */
     private restaged(): void {
+        this.engineMove = null;
+        this.renderEngineArrow();
         this.renderBadge(true);
         this.analyse();
         if (this.panelShown === 'explorer') void this.explore();
@@ -1120,7 +1127,7 @@ export default class extends Controller<HTMLElement> {
         const ply = this.plyAt(at);
         const commentary = coach && ply ? coach.commentAt(at - 1) : null;
         if (commentary) return commentary;
-        if (coach && this.line && at > this.line.from) return commentLineMove(this.moves, at - 1, this.phases, this.coachOptions());
+        if (coach && this.line && at > this.line.from) return commentLineMove(this.moves, at - 1, this.phases, this.coachOptions(), this.line.beyond);
         if (ply && ERRORS.includes(ply.class)) return explainMistake(move.before, move.lan, this.answerTo(at)?.uci ?? null, { viewer });
         return explainMove(move.before, move.lan, { viewer });
     }
@@ -1130,6 +1137,8 @@ export default class extends Controller<HTMLElement> {
      * without Michel's bubble to turn them, there is one: the first drawing on the position shown.
      */
     private scenesOf(at: number): MoveScene[] {
+        if (this.praised === at) return [this.praise(at)];
+        if (this.coach && this.line && at > this.line.from) return this.lineScenes(this.line, at);
         const ply = this.plyAt(at);
         const { scenes } = this.reading(at);
         if (ply && this.coach) {
@@ -1139,22 +1148,25 @@ export default class extends Controller<HTMLElement> {
         return scenes.filter((scene) => scene.on === 'after' && scene.shapes.length).slice(0, 1).map((scene) => ({ ...scene, text: scene.phrases.join(' '), mood: 'think' }));
     }
 
-    /** Michel's words on a move of the line he plays out. */
-    private lineComment(line: Demonstration): Line {
-        const step = this.current - 1 - line.from;
+    /** The scenes of a move of the line he plays out. */
+    private lineScenes(line: Demonstration, at: number): MoveScene[] {
+        const move = this.moves[at - 1]!;
+        const step = at - 1 - line.from;
         const voice = this.coachOptions();
-        const { ideas, phrases } = this.reading(this.current);
-        const said = lineSentences(line, step, ideas ?? phrases, voice);
-        return commentLine(line.kind, frenchSan(this.moves[this.current - 1]!.san), said, step === 0, line.better ? betterReason(line.better, voice) : '');
+        const own = commentLine(line.kind, frenchSan(move.san), step === 0, line.better ? betterReason(line.better, voice) : '');
+        return lineScenes(line, step, own.text, this.reading(at), move, voice).map(({ on, phrases, shapes }) => ({ ...own, text: phrases.join(' '), on, shapes }));
     }
 
-    /** The praise of a move found again, with the reason Michel had given for it. */
-    private praise(mistake: number): Line {
-        const san = `<strong>${escapeHtml(frenchSan(this.moves[this.current - 1]!.san))}</strong>`;
-        const better = this.gameCoach()?.betterAt(mistake - 1);
+    /** The praise of a move found again: the reason Michel had given for it, or what it does. */
+    private praise(at: number): MoveScene {
+        const move = this.moves[at - 1]!;
+        const san = `<strong>${escapeHtml(frenchSan(move.san))}</strong>`;
+        const better = this.gameCoach()?.betterAt(at - 1);
         const why = better ? betterReason(better, this.coachOptions()) : '';
-        const text = why ? [`Bravo, c’était ${san}, ${why}.`] : [`Bravo, ${san} ! C’était le coup à jouer.`, ...this.reading(this.current).phrases];
-        return { text: text.join(' '), mood: 'cheer', tone: 'good' };
+        const praise = { mood: 'cheer', tone: 'good', on: 'after' } as const;
+        if (better && why) return { ...praise, text: `Bravo, c’était ${san}, ${why}.`, shapes: served(better, move.after) };
+        const [scene] = this.reading(at).scenes;
+        return { ...praise, text: [`Bravo, ${san} ! C’était le coup à jouer.`, ...(scene?.phrases ?? [])].join(' '), shapes: scene?.shapes ?? [] };
     }
 
     private gameCoach(): GameCoach | null {
@@ -1179,6 +1191,15 @@ export default class extends Controller<HTMLElement> {
      */
     private speak(line: Line, title: string, options: SayOptions = {}): void {
         this.coach?.say(line, { ...options, animate: false, titleHtml: title });
+    }
+
+    /** The scenes in the bubble, from the first; as the reader turns to one, the board shows it. */
+    private sayScenes(parts: CoachPart[]): void {
+        this.stage.rewind();
+        this.coach?.sayParts(parts, (index) => {
+            this.stage.turnTo(index);
+            this.renderEngineArrow();
+        });
     }
 
     /**
@@ -1209,16 +1230,15 @@ export default class extends Controller<HTMLElement> {
         if (!this.coach || this.viewShown !== 'review') return;
         this.commentTimer = window.setTimeout(() => {
             if (!this.coach) return;
-            if (this.praised !== null) {
-                this.speak(this.praise(this.praised), this.plainTitle('Trouvé !'));
-                this.praised = null;
+            if (this.praised === this.current && this.scenes[0]) {
+                this.speak(this.scenes[0], this.plainTitle('Trouvé !'));
                 return;
             }
             if (this.variationFrom !== null && this.current > this.variationFrom) {
                 const { line } = this;
-                const title = line ? LINE_TITLES[line.kind] : 'Ta variante';
-                const said = line && this.current > line.from ? this.lineComment(line) : reviewVariation(frenchSan(this.moves[this.current - 1]!.san), this.scenes[0]?.text);
-                this.speak(said, this.plainTitle(`${title} · ${this.moveName(this.current - 1)}`));
+                const title = this.plainTitle(`${line ? LINE_TITLES[line.kind] : 'Ta variante'} · ${this.moveName(this.current - 1)}`);
+                if (line && this.current > line.from) this.sayScenes(this.scenes.map((scene) => ({ line: scene, titleHtml: title, colour: scene.shapes[0]?.tone })));
+                else this.speak(reviewVariation(frenchSan(this.moves[this.current - 1]!.san), this.scenes[0]?.text), title);
                 return;
             }
             if (!this.reviewed) {
@@ -1235,8 +1255,7 @@ export default class extends Controller<HTMLElement> {
                 this.speak({ text: 'Ce coup n’est pas dans l’analyse : le moteur te dira ce qu’il en pense.', mood: 'think' }, this.plainTitle(this.moveName(this.current - 1)));
                 return;
             }
-            this.stage.rewind();
-            this.coach.sayParts(this.scenes.map((scene, i) => this.scenePart(scene, i, ply)), (index) => this.stage.turnTo(index));
+            this.sayScenes(this.scenes.map((scene, i) => this.scenePart(scene, i, ply)));
             if (ply.class === 'blunder' && this.isMine(this.current - 1)) feedback().play('heavy');
         }, delay);
     }
@@ -1250,13 +1269,18 @@ export default class extends Controller<HTMLElement> {
         const file = move.to.charCodeAt(0) - 97;
         const rank = Number(move.to[1]);
         const white = this.board.orientation === 'white';
+        const [column, row] = white ? [file, 8 - rank] : [7 - file, rank - 1];
+        // In the corner of the square where it hides none of Michel's arrows; inside the square along the board's edge.
+        const strokes = this.scenes.flatMap(({ on, shapes }) => (on === 'after' ? shapes.filter((shape) => shape.kind !== 'ring') : []));
+        const { left, low } = freeCorner(move.to, strokes, this.board.orientation);
         const holder = document.createElement('div');
         holder.className = 'square-badge';
-        holder.style.left = `${(white ? file : 7 - file) * 12.5}%`;
-        holder.style.top = `${(white ? 8 - rank : rank - 1) * 12.5}%`;
-        // On the right-hand file, the badge goes inside the square rather than over the board's edge.
-        if ((white ? file : 7 - file) === 7) holder.classList.add('is-edge');
-        if ((white ? 8 - rank : rank - 1) === 0) holder.classList.add('is-top');
+        holder.style.left = `${column * 12.5}%`;
+        holder.style.top = `${row * 12.5}%`;
+        holder.classList.toggle('is-left', left);
+        holder.classList.toggle('is-low', low);
+        holder.classList.toggle('is-edge', column === (left ? 0 : 7));
+        holder.classList.toggle('is-rim', row === (low ? 7 : 0));
         holder.append(classBadge(ply.class, animate));
         this.badgesTarget.append(holder);
     }
@@ -1416,7 +1440,14 @@ export default class extends Controller<HTMLElement> {
             }));
         }
         this.linesTarget.replaceChildren(...rows);
-        if (best?.pv[0]) this.board.setShapes([this.board.arrow(best.pv[0], 'paleBlue')]);
+        this.engineMove = best?.pv[0] ?? null;
+        this.renderEngineArrow();
+    }
+
+    /** The engine's move, on a board where Michel shows nothing: one message at a time. */
+    private renderEngineArrow(): void {
+        const free = !!this.engineMove && !this.stage.drawn && this.praised === null;
+        this.board.setShapes(free ? [this.board.arrow(this.engineMove!, 'paleBlue')] : []);
     }
 
     /** The engine off: over the board, a button to turn it on. */
@@ -1865,8 +1896,9 @@ export default class extends Controller<HTMLElement> {
         chevron.innerHTML = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>';
         card.append(boardBox, body, chevron);
 
-        // The move's first scene, the one the review opens on: the danger, or the chance.
-        const [scene] = this.scenesOf(moment.index + 1);
+        // The first drawing of the move, the one the review opens on: the danger, or the chance.
+        const scenes = this.scenesOf(moment.index + 1);
+        const scene = scenes.find(({ shapes }) => shapes.length) ?? scenes[0];
         const { fen, last } = this.shown(scene?.on === 'before' ? moment.index : moment.index + 1);
         requestAnimationFrame(() => {
             if (!host.isConnected) return;

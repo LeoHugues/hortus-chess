@@ -54,9 +54,9 @@ export interface Idea {
     /**
      * A detail the words need: « queens » for an exchange of queens, « even » for a piece taken in exchange for the one
      * just lost elsewhere, « doubled » pawns, « exchange » for the quality, « loose » for a piece taken that nothing
-     * defended, « back » when it does not make up for what was just lost; for a mate no one can stop, « only » when a
-     * single move is left before it, « threat » when it is ready; for the answer to a mistake, « found » when it was
-     * played, « told » when the reason has named it.
+     * defended, « back » when it does not make up for what was just lost; for a mate no one can stop, « next » when it is the
+     * opponent's, « only » when a single move is left before it, « threat » when it is ready; for the answer to a mistake,
+     * « found » when it was played, « told » when the reason has named it.
      */
     detail?: string;
     /** For an exchange: the material the side is ahead by (every exchange brings it closer to the win). */
@@ -237,6 +237,7 @@ export function reason(context: Context): Idea[] {
 
     // A mate no one can stop: nothing else matters.
     const mate = forcedMate(ply, move);
+    if (mate?.by === opponent) return [mate];
     if (mate) ideas.push(mate);
 
     // —— What the move does. ——
@@ -422,19 +423,23 @@ function closedTrap(previous: PlyInput, ply: PlyInput, earlier: PlyInput | null)
 /** How many moves ahead a mate that cannot be avoided is worth telling: no one sees further. */
 const MATE_SIGHT = 3;
 
-/** The mate a move forces, whatever the answer: the king it falls on, the moves that lead to it. */
+/** The mate a move forces, whatever the answer, or the one the opponent now has: the king it falls on, the moves that lead to it. */
 function forcedMate(ply: PlyInput, move: Move): Idea | null {
     const reply = ply.evidence?.reply;
-    if (!reply?.mate || (reply.mate > 0) !== (move.color === 'w')) return null;
-    const left = 2 * Math.abs(reply.mate);
+    if (!reply?.mate) return null;
+    const by: Side = reply.mate > 0 ? 'w' : 'b';
+    const next = by !== move.color;
+    const left = 2 * Math.abs(reply.mate) - (next ? 1 : 0);
     const line = ideaLine(move.after, reply.moves, left);
     if (left > 2 * MATE_SIGHT || line.sans.length < left || !line.sans[left - 1]!.endsWith('#')) return null;
+    const board = Position.fromFen(move.after);
+    const king = actor(board, board.king(other(by))!)!;
+    if (next) return { kind: 'mates', by, salience: 96, actors: [king], line, detail: 'next' };
     const passed = nullMoveFen(move.after);
     // One move away: the only answer there is, or a mate ready whatever is played.
     const only = left === 2 && new Chess(move.after).moves().length === 1;
     const threat = left === 2 && !only && !!passed && !!play(passed, line.moves[1]!)?.san.endsWith('#');
-    const king = actor(Position.fromFen(move.after), Position.fromFen(move.after).king(other(move.color))!)!;
-    return { kind: 'mates', by: move.color, salience: 96, actors: [king], line, ...(only ? { detail: 'only' } : threat ? { detail: 'threat' } : {}) };
+    return { kind: 'mates', by, salience: 96, actors: [king], line, ...(only ? { detail: 'only' } : threat ? { detail: 'threat' } : {}) };
 }
 
 /**

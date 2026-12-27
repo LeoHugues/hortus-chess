@@ -18,7 +18,8 @@ import { markTerms } from '../domain/coach/Terms.ts';
  *   two sentences, into pieces that each fill the bubble; a tap on the bubble shows the next one, then the first
  *   again (a dot for each piece in its corner says there are more);
  * - what he says there may have several parts (the scenes of a move, sayParts()): each starts a page of its own, with
- *   its title and his face, and the page is told when the reader turns to one, to show it on the board.
+ *   its title and his face, and the screen is told which one is read, to show it on the board. A part with nothing drawn
+ *   shares its page with the next one when there is room for both.
  */
 export interface SayOptions {
     /** Types the line (default), or shows it at once. */
@@ -49,6 +50,8 @@ const STOP_MS = 260;
 /** What is said as one word: a move, a term, a tone, a link, a chip. */
 const WHOLE = 'strong, b, a, .coach-chip';
 const FIT_STEPS = 3;
+/** The smallest a headline gets to keep its end (px). */
+const SMALLEST_TITLE = 12.5;
 /** How far the bubble's shadow reaches below it (michel.css): the room kept between it and the board. */
 const SHADOW_REACH = 6;
 
@@ -65,6 +68,8 @@ export class Coach {
     private page = 0;
     private dots: HTMLElement | null = null;
     private onPart: ((index: number) => void) | undefined;
+    /** The part the page has been told of. */
+    private shown = 0;
     private ending = 0;
     private pending = 0;
 
@@ -88,6 +93,7 @@ export class Coach {
             const next = Math.round(entry?.contentRect.width ?? 0);
             if (next === width) return;
             width = next;
+            this.fitTitle();
             this.fit();
         }).observe(this.bubble);
         // Michel inside a button (the home page) answers that button's tap instead.
@@ -114,7 +120,7 @@ export class Coach {
     /**
      * Several parts, each from a page of its own, in a paged bubble. They are read at one's own pace: the words are there at
      * once.
-     * @param onPart the reader has turned to a part (by its index), or come back to the first
+     * @param onPart the reader is at another part than the first (by its index), or back to it
      */
     sayParts(parts: readonly CoachPart[], onPart: (index: number) => void): void {
         window.clearTimeout(this.pending);
@@ -128,6 +134,7 @@ export class Coach {
         this.parts = parts.map(({ line, ...part }) => ({ ...part, html: markTerms(line.text), mood: line.mood, tone: line.tone ?? null }));
         this.page = 0;
         this.pages = [];
+        this.shown = 0;
         this.wear(0);
         if (!this.bubble || !this.text) return;
         this.text.innerHTML = this.paged ? this.parts[0]?.html ?? '' : this.parts.map((part) => part.html).join(' ');
@@ -146,6 +153,18 @@ export class Coach {
         this.mood(part.mood);
         this.tone(part.tone ?? null);
         if (this.title && part.titleHtml !== undefined) this.title.innerHTML = part.titleHtml;
+        this.fitTitle();
+    }
+
+    /** A headline too long for its line (« O-O-O est le meilleur ») is written a little smaller, rather than cut. */
+    private fitTitle(): void {
+        const words = this.title?.querySelector<HTMLElement>('.coach-head-text');
+        if (!words) return;
+        words.style.fontSize = '';
+        const { clientWidth: room, scrollWidth: length } = words;
+        if (room === 0 || length <= room) return;
+        const size = parseFloat(getComputedStyle(words).fontSize);
+        words.style.fontSize = `${Math.max(SMALLEST_TITLE, Math.floor((size * room * 4) / length) / 4)}px`;
     }
 
     mood(mood: Mood): void {
@@ -237,13 +256,15 @@ export class Coach {
             }
             return page || !pages.length ? [...pages, page] : pages;
         };
-        // One part, if it fits whole; else pieces, the corner kept for the dots.
+        // One page, if all of it fits; else pieces, the corner kept for the dots.
         bubble.classList.remove('has-pages');
-        const alone = this.parts.length === 1 && fits(this.parts[0]!.html, 0);
+        let shares = this.sharing((html) => fits(html, 0));
+        const alone = shares.length === 1 && fits(shares[0]!.html, 0);
         bubble.classList.toggle('has-pages', !alone);
+        if (!alone) shares = this.sharing((html) => fits(html, 0));
         const before = this.pages[this.page];
         const rank = before ? this.page - this.pages.findIndex((page) => page.part === before.part) : 0;
-        this.pages = this.parts.flatMap(({ html: whole }, part) => (alone || (this.parts.length > 1 && fits(whole, 0)) ? [whole] : cut(whole)).map((html) => {
+        this.pages = shares.flatMap(({ html: whole, part }) => (alone || (shares.length > 1 && fits(whole, 0)) ? [whole] : cut(whole)).map((html) => {
             let step = 0;
             while (step < FIT_STEPS - 1 && !fits(html, step)) step++;
             return { html, fit: step, part };
@@ -253,12 +274,31 @@ export class Coach {
         this.showPage(own[Math.min(rank, own.length - 1)] ?? 0);
     }
 
+    /** The parts, each with what it shares its page with: before a drawing, words with none of their own. */
+    private sharing(fits: (html: string) => boolean): { html: string; part: number }[] {
+        const shares: { html: string; part: number }[] = [];
+        this.parts.forEach(({ html, titleHtml }, part) => {
+            const last = shares.at(-1);
+            const before = last && this.parts[last.part]!;
+            if (last && before && !before.colour && before.titleHtml === titleHtml && fits(`${last.html} ${html}`)) {
+                last.html += ` ${html}`;
+                last.part = part;
+            } else shares.push({ html, part });
+        });
+        return shares;
+    }
+
     private showPage(index: number): void {
         const bubble = this.bubble;
         const text = this.text;
         const page = this.pages[index];
         if (!bubble || !text || !page) return;
         this.page = index;
+        if (page.part !== this.shown) {
+            this.shown = page.part;
+            this.wear(page.part);
+            this.onPart?.(page.part);
+        }
         bubble.dataset.fit = String(page.fit);
         text.innerHTML = page.html;
         this.overflowing(bubble, text.scrollHeight - text.clientHeight > 1);
@@ -286,12 +326,7 @@ export class Coach {
         if (this.pages.length < 2) return;
         this.stopTyping();
         this.close();
-        const from = this.pages[this.page]!.part;
-        const next = (this.page + 1) % this.pages.length;
-        const { part } = this.pages[next]!;
-        if (part !== from) this.wear(part);
-        this.showPage(next);
-        if (part !== from) this.onPart?.(part);
+        this.showPage((this.page + 1) % this.pages.length);
         if (!this.bubble || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
         this.bubble.classList.remove('is-turned');
         void this.bubble.offsetWidth; // restarts the turn

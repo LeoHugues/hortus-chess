@@ -2,7 +2,7 @@ import { Chess, type Move, type Square } from 'chess.js';
 import { describe, expect, it } from 'vitest';
 import { comment } from '../../assets/chess/domain/coach/Commentary.ts';
 import { type Context, reason } from '../../assets/chess/domain/coach/Reasoning.ts';
-import { MAX_ARROWS } from '../../assets/chess/domain/coach/Shapes.ts';
+import { type InsightArrow, MAX_ARROWS } from '../../assets/chess/domain/coach/Shapes.ts';
 import { frenchMove, THEME_NAMES } from '../../assets/chess/domain/coach/Voice.ts';
 import { moveScenes, type MoveScene } from '../../assets/chess/domain/Michel.ts';
 import goodMoves from './fixtures/good-moves.json';
@@ -20,11 +20,11 @@ const SERIOUS = ['mistake', 'miss', 'blunder'];
 const play = (fen: string, uci: string): Move => new Chess(fen).move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] });
 
 /** A move of the board, the turn passed when it is the other side's (what it would play if it could go on). */
-function playable(fen: string, from: string, to: string): Move | null {
+function playable(fen: string, { from, to, san }: InsightArrow): Move | null {
     const [placement, turn, castling] = fen.split(' ');
     for (const position of [fen, `${placement} ${turn === 'w' ? 'b' : 'w'} ${castling} - 0 1`]) {
         try {
-            const move = new Chess(position).moves({ verbose: true }).find((m) => m.from === from && m.to === to);
+            const move = new Chess(position).moves({ verbose: true }).find((m) => m.from === from && m.to === to && frenchMove(m.san) === san);
             if (move) return move;
         } catch {
             // A king left in check: the turn cannot be passed.
@@ -44,7 +44,7 @@ function faults({ text, shapes }: MoveScene, fen: string): string[] {
     arrows.forEach((arrow, i) => {
         const name = `${arrow.san} (${arrow.from}-${arrow.to})`;
         if (!there(arrow.from)) found.push(`${name} part d’une case vide`);
-        const move = playable(now, arrow.from, arrow.to);
+        const move = playable(now, arrow);
         if (move) now = move.after;
         else found.push(`${name} ne se joue pas`);
         reached.add(arrow.to);

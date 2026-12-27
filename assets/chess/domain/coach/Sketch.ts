@@ -33,6 +33,8 @@ export class Sketch {
         const move = play(this.now, uci) ?? (passed ? play(passed, uci) : null);
         // From a piece on the board shown, or from where an arrow leaves one (not the rook a castling moves).
         if (!move || !(this.board.at(move.from) || this.arrows.some((arrow) => arrow.to === move.from))) return false;
+        // Back over another arrow, neither could be read.
+        if (this.arrows.some((arrow) => arrow.from === move.to && arrow.to === move.from)) return false;
         this.arrows.push({ kind: 'arrow', from: move.from, to: move.to, tone, san: frenchMove(move.san) });
         this.now = move.after;
         return true;

@@ -20,6 +20,8 @@ export interface Demonstration {
     /** How many moves of the game are played before it starts. */
     from: number;
     moves: Uci[];
+    /** What comes after them, not shown, until nothing is taken any more: what the line wins is counted there. */
+    beyond?: Uci[];
     /** What it leads to, when it is worth saying. */
     outcome: LineOutcome | null;
     /** The better move, or the answer to a mistake, as the bubble has just told it, when the line starts with it. */
@@ -71,10 +73,19 @@ function shown(kind: LineKind, fen: string, line: ProbeLine, from: number, basel
     }
     if (told?.ends !== undefined) {
         const moves = [...line.moves.slice(0, told.ends + 1), ...(told.back ? [told.back] : [])];
-        return { kind, from, moves, outcome: told.toll ? gainOf(told, moves.length) : null };
+        return { kind, from, moves, beyond: settling(fen, line.moves, moves), outcome: told.toll ? gainOf(told, moves.length) : null };
     }
     const moves = line.moves.slice(0, LENGTH);
-    return { kind, from, moves, outcome: worthSaying(readLine(fen, moves, line, baseline), fen) };
+    return { kind, from, moves, beyond: settling(fen, line.moves, moves), outcome: worthSaying(readLine(fen, moves, line, baseline), fen) };
+}
+
+/** The moves of the line after those shown, up to the first that takes nothing. */
+function settling(fen: string, line: readonly Uci[], shown: readonly Uci[]): Uci[] {
+    if (shown.some((move, i) => line[i] !== move)) return [];
+    const nodes = playNodes(fen, line);
+    let end = shown.length;
+    while (nodes[end]?.move.captured) end++;
+    return line.slice(shown.length, end + 1);
 }
 
 /** The gain the bubble announces. */

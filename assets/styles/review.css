@@ -24,10 +24,12 @@
 [data-class="book"] { --c: var(--color-move-book); --c-text: #D9B890; --c-deep: var(--color-move-book-deep); }
 [data-class="miss"] { --c: var(--color-move-miss); --c-text: #F79A8E; --c-deep: var(--color-move-miss-deep); }
 [data-class="forced"] { --c: var(--color-move-forced); --c-text: var(--color-muted); --c-deep: var(--color-move-forced-deep); }
-.square-badge { position: absolute; z-index: 9; width: 12.5%; height: 12.5%; pointer-events: none; }
-.square-badge .class-badge { position: absolute; top: -8px; right: -8px; width: 26px; height: 26px; border-radius: 13px; font-size: 13px; border: 2px solid #FFF8EE; box-shadow: 0 0 0 1.5px rgba(26, 22, 19, .75), 0 3px 8px rgba(0, 0, 0, .45); animation: badge-drop var(--dur-base, 240ms) var(--ease-spring) 150ms both; }
-.square-badge.is-edge .class-badge { right: 2px; }
-.square-badge.is-top .class-badge { top: 2px; }
+.square-badge { --x: -8px; --y: -8px; position: absolute; z-index: 9; width: 12.5%; height: 12.5%; pointer-events: none; }
+.square-badge .class-badge { position: absolute; top: var(--y); right: var(--x); width: 26px; height: 26px; border-radius: 13px; font-size: 13px; border: 2px solid #FFF8EE; box-shadow: 0 0 0 1.5px rgba(26, 22, 19, .75), 0 3px 8px rgba(0, 0, 0, .45); animation: badge-drop var(--dur-base, 240ms) var(--ease-spring) 150ms both; }
+.square-badge.is-left .class-badge { right: auto; left: var(--x); }
+.square-badge.is-low .class-badge { top: auto; bottom: var(--y); }
+.square-badge.is-edge { --x: 2px; }
+.square-badge.is-rim { --y: 2px; }
 @keyframes badge-drop { from { opacity: 0; transform: translateY(-10px) scale(.4); } }
 
 /* —— The screen —— */

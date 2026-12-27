@@ -2,6 +2,7 @@ import type { Move } from 'chess.js';
 import { between, other, Position, RAY_ROLES, type Side } from '../board/Position.ts';
 import type { Square, Uci } from '../types.ts';
 import type { Cast } from './Cast.ts';
+import type { Demonstration } from './Demonstration.ts';
 import type { Blow, Mistake, Remedy } from './Mistake.ts';
 import { reasonSentences } from './MistakeWords.ts';
 import type { Idea } from './Reasoning.ts';
@@ -10,7 +11,7 @@ import { type InsightArrow, type InsightShape, type InsightTone, MAX_ARROWS } fr
 import { Sketch } from './Sketch.ts';
 import type { Theme } from './Tagger.ts';
 import { move, toneFor, type Voice } from './Voice.ts';
-import { sentence, simplerSentence } from './Words.ts';
+import { lineWords, remedyFor, sentence, simplerSentence } from './Words.ts';
 
 /**
  * Michel's scenes: a board, what he draws on it, what he says of it. The three come from the same fact (an idea of
@@ -42,8 +43,8 @@ export interface Boards {
 }
 
 /**
- * The panels in scenes: a scene has one message, so that two drawings never share a board; what has no drawing goes with
- * its neighbour on the same board.
+ * The panels in scenes: a scene has one message, so that two drawings never share a board, and that a drawing never comes
+ * with the words of another idea; what has no drawing of its own goes with what was just said on the same board.
  */
 export function stage(panels: readonly Panel[]): Scene[] {
     const scenes: Scene[] = [];
@@ -54,9 +55,8 @@ export function stage(panels: readonly Panel[]): Scene[] {
         if (on === null) {
             if (last) last.phrases.push(...phrases);
             else waiting.push(...phrases);
-        } else if (last?.on === on && (!last.shapes.length || !shapes.length || shows(last.shapes, shapes))) {
+        } else if (last?.on === on && (!shapes.length || shows(last.shapes, shapes))) {
             last.phrases.push(...phrases);
-            if (!last.shapes.length) last.shapes = shapes;
         } else {
             scenes.push({ on, phrases: [...waiting, ...phrases], shapes });
             waiting = [];
@@ -108,6 +108,28 @@ export function panelsOf(idea: Idea, boards: Boards, voice: Voice, answer?: Uci)
             return [{ on: 'after', phrases, shapes: sketch.done() }];
         }
     }
+}
+
+/**
+ * The scenes of a move of the line he plays out: what it is played for, then what it does, each with its drawing; what the
+ * line leads to.
+ * @param head the move, as he names it
+ * @param read what the move does: its ideas, or the scenes of an older review
+ */
+export function lineScenes(shown: Demonstration, step: number, head: string, read: { ideas?: readonly Idea[]; scenes: readonly Scene[] }, boards: Boards, voice: Voice): Scene[] {
+    const { before, kept, after } = lineWords<Scene>(shown, step, read.ideas ?? read.scenes, voice);
+    const own: Panel = { on: 'after', phrases: [head], shapes: step === 0 && shown.better ? served(shown.better, boards.after) : [] };
+    const does = kept.flatMap((it) => ('kind' in it ? panelsOf(it, boards, voice) : [it]));
+    const words = (phrases: string[]): Panel => ({ on: null, phrases, shapes: [] });
+    return stage([own, words(before), ...does, words(after)]).map(tinted);
+}
+
+/** What a better move is for, once it is on the board. */
+export function served(better: Idea, fen: string): InsightShape[] {
+    const remedy = remedyFor(better);
+    const sketch = new Sketch(fen);
+    if (remedy) purpose(sketch, remedy, true);
+    return sketch.done();
 }
 
 /** A move to play on the board shown, the first of a line, and the tactic it starts. */
@@ -178,18 +200,21 @@ function strike(sketch: Sketch, blow: Blow, tone: InsightTone, struck = true): v
     for (const square of blow.marks ?? targets.map((t) => t.square)) sketch.ring(square, tone);
 }
 
-/** What the move to play does, once it is drawn: what it takes, guards or attacks. */
-function purpose(sketch: Sketch, remedy: Remedy): void {
+/**
+ * What the move to play does, once it is drawn: what it takes, guards or attacks.
+ * @param done the move is on the board already: what it takes is no longer there
+ */
+function purpose(sketch: Sketch, remedy: Remedy, done = false): void {
     const { piece, blow, line } = remedy;
     const played = play(line.fen, line.moves[0]!);
     if (!played) return;
     const board = Position.fromFen(played.after);
     switch (remedy.does) {
         case 'takes': case 'retakes': case 'removes':
-            sketch.ring(piece?.square, 'idea');
+            if (!done) sketch.ring(piece?.square, 'idea');
             break;
         case 'queens':
-            sketch.ring(played.to, 'idea');
+            if (!done) sketch.ring(played.to, 'idea');
             break;
         case 'guards': case 'covers':
             if (piece && board.attacks(played.to).includes(piece.square)) sketch.line(played.to, piece.square, 'idea');
@@ -220,11 +245,12 @@ function draw(sketch: Sketch, idea: Idea, tone: InsightTone, first = tone): void
             tactic(sketch, idea, tone, first);
             break;
         case 'mates': {
-            // One move away, it is shown; further, the king it falls on.
-            const [answer, last] = idea.line!.moves;
-            if (idea.line!.moves.length === 2) {
-                if (idea.detail !== 'threat') sketch.arrow(answer, 'reply');
-                sketch.arrow(last, tone);
+            // As far as it is told, move by move; further, the king it falls on.
+            const { moves } = idea.line!;
+            if (idea.detail === 'next') moves.slice(0, moves.length > 3 ? 1 : 3).forEach((uci, i) => sketch.arrow(uci, i % 2 ? 'reply' : tone));
+            else if (moves.length === 2) {
+                if (idea.detail !== 'threat') sketch.arrow(moves[0], 'reply');
+                sketch.arrow(moves[1], tone);
             }
             sketch.ring(a?.square, tone);
             break;

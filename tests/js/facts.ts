@@ -240,9 +240,9 @@ const CLAIMS: ReadonlyArray<readonly [string, Check]> = [
     // The king, the pawns.
     [`(${PIECE}) est resté au centre`, ([king], { after }) => after.find(king!).squares.some((s) => /[de][18]/.test(s))],
     [`(${PIECE}) a bougé : il ne pourra plus roquer`, ([king], { before, after, own }) => after.find(king!).squares.includes(own.to) && before.fen.split(' ')[2] !== after.fen.split(' ')[2]],
-    ['([TtSs])es pions ([a-h]) sont doublés et isolés', ([whose, file], { after, reader }) => {
+    [`(?:Après (${SAN}(?: ${SAN})*), )?([TtSs])es pions ([a-h]) sont doublés et isolés`, ([line, whose, file], { after, reader }) => {
         const color = whose!.toLowerCase() === 't' ? reader : other(reader);
-        const files = new Chess(after.fen).findPiece({ type: 'p', color }).map((s) => s.charCodeAt(0) - file!.charCodeAt(0));
+        const files = new Chess(line ? play(after.fen, line.split(' '))?.at(-1)?.after ?? after.fen : after.fen).findPiece({ type: 'p', color }).map((s) => s.charCodeAt(0) - file!.charCodeAt(0));
         return files.filter((f) => f === 0).length > 1 && !files.some((f) => Math.abs(f) === 1);
     }],
     // What was threatened, the opponent to play.
@@ -393,6 +393,12 @@ const CLAIMS: ReadonlyArray<readonly [string, Check]> = [
     }],
     [`Mat au prochain coup, quoi (?:qu’il joue|que tu joues) : après (${SAN}), (${SAN})`, ([answer, san], { after }) => matesIn(after.fen, 1) && new Chess(play(after.fen, [answer!, san!])?.[1]?.after ?? after.fen).isCheckmate()],
     [`Mat en deux coups, quoi (?:qu’il joue|que tu joues) : (${SAN}(?: ${SAN})+)`, ([line], { after }) => matesIn(after.fen, 2) && new Chess(play(after.fen, line!.split(' '))?.at(-1)?.after ?? after.fen).isCheckmate()],
+    [`peu[xt] mater tout de suite : (${SAN})`, ([san], { after }) => new Chess(play(after.fen, [san!])?.[0]?.after ?? after.fen).isCheckmate()],
+    [`peu[xt] mater en deux coups : (${SAN}(?: ${SAN})+)`, ([line], { after }) => {
+        const moves = play(after.fen, line!.split(' '));
+        return moves?.length === 3 && matesIn(moves[0]!.after, 1) && new Chess(moves[2]!.after).isCheckmate();
+    }],
+    [`peu[xt] mater en trois coups, en commençant par (${SAN})`, ([san], { after }) => matesIn(play(after.fen, [san!])?.[0]?.after ?? after.fen, 2)],
     // What it parries, unties, pushes.
     [`(?:[Tt]u pares|[Ii]l pare) (?:sa|ta) menace \\((${SAN})\\)`, ([san], { before }) => {
         const theirs = passed(before.fen);

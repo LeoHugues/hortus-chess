@@ -68,28 +68,39 @@ export function outcomeText(outcome: LineOutcome, voice: Voice): string {
     return 'Rien de gagné tout de suite : l’avantage ne se voit que bien plus loin.';
 }
 
+/** What is said of a move of a line: of its ideas, those worth telling; what the line leads to, before them or after. */
+export interface LineWords<T> {
+    before: string[];
+    kept: T[];
+    after: string[];
+}
+
 /**
  * What Michel says of a move of the line he plays out, once he has named it: what it does, and what the line leads to. That is
- * told on the first move, after the reason, unless the move has just told the same gain; and recalled on the last, before the rest.
+ * told on the first move, after the reason, or in the words of the tactic that starts there; and recalled on the last, before the
+ * rest, instead of the capture that makes it.
  * @param step the move's index in the line
- * @param does what the move does: its ideas, read in the line, or sentences written already (a review without the engine's lines)
+ * @param does what the move does: its ideas, read in the line, or what an older review says of it
  */
-export function lineSentences(shown: Demonstration, step: number, does: readonly (Idea | string)[], voice: Voice): string[] {
+export function lineWords<T extends object>(shown: Demonstration, step: number, does: readonly (T | Idea)[], voice: Voice): LineWords<T | Idea> {
     const { outcome, better, moves } = shown;
     const first = step === 0;
     const last = step === moves.length - 1 && step > 1;
     const reason = first && better ? betterReason(better, voice) : '';
     // Where nothing is won in the end, the last capture is one side of a trade: not a gain to announce.
     const even = !!outcome && outcome.nature !== 'tactic' && (first || last);
-    const kept = does.filter((it) => typeof it === 'string' || (!(reason && saysAgain(it, better!)) && !(even && it.kind === 'wins')));
-    const told = kept.map((it) => (typeof it === 'string' ? it : sentence(it, voice))).filter(Boolean);
-    if (!outcome || !(first || last)) return told;
-    if (last) return outcome.nature === 'unclear' ? told : [outcomeText(outcome, voice), ...told];
+    const wins = first && outcome?.nature === 'tactic' && !outcome.mate ? { toll: outcome.toll, gain: outcome.gain } : null;
+    const kept = does.filter((it) => !isIdea(it) || (!(reason && saysAgain(it, better!)) && !(even && it.kind === 'wins') && !!sentence(it, voice)))
+        .map((it) => (wins && isIdea(it) && it.kind === 'tactic' && it.by === outcome!.side ? { ...it, ...wins } : it));
+    if (!outcome || !(first || last)) return { before: [], kept, after: [] };
+    if (last) return { before: outcome.nature === 'unclear' ? [] : [outcomeText(outcome, voice)], kept: kept.filter((it) => !isIdea(it) || !tellsGain(it, outcome)), after: [] };
     // Mate on the board, or the same gain in the sentence before: nothing to add.
-    if (outcome.mate ? does.some((it) => typeof it !== 'string' && it.kind === 'mate') : kept.some((it) => typeof it !== 'string' && tellsGain(it, outcome))) return told;
-    const gist = outcome.nature === 'unclear' && (reason || told.length) ? ['Retiens surtout l’idée de ce coup.'] : [];
-    return [...told, outcomeText(outcome, voice), ...gist];
+    if (outcome.mate ? does.some((it) => isIdea(it) && it.kind === 'mate') : kept.some((it) => isIdea(it) && tellsGain(it, outcome))) return { before: [], kept, after: [] };
+    const gist = outcome.nature === 'unclear' && (reason || kept.length) ? ['Retiens surtout l’idée de ce coup.'] : [];
+    return { before: [], kept, after: [outcomeText(outcome, voice), ...gist] };
 }
+
+const isIdea = (it: object): it is Idea => 'kind' in it && 'salience' in it;
 
 const tellsGain = (idea: Idea, outcome: LineOutcome) => idea.by === outcome.side && ['wins', 'tactic'].includes(idea.kind) && sameToll(idea.toll, outcome.toll);
 
@@ -143,7 +154,7 @@ export function betterReason(better: Idea, voice: Voice): string {
     return (remedy ? remedyClause(remedy, voice, better.mistake?.cause) : '') || asideOf(better, voice);
 }
 
-const remedyFor = (better: Idea) => (better.kind === 'answer' ? better.remedy : better.mistake?.remedy);
+export const remedyFor = (better: Idea) => (better.kind === 'answer' ? better.remedy : better.mistake?.remedy);
 
 /**
  * A tactic told with its pieces: « Élimination du défenseur : son cavalier f6 protège son fou g4. »; when they are not
@@ -229,8 +240,8 @@ function sequel(idea: Idea, voice: Voice): string {
 
 /** What a tactic wins, in the pieces it was told with: a bishop or a knight are worth the same, but only one of them was named. */
 function wonOf({ by, toll, gain, actors }: Idea): string {
-    const named = actors.find(({ role, side }) => side !== by && (role === 'n' || role === 'b'))?.role;
-    const same = !toll || !named || toll.won.includes(named) ? toll : { ...toll, won: toll.won.map((role) => (role === 'n' || role === 'b' ? named : role)) };
+    const named = actors.flatMap(({ role, side }) => (side !== by && (role === 'n' || role === 'b') ? [role] : []));
+    const same = !toll || !named[0] || named.some((role) => toll.won.includes(role)) ? toll : { ...toll, won: toll.won.map((role) => (role === 'n' || role === 'b' ? named[0]! : role)) };
     return winText(same, gain ?? 1);
 }
 
@@ -272,6 +283,10 @@ export function sentence(idea: Idea, voice: Voice): string {
             return idea.theme ? `${toneTag(tone, `${THEME_NAMES[idea.theme]}`)} !` : `${toneTag(tone, 'Échec et mat')} !`;
         case 'mates': {
             const { sans } = idea.line!;
+            if (idea.detail === 'next') {
+                const how = sans.length === 1 ? `tout de suite : ${move(sans[0]!)}` : sans.length === 3 ? `en deux coups : ${sans.map(move).join(' ')}` : `en trois coups, en commençant par ${move(sans[0]!)}`;
+                return `${capital(says(idea.by, voice, { tu: 'peux', il: 'peut', ils: 'peuvent' }))} ${toneTag(tone, 'mater')} ${how}.`;
+            }
             const loser = other(idea.by);
             const plays = says(loser, voice, { tu: 'joues', il: 'joue', ils: 'jouent' });
             const whatever = plays.startsWith('il ') ? `quoi qu’${plays}` : `quoi que ${plays}`;
