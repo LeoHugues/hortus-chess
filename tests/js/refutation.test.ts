@@ -1,9 +1,25 @@
 import { describe, expect, it } from 'vitest';
+import { Chess } from 'chess.js';
+import type { Context } from '../../assets/chess/domain/coach/Reasoning.ts';
 import { explainBest, explainWrong } from '../../assets/chess/domain/coach/Refutation.ts';
+import { faults } from './drawings.ts';
+import moments from './fixtures/moments.json';
 
 const plain = (text: string) => text.replace(/<[^>]+>/g, '');
 
 describe('Why a move is not the one', () => {
+    it.each(Object.keys(moments))('draws the moves it names: %s', (id) => {
+        const { ply, previous } = (moments as unknown as Record<string, Context>)[id]!;
+        const { best, reply } = ply.evidence!;
+        const after = new Chess(ply.fen).move({ from: ply.uci.slice(0, 2), to: ply.uci.slice(2, 4), promotion: ply.uci[4] }).after;
+        const theirs = ply.fen.split(' ')[1] === 'w' ? -1 : 1;
+        const wrong = explainWrong(ply.fen, ply.uci, { pv: reply?.moves ?? [], cp: reply?.cp == null ? null : theirs * reply.cp, mate: reply?.mate == null ? null : theirs * reply.mate });
+        expect(faults(wrong, after), wrong.text).toEqual([]);
+        const right = explainBest(ply.fen, best!.moves, previous ? { fen: previous.fen, uci: previous.uci } : null);
+        expect(faults(right, ply.fen), right.text).toEqual([]);
+        expect(right.shapes[0]).toMatchObject({ kind: 'arrow', tone: 'best' });
+    });
+
     it('shows the mate it allows', () => {
         const said = explainWrong('rnbqkbnr/pppp1ppp/8/4p3/8/5P2/PPPPP1PP/RNBQKBNR w KQkq - 0 2', 'g2g4', { pv: ['d8h4'], cp: null, mate: 1 });
         expect(plain(said.text)).toBe('Aïe ! Sur g4, il répond Dh4# et te mate.');

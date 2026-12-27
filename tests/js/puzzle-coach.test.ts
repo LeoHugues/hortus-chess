@@ -1,6 +1,8 @@
+import { Chess } from 'chess.js';
 import { describe, expect, it } from 'vitest';
 import { puzzleStart } from '../../assets/chess/domain/LichessPuzzle.ts';
 import { readPuzzle } from '../../assets/chess/domain/coach/PuzzleCoach.ts';
+import { faults } from './drawings.ts';
 
 // Real puzzles of Lichess (/api/puzzle/next, with their themes; the daily one, with the theme our tagger finds).
 const PUZZLES = {
@@ -51,6 +53,20 @@ describe('readPuzzle', () => {
         expect(plain(reading.steps[3]!.text)).toBe('Il répond c6.');
         expect(plain(reading.steps[4]!.text)).toBe('Élimination du défenseur : on prend la pièce qui en protégeait une autre. Tout part de Txd5, et tu gagnes une tour et un fou.');
         expect(reading.steps[4]!.mood).toBe('cheer');
+    });
+
+    it.each(Object.keys(PUZZLES) as Array<keyof typeof PUZZLES>)('draws what it says, on the board it says it of (%s)', (id) => {
+        const { fen, moves } = puzzleStart(PUZZLES[id]);
+        const chess = new Chess(fen);
+        const { steps } = read(id);
+        steps.slice(0, -1).forEach((step, i) => {
+            expect(faults(step, chess.fen()), step.text).toEqual([]);
+            const uci = moves[i]!;
+            chess.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] });
+        });
+        // The whole puzzle at the end: its words are not those of the last move, whose drawing would tell something else.
+        expect(steps.at(-1)!.shapes.length > 0).toBe(chess.isCheckmate());
+        expect(chess.isCheckmate() ? faults(steps.at(-1)!, chess.fen()) : []).toEqual([]);
     });
 
     it('names the idea as a hint, without the move', () => {

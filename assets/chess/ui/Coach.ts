@@ -1,6 +1,6 @@
 import type { Line, Mood, Tone } from '../domain/Michel.ts';
 import type { InsightTone } from '../domain/coach/Shapes.ts';
-import { markTerms } from '../domain/coach/Terms.ts';
+import { markTerms, typeset } from '../domain/coach/Terms.ts';
 
 /**
  * Michel on the page (templates/_ui/coach.html.twig): his face takes the mood of the line, the bubble
@@ -81,10 +81,11 @@ export class Coach {
         this.fixed = element.matches('.coach-dock, .coach-lg, .coach-home');
         this.paged = this.fixed && element.matches('.coach-paged');
         // The words of the game, set apart in what the page already says.
-        if (this.text) this.text.innerHTML = markTerms(this.text.innerHTML);
+        const first = markTerms(this.text?.innerHTML ?? '');
+        if (this.text) this.text.innerHTML = typeset(first);
         if (!this.fixed || !this.bubble || !this.text) return;
         if (this.paged) {
-            this.parts = [{ html: this.text.innerHTML, mood: 'neutral' }];
+            this.parts = [{ html: first, mood: 'neutral' }];
             this.dots = this.pageDots(this.bubble);
         }
         // Fits again once the bubble is shown (a dialog, the rush) or when the screen turns.
@@ -137,7 +138,7 @@ export class Coach {
         this.shown = 0;
         this.wear(0);
         if (!this.bubble || !this.text) return;
-        this.text.innerHTML = this.paged ? this.parts[0]?.html ?? '' : this.parts.map((part) => part.html).join(' ');
+        this.text.innerHTML = typeset(this.paged ? this.parts[0]?.html ?? '' : this.parts.map((part) => part.html).join(' '));
         this.fit();
         if (!animate || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
         this.bubble.classList.remove('is-new');
@@ -240,7 +241,7 @@ export class Coach {
     private paginate(bubble: HTMLElement, text: HTMLElement): void {
         const fits = (html: string, step: number): boolean => {
             bubble.dataset.fit = String(step);
-            text.innerHTML = html;
+            text.innerHTML = typeset(html);
             return text.scrollHeight - text.clientHeight <= 1;
         };
         const cut = (html: string): string[] => {
@@ -300,7 +301,7 @@ export class Coach {
             this.onPart?.(page.part);
         }
         bubble.dataset.fit = String(page.fit);
-        text.innerHTML = page.html;
+        text.innerHTML = typeset(page.html);
         this.overflowing(bubble, text.scrollHeight - text.clientHeight > 1);
         const several = this.pages.length > 1;
         bubble.classList.toggle('has-pages', several);
@@ -407,9 +408,7 @@ export class Coach {
                         words.push(node);
                     } else split(node);
                 } else if (node instanceof Text && node.data.trim()) {
-                    // French punctuation keeps to its word (« coup ! » never leaves the « ! » alone on a line).
-                    const data = node.data.replace(/ ([!?:;»])/g, '\u00a0$1').replace(/« /g, '«\u00a0');
-                    const parts = data.split(/([ \t\n\r]+)/).map((part) => {
+                    const parts = node.data.split(/([ \t\n\r]+)/).map((part) => {
                         if (!part.trim()) return document.createTextNode(part);
                         const word = document.createElement('span');
                         word.className = 'coach-w';

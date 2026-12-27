@@ -8,7 +8,7 @@ import { TacticalLine } from './Line.ts';
 import type { Level } from './Pedagogy.ts';
 import type { InsightShape } from './Shapes.ts';
 import { cook, type Theme } from './Tagger.ts';
-import { capital, gainText, move, piecesText } from './Voice.ts';
+import { capital, gainText, move, piecesText, toneTag } from './Voice.ts';
 import { THEME_NAMES } from './Words.ts';
 
 /**
@@ -226,14 +226,15 @@ export function readPuzzle(fen: string, moves: readonly Uci[], themes: readonly 
         steps.push({ text: said ? `${lead} ${said}` : lead, ...line, shapes: scene?.shapes ?? [] });
     });
 
-    // The last position: the idea of the whole puzzle, in place of the last move's own word.
+    // The last position: the idea of the whole puzzle, in place of the last move's own word and drawing; a mate is there to
+    // be seen.
     const end = new Chess(fens.at(-1)!);
     const faced = new Chess(fens[1] ?? fen);
     const me = player === 'white' ? 'w' : 'b';
     const them = me === 'w' ? 'b' : 'w';
     const gain = material(end, me) - material(end, them) - (material(faced, me) - material(faced, them));
     const key = sans[1] ? move(sans[1]) : null;
-    const name = theme ? `<b class="tone-threat">${THEME_NAMES[theme]}</b>` : null;
+    const name = theme ? toneTag('idea', THEME_NAMES[theme]) : null;
     const meaning = theme ? MEANING[theme] : undefined;
     const idea = name ? `${name}${meaning ? ` : ${meaning}` : ''}. ` : '';
     const result = !key
@@ -243,7 +244,7 @@ export function readPuzzle(fen: string, moves: readonly Uci[], themes: readonly 
             : gain >= 1
                 ? `Tout part de ${key}, et tu gagnes ${wonText(played.slice(1), me, gain)}.`
                 : `Tout part de ${key} : ta position devient gagnante.`;
-    if (played.length > 1) steps[steps.length - 1] = { text: `${idea}${result}`.trim(), mood: 'cheer', tone: 'good', shapes: steps.at(-1)!.shapes };
+    if (played.length > 1) steps[steps.length - 1] = { text: `${idea}${result}`.trim(), mood: 'cheer', tone: 'good', shapes: end.isCheckmate() ? steps.at(-1)!.shapes : [] };
 
     return { theme, steps, hint: hintOf(theme) };
 }

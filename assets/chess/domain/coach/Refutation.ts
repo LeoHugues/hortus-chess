@@ -7,11 +7,10 @@ import { type LineNode, playNodes, TacticalLine } from './Line.ts';
 import { MEANING, gameIdea, mainIdea } from './PuzzleCoach.ts';
 import type { InsightShape, InsightTone } from './Shapes.ts';
 import { Sketch } from './Sketch.ts';
-import { tacticToPlay } from './Staging.ts';
+import { tacticToPlay, tinted } from './Staging.ts';
 import type { Theme } from './Tagger.ts';
 import { type Toll, tollBetween } from './Toll.ts';
-import { lossText, winText } from './Voice.ts';
-import { frenchMove, THEME_NAMES } from './Words.ts';
+import { lossText, move, THEME_NAMES, toneTag, winText } from './Voice.ts';
 
 /**
  * Why a move is not the one: the answer it allows, told with what it costs. The engine gives the answer (its line from
@@ -37,7 +36,8 @@ const BETTER = 150;
 
 const LOST: Record<string, string> = { q: 'ta dame', r: 'ta tour', b: 'ton fou', n: 'ton cavalier', p: 'ton pion' };
 const small = (name: string) => name.charAt(0).toLowerCase() + name.slice(1);
-const move = (san: string) => `<strong>${frenchMove(san)}</strong>`;
+/** The moves drawn, in the colour of their arrow. */
+const inTheirColour = (text: string, shapes: InsightShape[]) => tinted({ on: 'before', phrases: [text], shapes }).phrases[0]!;
 
 /** A move on its board, with the piece it takes or the king it reaches. */
 function drawn({ move: { before, lan, to, captured }, after }: LineNode, tone: InsightTone, mark: InsightTone): InsightShape[] {
@@ -55,7 +55,7 @@ export function explainWrong(fen: string, wrong: Uci, answer: Answer): Explanati
     const [played, ...line] = playNodes(fen, [wrong, ...answer.pv.slice(0, READ)]);
     if (!played) return { text: 'Hmm, ce n’est pas le bon coup.', mood: 'oops', tone: 'bad', shapes: [], theme: null };
     const mine = move(played.move.san);
-    const said = (text: string, shapes: InsightShape[] = [], theme: Theme | null = null): Explanation => ({ text, mood: 'oops', tone: 'bad', shapes, theme });
+    const said = (text: string, shapes: InsightShape[] = [], theme: Theme | null = null): Explanation => ({ text: inTheirColour(text, shapes), mood: 'oops', tone: 'bad', shapes, theme });
 
     const after = new Chess(played.move.after);
     if (after.isStalemate()) return said(`${mine}, et ton adversaire n’a plus aucun coup : c’est pat, partie nulle !`);
@@ -104,24 +104,23 @@ export function explainBest(fen: string, line: readonly Uci[], before: { fen: st
     const best = nodes[0];
     if (!best) return { text: '', mood: 'think', shapes: [], theme: null };
     const moves = nodes.map((node) => node.move.lan);
-    const said = (text: string, theme: Theme | null = null): Explanation => {
-        const cast = theme && whole ? castOf(whole, theme) : null;
-        const shapes = cast ? tacticToPlay(fen, moves, best.mover, theme!, cast) : drawn(best, 'best', 'idea');
-        return { text, mood: 'happy', tone: 'good', shapes, theme };
-    };
     const whole = before ? TacticalLine.play(before.fen, [before.uci, ...moves]) : null;
+    const theme = before && !best.mate ? gameIdea(before.fen, [before.uci, ...moves]) : null;
+    const cast = theme && whole ? castOf(whole, theme) : null;
+    const shapes = cast ? tacticToPlay(fen, moves, best.mover, theme!, cast) : drawn(best, 'best', 'idea');
     const it = move(best.move.san);
-    if (best.mate) return said(`${it}, et c’est mat !`);
-
-    const theme = before ? gameIdea(before.fen, [before.uci, ...moves]) : null;
+    const next = (count: number) => (count > 0 && nodes.length > count ? ` La suite : ${nodes.slice(1, count + 1).map((node) => move(node.move.san)).join(', ')}.` : '');
+    // An idea that comes later in the line: the moves up to it are drawn, and named.
+    const steps = next(shapes.filter((shape) => shape.kind === 'arrow').length - 1);
     const meaning = theme ? MEANING[theme] : undefined;
-    const idea = theme ? ` L’idée : <b class="tone-idea">${small(THEME_NAMES[theme])}</b>${meaning ? `, ${meaning}` : ''}.` : '';
-    if (nodes.some((node) => node.mate)) return said(`${it} mène au mat.${idea}`, theme);
-    const side = best.mover;
-    const { gain, toll } = won(nodes, whole?.endingOnPov() ?? null, side);
-    if (gain >= 1) return said(`${it} gagne ${winText(toll, gain)}.${idea}`, theme);
-    const then = nodes.length > 2 ? ` La suite : ${nodes.slice(1, 3).map((node) => move(node.move.san)).join(', ')}.` : '';
-    return said(`${it} était le plus solide : il garde ta position sans rien laisser.${idea || then}`, theme);
+    const idea = theme ? ` L’idée : ${toneTag('idea', small(THEME_NAMES[theme]))}${meaning ? `, ${meaning}` : ''}.` : '';
+    const said = (text: string): Explanation => ({ text: inTheirColour(text, shapes), mood: 'happy', tone: 'good', shapes, theme });
+
+    if (best.mate) return said(`${it}, et c’est mat !`);
+    if (nodes.some((node) => node.mate)) return said(`${it} mène au mat.${steps}${idea}`);
+    const { gain, toll } = won(nodes, whole?.endingOnPov() ?? null, best.mover);
+    if (gain >= 1) return said(`${it} gagne ${winText(toll, gain)}.${steps}${idea}`);
+    return said(`${it} était le plus solide : il garde ta position sans rien laisser.${idea ? `${steps}${idea}` : next(2)}`);
 }
 
 /** What a line wins for a side, the last exchange settled: from the opponent's last move when it is known. */
