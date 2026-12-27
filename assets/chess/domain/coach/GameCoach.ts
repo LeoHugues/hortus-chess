@@ -98,13 +98,14 @@ export class GameCoach {
  * @param moves the moves from the start, the line included
  * @param index the move commented
  * @param beyond how the engine's line goes on after them
+ * @param won the line ends where it is won: the solution of a puzzle
  */
-export function commentLineMove(moves: readonly PlayedMove[], index: number, phases: PhaseStarts, options: CoachOptions, beyond: readonly Uci[] = []): Commentary {
+export function commentLineMove(moves: readonly PlayedMove[], index: number, phases: PhaseStarts, options: CoachOptions, beyond: readonly Uci[] = [], won = false): Commentary {
     const input = (i: number): PlyInput | null => {
         const move = moves[i];
         if (!move) return null;
         const rest = [...moves.slice(i + 1).map((m) => m.lan), ...beyond];
-        return { fen: move.before, uci: move.lan, class: null, phase: phaseAt(i, phases), evidence: rest.length ? { reply: { moves: rest, cp: null, mate: null } } : {} };
+        return { fen: move.before, uci: move.lan, class: null, phase: phaseAt(i, phases), evidence: rest.length ? { reply: { moves: rest, cp: null, mate: null, won } } : {} };
     };
     return comment({ ply: input(index)!, previous: input(index - 1), earlier: input(index - 2) }, { ...options, recent: [] });
 }

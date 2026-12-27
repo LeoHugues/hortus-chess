@@ -29,6 +29,11 @@ export function castOf(line: TacticalLine, theme: Theme): Cast | null {
     return cast && cast.at <= SIGHT && cast.actors.every(Boolean) ? cast : null;
 }
 
+/** The themes told by moves more than by pieces: there is nothing else to show of them than the moves. */
+const PLAYED: ReadonlySet<Theme> = new Set<Theme>(['attraction', 'intermezzo', 'interference', 'clearance', 'sacrifice', 'underPromotion', 'xRayAttack', 'attackingF2F7', 'advancedPawn', 'enPassant', 'collinearMove']);
+
+export const isPlayed = (theme: Theme): boolean => PLAYED.has(theme) || /mate/i.test(theme);
+
 /** With no theme to name, the piece under attack that the line takes with its second move, whatever the answer to the first. */
 export function falling({ nodes, pov }: TacticalLine): Actor | null {
     const [answer, take] = [nodes[2], nodes[3]];

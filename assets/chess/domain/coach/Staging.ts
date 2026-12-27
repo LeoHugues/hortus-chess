@@ -72,12 +72,15 @@ function shows(shapes: readonly InsightShape[], others: readonly InsightShape[])
     return !!here && !!there && here.from === there.from && here.to === there.to && here.tone === there.tone;
 }
 
-/** The moves drawn in a scene take, in its words, the colour of their arrow. */
+/** The moves drawn in a scene take, in its words, the colour of their arrow; written the same (« axb4 », then « axb4 »), each its own. */
 export function tinted(scene: Scene): Scene {
-    const tones = new Map<string, InsightTone>();
-    for (const shape of scene.shapes) if (shape.kind === 'arrow' && shape.san && !tones.has(shape.san)) tones.set(shape.san, shape.tone);
-    if (!tones.size) return scene;
-    const paint = (phrase: string) => phrase.replace(/<strong>([^<]*)<\/strong>/g, (whole, san: string) => (tones.has(san) ? `<strong class="tone-${tones.get(san)}">${san}</strong>` : whole));
+    const drawn = scene.shapes.flatMap((shape) => (shape.kind === 'arrow' && shape.san ? [shape as InsightArrow & { san: string }] : []));
+    if (!drawn.length) return scene;
+    const paint = (phrase: string) => phrase.replace(/<strong>([^<]*)<\/strong>/g, (whole, san: string) => {
+        const same = drawn.filter((arrow) => arrow.san === san);
+        if (same.length > 1) drawn.splice(drawn.indexOf(same[0]!), 1);
+        return same.length ? `<strong class="tone-${same[0]!.tone}">${san}</strong>` : whole;
+    });
     return { ...scene, phrases: scene.phrases.map(paint) };
 }
 
@@ -135,10 +138,10 @@ export function served(better: Idea, fen: string): InsightShape[] {
     return sketch.done();
 }
 
-/** A move to play on the board shown, the first of a line, and the tactic it starts. */
-export function tacticToPlay(fen: string, moves: readonly Uci[], by: Side, theme: Theme, cast: Cast): InsightShape[] {
+/** A tactic that starts with the first move of a line, on the board before it: the reader's to play, or the opponent's to fear. */
+export function tacticAhead(fen: string, moves: readonly Uci[], by: Side, theme: Theme, cast: Cast, tone: 'idea' | 'threat'): InsightShape[] {
     const sketch = new Sketch(fen);
-    tactic(sketch, { kind: 'tactic', by, ...cast, theme, line: ideaLine(fen, moves) }, 'idea', 'best');
+    tactic(sketch, { kind: 'tactic', by, ...cast, theme, line: ideaLine(fen, moves) }, tone, tone === 'idea' ? 'best' : tone);
     return sketch.done();
 }
 
@@ -349,14 +352,19 @@ function tactic(sketch: Sketch, idea: Pick<Idea, 'kind' | 'by' | 'actors' | 'lin
         case 'capturingDefender':
             ring(b);
             break;
-        case 'promotion':
+        case 'hangingPiece':
+            if (until) ring(a);
+            break;
+        case 'promotion': {
             // The pawn takes its last step, or has a way to go.
-            if (until) sketch.ring(road.taken(until - 1), tone);
+            const step = until ? line.moves[until - 1]! : '';
+            if (step[4]) sketch.ring(road.taken(until - 1), tone);
             else if (a) {
                 sketch.line(a.square, `${a.square[0]}${a.side === 'w' ? 8 : 1}`, tone);
-                ring(a);
+                if (step.slice(2, 4) !== a.square) ring(a);
             }
             break;
+        }
         case 'trappedPiece':
         case 'exposedKing':
             ring(a);

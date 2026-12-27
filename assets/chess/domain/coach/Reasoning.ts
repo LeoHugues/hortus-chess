@@ -243,7 +243,7 @@ export function reason(context: Context): Idea[] {
     // —— What the move does. ——
     // A tactic it starts (its own line, or the line if the opponent takes back the obvious way).
     if (previous) {
-        const played = evidence.reply ? tactic(TacticalLine.play(previous.fen, [previous.uci, ply.uci, ...reply])) : null;
+        const played = evidence.reply ? tactic(TacticalLine.play(previous.fen, [previous.uci, ply.uci, ...reply], evidence.reply.won)) : null;
         const plain = capture?.kind === 'wins' && (capture.gain ?? 0) >= 2;
         const branchLine = evidence.recaptures?.find((r) => r.of === 'played')?.line;
         const branchWorks = branchLine && evidence.reply && scoreFor(branchLine, mover) - scoreFor(evidence.reply, mover) >= THREAT_GAIN;

@@ -2,12 +2,12 @@ import { Chess } from 'chess.js';
 import type { Line } from '../Michel.ts';
 import type { Uci } from '../types.ts';
 import type { Side } from '../board/Position.ts';
-import { castOf } from './Cast.ts';
+import { castOf, isPlayed } from './Cast.ts';
 import { type LineNode, playNodes, TacticalLine } from './Line.ts';
-import { MEANING, gameIdea, mainIdea } from './PuzzleCoach.ts';
+import { gameIdea, MEANING } from './PuzzleCoach.ts';
 import type { InsightShape, InsightTone } from './Shapes.ts';
 import { Sketch } from './Sketch.ts';
-import { tacticToPlay, tinted } from './Staging.ts';
+import { tacticAhead, tinted } from './Staging.ts';
 import type { Theme } from './Tagger.ts';
 import { type Toll, tollBetween } from './Toll.ts';
 import { lossText, move, THEME_NAMES, toneTag, winText } from './Voice.ts';
@@ -36,8 +36,6 @@ const BETTER = 150;
 
 const LOST: Record<string, string> = { q: 'ta dame', r: 'ta tour', b: 'ton fou', n: 'ton cavalier', p: 'ton pion' };
 const small = (name: string) => name.charAt(0).toLowerCase() + name.slice(1);
-/** The moves drawn, in the colour of their arrow. */
-const inTheirColour = (text: string, shapes: InsightShape[]) => tinted({ on: 'before', phrases: [text], shapes }).phrases[0]!;
 
 /** A move on its board, with the piece it takes or the king it reaches. */
 function drawn({ move: { before, lan, to, captured }, after }: LineNode, tone: InsightTone, mark: InsightTone): InsightShape[] {
@@ -55,7 +53,7 @@ export function explainWrong(fen: string, wrong: Uci, answer: Answer): Explanati
     const [played, ...line] = playNodes(fen, [wrong, ...answer.pv.slice(0, READ)]);
     if (!played) return { text: 'Hmm, ce n’est pas le bon coup.', mood: 'oops', tone: 'bad', shapes: [], theme: null };
     const mine = move(played.move.san);
-    const said = (text: string, shapes: InsightShape[] = [], theme: Theme | null = null): Explanation => ({ text: inTheirColour(text, shapes), mood: 'oops', tone: 'bad', shapes, theme });
+    const said = (text: string, shapes: InsightShape[] = [], theme: Theme | null = null): Explanation => ({ text, mood: 'oops', tone: 'bad', shapes, theme });
 
     const after = new Chess(played.move.after);
     if (after.isStalemate()) return said(`${mine}, et ton adversaire n’a plus aucun coup : c’est pat, partie nulle !`);
@@ -64,7 +62,8 @@ export function explainWrong(fen: string, wrong: Uci, answer: Answer): Explanati
     if (!reply) return said(`${mine} n’est pas le coup le plus fort.`);
 
     const shapes = drawn(reply, 'threat', 'threat');
-    const his = move(reply.move.san);
+    // In the colour of its arrow; the player's own move is on the board already, even when both are written the same.
+    const his = move(reply.move.san).replace('<strong>', '<strong class="tone-threat">');
     if (reply.mate) return said(`Aïe ! Sur ${mine}, il répond ${his} et te mate.`, shapes);
     if (answer.mate !== null && answer.mate > 0) return said(`Sur ${mine}, il répond ${his}, et le mat ne peut plus être évité.`, shapes);
 
@@ -79,11 +78,14 @@ export function explainWrong(fen: string, wrong: Uci, answer: Answer): Explanati
             const why = free && reply.move.captured !== 'p' ? ` : ${piece} n’était pas protégé${/^ta /.test(piece) ? 'e' : ''}` : ` et te prend ${piece}`;
             return said(`Sur ${mine}, il répond ${his}${why}.`, shapes);
         }
-        const theme = mainIdea(fen, read);
-        const named = theme ? ` C’est l’idée de ${article(theme)}.` : '';
         const side = played.mover;
         const cost = lossText(tollBetween(...told!.span(), side), gain, side, { viewer: side === 'w' ? 'white' : 'black', level: 'debutant' });
-        return said(`Sur ${mine}, il répond ${his}, et tu perds ${cost}.${named}`, shapes, theme);
+        // A tactic is named when his answer is all it takes to see it.
+        const theme = gameIdea(fen, read);
+        const cast = theme && castOf(told!, theme);
+        const seen = cast?.at === 1 ? tacticAhead(played.move.after, read.slice(1), told!.pov, theme!, cast, 'threat') : [];
+        if (seen.length < 2) return said(`Sur ${mine}, il répond ${his}, et tu perds ${cost}.`, shapes);
+        return said(`Sur ${mine}, il répond ${his}, et tu perds ${cost}. C’est l’idée ${ofThe(theme!)}.`, seen, theme);
     }
 
     // The player's own evaluation after the move.
@@ -105,20 +107,23 @@ export function explainBest(fen: string, line: readonly Uci[], before: { fen: st
     if (!best) return { text: '', mood: 'think', shapes: [], theme: null };
     const moves = nodes.map((node) => node.move.lan);
     const whole = before ? TacticalLine.play(before.fen, [before.uci, ...moves]) : null;
-    const theme = before && !best.mate ? gameIdea(before.fen, [before.uci, ...moves]) : null;
-    const cast = theme && whole ? castOf(whole, theme) : null;
-    const shapes = cast ? tacticToPlay(fen, moves, best.mover, theme!, cast) : drawn(best, 'best', 'idea');
+    const { gain, toll } = won(nodes, whole?.endingOnPov() ?? null, best.mover);
+    const mates = nodes.some((node) => node.mate);
+    const found = before && !best.mate ? gameIdea(before.fen, [before.uci, ...moves]) : null;
+    const cast = found && whole ? castOf(whole, found) : null;
+    // An idea is told when its pieces are there to be seen, or when the line wins by its moves.
+    const theme = cast || (found && isPlayed(found) && (mates || gain >= 1)) ? found : null;
+    const shapes = cast ? tacticAhead(fen, moves, best.mover, theme!, cast, 'idea') : drawn(best, 'best', 'idea');
     const it = move(best.move.san);
     const next = (count: number) => (count > 0 && nodes.length > count ? ` La suite : ${nodes.slice(1, count + 1).map((node) => move(node.move.san)).join(', ')}.` : '');
     // An idea that comes later in the line: the moves up to it are drawn, and named.
     const steps = next(shapes.filter((shape) => shape.kind === 'arrow').length - 1);
     const meaning = theme ? MEANING[theme] : undefined;
     const idea = theme ? ` L’idée : ${toneTag('idea', small(THEME_NAMES[theme]))}${meaning ? `, ${meaning}` : ''}.` : '';
-    const said = (text: string): Explanation => ({ text: inTheirColour(text, shapes), mood: 'happy', tone: 'good', shapes, theme });
+    const said = (text: string): Explanation => ({ text: tinted({ on: 'before', phrases: [text], shapes }).phrases[0]!, mood: 'happy', tone: 'good', shapes, theme });
 
     if (best.mate) return said(`${it}, et c’est mat !`);
-    if (nodes.some((node) => node.mate)) return said(`${it} mène au mat.${steps}${idea}`);
-    const { gain, toll } = won(nodes, whole?.endingOnPov() ?? null, best.mover);
+    if (mates) return said(`${it} mène au mat.${steps}${idea}`);
     if (gain >= 1) return said(`${it} gagne ${winText(toll, gain)}.${steps}${idea}`);
     return said(`${it} était le plus solide : il garde ta position sans rien laisser.${idea ? `${steps}${idea}` : next(2)}`);
 }
@@ -131,11 +136,10 @@ function won(nodes: readonly LineNode[], whole: TacticalLine | null, side: Side)
     return { gain: to.materialDiff(side) - from.materialDiff(side), toll: tollBetween(from, to, side) };
 }
 
-/** « la fourchette », « le clouage », « l’enfilade »: a theme with its article. */
-function article(theme: Theme): string {
+/** « de la fourchette », « du clouage », « de l’enfilade », in the colour of its drawing. */
+function ofThe(theme: Theme): string {
     const name = small(THEME_NAMES[theme]);
-    if (/^[aeiouéèêh]/.test(name)) return `l’${name}`;
-    return `${FEMININE.has(theme) ? 'la' : 'le'} ${name}`;
+    return `${/^[aeiouéèêh]/.test(name) ? 'de l’' : FEMININE.has(theme) ? 'de la ' : 'du '}${toneTag('threat', name)}`;
 }
 
-const FEMININE = new Set<Theme>(['fork', 'discoveredAttack', 'deflection', 'attraction', 'trappedPiece', 'promotion', 'underPromotion', 'clearance', 'hangingPiece', 'defensiveMove', 'interference']);
+const FEMININE = new Set<Theme>(['fork', 'discoveredAttack', 'deflection', 'attraction', 'trappedPiece', 'promotion', 'underPromotion', 'hangingPiece', 'interference']);

@@ -76,6 +76,12 @@ describe('readPuzzle', () => {
         expect(read('Kg8Cv').hint!.text).toBe('Une pièce adverse en protège une autre : et si tu la supprimais ?');
     });
 
+    it('names the tactic at the key move, with its pieces: the last capture of the solution is won', () => {
+        const key = read('wMo3A').steps[2]!;
+        expect(plain(key.text)).toBe('Le coup clé : De3+ ! Fourchette : ta dame attaque son roi et son fou d3. Tu gagnes un fou.');
+        expect(key.shapes.map((shape) => (shape.kind === 'line' ? `${shape.from}-${shape.to}` : shape.kind))).toEqual(['e3-g1', 'ring', 'e3-d3', 'ring']);
+    });
+
     it('tells a forced reply, and a mate at the end', () => {
         const reading = read('URZQ5');
         expect(reading.theme).toBe('mateIn2');

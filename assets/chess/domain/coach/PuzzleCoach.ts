@@ -167,12 +167,12 @@ export function mainIdea(fen: string, moves: readonly Uci[], themes: readonly st
 }
 
 /**
- * The same for a move missed in a game. There, a « quiet move » is no idea: nearly every good move of a game is one,
- * the word only tells something of a puzzle, where the quiet move wins.
+ * The same for a move missed in a game. There, a « quiet move » or a « defensive move » is no idea: nearly every good move
+ * of a game is one, the words only tell something of a puzzle, where such a move wins.
  */
 export function gameIdea(fen: string, moves: readonly Uci[]): Theme | null {
     const theme = mainIdea(fen, moves);
-    return theme === 'quietMove' ? null : theme;
+    return theme === 'quietMove' || theme === 'defensiveMove' ? null : theme;
 }
 
 /**
@@ -199,7 +199,7 @@ export function readPuzzle(fen: string, moves: readonly Uci[], themes: readonly 
     const theme = mainIdea(fen, played.map((m) => m.lan), themes);
     const phases = phaseStarts(fens);
     const options = { viewer: player, level };
-    const comments = played.map((_, i) => commentLineMove(played, i, phases, options));
+    const comments = played.map((_, i) => commentLineMove(played, i, phases, options, [], true));
 
     const steps: PuzzleStep[] = [{ text: 'La position avant le coup de ton adversaire. Avance pour voir ce qu’il a joué.', mood: 'neutral', shapes: [] }];
     played.forEach((m, i) => {
