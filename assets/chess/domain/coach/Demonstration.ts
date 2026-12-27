@@ -4,6 +4,7 @@ import type { ProbeLine } from './Evidence.ts';
 import { playNodes } from './Line.ts';
 import { type LineOutcome, readLine } from './LineReading.ts';
 import { type Blow, type Mistake, takesBack } from './Mistake.ts';
+import type { Idea } from './Reasoning.ts';
 import { type PlyInput, sideOfFen } from './Scene.ts';
 import { WORTH } from './Toll.ts';
 
@@ -21,6 +22,8 @@ export interface Demonstration {
     moves: Uci[];
     /** What it leads to, when it is worth saying. */
     outcome: LineOutcome | null;
+    /** The better move, as the bubble has just told it, when the line starts with it. */
+    better?: Idea;
 }
 
 /** A line with nothing to win is shown up to here. */

@@ -1,7 +1,9 @@
 import { distance, type Role } from '../board/Position.ts';
 import type { Square, Uci } from '../types.ts';
+import type { Demonstration } from './Demonstration.ts';
 import type { Fact, LineOutcome } from './LineReading.ts';
-import { mistakeShapes, reasonSentences, remedySentence } from './MistakeWords.ts';
+import { mistakeShapes, reasonSentences, remedyReason, remedySentence } from './MistakeWords.ts';
+import { ROUTINE } from './Pedagogy.ts';
 import type { Actor, Idea } from './Reasoning.ts';
 import type { InsightShape, InsightTone } from './Shapes.ts';
 import type { Theme } from './Tagger.ts';
@@ -95,24 +97,49 @@ export function outcomeText(outcome: LineOutcome, voice: Voice): string {
         return `À la fin, ${says(outcome.side, voice, { tu: 'gagnes', il: 'gagne', ils: 'gagnent' })} ${winText(outcome.toll, outcome.gain)}${quality}.`;
     }
     if (outcome.nature === 'strategy') return `Pas de matériel gagné, mais un ${toneTag('idea', 'avantage de position')} : ${list(outcome.facts.map((f) => factText(f, outcome.side, voice)))}.`;
-    return 'Rien de gagné tout de suite : l’avantage ne se voit que bien plus loin. Retiens surtout l’idée du premier coup.';
+    return 'Rien de gagné tout de suite : l’avantage ne se voit que bien plus loin.';
 }
 
 /**
- * What a line Michel plays out leads to: announced on its first move, unless that move has just told the same gain, and
- * recalled at its end.
+ * What Michel says of a move of the line he plays out, once he has named it: what it does, and what the line leads to. That is
+ * told on the first move, after the reason, unless the move has just told the same gain; and recalled on the last, before the rest.
+ * @param step the move's index in the line
+ * @param ideas what the move does, read in the line (commentLineMove)
  */
-export function lineOutcomeText(outcome: LineOutcome | null, step: { first: boolean; last: boolean; ideas: readonly Idea[] }, voice: Voice): string {
-    if (!outcome || !(step.first || step.last)) return '';
-    const told = step.first && step.ideas.some((idea) => idea.by === outcome.side && ['wins', 'tactic'].includes(idea.kind) && sameToll(idea.toll, outcome.toll));
-    return told ? '' : outcomeText(outcome, voice);
+export function lineSentences(shown: Demonstration, step: number, ideas: readonly Idea[], voice: Voice): string[] {
+    const { outcome, better, moves } = shown;
+    const first = step === 0;
+    const last = step === moves.length - 1 && step > 1;
+    const reason = first && better ? betterReason(better, voice) : '';
+    // Where nothing is won in the end, the last capture is one side of a trade: not a gain to announce.
+    const even = !!outcome && outcome.nature !== 'tactic' && (first || last);
+    const kept = ideas.filter((idea) => !(reason && saysAgain(idea, better!)) && !(even && idea.kind === 'wins'));
+    const told = kept.map((idea) => sentence(idea, voice)).filter(Boolean);
+    if (!outcome || !(first || last)) return told;
+    if (last) return outcome.nature === 'unclear' ? told : [outcomeText(outcome, voice), ...told];
+    const counted = kept.some((idea) => idea.by === outcome.side && ['wins', 'tactic'].includes(idea.kind) && sameToll(idea.toll, outcome.toll));
+    const gist = outcome.nature === 'unclear' && (reason || told.length) ? ['Retiens surtout l’idée de ce coup.'] : [];
+    return counted ? told : [...told, outcomeText(outcome, voice), ...gist];
 }
 
-function sameToll(a: Toll | null | undefined, b: Toll | null): boolean {
-    if (!a?.won.length || !b) return false;
+/** Whether an idea says again the reason the better move was given with, or a principle next to it. */
+function saysAgain(idea: Idea, better: Idea): boolean {
+    const remedy = better.mistake?.remedy;
+    switch (idea.kind) {
+        case 'wins': return remedy?.does === 'takes' || remedy?.does === 'removes' || remedy?.does === 'retakes';
+        case 'trade': return remedy?.does === 'queens' || better.simple?.kind === 'trade';
+        case 'pins': return remedy?.blow?.motif === 'pin';
+        case 'mate': return remedy?.does === 'mate';
+        default: return ROUTINE.has(idea.kind) || idea.kind === better.simple?.kind;
+    }
+}
+
+/** Whether a gain just told is the one a line ends with: the same pieces, for no more than was said. */
+function sameToll(told: Toll | null | undefined, outcome: Toll | null): boolean {
+    if (!told?.won.length || !outcome) return false;
     // A bishop or a knight: « une pièce ».
     const list = (roles: readonly Role[]) => roles.map((r) => (r === 'b' ? 'n' : r)).sort().join('');
-    return list(a.won) === list(b.won) && list(a.lost) === list(b.lost);
+    return list(told.won) === list(outcome.won) && (!outcome.lost.length || list(told.lost) === list(outcome.lost));
 }
 
 /** « À retenir : avant de prendre, compte qui peut reprendre. » */
@@ -136,6 +163,11 @@ function simpleClause(idea: Idea, voice: Voice): string {
         default: return '';
     }
 }
+
+const asideOf = (better: Idea, voice: Voice) => (better.simple ? simpleClause(better.simple, voice) : '');
+
+/** The reason the bubble gives for the better move, in a clause: « qui défend ton cavalier d5 ». */
+export const betterReason = (better: Idea, voice: Voice): string => (better.mistake ? remedyReason(better.mistake, voice, asideOf(better, voice)) : '');
 
 /**
  * A tactic told with its pieces: « Élimination du défenseur : son cavalier f6 protège son fou g4. »
@@ -210,7 +242,7 @@ export function sentence(idea: Idea, voice: Voice): string {
         case 'mistake':
             return reasonSentences(idea.mistake!, voice, !!idea.light).join(' ');
         case 'better': {
-            const better = remedySentence(idea.mistake!, voice, !!idea.light, idea.simple ? simpleClause(idea.simple, voice) : '');
+            const better = remedySentence(idea.mistake!, voice, !!idea.light, asideOf(idea, voice));
             const { simpler } = idea;
             return simpler && voice.level !== 'confirme' ? `${better} Plus simple, et presque aussi bon : ${move(simpler.line.sans[0]!)}, ${simpleClause(simpler.simple, voice)}.` : better;
         }

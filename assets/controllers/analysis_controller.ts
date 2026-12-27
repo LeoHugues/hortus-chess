@@ -14,13 +14,14 @@ import { LichessData, pieceCount, type ExplorerResult } from '../chess/infrastru
 import { gameAccuracy, LABELS, review, type MoveClass, type PositionEval, type ReviewedPly } from '../chess/domain/Review.ts';
 import { explainMistake, explainMove, isRecapture, type InsightShape } from '../chess/domain/Insight.ts';
 import { gameIdea } from '../chess/domain/coach/PuzzleCoach.ts';
+import type { Commentary } from '../chess/domain/coach/Commentary.ts';
 import { type Demonstration, type LineKind, worthSaying } from '../chess/domain/coach/Demonstration.ts';
 import { investigate, type LineSearch, type PlyEvidence, type ProbeLine } from '../chess/domain/coach/Evidence.ts';
 import { type CoachedPly, type CoachOptions, commentLineMove, GameCoach } from '../chess/domain/coach/GameCoach.ts';
 import { levelOf } from '../chess/domain/coach/Pedagogy.ts';
-import { type LineOutcome, readLine } from '../chess/domain/coach/LineReading.ts';
+import { readLine } from '../chess/domain/coach/LineReading.ts';
 import type { Idea } from '../chess/domain/coach/Reasoning.ts';
-import { lineOutcomeText } from '../chess/domain/coach/Words.ts';
+import { betterReason, lineSentences } from '../chess/domain/coach/Words.ts';
 import { BoardArrows } from '../chess/ui/BoardArrows.ts';
 import {
     classCount, colorOfPly, estimateSeconds, formatDuration, keyMoments, phaseReport, phaseStarts, SHOWN_CLASSES, suggestedTheme,
@@ -167,11 +168,8 @@ export default class extends Controller<HTMLElement> {
 
     private board!: BoardView;
     private arrows!: BoardArrows;
-    /** A line Michel shows (the best one, or the punishment of a mistake), and where it starts. */
-    private lineKind: LineKind | null = null;
-    private lineFrom = 0;
-    /** What the line shown leads to (domain/coach/LineReading.ts): told on its first move and its last. */
-    private lineOutcome: LineOutcome | null = null;
+    /** The line Michel shows (the best one, the punishment of a mistake, the chance missed), when there is one. */
+    private line: Demonstration | null = null;
     private lineId = 0;
     private coach: Coach | null = null;
     private engine: StockfishEngine | null = null;
@@ -203,9 +201,9 @@ export default class extends Controller<HTMLElement> {
     /** « Suivant » playing the moves one by one up to a moment: where it stops, and its timer. */
     private playTarget: number | null = null;
     private playTimer = 0;
+    /** The next comment is the praise of a move found again: the ply of the mistake it was better than. */
+    private praised: number | null = null;
     /** « Réessayer »: the player's move to find again (its ply, and the move to find). */
-    /** The next comment is the praise of a move found again. */
-    private praiseNext = false;
     private retrying: { ply: number; best: Uci; bestSan: string; played: string } | null = null;
     private held = false;
     private selected: number | null = null;
@@ -469,7 +467,7 @@ export default class extends Controller<HTMLElement> {
         window.clearTimeout(this.commentTimer);
         // Played on from the move shown, the first move has its own sound.
         if (shown.from < this.current) feedback().play('select');
-        this.showLine(shown.kind, shown.from, shown.moves, () => shown.outcome);
+        this.showLine(shown);
         return true;
     }
 
@@ -575,14 +573,16 @@ export default class extends Controller<HTMLElement> {
         this.setLineBusy(false);
         if (id !== this.lineId || !this.element.isConnected) return;
         // Read on the moves shown, so that « à la fin » is where the player arrives.
-        this.showLine(kind, from, ucis.slice(0, LINE_LENGTH), (moves) => worthSaying(readLine(fen, moves, end, from > 0 ? this.fenAt(from - 1) : fen), fen));
+        const moves = ucis.slice(0, LINE_LENGTH);
+        this.showLine({ kind, from, moves, outcome: worthSaying(readLine(fen, moves, end, from > 0 ? this.fenAt(from - 1) : fen), fen) });
     }
 
     /** A line of Michel's on the board, from a ply: its first move is played, « Suivant » goes on. */
-    private showLine(kind: LineKind, from: number, ucis: readonly Uci[], outcomeOf: (moves: Uci[]) => LineOutcome | null): void {
+    private showLine(shown: Demonstration): void {
+        const { from } = shown;
         const chess = new Chess(this.fenAt(from));
         const line: Move[] = [];
-        for (const uci of ucis) {
+        for (const uci of shown.moves) {
             try {
                 line.push(chess.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] }));
             } catch {
@@ -601,12 +601,10 @@ export default class extends Controller<HTMLElement> {
             this.show(from + 1);
             return;
         }
-        this.lineOutcome = outcomeOf(line.map((m) => m.lan));
         if (this.variationFrom === null) this.engineBeforeVariation = this.engineToggleTarget.checked;
         this.variationFrom = this.variationFrom === null ? from : Math.min(this.variationFrom, from);
         this.moves = [...this.moves.slice(0, from), ...line];
-        this.lineKind = kind;
-        this.lineFrom = from;
+        this.line = { ...shown, moves: line.map((m) => m.lan) };
         this.element.classList.add('is-variation');
         // The line speaks for itself: the engine's own arrow would cover Michel's.
         this.engineToggleTarget.checked = false;
@@ -746,7 +744,7 @@ export default class extends Controller<HTMLElement> {
         const from = this.variationFrom;
         this.moves = this.gameMoves;
         this.variationFrom = null;
-        this.lineKind = null;
+        this.line = null;
         this.lineId++;
         this.element.classList.remove('is-variation');
         this.engineToggleTarget.checked = this.engineBeforeVariation;
@@ -941,7 +939,7 @@ export default class extends Controller<HTMLElement> {
         const found = this.retrying !== null && this.current === this.retrying.ply - 1 && move.lan === this.retrying.best;
         if (this.tried(move)) return;
         feedback().play(moveCue(move));
-        if (found) this.praiseNext = true;
+        if (found) this.praised = this.current + 1;
         const next = this.moves[this.current];
         if (next && next.lan === move.lan) {
             this.show(this.current + 1, false);
@@ -956,7 +954,7 @@ export default class extends Controller<HTMLElement> {
             this.show(this.current + 1, false);
             return;
         }
-        this.lineKind = null;
+        this.line = null;
         // A game: a move of one's own opens a variation, the game stays as it was.
         if (this.variationFrom === null || this.current < this.variationFrom) {
             if (this.variationFrom === null) this.engineBeforeVariation = this.engineToggleTarget.checked;
@@ -1078,7 +1076,7 @@ export default class extends Controller<HTMLElement> {
         const ply = this.plyAt(this.current);
         const commentary = coach && ply ? coach.commentAt(this.current - 1) : null;
         if (commentary) return { ...commentary, shapes: this.withExpected(commentary.shapes) };
-        if (coach && this.lineKind && this.current > this.lineFrom) return commentLineMove(this.moves, this.current - 1, this.phases, this.coachOptions());
+        if (coach && this.line && this.current > this.line.from) return this.lineCommentary();
         if (ply && ERRORS.includes(ply.class)) return explainMistake(move.before, move.lan, ply.best, this.answer()?.uci ?? null, { viewer });
         return explainMove(move.before, move.lan, { viewer });
     }
@@ -1097,12 +1095,26 @@ export default class extends Controller<HTMLElement> {
         return [{ kind: 'arrow', from, to, tone: 'best' }, ...shapes.filter((s) => !(s.kind === 'arrow' && s.from === from && s.to === to))];
     }
 
-    /** Michel's word on a move of the line he plays out: what it does, and what the line leads to on its first and last. */
-    private lineComment(kind: LineKind): Line {
-        const { phrases, ideas = [] } = this.insight();
-        const first = this.current === this.lineFrom + 1;
-        const last = this.current === this.moves.length && this.current - this.lineFrom > 2;
-        return commentLine(kind, frenchSan(this.moves[this.current - 1]!.san), phrases, first, lineOutcomeText(this.lineOutcome, { first, last, ideas }, this.coachOptions()));
+    /** Michel's reading of a move of the line he plays out. */
+    private lineCommentary(): Commentary {
+        return commentLineMove(this.moves, this.current - 1, this.phases, this.coachOptions());
+    }
+
+    /** Michel's words on a move of the line he plays out. */
+    private lineComment(line: Demonstration): Line {
+        const step = this.current - 1 - line.from;
+        const voice = this.coachOptions();
+        const said = lineSentences(line, step, this.lineCommentary().ideas, voice);
+        return commentLine(line.kind, frenchSan(this.moves[this.current - 1]!.san), said, step === 0, line.better ? betterReason(line.better, voice) : '');
+    }
+
+    /** The praise of a move found again, with the reason Michel had given for it. */
+    private praise(mistake: number): Line {
+        const san = `<strong>${escapeHtml(frenchSan(this.moves[this.current - 1]!.san))}</strong>`;
+        const better = this.gameCoach()?.betterAt(mistake - 1);
+        const why = better ? betterReason(better, this.coachOptions()) : '';
+        const text = why ? [`Bravo ! ${san}, ${why} : c’était le coup à jouer.`] : [`Bravo, ${san} ! C’était le coup à jouer.`, ...this.insight().phrases];
+        return { text: text.join(' '), mood: 'cheer', tone: 'good' };
     }
 
     private gameCoach(): GameCoach | null {
@@ -1153,17 +1165,16 @@ export default class extends Controller<HTMLElement> {
         if (!this.coach || this.viewShown !== 'review') return;
         this.commentTimer = window.setTimeout(() => {
             if (!this.coach) return;
-            if (this.praiseNext) {
-                this.praiseNext = false;
-                const san = frenchSan(this.moves[this.current - 1]!.san);
-                const ideas = this.insight().phrases;
-                this.speak({ text: `Bravo, <strong>${escapeHtml(san)}</strong> ! C’était le coup à jouer.${ideas.length ? ` ${ideas.join(' ')}` : ''}`, mood: 'cheer', tone: 'good' }, this.plainTitle('Trouvé !'));
+            if (this.praised !== null) {
+                this.speak(this.praise(this.praised), this.plainTitle('Trouvé !'));
+                this.praised = null;
                 return;
             }
             if (this.variationFrom !== null && this.current > this.variationFrom) {
-                const title = this.lineKind ? LINE_TITLES[this.lineKind] : 'Ta variante';
-                const line = this.lineKind && this.current > this.lineFrom ? this.lineComment(this.lineKind) : reviewVariation(frenchSan(this.moves[this.current - 1]!.san));
-                this.speak(line, this.plainTitle(`${title} · ${this.moveName(this.current - 1)}`));
+                const { line } = this;
+                const title = line ? LINE_TITLES[line.kind] : 'Ta variante';
+                const said = line && this.current > line.from ? this.lineComment(line) : reviewVariation(frenchSan(this.moves[this.current - 1]!.san));
+                this.speak(said, this.plainTitle(`${title} · ${this.moveName(this.current - 1)}`));
                 return;
             }
             if (!this.reviewed) {
@@ -1256,7 +1267,7 @@ export default class extends Controller<HTMLElement> {
             const text = document.createElement('span');
             text.className = 'muted';
             text.textContent = this.current === 0 ? 'Touche la courbe pour aller à un coup.' : ply ? (ply.class === 'forced' ? 'Le seul coup possible.' : 'Rien de mieux à jouer.')
-                : this.lineKind ? 'La ligne de Michel : « Suivant » la déroule, la croix te ramène à la partie.' : 'Hors de la partie : le moteur juge.';
+                : this.line ? 'La ligne de Michel : « Suivant » la déroule, la croix te ramène à la partie.' : 'Hors de la partie : le moteur juge.';
             best.append(text);
         }
         card.append(best);

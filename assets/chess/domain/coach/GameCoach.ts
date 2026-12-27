@@ -72,7 +72,14 @@ export class GameCoach {
         if (!ply) return null;
         const mover: Color = ply.fen.split(' ')[1] === 'b' ? 'black' : 'white';
         const mistake = this.ideasAt(index).find((idea) => idea.mistake)?.mistake ?? null;
-        return demonstrate(this.inputs, index, kind, this.options.viewer === null || this.options.viewer === mover, mistake);
+        const shown = demonstrate(this.inputs, index, kind, this.options.viewer === null || this.options.viewer === mover, mistake);
+        const better = shown?.kind === 'best' && shown.from === index ? this.betterAt(index) : null;
+        return shown && better ? { ...shown, better } : shown;
+    }
+
+    /** What was better than a move of the game, as its comment tells it. */
+    betterAt(index: number): Idea | null {
+        return this.ideasAt(index).find((idea) => idea.kind === 'better') ?? null;
     }
 
     story(player: Color, result: 'win' | 'loss' | 'draw' | null, first: Color = 'white'): Story | null {

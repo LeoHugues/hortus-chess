@@ -45,7 +45,7 @@ const SPAN: Record<IdeaKind, [Level, Level]> = {
 };
 
 /** The ideas that come back move after move: said once, then left out for a while. */
-const ROUTINE: ReadonlySet<IdeaKind> = new Set<IdeaKind>(['develops', 'center', 'castles', 'kingActivity', 'recapture', 'check', 'passedPawn']);
+export const ROUTINE: ReadonlySet<IdeaKind> = new Set<IdeaKind>(['develops', 'center', 'castles', 'kingActivity', 'recapture', 'check', 'passedPawn']);
 
 /** How many ideas Michel gives for a move: more, and nobody reads them. */
 export const MAX_IDEAS = 2;

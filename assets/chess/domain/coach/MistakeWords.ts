@@ -358,11 +358,14 @@ export function remedySentence(mistake: Mistake, voice: Voice, light: boolean, a
     const { remedy } = mistake;
     const san = remedy?.line.sans[0];
     if (!remedy || !san) return '';
-    const does = remedyClause(remedy, mistake, voice) || aside;
+    const does = remedyReason(mistake, voice, aside);
     // The opponent's move has just been named the same: « d5 attaque ton cavalier… Mieux : d5 d’abord ».
     const first = mistake.cause !== 'chance' && mistake.blow?.line.sans.some((s, i) => i % 2 === 0 && s === san) ? ' d’abord' : '';
     return `${toneTag('best', light ? 'Un peu plus précis' : 'Mieux')} : ${move(san)}${first}${does ? `, ${does}` : ''}.`;
 }
+
+/** Why the better move is better, in a clause: « qui met ton fou à l’abri ». */
+export const remedyReason = (mistake: Mistake, voice: Voice, aside = ''): string => (mistake.remedy ? remedyClause(mistake.remedy, mistake, voice) : '') || aside;
 
 function remedyClause(remedy: Remedy, mistake: Mistake, voice: Voice): string {
     const { piece, blow, line } = remedy;
