@@ -104,23 +104,26 @@ export function outcomeText(outcome: LineOutcome, voice: Voice): string {
  * What Michel says of a move of the line he plays out, once he has named it: what it does, and what the line leads to. That is
  * told on the first move, after the reason, unless the move has just told the same gain; and recalled on the last, before the rest.
  * @param step the move's index in the line
- * @param ideas what the move does, read in the line (commentLineMove)
+ * @param does what the move does: its ideas, read in the line, or sentences written already (a review without the engine's lines)
  */
-export function lineSentences(shown: Demonstration, step: number, ideas: readonly Idea[], voice: Voice): string[] {
+export function lineSentences(shown: Demonstration, step: number, does: readonly (Idea | string)[], voice: Voice): string[] {
     const { outcome, better, moves } = shown;
     const first = step === 0;
     const last = step === moves.length - 1 && step > 1;
     const reason = first && better ? betterReason(better, voice) : '';
     // Where nothing is won in the end, the last capture is one side of a trade: not a gain to announce.
     const even = !!outcome && outcome.nature !== 'tactic' && (first || last);
-    const kept = ideas.filter((idea) => !(reason && saysAgain(idea, better!)) && !(even && idea.kind === 'wins'));
-    const told = kept.map((idea) => sentence(idea, voice)).filter(Boolean);
+    const kept = does.filter((it) => typeof it === 'string' || (!(reason && saysAgain(it, better!)) && !(even && it.kind === 'wins')));
+    const told = kept.map((it) => (typeof it === 'string' ? it : sentence(it, voice))).filter(Boolean);
     if (!outcome || !(first || last)) return told;
     if (last) return outcome.nature === 'unclear' ? told : [outcomeText(outcome, voice), ...told];
-    const counted = outcome.mate && moves.length === 1 ? reason || told.length : kept.some((idea) => idea.by === outcome.side && ['wins', 'tactic'].includes(idea.kind) && sameToll(idea.toll, outcome.toll));
+    // Mate on the board, or the same gain in the sentence before: nothing to add.
+    if (outcome.mate ? does.some((it) => typeof it !== 'string' && it.kind === 'mate') : kept.some((it) => typeof it !== 'string' && tellsGain(it, outcome))) return told;
     const gist = outcome.nature === 'unclear' && (reason || told.length) ? ['Retiens surtout l’idée de ce coup.'] : [];
-    return counted ? told : [...told, outcomeText(outcome, voice), ...gist];
+    return [...told, outcomeText(outcome, voice), ...gist];
 }
+
+const tellsGain = (idea: Idea, outcome: LineOutcome) => idea.by === outcome.side && ['wins', 'tactic'].includes(idea.kind) && sameToll(idea.toll, outcome.toll);
 
 /** Whether an idea says again the reason the better move was given with, or a principle next to it. */
 function saysAgain(idea: Idea, better: Idea): boolean {

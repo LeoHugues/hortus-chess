@@ -108,6 +108,10 @@ describe('the words on a line Michel plays out', () => {
         expect(said(0, [check], { ...mate, moves: ['h5f7', 'e8e7', 'f7e7'] })).toEqual(['Son cavalier donne échec.', 'La suite mène au mat.']);
     });
 
+    it('take the sentences of an older review as they are', () => {
+        expect(lineSentences(line, 0, ['<strong>Fourchette</strong> : ton cavalier attaque sa dame et sa tour.'], reader).map(plain)).toEqual(['Fourchette : ton cavalier attaque sa dame et sa tour.', 'À la fin, tu perds ta dame contre un cavalier.']);
+    });
+
     it('name each move', () => {
         expect(commentLine('explain', 'Cc6+', ['Ton roi est en échec.'], true).text).toBe('Voilà pourquoi : <strong>Cc6+</strong> ! Ton roi est en échec.');
         expect(commentLine('explain', 'Rxd8', ['À la fin, tu perds ta dame.'], false).text).toBe('Puis <strong>Rxd8</strong>. À la fin, tu perds ta dame.');

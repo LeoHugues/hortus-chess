@@ -14,7 +14,6 @@ import { LichessData, pieceCount, type ExplorerResult } from '../chess/infrastru
 import { gameAccuracy, LABELS, review, type MoveClass, type PositionEval, type ReviewedPly } from '../chess/domain/Review.ts';
 import { explainMistake, explainMove, isRecapture, type InsightShape } from '../chess/domain/Insight.ts';
 import { gameIdea } from '../chess/domain/coach/PuzzleCoach.ts';
-import type { Commentary } from '../chess/domain/coach/Commentary.ts';
 import { type Demonstration, type LineKind, worthSaying } from '../chess/domain/coach/Demonstration.ts';
 import { investigate, type LineSearch, type PlyEvidence, type ProbeLine } from '../chess/domain/coach/Evidence.ts';
 import { type CoachedPly, type CoachOptions, commentLineMove, GameCoach } from '../chess/domain/coach/GameCoach.ts';
@@ -1076,7 +1075,7 @@ export default class extends Controller<HTMLElement> {
         const ply = this.plyAt(this.current);
         const commentary = coach && ply ? coach.commentAt(this.current - 1) : null;
         if (commentary) return { ...commentary, shapes: this.withExpected(commentary.shapes) };
-        if (coach && this.line && this.current > this.line.from) return this.lineCommentary();
+        if (coach && this.line && this.current > this.line.from) return commentLineMove(this.moves, this.current - 1, this.phases, this.coachOptions());
         if (ply && ERRORS.includes(ply.class)) return explainMistake(move.before, move.lan, ply.best, this.answer()?.uci ?? null, { viewer });
         return explainMove(move.before, move.lan, { viewer });
     }
@@ -1095,16 +1094,12 @@ export default class extends Controller<HTMLElement> {
         return [{ kind: 'arrow', from, to, tone: 'best' }, ...shapes.filter((s) => !(s.kind === 'arrow' && s.from === from && s.to === to))];
     }
 
-    /** Michel's reading of a move of the line he plays out. */
-    private lineCommentary(): Commentary {
-        return commentLineMove(this.moves, this.current - 1, this.phases, this.coachOptions());
-    }
-
     /** Michel's words on a move of the line he plays out. */
     private lineComment(line: Demonstration): Line {
         const step = this.current - 1 - line.from;
         const voice = this.coachOptions();
-        const said = lineSentences(line, step, this.lineCommentary().ideas, voice);
+        const { ideas, phrases } = this.insight();
+        const said = lineSentences(line, step, ideas ?? phrases, voice);
         return commentLine(line.kind, frenchSan(this.moves[this.current - 1]!.san), said, step === 0, line.better ? betterReason(line.better, voice) : '');
     }
 
