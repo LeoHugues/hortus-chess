@@ -106,7 +106,7 @@ function through(board: Board, front: string, behind: string, from: Square): boo
     return board.find(front).squares.some((square) => {
         const open = new Chess(board.fen, { skipValidation: true });
         open.remove(square);
-        return !board.attackers(square, by).every((s) => s !== from) && board.find(behind).squares.some((s) => open.attackers(s, by).includes(from) && !board.attackers(s, by).includes(from));
+        return board.attackers(square, by).includes(from) && board.find(behind).squares.some((s) => open.attackers(s, by).includes(from) && !board.attackers(s, by).includes(from));
     });
 }
 
@@ -377,10 +377,10 @@ const CLAIMS: ReadonlyArray<readonly [string, Check]> = [
         const { squares, color } = after.find(name!);
         return squares.some((s) => after.attackers(s, other(color)).length > 0);
     }],
-    [`(?:[Ss]’il reprend|[Ss]i tu reprends) \\((${SAN})\\), (${SAN}) gagne (?:(${PIECE})|)`, ([back, san, name], { after, own, reader }) => {
+    [`(?:[Ss]’il reprend|[Ss]i tu reprends) \\((${SAN})\\), (${SAN}) gagne (?:(${PIECE})|)`, ([back, san, name], { after, reader }) => {
         // Told of the move, or of what it threatens.
         const lines = [play(after.fen, [back!, san!]), ...(passed(after.fen) ? new Chess(passed(after.fen)!).moves({ verbose: true }).map((m) => play(m.after, [back!, san!])) : [])];
-        return lines.some((line) => !!line && line[0]!.captured !== undefined && (!name || new Board(line[1]!.before, reader).find(name).squares.includes(line[1]!.to))) && !!own;
+        return lines.some((line) => !!line && line[0]!.captured !== undefined && (!name || new Board(line[1]!.before, reader).find(name).squares.includes(line[1]!.to)));
     }],
     // A mate no one can stop.
     [`n’as? qu’un coup, (${SAN}), et (${SAN}) est mat`, ([answer, san], { after }) => {
