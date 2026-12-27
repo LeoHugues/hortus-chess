@@ -194,6 +194,19 @@ describe('the word of the game', () => {
         expect(plain(read(unpunished)!.text)).toBe('Le moment clé : 6…d5. Tu perds deux pions. Regardons comment l’éviter.');
     });
 
+    it('tells the piece that was there to take, when no tactic has a name', () => {
+        const board = new Chess();
+        const game = ['e4', 'e5', 'Nf3', 'Nc6', 'Nxe5', 'Nxe5'].map((san, i): StoryPly => (
+            { fen: board.fen(), uci: board.move(san).lan, san, phase: 'opening', class: i === 4 ? 'blunder' : 'good', loss: i === 4 ? 28 : 1, cp: i < 4 ? 30 : -320, mate: null, evidence: {} }
+        ));
+        // Nothing says what 3.Cxe5 cost, but the knight that takes it does.
+        const read = (detail?: string) => storyOf(game, 'white', 'loss', 'white', (i) => (i === 5 ? [{ kind: 'wins', by: 'b', salience: 50, actors: [], gain: 2, toll: { lost: ['p'], won: ['n'] }, ...(detail ? { detail } : {}) }] : []));
+        expect(read()).toMatchObject({ title: 'Pièce en prise', ply: 5 });
+        expect(plain(read()!.text)).toBe('Le moment clé : 3…Cxe5. Tu perds ton cavalier contre un pion. Regardons comment l’éviter.');
+        // Something taken back is no gain to tell: the mistake alone.
+        expect(read('back')).toMatchObject({ title: 'La gaffe', ply: 4 });
+    });
+
     it('tells a mate by its name when it has one', () => {
         const board = new Chess('6k1/1r3ppp/8/8/8/8/5PPP/3R2K1 w - - 0 1');
         const game = ['h3', 'Rb8', 'h4', 'Rb2', 'Rd8#'].map((san, i): StoryPly => ({ fen: board.fen(), uci: board.move(san).lan, san, phase: 'endgame', class: 'best', loss: 0, cp: i < 4 ? 0 : null, mate: i < 4 ? null : 0, evidence: {} }));
@@ -265,6 +278,18 @@ describe('a piece there to take', () => {
         // A knight taken back for a knight is no gain.
         const knights = [position('4k3/8/2n5/8/3N4/4P3/8/4K3 b - - 0 1', 'c6d4'), position('4k3/8/8/8/3n4/4P3/8/4K3 w - - 0 2', 'e3d4')] as const;
         expect(reason({ ply: knights[1], previous: knights[0] }).map((i) => i.kind)).toContain('recapture');
+    });
+});
+
+describe('a piece in front of another of its kind', () => {
+    it('offers an exchange, and threatens nothing', () => {
+        // 1.Fg3 looks at the bishop d6, that nothing defends; Black would rather take: Fxg3 hxg3.
+        const evidence = { threat: { moves: ['g3d6', 'e8f7'], cp: 350, mate: null }, reply: { moves: ['d6g3', 'h2g3'], cp: 0, mate: null } };
+        const ply = { fen: '4k3/8/3b4/8/7B/8/7P/4K3 w - - 0 1', uci: 'h4g3', class: 'best' as const, phase: 'endgame' as const, evidence };
+        const seen = (at: typeof ply) => reason({ ply: at, previous: null }).map(({ kind, detail }) => (detail ? `${kind} ${detail}` : kind)).filter((kind) => /^(trade|threat)/.test(kind));
+        expect(seen(ply)).toEqual(['trade offer']);
+        // Black would leave: the bishop is what it is about.
+        expect(seen({ ...ply, evidence: { ...evidence, reply: { moves: ['d6e7', 'e1e2'], cp: 0, mate: null } } })).toEqual(['threat']);
     });
 });
 

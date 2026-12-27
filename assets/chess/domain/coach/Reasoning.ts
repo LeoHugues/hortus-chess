@@ -137,7 +137,6 @@ function takenBefore(previous: PlyInput | null | undefined, move: Move): Role | 
 }
 const isRecapture = (previous: PlyInput | null | undefined, move: Move) => takenBefore(previous, move) !== null;
 
-/** What a capture does: an exchange, a piece won, a recapture. */
 /** The piece the opponent's last move has just won elsewhere: what a capture takes next comes in exchange, before it is a gain. */
 function justLost(previous: PlyInput | null | undefined, earlier: PlyInput | null | undefined, move: Move): Role | null {
     const last = previous && play(previous.fen, previous.uci);
@@ -147,6 +146,7 @@ function justLost(previous: PlyInput | null | undefined, earlier: PlyInput | nul
     return VALUE[last.captured as Role] > (first ? VALUE[first as Role] : 0) ? (last.captured as Role) : null;
 }
 
+/** What a capture does: an exchange, a piece won, a recapture. */
 function readCapture(before: Position, move: Move, { previous, earlier }: Context, reply: readonly Uci[]): Idea | null {
     if (!move.captured) return null;
     const mover = move.color;
