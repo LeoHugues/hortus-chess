@@ -75,9 +75,13 @@ export interface Blow {
     through?: Actor;
     /** What the first move does, when the blow comes later. */
     prelude?: Prelude;
-    /** What has changed hands on the board once it is over (after the move `ends` of the line), when something is lost. */
+    /**
+     * What has changed hands on the board once it is over, when something is lost: after the move `ends` of the line, and
+     * the recapture that the line puts off (`back`), played at once.
+     */
     toll?: Toll;
     ends?: number;
+    back?: Uci;
     /** The line where the piece just taken is taken back the obvious way: « si tu reprends… ». */
     branch?: boolean;
     /** How many times the piece there to take was attacked, and guarded. */
@@ -319,8 +323,8 @@ function winOf(reel: Reel, exchange: Exchange, by: Side): Win | null {
     const k = exchange.at.find((i) => i >= 0 && nodes[i]!.mover === by);
     if (k === undefined) return null;
     const node = nodes[k]!;
-    const { toll, ends } = netToll(reel, exchange, by, k);
-    const base = { by, takes: k, ends, ...(toll.lost.length ? { toll } : {}), line: ideaLine(reel.fen, nodes.map((n) => n.move.lan), k + 1) };
+    const { toll, ends, back } = netToll(reel, exchange, by, k);
+    const base = { by, takes: k, ends, ...(back ? { back } : {}), ...(toll.lost.length ? { toll } : {}), line: ideaLine(reel.fen, nodes.map((n) => n.move.lan), k + 1) };
     if (!node.move.captured) {
         return node.move.promotion ? { blow: { ...base, motif: 'promotion', at: k, striker: actor(boards[k]!, node.move.from)!, targets: [] }, since: 0, home: trail(nodes, k, node.move.from)[0]! } : null;
     }
@@ -352,7 +356,7 @@ function winOf(reel: Reel, exchange: Exchange, by: Side): Win | null {
 }
 
 /** What the board shows once an exchange is over, everything taken on the way counted: what the loser gives and gets. */
-function netToll(reel: Reel, exchange: Exchange, by: Side, first: number): { toll: Toll; ends: number } {
+function netToll(reel: Reel, exchange: Exchange, by: Side, first: number): { toll: Toll; ends: number; back: Uci | null } {
     // The captures that follow one another closely; the same square may see another exchange much later.
     let ends = first;
     for (const at of exchange.at) if (at > ends && at - ends <= 3) ends = at;
@@ -362,8 +366,18 @@ function netToll(reel: Reel, exchange: Exchange, by: Side, first: number): { tol
         grown = until > ends;
         ends = until;
     }
+    // The piece that took last falls too, only later: a recapture put off is no less certain.
+    const later = exchange.at.find((at) => at > ends);
+    const back = later !== undefined && reel.nodes[later]!.mover !== by ? retaking(reel.nodes[ends]!.move.after, exchange.square) : null;
     const victim = reel.nodes[first]!.move.captured ?? null;
-    return { toll: tollBetween(reel.base, reel.boards[ends + 1]!, other(by), victim) ?? tollOf(exchange, other(by)), ends };
+    return { toll: tollBetween(reel.base, back?.after ?? reel.boards[ends + 1]!, other(by), victim) ?? tollOf(exchange, other(by)), ends, back: back?.move.lan ?? null };
+}
+
+/** Taking on a square with the least valuable piece, when it wins something. */
+function retaking(fen: string, square: Square): LineNode | null {
+    const takers = new Chess(fen).moves({ verbose: true }).filter((m) => m.to === square && m.captured).sort((a, b) => price(a.piece) - price(b.piece));
+    const node = takers[0] ? playNodes(fen, [takers[0].lan])[0] : undefined;
+    return node && see(node.before, node.move.from, square, true) > 0 ? node : null;
 }
 
 type Strike = Pick<Blow, 'motif' | 'striker' | 'targets' | 'through'>;

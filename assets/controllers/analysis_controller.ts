@@ -1097,11 +1097,12 @@ export default class extends Controller<HTMLElement> {
         return [{ kind: 'arrow', from, to, tone: 'best' }, ...shapes.filter((s) => !(s.kind === 'arrow' && s.from === from && s.to === to))];
     }
 
-    /** The line's outcome, announced on its first move and recalled on its last. */
-    private withLineOutcome(line: Line, ideas: readonly Idea[]): Line {
-        const step = { first: this.current === this.lineFrom + 1, last: this.current === this.moves.length && this.current - this.lineFrom > 2, ideas };
-        const text = lineOutcomeText(this.lineOutcome, step, this.coachOptions());
-        return text ? { ...line, text: `${line.text} ${text}` } : line;
+    /** Michel's word on a move of the line he plays out: what it does, and what the line leads to on its first and last. */
+    private lineComment(kind: LineKind): Line {
+        const { phrases, ideas = [] } = this.insight();
+        const first = this.current === this.lineFrom + 1;
+        const last = this.current === this.moves.length && this.current - this.lineFrom > 2;
+        return commentLine(kind, frenchSan(this.moves[this.current - 1]!.san), phrases, first, lineOutcomeText(this.lineOutcome, { first, last, ideas }, this.coachOptions()));
     }
 
     private gameCoach(): GameCoach | null {
@@ -1160,12 +1161,9 @@ export default class extends Controller<HTMLElement> {
                 return;
             }
             if (this.variationFrom !== null && this.current > this.variationFrom) {
-                const san = frenchSan(this.moves[this.current - 1]!.san);
                 const title = this.lineKind ? LINE_TITLES[this.lineKind] : 'Ta variante';
-                const { phrases, ideas = [] } = this.insight();
-                this.speak(this.lineKind && this.current > this.lineFrom
-                    ? this.withLineOutcome(commentLine(this.lineKind, san, phrases, this.current === this.lineFrom + 1), ideas)
-                    : reviewVariation(san), this.plainTitle(`${title} · ${this.moveName(this.current - 1)}`));
+                const line = this.lineKind && this.current > this.lineFrom ? this.lineComment(this.lineKind) : reviewVariation(frenchSan(this.moves[this.current - 1]!.san));
+                this.speak(line, this.plainTitle(`${title} · ${this.moveName(this.current - 1)}`));
                 return;
             }
             if (!this.reviewed) {

@@ -65,7 +65,7 @@ function shown(kind: LineKind, fen: string, line: ProbeLine, from: number, basel
         return { kind, from, moves, outcome: readLine(fen, moves, line, baseline) };
     }
     if (told?.ends !== undefined) {
-        const moves = line.moves.slice(0, told.ends + 1);
+        const moves = [...line.moves.slice(0, told.ends + 1), ...(told.back ? [told.back] : [])];
         return { kind, from, moves, outcome: told.toll ? gainOf(told, moves.length) : null };
     }
     const moves = line.moves.slice(0, LENGTH);

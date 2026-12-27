@@ -6,6 +6,8 @@ import { pawnStructure } from '../../assets/chess/domain/board/Structure.ts';
 import { type CoachedPly, commentLineMove, GameCoach } from '../../assets/chess/domain/coach/GameCoach.ts';
 import { levelOf, select } from '../../assets/chess/domain/coach/Pedagogy.ts';
 import { reason, type Idea } from '../../assets/chess/domain/coach/Reasoning.ts';
+import { storyOf, type StoryPly } from '../../assets/chess/domain/coach/Story.ts';
+import { sentence } from '../../assets/chess/domain/coach/Words.ts';
 import { phaseStarts } from '../../assets/chess/domain/GameReport.ts';
 import type { MoveClass } from '../../assets/chess/domain/Review.ts';
 import fixture from './fixtures/partie-a45-differee.json';
@@ -22,7 +24,8 @@ const coach = (viewer: 'white' | 'black' = 'white') => {
     if (!coaches.has(viewer)) coaches.set(viewer, GameCoach.of(plies, moves, phases, { viewer, level: 'intermediaire' })!);
     return coaches.get(viewer)!;
 };
-const text = (index: number, viewer: 'white' | 'black' = 'white') => coach(viewer).commentAt(index)!.phrases.join(' ').replace(/<[^>]+>/g, '');
+const plain = (html: string) => html.replace(/<[^>]+>/g, '');
+const text = (index: number, viewer: 'white' | 'black' = 'white') => plain(coach(viewer).commentAt(index)!.phrases.join(' '));
 const ideas = (index: number): Idea[] => coach().commentAt(index)!.ideas;
 /** The index of a move: « 11… » is index 21. */
 const at = (move: number, black = false) => (move - 1) * 2 + (black ? 1 : 0);
@@ -110,7 +113,9 @@ describe('Michel reads the reference game', () => {
         expect(story?.kind).toBe('tactic');
         expect(story?.title).toBe('Élimination du défenseur');
         expect(story?.ply).toBe(at(12));
-        expect(coach('black').story('black', 'loss')?.text).toContain('Ton adversaire a trouvé');
+        // The title names the tactic, the sentence what it wins or costs.
+        expect(plain(story!.text)).toContain('Le coup de la partie : 12.Fxf6 ! Tu gagnes');
+        expect(plain(coach('black').story('black', 'loss')!.text)).toMatch(/^Le tournant : 12\.Fxf6\. Tu perds .+\. Regardons comment l’éviter\.$/);
     });
 
     it('finds the player’s fine moves', () => {
@@ -128,6 +133,50 @@ describe('Michel reads the reference game', () => {
 
     it('is not made without the engine’s lines', () => {
         expect(GameCoach.of(plies.map(({ evidence: _, ...p }) => p), moves, phases, { viewer: 'white', level: 'debutant' })).toBeNull();
+    });
+});
+
+describe('the word of the game', () => {
+    // 1.e4 e5 2.Cf3 Cc6 3.Cxe5 ?? Cxe5
+    const chess = new Chess();
+    const short = ['e4', 'e5', 'Nf3', 'Nc6', 'Nxe5', 'Nxe5'].map((san, i): StoryPly => {
+        const fen = chess.fen();
+        const blunder = i === 4;
+        return {
+            fen, uci: chess.move(san).lan, san, phase: 'opening', class: blunder ? 'blunder' : 'best', loss: blunder ? 28 : 0, cp: i < 4 ? 30 : -320, mate: null,
+            evidence: blunder ? { best: { moves: ['f1b5', 'a7a6'], cp: 30, mate: null }, reply: { moves: ['c6e5', 'd2d4', 'e5g6'], cp: -320, mate: null } } : {},
+        };
+    });
+
+    it('says what the decisive blunder cost, to the one who made it and to the other', () => {
+        expect(storyOf(short, 'white', 'loss')).toMatchObject({ title: 'La gaffe', ply: 4 });
+        expect(plain(storyOf(short, 'white', 'loss')!.text)).toContain('Tout s’est joué sur 3.Cxe5 : tu y perds ton cavalier contre un pion.');
+        expect(plain(storyOf(short, 'black', 'win')!.text)).toContain('Tout s’est joué sur 3.Cxe5 : il y perd son cavalier contre un pion, et tu en as profité.');
+    });
+});
+
+describe('a piece there to take', () => {
+    const position = (fen: string, uci: string, evidence = {}) => ({ fen, uci, class: 'best' as const, phase: 'opening' as const, evidence });
+
+    it('is told as such, whatever name the tagger gives the line', () => {
+        // 4.Dh5 g6: « Dégagement » for the tagger of Lichess, the queen attacked by a pawn for anyone.
+        const before = position('r1bqkbnr/pppp1pp1/2n4p/4p3/2B1P3/2N5/PPPP1PPP/R1BQK1NR w KQkq - 0 4', 'd1h5');
+        const chased = position('r1bqkbnr/pppp1pp1/2n4p/4p2Q/2B1P3/2N5/PPPP1PPP/R1B1K1NR b KQkq - 1 4', 'g7g6', {
+            reply: { moves: ['h5f3', 'g8f6', 'c3d5', 'f8g7'], cp: -2, mate: null },
+            threat: { moves: ['g6h5', 'g1f3', 'd7d6', 'c3b5', 'c8e6', 'c4e6', 'f7e6'], cp: -978, mate: null },
+        });
+        const threat = reason({ ply: chased, previous: before }).find((i) => i.kind === 'threat')!;
+        expect(threat.theme).toBeUndefined();
+        expect(plain(sentence(threat, { viewer: 'white', level: 'debutant' }))).toBe('Il menace de prendre ta dame (gxh5).');
+    });
+
+    it('is a gain even when it has just taken something: a queen for a pawn', () => {
+        const taking = position('4k3/8/1q6/8/8/8/1P6/2Q1K3 b - - 0 1', 'b6b2');
+        const back = position('4k3/8/8/8/8/8/1q6/2Q1K3 w - - 0 2', 'c1b2');
+        expect(plain(sentence(reason({ ply: back, previous: taking })[0]!, { viewer: 'white', level: 'debutant' }))).toBe('Ta dame prend sa dame : tu gagnes la dame contre un pion.');
+        // A knight taken back for a knight is no gain.
+        const knights = [position('4k3/8/2n5/8/3N4/4P3/8/4K3 b - - 0 1', 'c6d4'), position('4k3/8/8/8/3n4/4P3/8/4K3 w - - 0 2', 'e3d4')] as const;
+        expect(reason({ ply: knights[1], previous: knights[0] }).map((i) => i.kind)).toContain('recapture');
     });
 });
 

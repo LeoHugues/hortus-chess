@@ -72,6 +72,9 @@ export const TEACHABLE: readonly Theme[] = [
     'xRayAttack', 'intermezzo', 'interference', 'clearance', 'promotion', 'underPromotion', 'sacrifice', 'hangingPiece', 'exposedKing',
 ];
 
+/** Names for the way a line is played: when the move simply takes a piece there to take, that is what to say. */
+const INCIDENTAL: readonly Theme[] = ['deflection', 'attraction', 'xRayAttack', 'intermezzo', 'interference', 'clearance', 'exposedKing'];
+
 const ERRORS: readonly MoveClass[] = ['inaccuracy', 'mistake', 'miss', 'blunder'];
 /** A threat or a parry counts when it moves the winning chances by this much (in points of 100). */
 export const THREAT_WIN = 10;
@@ -97,11 +100,16 @@ function tactic(line: TacticalLine | null): Found | null {
 
 const decisive = (found: { theme: Theme; gain: number } | null, minimum: number) => !!found && (found.gain >= minimum || found.theme.endsWith('Mate'));
 
-/** Whether a move takes back on the square the opponent's last move took on. */
-function isRecapture(previous: PlyInput | null | undefined, move: Move): boolean {
-    if (!previous || previous.uci.slice(2, 4) !== move.to || !move.captured) return false;
-    return !!play(previous.fen, previous.uci)?.captured;
+/** Whether a line merely starts by taking a piece that was there to take, whatever its name. */
+const isPlainCapture = (found: Found, board: Position, move: Move | null) =>
+    INCIDENTAL.includes(found.theme) && !!move?.captured && found.gain - see(board, move.from, move.to) < 2;
+
+/** The piece the opponent's last move took, when a move takes back on that square. */
+function takenBefore(previous: PlyInput | null | undefined, move: Move): Role | null {
+    if (!previous || previous.uci.slice(2, 4) !== move.to || !move.captured) return null;
+    return (play(previous.fen, previous.uci)?.captured as Role | undefined) ?? null;
 }
+const isRecapture = (previous: PlyInput | null | undefined, move: Move) => takenBefore(previous, move) !== null;
 
 /** What a capture does: an exchange, a piece won, a recapture. */
 function readCapture(before: Position, move: Move, previous: PlyInput | null | undefined, reply: readonly Uci[]): Idea | null {
@@ -109,9 +117,12 @@ function readCapture(before: Position, move: Move, previous: PlyInput | null | u
     const mover = move.color;
     const taken: Actor = { square: move.to, role: move.captured as Role, side: other(mover) };
     const piece = actor(before, move.from)!;
-    const balance = see(before, move.from, move.to);
+    const worth = see(before, move.from, move.to);
     const answered = reply[0]?.slice(2, 4) === move.to;
-    if (isRecapture(previous, move)) return { kind: 'recapture', by: mover, salience: 22, actors: [piece, taken] };
+    // Taking back is no gain, unless the opponent took with a piece worth much more than what it won.
+    const lent = takenBefore(previous, move);
+    const balance = worth - (lent ? VALUE[lent] : 0);
+    if (lent && balance < 2) return { kind: 'recapture', by: mover, salience: 22, actors: [piece, taken] };
     if (answered && Math.abs(balance) <= 1 && VALUE[taken.role] >= 3) {
         const queens = taken.role === 'q' && piece.role === 'q';
         return { kind: 'trade', by: mover, salience: queens ? 62 : 42, actors: [piece, taken], ...(queens ? { detail: 'queens' } : {}) };
@@ -119,8 +130,8 @@ function readCapture(before: Position, move: Move, previous: PlyInput | null | u
     if (balance > 0) {
         const exchange = taken.role === 'r' && (piece.role === 'n' || piece.role === 'b') && answered;
         // Told in pieces when it stops there: the piece taken for nothing, or for the one that took it.
-        const given = VALUE[taken.role] === balance ? [] : VALUE[taken.role] - VALUE[piece.role] === balance ? [piece.role] : null;
-        return { kind: 'wins', by: mover, salience: 45 + balance * 4, actors: [piece, taken], gain: balance, toll: given && evenOut(given, [taken.role]), ...(exchange ? { detail: 'exchange' } : {}) };
+        const given = VALUE[taken.role] === worth ? [] : VALUE[taken.role] - VALUE[piece.role] === worth ? [piece.role] : null;
+        return { kind: 'wins', by: mover, salience: 45 + balance * 4, actors: [piece, taken], gain: balance, toll: given && evenOut(lent ? [lent, ...given] : given, [taken.role]), ...(exchange ? { detail: 'exchange' } : {}) };
     }
     return null;
 }
@@ -187,7 +198,7 @@ export function reason(context: Context): Idea[] {
         const branch = branchWorks ? tactic(TacticalLine.play(previous.fen, [previous.uci, ...branchLine!.moves])) : null;
         if (decisive(branch, 2)) {
             ideas.push({ kind: 'tactic', by: mover, salience: 84, actors: tacticActors(branch!.line, branch!.theme), theme: branch!.theme, gain: branch!.gain, toll: branch!.toll, line: ideaLine(ply.fen, branchLine!.moves), branch: 'if' });
-        } else if (decisive(played, 2)) {
+        } else if (decisive(played, 2) && !isPlainCapture(played!, before, move)) {
             ideas.push({ kind: 'tactic', by: mover, salience: 82, actors: tacticActors(played!.line, played!.theme), theme: played!.theme, gain: played!.gain, toll: played!.toll, line: ideaLine(ply.fen, [ply.uci, ...reply]) });
         }
     }
@@ -361,11 +372,12 @@ function standingThreat(ply: PlyInput): Idea | null {
     const branch = evidence.recaptures?.find((r) => r.of === 'threat')?.line;
     const viaBranch = branch ? tactic(TacticalLine.afterPass(ply.fen, ply.uci, passed, branch.moves)) : null;
     const direct = tactic(TacticalLine.afterPass(ply.fen, ply.uci, passed, evidence.threat.moves));
-    const chosen = decisive(viaBranch, 2) ? { found: viaBranch!, line: branch!, isBranch: true } : decisive(direct, 1) ? { found: direct!, line: evidence.threat, isBranch: false } : null;
     const first = evidence.threat.moves[0]!;
     const firstMove = play(passed, first);
+    const board = Position.fromFen(passed);
+    const chosen = decisive(viaBranch, 2) ? { found: viaBranch!, line: branch!, isBranch: true } : decisive(direct, 1) && !isPlainCapture(direct!, board, firstMove) ? { found: direct!, line: evidence.threat, isBranch: false } : null;
     if (!chosen && !firstMove?.captured && !firstMove?.san.includes('+')) return null;
-    const target = Position.fromFen(passed).at(first.slice(2, 4));
+    const target = board.at(first.slice(2, 4));
     return {
         kind: 'threat',
         by: mover,

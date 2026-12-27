@@ -5,6 +5,7 @@ import type { LineOutcome } from '../../assets/chess/domain/coach/LineReading.ts
 import type { Idea } from '../../assets/chess/domain/coach/Reasoning.ts';
 import { givenText, lossText, winText } from '../../assets/chess/domain/coach/Voice.ts';
 import { lineOutcomeText } from '../../assets/chess/domain/coach/Words.ts';
+import { commentLine } from '../../assets/chess/domain/Michel.ts';
 
 /** What is won or lost, counted on the board and told in pieces. */
 const reader = { viewer: 'white', level: 'debutant' } as const;
@@ -58,7 +59,7 @@ describe('what a line of Michel’s leads to', () => {
     });
 
     it('is announced on the first move and recalled on the last, not in between', () => {
-        expect(plain(lineOutcomeText(outcome, { first: false, last: true, ideas: [] }, reader))).toBe('Le bilan de la suite : À la fin, tu perds ta dame contre un cavalier.');
+        expect(plain(lineOutcomeText(outcome, { first: false, last: true, ideas: [] }, reader))).toBe('À la fin, tu perds ta dame contre un cavalier.');
         expect(lineOutcomeText(outcome, { first: false, last: false, ideas: [] }, reader)).toBe('');
         expect(lineOutcomeText(null, { first: true, last: false, ideas: [] }, reader)).toBe('');
     });
@@ -66,5 +67,13 @@ describe('what a line of Michel’s leads to', () => {
     it('is not said twice when the first move has just told the same gain', () => {
         expect(lineOutcomeText(outcome, { first: true, last: false, ideas: told({ toll: { lost: ['n'], won: ['q'] } }) }, reader)).toBe('');
         expect(lineOutcomeText(outcome, { first: true, last: false, ideas: told({ toll: { lost: [], won: ['p'] } }) }, reader)).not.toBe('');
+        // Recalled at the end all the same.
+        expect(lineOutcomeText(outcome, { first: false, last: true, ideas: told({ toll: { lost: ['n'], won: ['q'] } }) }, reader)).not.toBe('');
+    });
+
+    it('comes after the reason on the first move, and first of all on the last', () => {
+        expect(commentLine('explain', 'Cc6+', ['Ton roi est en échec.'], true, 'À la fin, tu perds ta dame.').text).toBe('Voilà pourquoi : <strong>Cc6+</strong> ! Ton roi est en échec. À la fin, tu perds ta dame.');
+        expect(commentLine('explain', 'Rxd8', ['Ton roi reprend.'], false, 'À la fin, tu perds ta dame.').text).toBe('Puis <strong>Rxd8</strong>. À la fin, tu perds ta dame. Ton roi reprend.');
+        expect(commentLine('chance', 'Cxc4', [], true).text).toBe('L’occasion : <strong>Cxc4</strong> !');
     });
 });

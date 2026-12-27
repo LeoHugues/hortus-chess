@@ -293,11 +293,14 @@ export function moveExplanation(cls: MoveClass, san: string, bestSan: string | n
     return { ...line, text: `${ideas.join(' ')}${mine && label && !said ? ` ${label} : <strong>${bestSan}</strong>.` : ''}` };
 }
 
-/** A move of a line shown by Michel (the best line, the punishment, the chance missed): what it does. */
-export function commentLine(kind: 'best' | 'explain' | 'chance', san: string, ideas: string[], first: boolean): Line {
+/**
+ * A move of a line shown by Michel (the best line, the punishment, the chance missed): what it does, and what the line
+ * leads to (`outcome`, Words.ts), after the reason on its first move, before anything else on its last.
+ */
+export function commentLine(kind: 'best' | 'explain' | 'chance', san: string, ideas: string[], first: boolean, outcome = ''): Line {
     const heads = { best: `Le meilleur coup : <strong>${san}</strong>.`, explain: `Voilà pourquoi : <strong>${san}</strong> !`, chance: `L’occasion : <strong>${san}</strong> !` };
-    const head = first ? heads[kind] : `Puis <strong>${san}</strong>.`;
-    return { text: `${head}${ideas.length ? ` ${ideas.join(' ')}` : ''}`, mood: kind === 'best' ? 'happy' : 'think', tone: first && kind === 'best' ? 'good' : null };
+    const text = first ? [heads[kind], ...ideas, outcome] : [`Puis <strong>${san}</strong>.`, outcome, ...ideas];
+    return { text: text.filter(Boolean).join(' '), mood: kind === 'best' ? 'happy' : 'think', tone: first && kind === 'best' ? 'good' : null };
 }
 
 export function reviewStart(): Line {

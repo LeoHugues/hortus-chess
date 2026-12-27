@@ -104,8 +104,8 @@ export function outcomeText(outcome: LineOutcome, voice: Voice): string {
  */
 export function lineOutcomeText(outcome: LineOutcome | null, step: { first: boolean; last: boolean; ideas: readonly Idea[] }, voice: Voice): string {
     if (!outcome || !(step.first || step.last)) return '';
-    if (step.first) return step.ideas.some((idea) => idea.by === outcome.side && ['wins', 'tactic'].includes(idea.kind) && sameToll(idea.toll, outcome.toll)) ? '' : outcomeText(outcome, voice);
-    return `<em>Le bilan de la suite :</em> ${outcomeText(outcome, voice)}`;
+    const told = step.first && step.ideas.some((idea) => idea.by === outcome.side && ['wins', 'tactic'].includes(idea.kind) && sameToll(idea.toll, outcome.toll));
+    return told ? '' : outcomeText(outcome, voice);
 }
 
 function sameToll(a: Toll | null | undefined, b: Toll | null): boolean {

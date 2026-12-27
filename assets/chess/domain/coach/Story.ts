@@ -2,7 +2,9 @@ import { type Concept, conceptTerms } from '../board/Concepts.ts';
 import type { Side } from '../board/Position.ts';
 import { contextAt } from './Commentary.ts';
 import { reason, type Idea, type PlyInput } from './Reasoning.ts';
-import { frenchMove, THEME_NAMES } from './Words.ts';
+import { type Toll, WORTH } from './Toll.ts';
+import { frenchMove, lossText, type Voice, winText } from './Voice.ts';
+import { THEME_NAMES } from './Words.ts';
 import type { MoveClass } from '../Review.ts';
 import type { Color } from '../types.ts';
 import { winPercent } from '../WinningChances.ts';
@@ -34,6 +36,8 @@ export interface Story {
 }
 
 const ERRORS: readonly MoveClass[] = ['mistake', 'miss', 'blunder'];
+/** A gain is named from this many pawns: one pawn does not tell a game. */
+const TELLING = 2;
 const sideOf = (color: Color): Side => (color === 'white' ? 'w' : 'b');
 
 /** « 12.Fxf6 », « 11…Fb4 ». */
@@ -60,6 +64,7 @@ export function storyOf(plies: readonly StoryPly[], player: Color, result: 'win'
     };
     const label = (i: number) => `<strong>${moveLabel(i, plies[i]!.san, first)}</strong>`;
     const winner: Side | null = result === 'win' ? me : result === 'loss' ? (me === 'w' ? 'b' : 'w') : null;
+    const voice: Voice = { viewer: player, level: 'debutant' };
 
     // A mate with a name.
     const last = plies.length - 1;
@@ -85,11 +90,13 @@ export function storyOf(plies: readonly StoryPly[], player: Color, result: 'win'
             if (moverOf(i) !== winner) continue;
             const tactic = ideasAt(i).find((idea) => idea.kind === 'tactic' && idea.by === winner && idea.theme);
             if (!tactic) continue;
-            const name = THEME_NAMES[tactic.theme!];
+            // The title names the tactic; the sentence says what it wins.
+            const title = THEME_NAMES[tactic.theme!];
+            const gain = tactic.gain ?? 0;
             const after = conversion(plies, i, winner, ideasAt);
             return winner === me
-                ? { kind: 'tactic', title: name, text: `Le coup de la partie : ${label(i)} ! ${name}${tactic.gain && tactic.gain >= 2 ? ', et du matériel gagné' : ''}.${after} Une victoire ${after ? 'tactique, puis de la technique' : 'tactique'}.`, mood: 'cheer', ply: i }
-                : { kind: 'tactic', title: name, text: `Le tournant : ${label(i)}. Ton adversaire a trouvé une ${name.toLowerCase()}${tactic.gain && tactic.gain >= 2 ? ' qui gagne du matériel' : ''}. Regardons comment l’éviter.`, mood: 'think', ply: i };
+                ? { kind: 'tactic', title, text: `Le coup de la partie : ${label(i)} !${gain >= TELLING ? ` Tu gagnes ${winText(tactic.toll, gain)}.` : ''}${after} Une victoire ${after ? 'tactique, puis de la technique' : 'tactique'}.`, mood: 'cheer', ply: i }
+                : { kind: 'tactic', title, text: `Le tournant : ${label(i)}.${gain >= TELLING ? ` Tu perds ${lossText(tactic.toll && { lost: tactic.toll.won, won: tactic.toll.lost }, gain, me, voice)}.` : ''} Regardons comment l’éviter.`, mood: 'think', ply: i };
         }
     }
 
@@ -111,11 +118,13 @@ export function storyOf(plies: readonly StoryPly[], player: Color, result: 'win'
 
     // A blunder without a named tactic.
     if (turning >= 0 && plies[turning]!.loss >= 15) {
-        const byWinner = moverOf(turning) === winner;
-        if (!byWinner) {
+        const loser = moverOf(turning);
+        if (loser !== winner) {
+            const cost = costOf(ideasAt(turning));
+            const loss = cost ? lossText(cost, worthOf(cost), loser, voice) : null;
             return winner === me
-                ? { kind: 'blunder', title: 'Le cadeau', text: `Tout s’est joué sur ${label(turning)} : il a laissé passer quelque chose, et tu en as profité.${conversion(plies, turning, winner, ideasAt)}`, mood: 'happy', ply: turning }
-                : { kind: 'blunder', title: 'La gaffe', text: `Tout s’est joué sur ${label(turning)}. Une gaffe, ça arrive : on la regarde ensemble pour ne plus la refaire.`, mood: 'oops', ply: turning };
+                ? { kind: 'blunder', title: 'Le cadeau', text: `Tout s’est joué sur ${label(turning)} : ${loss ? `il y perd ${loss}` : 'il a laissé passer quelque chose'}, et tu en as profité.${conversion(plies, turning, winner, ideasAt)}`, mood: 'happy', ply: turning }
+                : { kind: 'blunder', title: 'La gaffe', text: `Tout s’est joué sur ${label(turning)}${loss ? ` : tu y perds ${loss}` : ''}. Une gaffe, ça arrive : on la regarde ensemble pour ne plus la refaire.`, mood: 'oops', ply: turning };
         }
     }
 
@@ -132,6 +141,15 @@ export function storyOf(plies: readonly StoryPly[], player: Color, result: 'win'
     return winner === me
         ? { kind: 'squeeze', title: 'La progression', text: `Pas de coup d’éclat : tu as accumulé les petits avantages, coup après coup${built ? `, surtout ${built.mine}` : ''}. Une victoire stratégique.`, mood: 'happy', ply: null }
         : { kind: 'squeeze', title: 'La progression', text: `Il n’y a pas eu de grosse gaffe : ton adversaire a pris l’avantage petit à petit${built ? `, surtout ${built.theirs}` : ''}. Regardons où.`, mood: 'think', ply: turning >= 0 ? turning : null };
+}
+
+const worthOf = ({ lost, won }: Toll) => lost.reduce((sum, role) => sum + WORTH[role], 0) - won.reduce((sum, role) => sum + WORTH[role], 0);
+
+/** What a mistake costs the one who makes it, when it is worth telling. */
+function costOf(ideas: readonly Idea[]): Toll | null {
+    const mistake = ideas.find((idea) => idea.mistake)?.mistake;
+    const toll = mistake && mistake.cause !== 'chance' ? mistake.blow?.toll : undefined;
+    return toll && worthOf(toll) >= TELLING ? toll : null;
 }
 
 /** What a slow advantage is made of, told for the winner and for the loser. */
