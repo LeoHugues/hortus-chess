@@ -73,6 +73,19 @@ describe('Michel’s scenes on the board', () => {
         expect(news()).toBe('');
     });
 
+    it('waits anew for each move', () => {
+        const { scenes, news } = board();
+        scenes.open([PLAY], shown);
+        vi.advanceTimersByTime(600);
+        scenes.open([PLAY], shown);
+        news();
+        // What was left of the first wait does not cut the second one short.
+        vi.advanceTimersByTime(600);
+        expect(news()).toBe('');
+        vi.advanceTimersByTime(400);
+        expect(news()).toBe('avant (e7e5), → before, g5');
+    });
+
     it('goes back to the first scene, unless it is there', () => {
         const { scenes, news } = board();
         scenes.open([WHY, PLAY], shown);
