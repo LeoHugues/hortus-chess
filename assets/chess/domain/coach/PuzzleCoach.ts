@@ -8,7 +8,7 @@ import { TacticalLine } from './Line.ts';
 import type { Level } from './Pedagogy.ts';
 import type { InsightShape } from './Shapes.ts';
 import { cook, type Theme } from './Tagger.ts';
-import { capital, frenchMove, gainText, move, piecesText } from './Voice.ts';
+import { capital, gainText, move, piecesText } from './Voice.ts';
 import { THEME_NAMES } from './Words.ts';
 
 /**
