@@ -229,7 +229,7 @@ describe('the answer to a mistake of the opponent', () => {
     });
 
     it('is praised when it was found', () => {
-        expect(said('c3a4', ['h5f4'], 'h5f4')).toBe('Bien vu : tu as trouvé la bonne réponse, Cf4.');
+        expect(said('c3a4', ['h5f4'], 'h5f4')).toBe('Bien vu : tu as trouvé la bonne réponse, Cf4, qui met ton cavalier à l’abri.');
     });
 });
 

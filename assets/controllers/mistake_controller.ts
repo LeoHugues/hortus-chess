@@ -97,7 +97,7 @@ export default class extends Controller<HTMLElement> {
     connect(): void {
         this.mistakes = this.mistakesValue;
         this.coach = new Coach(this.coachTarget);
-        this.arrows = new BoardArrows(this.arrowsTarget, (marks) => this.board?.paint(marks));
+        this.arrows = new BoardArrows(this.arrowsTarget, () => this.board?.ground);
         this.load();
     }
 

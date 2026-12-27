@@ -111,32 +111,37 @@
 .engine-peek-off:active { transform: scale(.95); }
 @media (max-height: 720px) { .engine-peek-lines .engine-line { font-size: 14px; } }
 
-/* Michel's drawings over the board (ui/BoardArrows.ts): the arrows above the pieces, under the badge; each
-   arrow one translucent piece of colour (the shaft and its head never darken where they meet), lifted by a
-   soft shadow. */
+/* Michel's drawings (ui/BoardArrows.ts; domain/coach/Shapes.ts says what each sign means). The moves, in arrows above the
+   pieces, under the badge; the rings and the lines in Chessground's board, under the pieces (they are at 2). A pale edge
+   around every sign keeps it readable on every board, and each is one piece of colour: its parts never darken where they
+   meet. */
 .insight-host { position: absolute; inset: 0; z-index: 8; pointer-events: none; }
 .insight-layer { display: block; width: 100%; height: 100%; overflow: visible; }
+.insight-under { position: absolute; inset: 0; z-index: 1; pointer-events: none; }
+.insight-layer { --edge: #FFF9EF; }
 .insight-shaft { fill: none; stroke: var(--c); stroke-linecap: round; stroke-linejoin: round; }
-.insight-head { fill: var(--c); stroke: var(--c); stroke-width: 5; stroke-linejoin: round; }
-.insight-arrow { opacity: .84; filter: drop-shadow(0 3px 4px rgba(22, 12, 4, .35)); }
-.insight-arrow:not(.is-still):not(.is-dashed) .insight-shaft { stroke-dasharray: var(--len) var(--len); animation: insight-draw 300ms var(--ease-out) var(--d, 0ms) both; }
-.insight-arrow:not(.is-still) .insight-head { transform-box: fill-box; transform-origin: center; animation: insight-head 260ms var(--ease-spring) calc(var(--d, 0ms) + 200ms) both; }
-.insight-arrow.is-dashed { opacity: .78; }
-.insight-arrow.is-dashed .insight-shaft { stroke-dasharray: 22 14; stroke-linecap: butt; }
-.insight-arrow.is-dashed:not(.is-still) { animation: insight-fade 320ms var(--ease-out) var(--d, 0ms) both; }
-@keyframes insight-draw { from { stroke-dashoffset: var(--len); } to { stroke-dashoffset: 0; } }
-@keyframes insight-head { from { opacity: 0; transform: scale(.3); } }
-@keyframes insight-fade { from { opacity: 0; } }
-
-/* The squares Michel points at: the square itself takes the colour, under the piece, laid on the board's own
-   colours (multiply) so that a light square and a dark one keep their difference. A threat pulses twice. */
-cg-board square.insight-square { --c: #3F8FE0; background-color: color-mix(in srgb, var(--c) 78%, transparent); mix-blend-mode: multiply; animation: insight-square 320ms var(--ease-out) 200ms both; }
-cg-board square.insight-square.tone-best { --c: #36A257; }
-cg-board square.insight-square.tone-threat { --c: #E0433A; animation: insight-square 320ms var(--ease-out) 200ms both, insight-pulse 1.3s ease-in-out 560ms 2; }
-cg-board square.insight-square.tone-reply { --c: #F08A2A; }
-cg-board square.insight-square.is-still { animation: none; }
-@keyframes insight-square { from { background-color: transparent; } }
-@keyframes insight-pulse { 50% { background-color: color-mix(in srgb, var(--c) 52%, transparent); } }
+.insight-head { fill: var(--c); stroke: var(--c); stroke-width: 4; stroke-linejoin: round; }
+.insight-shaft.is-edge { stroke: var(--edge); }
+.insight-head.is-edge { fill: var(--edge); stroke: var(--edge); stroke-width: 11; }
+.insight-arrow { opacity: .94; filter: drop-shadow(0 2px 3px rgba(22, 12, 4, .4)); }
+.insight-number circle { fill: var(--c); stroke: var(--edge); stroke-width: 3.5; }
+.insight-number text { fill: #FFFFFF; font-size: 21px; font-weight: 800; text-anchor: middle; }
+.insight-line { opacity: .8; }
+.insight-line .is-edge { opacity: .55; }
+.insight-ring circle { fill: var(--c); fill-opacity: .2; stroke: var(--c); stroke-width: calc(8px * var(--w, 1)); }
+.insight-ring .is-edge { fill: none; stroke: var(--edge); stroke-width: calc(8px * var(--w, 1) + 6px); }
+/* They come in turn: a stroke draws itself, its head and its number open, a ring closes on its piece. */
+:is(.insight-arrow, .insight-line):not(.is-still) .insight-shaft { stroke-dasharray: var(--len) calc(var(--len) + 40); animation: insight-draw 300ms var(--ease-out) var(--d, 0ms) both; }
+.insight-arrow:not(.is-still) .insight-head { transform-box: fill-box; transform-origin: center; animation: insight-pop 240ms var(--ease-spring) calc(var(--d, 0ms) + 200ms) both; }
+.insight-arrow:not(.is-still) .insight-number { transform-box: fill-box; transform-origin: center; animation: insight-pop 240ms var(--ease-spring) var(--d, 0ms) both; }
+.insight-ring:not(.is-still) { transform-box: fill-box; transform-origin: center; animation: insight-close 300ms var(--ease-out) var(--d, 0ms) both; }
+/* What is in danger beats twice. */
+.insight-ring.tone-threat:not(.is-still) circle:not(.is-edge) { animation: insight-pulse 1.2s ease-in-out calc(var(--d, 0ms) + 340ms) 2; }
+@keyframes insight-draw { from { stroke-dashoffset: calc(var(--len) + 20); opacity: 0; } 12% { opacity: 1; } to { stroke-dashoffset: 0; } }
+@keyframes insight-pop { from { opacity: 0; transform: scale(.3); } }
+@keyframes insight-close { from { opacity: 0; transform: scale(1.35); } }
+@keyframes insight-pulse { 50% { fill-opacity: .5; } }
+@media (prefers-reduced-motion: reduce) { .insight-layer :is(.insight-arrow, .insight-line, .insight-ring), .insight-layer :is(.insight-arrow, .insight-line, .insight-ring) * { animation: none !important; } }
 
 /* Michel's bubble in the review: a headline (the move's badge, « e6 est le meilleur », the evaluation),
    then his words. */
@@ -152,11 +157,14 @@ cg-board square.insight-square.is-still { animation: none; }
 .coach-head-eval { flex: none; margin-left: auto; padding: 3px 8px; border-radius: 8px; background: rgba(46, 30, 20, .09); color: #2E241C; font-size: 13px; font-weight: 800; font-variant-numeric: tabular-nums; }
 .coach-head-eval:empty { display: none; }
 
-/* Michel's words take the colour of their arrows. */
-.coach-text .tone-best { color: #2E7A2A; }
-.coach-text .tone-idea { color: #1D62B0; }
-.coach-text .tone-threat { color: #BE2F25; }
-.coach-text .tone-reply { color: #B35C00; }
+/* Michel's words take the colour of their arrows, a move drawn on the board its whole tile, a page its dot. */
+.coach-text .tone-best, .coach-pages > [data-tone="best"] { --tone: #2E7A2A; }
+.coach-text .tone-idea, .coach-pages > [data-tone="idea"] { --tone: #1D62B0; }
+.coach-text .tone-threat, .coach-pages > [data-tone="threat"] { --tone: #BE2F25; }
+.coach-text .tone-reply, .coach-pages > [data-tone="reply"] { --tone: #5F564E; }
+.coach-text [class*="tone-"] { color: var(--tone); }
+.coach-text strong.move[class*="tone-"] { color: var(--tone); box-shadow: inset 0 0 0 1.25px var(--tone), 1.5px 1.5px 0 var(--tone); }
+.coach-pages > [data-tone] { background: var(--tone); }
 
 /* The moves, in a strip that follows the game, between a small arrow back and one forward. */
 .analysis-strip { position: relative; flex: none; height: var(--moves-h); display: flex; align-items: center; gap: 2px; padding: 0 4px; }

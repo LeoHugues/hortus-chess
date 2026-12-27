@@ -10,6 +10,7 @@ describe('markTerms', () => {
     });
 
     it('leaves alone what is already inside a tag: a move, a tone, a link', () => {
+        expect(markTerms('Il prend (<strong class="tone-threat">dxe5</strong>).')).toBe('Il prend (<strong class="move tone-threat">dxe5</strong>).');
         const html = 'Après <strong>Txf7+</strong>, <b class="tone-threat">la fourchette</b> : <a href="/x">mat</a>, puis mat.';
         expect(markTerms(html)).toBe('Après <strong class="move">Txf7+</strong>, <b class="tone-threat">la fourchette</b> : <a href="/x">mat</a>, puis <b class="term">mat</b>.');
         expect(markTerms('Rien<br>de spécial')).toBe('Rien<br>de spécial');

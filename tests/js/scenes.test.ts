@@ -1,0 +1,82 @@
+import { Chess, type Move, type Square } from 'chess.js';
+import { describe, expect, it } from 'vitest';
+import { comment } from '../../assets/chess/domain/coach/Commentary.ts';
+import { type Context, reason } from '../../assets/chess/domain/coach/Reasoning.ts';
+import { MAX_ARROWS } from '../../assets/chess/domain/coach/Shapes.ts';
+import { frenchMove } from '../../assets/chess/domain/coach/Voice.ts';
+import { moveScenes, type MoveScene } from '../../assets/chess/domain/Michel.ts';
+import moments from './fixtures/moments.json';
+
+/**
+ * Michel's drawings, judged on the board apart from the code that makes them (domain/coach/Staging.ts), on the moments of
+ * the reference and for both players: an arrow starts from a piece that is there and can be played, in its order; the words
+ * name what it shows; a serious mistake always has its drawing.
+ */
+const reference = moments as unknown as Record<string, Context>;
+const SERIOUS = ['mistake', 'miss', 'blunder'];
+
+const play = (fen: string, uci: string): Move => new Chess(fen).move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] });
+
+/** A move of the board, the turn passed when it is the other side's (what it would play if it could go on). */
+function playable(fen: string, from: string, to: string): Move | null {
+    const [placement, turn, castling] = fen.split(' ');
+    for (const position of [fen, `${placement} ${turn === 'w' ? 'b' : 'w'} ${castling} - 0 1`]) {
+        try {
+            const move = new Chess(position).moves({ verbose: true }).find((m) => m.from === from && m.to === to);
+            if (move) return move;
+        } catch {
+            // A king left in check: the turn cannot be passed.
+        }
+    }
+    return null;
+}
+
+/** What is wrong with a scene on its board; nothing when it is right. */
+function faults({ text, shapes }: MoveScene, fen: string): string[] {
+    const found: string[] = [];
+    const board = new Chess(fen);
+    const arrows = shapes.filter((shape) => shape.kind === 'arrow');
+    const reached = new Set<string>();
+    const there = (square: string) => !!board.get(square as Square) || reached.has(square);
+    let now = fen;
+    arrows.forEach((arrow, i) => {
+        const name = `${arrow.san} (${arrow.from}-${arrow.to})`;
+        if (!there(arrow.from)) found.push(`${name} part d’une case vide`);
+        const move = playable(now, arrow.from, arrow.to);
+        if (move) now = move.after;
+        else found.push(`${name} ne se joue pas`);
+        reached.add(arrow.to);
+        if (arrow.order !== (arrows.length > 1 ? i + 1 : undefined)) found.push(`${name} n’a pas son numéro`);
+        if (arrow.tone !== 'reply' && !text.includes(`<strong class="tone-${arrow.tone}">${arrow.san}</strong>`)) found.push(`${name} n’est pas dans la phrase`);
+    });
+    if (arrows.length > MAX_ARROWS) found.push(`${arrows.length} flèches`);
+    const tones = shapes.map((shape) => shape.tone);
+    if (arrows.filter((arrow) => arrow.tone === 'best').length > 1) found.push('deux coups à jouer');
+    if (tones.includes('best') && tones.includes('threat')) found.push('la menace et le coup à jouer ensemble');
+    for (const shape of shapes) {
+        if (shape.kind === 'line' && !there(shape.from)) found.push(`un trait part de ${shape.from}, vide`);
+        if (shape.kind === 'ring' && !there(shape.square)) found.push(`un cercle autour de ${shape.square}, vide`);
+    }
+    return found;
+}
+
+describe('what Michel draws', () => {
+    it.each(Object.keys(reference))('%s', (id) => {
+        const context = reference[id]!;
+        const { ply } = context;
+        const ideas = reason(context);
+        const best = ply.evidence?.best?.moves[0];
+        const boards = { before: ply.fen, after: play(ply.fen, ply.uci).after };
+        for (const viewer of ['white', 'black'] as const) {
+            const mine = (viewer === 'white') === (ply.fen.split(' ')[1] === 'w');
+            const { scenes } = comment(context, { viewer, level: 'debutant' }, ideas);
+            const better = best ? { uci: best, san: frenchMove(play(ply.fen, best).san) } : null;
+            const shown = moveScenes(ply.class!, frenchMove(play(ply.fen, ply.uci).san), better, mine, ply.fen, scenes, () => 0);
+            for (const scene of shown) expect(faults(scene, boards[scene.on]), `${viewer}, ${scene.on} : ${scene.text}`).toEqual([]);
+            if (!SERIOUS.includes(ply.class!)) continue;
+            expect(shown.some((scene) => scene.shapes.length), `${viewer} : rien de dessiné`).toBe(true);
+            // One's own mistake: the move to play, in green.
+            if (mine && best !== ply.uci) expect(shown.some((scene) => scene.shapes.some((shape) => shape.kind === 'arrow' && shape.tone === 'best')), 'pas de coup à jouer').toBe(true);
+        }
+    });
+});

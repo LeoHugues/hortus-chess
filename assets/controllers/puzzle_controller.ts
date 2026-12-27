@@ -123,7 +123,7 @@ export default class extends Controller<HTMLElement> {
         const saved = isReturning() ? recall<SavedPuzzle>('puzzle', this.address) : null;
         const back = saved?.id === this.puzzleValue.id ? saved : null;
         this.puzzle = this.mount(back ?? undefined);
-        this.arrows = new BoardArrows(this.arrowsTarget, (marks) => this.puzzle.board.paint(marks));
+        this.arrows = new BoardArrows(this.arrowsTarget, () => this.puzzle.board.ground);
         if (back) {
             // As it was left: the result already sent, the same buttons, Michel's last words (in the snapshot).
             this.recorded = back.recorded;

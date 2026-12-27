@@ -1,10 +1,13 @@
 import { Chess } from 'chess.js';
 import type { Line } from '../Michel.ts';
-import type { Square, Uci } from '../types.ts';
+import type { Uci } from '../types.ts';
 import type { Side } from '../board/Position.ts';
+import { castOf } from './Cast.ts';
 import { type LineNode, playNodes, TacticalLine } from './Line.ts';
 import { MEANING, gameIdea, mainIdea } from './PuzzleCoach.ts';
-import type { InsightShape } from './Shapes.ts';
+import type { InsightShape, InsightTone } from './Shapes.ts';
+import { Sketch } from './Sketch.ts';
+import { tacticToPlay } from './Staging.ts';
 import type { Theme } from './Tagger.ts';
 import { type Toll, tollBetween } from './Toll.ts';
 import { lossText, winText } from './Voice.ts';
@@ -35,7 +38,17 @@ const BETTER = 150;
 const LOST: Record<string, string> = { q: 'ta dame', r: 'ta tour', b: 'ton fou', n: 'ton cavalier', p: 'ton pion' };
 const small = (name: string) => name.charAt(0).toLowerCase() + name.slice(1);
 const move = (san: string) => `<strong>${frenchMove(san)}</strong>`;
-const arrow = (uci: Uci, tone: 'reply' | 'best'): InsightShape => ({ kind: 'arrow', from: uci.slice(0, 2) as Square, to: uci.slice(2, 4) as Square, tone });
+
+/** A move on its board, with the piece it takes or the king it reaches. */
+function drawn({ move: { before, lan, to, captured }, after }: LineNode, tone: InsightTone, mark: InsightTone): InsightShape[] {
+    const sketch = new Sketch(before);
+    sketch.arrow(lan, tone);
+    if (captured) sketch.ring(to, mark);
+    const king = after.king(after.turn);
+    if (king) for (const from of after.checkers()) sketch.line(from, king, mark);
+    if (king && after.isCheck()) sketch.ring(king, mark);
+    return sketch.done();
+}
 
 /** @param fen the position before the move */
 export function explainWrong(fen: string, wrong: Uci, answer: Answer): Explanation {
@@ -50,7 +63,7 @@ export function explainWrong(fen: string, wrong: Uci, answer: Answer): Explanati
     const reply = line[0];
     if (!reply) return said(`${mine} n’est pas le coup le plus fort.`);
 
-    const shapes = [arrow(reply.move.lan, 'reply')];
+    const shapes = drawn(reply, 'threat', 'threat');
     const his = move(reply.move.san);
     if (reply.mate) return said(`Aïe ! Sur ${mine}, il répond ${his} et te mate.`, shapes);
     if (answer.mate !== null && answer.mate > 0) return said(`Sur ${mine}, il répond ${his}, et le mat ne peut plus être évité.`, shapes);
@@ -91,12 +104,15 @@ export function explainBest(fen: string, line: readonly Uci[], before: { fen: st
     const best = nodes[0];
     if (!best) return { text: '', mood: 'think', shapes: [], theme: null };
     const moves = nodes.map((node) => node.move.lan);
-    const shapes = [arrow(moves[0]!, 'best')];
-    const said = (text: string, theme: Theme | null = null): Explanation => ({ text, mood: 'happy', tone: 'good', shapes, theme });
+    const said = (text: string, theme: Theme | null = null): Explanation => {
+        const cast = theme && whole ? castOf(whole, theme) : null;
+        const shapes = cast ? tacticToPlay(fen, moves, best.mover, theme!, cast) : drawn(best, 'best', 'idea');
+        return { text, mood: 'happy', tone: 'good', shapes, theme };
+    };
+    const whole = before ? TacticalLine.play(before.fen, [before.uci, ...moves]) : null;
     const it = move(best.move.san);
     if (best.mate) return said(`${it}, et c’est mat !`);
 
-    const whole = before ? TacticalLine.play(before.fen, [before.uci, ...moves]) : null;
     const theme = before ? gameIdea(before.fen, [before.uci, ...moves]) : null;
     const meaning = theme ? MEANING[theme] : undefined;
     const idea = theme ? ` L’idée : <b class="tone-idea">${small(THEME_NAMES[theme])}</b>${meaning ? `, ${meaning}` : ''}.` : '';

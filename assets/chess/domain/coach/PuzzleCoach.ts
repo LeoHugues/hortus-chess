@@ -203,7 +203,9 @@ export function readPuzzle(fen: string, moves: readonly Uci[], themes: readonly 
 
     const steps: PuzzleStep[] = [{ text: 'La position avant le coup de ton adversaire. Avance pour voir ce qu’il a joué.', mood: 'neutral', shapes: [] }];
     played.forEach((m, i) => {
-        const said = comments[i]!.phrases.join(' ');
+        // One message at a time: the first scene, its words and its drawing.
+        const scene = comments[i]!.scenes[0];
+        const said = scene?.phrases.join(' ') ?? '';
         const san = sans[i]!;
         const position = new Chess(m.before);
         let lead: string;
@@ -221,7 +223,7 @@ export function readPuzzle(fen: string, moves: readonly Uci[], themes: readonly 
         } else {
             lead = `Il répond ${move(san)}.`;
         }
-        steps.push({ text: said ? `${lead} ${said}` : lead, ...line, shapes: comments[i]!.shapes });
+        steps.push({ text: said ? `${lead} ${said}` : lead, ...line, shapes: scene?.shapes ?? [] });
     });
 
     // The last position: the idea of the whole puzzle, in place of the last move's own word.

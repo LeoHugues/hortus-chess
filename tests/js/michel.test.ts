@@ -2,11 +2,12 @@ import { describe, expect, it } from 'vitest';
 import { material } from '../../assets/chess/domain/Material.ts';
 import {
     puzzleStreakLine,
-    commentMove,
     escapeHtml,
     gameOver,
     advice,
     mistakeStart,
+    moveHeadline,
+    moveScenes,
     puzzleCorrect,
     puzzleTrait,
     reviewSummary,
@@ -75,9 +76,23 @@ describe('Michel', () => {
     });
 
     it('comments a blunder with the better move', () => {
-        const line = commentMove('blunder', 'Dh5', 'Cf3', true, first);
-        expect(line.mood).toBe('oops');
-        expect(line.text).toContain('<strong>Cf3</strong>');
+        const fen = 'rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2';
+        const [why, better, ...others] = moveScenes('blunder', 'Dh5', { uci: 'g1f3', san: 'Cf3' }, true, fen, [], first);
+        expect(others).toEqual([]);
+        expect(why).toMatchObject({ on: 'after', mood: 'oops', shapes: [] });
+        expect(why!.text).toContain('<strong>Dh5</strong>');
+        // What to play instead: on the board before the move, in green, and he cheers up.
+        expect(better).toMatchObject({ on: 'before', mood: 'happy', tone: 'good', shapes: [{ kind: 'arrow', from: 'g1', to: 'f3', tone: 'best' }] });
+        expect(better!.text).toContain('<strong class="tone-best">Cf3</strong>');
+    });
+
+    it('leaves the opponent’s better move alone', () => {
+        expect(moveScenes('blunder', 'Dh5', { uci: 'g1f3', san: 'Cf3' }, false, '8/8/8/8/8/8/8/8 w - - 0 1', [], first)).toHaveLength(1);
+    });
+
+    it('gives a headline that holds in the bubble', () => {
+        expect(moveHeadline('blunder', 'dxe5')).toBe('dxe5 est une gaffe');
+        expect(moveHeadline('miss', 'Cc3')).toBe('Occasion manquée');
     });
 
     it('counts the rush', () => {

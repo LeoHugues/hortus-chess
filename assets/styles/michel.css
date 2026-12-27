@@ -144,9 +144,9 @@
 .coach-bubble.has-pages:active { transform: scale(.985); }
 .coach-pages { position: absolute; right: 12px; bottom: calc(var(--coach-pad) + 7px); display: inline-flex; gap: 4px; color: #5C4D40; pointer-events: none; }
 .coach-pages[hidden] { display: none; }
-.coach-pages > i { width: 5px; height: 5px; border-radius: 50%; background: currentColor; opacity: .25; transition: opacity var(--dur-fast) ease, transform var(--dur-base) var(--ease-spring); }
-.coach-pages > i.is-on { opacity: .8; transform: scale(1.25); }
-.coach-bubble.has-pages .coach-text::before { content: ""; float: right; width: 34px; height: 100%; shape-outside: inset(calc(100% - var(--coach-lh)) 0 0 0); }
+.coach-pages > i { width: 6px; height: 6px; border-radius: 3px; background: currentColor; opacity: .4; }
+.coach-pages > i.is-on { width: 14px; opacity: .95; }
+.coach-bubble.has-pages .coach-text::before { content: ""; float: right; width: 44px; height: 100%; shape-outside: inset(calc(100% - var(--coach-lh)) 0 0 0); }
 .coach-bubble.is-turned .coach-text { animation: coach-turn .28s var(--ease-out); }
 @keyframes coach-turn { from { opacity: 0; transform: translateX(8px); } }
 

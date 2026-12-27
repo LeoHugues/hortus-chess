@@ -8,7 +8,7 @@ import { type Context, type Idea, reason } from '../../assets/chess/domain/coach
 import { WORTH } from '../../assets/chess/domain/coach/Toll.ts';
 import { frenchMove } from '../../assets/chess/domain/coach/Voice.ts';
 import { outcomeText } from '../../assets/chess/domain/coach/Words.ts';
-import { moveExplanation } from '../../assets/chess/domain/Michel.ts';
+import { moveScenes } from '../../assets/chess/domain/Michel.ts';
 import type { Color } from '../../assets/chess/domain/types.ts';
 import moments from './fixtures/moments.json';
 import { REASONS } from './reasons.ts';
@@ -17,7 +17,7 @@ import { REASONS } from './reasons.ts';
  * Why a move is a mistake: Michel's answer against a coach's (reasons.ts), on eighty-four moments: the cause, the pieces, the
  * moves; and what must hold for every sentence, whoever reads it.
  */
-const scenes = moments as unknown as Record<string, Context>;
+const reference = moments as unknown as Record<string, Context>;
 const ids = Object.keys(REASONS);
 const plain = (html: string) => html.replace(/<[^>]+>/g, '');
 const played = (context: Context) => playNodes(context.ply.fen, [context.ply.uci])[0]!.move.after;
@@ -31,20 +31,20 @@ const ahead = (fen: string, side: 'w' | 'b') => [...fen.split(' ')[0]!].reduce((
 
 /** What the bubble says of the move, to one of the players. `ideas`: the move's own, worked out once. */
 function bubble(context: Context, ideas: Idea[], viewer: Color, level: Level = 'debutant'): string {
-    const { phrases } = comment(context, { viewer, level }, ideas);
+    const { scenes } = comment(context, { viewer, level }, ideas);
     const { best } = context.ply.evidence ?? {};
     const [san, better] = [context.ply.uci, best?.moves[0]].map((uci) => (uci ? frenchMove(playNodes(context.ply.fen, [uci])[0]!.move.san) : null));
-    return moveExplanation(context.ply.class!, san!, better ?? null, viewer === mover(context), phrases, () => 0).text;
+    return moveScenes(context.ply.class!, san!, better ? { uci: best!.moves[0]!, san: better } : null, viewer === mover(context), context.ply.fen, scenes, () => 0).map((scene) => scene.text).join(' ');
 }
 
 describe('the reference', () => {
     it('has a reason for every moment, and a moment for every reason', () => {
-        expect(ids.sort()).toEqual(Object.keys(scenes).sort());
+        expect(ids.sort()).toEqual(Object.keys(reference).sort());
     });
 });
 
 describe.each(ids)('%s', (id) => {
-    const context = scenes[id]!;
+    const context = reference[id]!;
     const expected = REASONS[id]!;
     const mistake = readMistake(context)!;
     const ideas = reason(context);

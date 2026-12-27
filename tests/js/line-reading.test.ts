@@ -6,7 +6,7 @@ import { readLine } from '../../assets/chess/domain/coach/LineReading.ts';
 import { reason } from '../../assets/chess/domain/coach/Reasoning.ts';
 import { phaseStarts } from '../../assets/chess/domain/GameReport.ts';
 import { outcomeText } from '../../assets/chess/domain/coach/Words.ts';
-import { moveExplanation } from '../../assets/chess/domain/Michel.ts';
+import { moveScenes } from '../../assets/chess/domain/Michel.ts';
 import fixture from './fixtures/partie-a45-differee.json';
 
 /** What the engine's lines lead to, read at their end (LineReading.ts), on the reference game. */
@@ -86,15 +86,18 @@ describe('a simpler move, nearly as good', () => {
 });
 
 describe('the expected move', () => {
-    const line = (mine: boolean, ideas: string[], cls: 'mistake' | 'good' = 'mistake') => moveExplanation(cls, 'h5', 'Cf6', mine, ideas, () => 0).text;
+    const START = 'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1';
+    const said = (mine: boolean, phrase: string, cls: 'mistake' | 'good' = 'mistake') =>
+        moveScenes(cls, 'h5', { uci: 'g8f6', san: 'Cf6' }, mine, START, [{ on: 'after', phrases: [phrase], shapes: [] }], () => 0).map(({ on, text, shapes }) => [on, text.replace(/<[^>]+>/g, ''), shapes.length]);
 
     it('is named after the player’s own mistake, once', () => {
-        expect(line(true, ['Il ouvre son roi.'])).toBe('Il ouvre son roi. Mieux : <strong>Cf6</strong>.');
-        expect(line(true, ['Mieux : <strong>Cf6</strong>, qui sort ton cavalier.'])).toBe('Mieux : <strong>Cf6</strong>, qui sort ton cavalier.');
-        expect(line(true, ['Le pion avance.'], 'good')).toBe('Le pion avance. Encore mieux : <strong>Cf6</strong>.');
+        // On its own board, the one before the move, with its arrow.
+        expect(said(true, 'Il ouvre son roi.')).toEqual([['after', 'Il ouvre son roi.', 0], ['before', 'Mieux : Cf6.', 1]]);
+        expect(said(true, 'Mieux : <strong class="tone-best">Cf6</strong>, qui sort ton cavalier.')).toHaveLength(1);
+        expect(said(true, 'Le pion avance.', 'good')[1]).toEqual(['before', 'Encore mieux : Cf6.', 1]);
     });
 
     it('is not after the opponent’s: what matters then is the answer', () => {
-        expect(line(false, ['Il ouvre son roi.'])).toBe('Il ouvre son roi.');
+        expect(said(false, 'Il ouvre son roi.')).toEqual([['after', 'Il ouvre son roi.', 0]]);
     });
 });

@@ -137,11 +137,6 @@ export class BoardView {
         if (custom && [...custom.values()].includes('is-marked')) this.mark([]);
     }
 
-    /** Paints squares under the pieces, each with its classes (the coach's squares, ui/BoardArrows.ts). */
-    paint(marks: Map<string, string>): void {
-        this.ground.set({ highlight: { custom: marks as Map<Key, string> } });
-    }
-
     /** Lights squares up in gold, pulsing gently: "this piece" (a hint, a lesson's focus). */
     mark(squares: string[]): void {
         this.ground.set({ highlight: { custom: new Map(squares.map((square) => [square as Key, 'is-marked'])) } });

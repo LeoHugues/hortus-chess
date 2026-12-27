@@ -1,4 +1,8 @@
 import { Chess } from 'chess.js';
+import type { InsightShape, InsightTone } from './coach/Shapes.ts';
+import { Sketch } from './coach/Sketch.ts';
+import { type Scene, stage, tinted } from './coach/Staging.ts';
+import { frenchMove } from './coach/Voice.ts';
 import type { Color, Square, Uci } from './types.ts';
 
 /**
@@ -6,32 +10,10 @@ import type { Color, Square, Uci } from './types.ts';
  * the pieces it attacks or protects, the line it opens, the fork, the skewer, the pin, the check. Read
  * from the position alone (no engine): the engine says how good a move is, this says why.
  *
- * Each idea gives shapes to draw (ui/BoardArrows.ts) and a short French sentence for Michel. The colours
- * are a code, the same on every board of the app:
- *   - best (green): the move that should have been played;
- *   - idea (blue): what the move played does (aims, protects, opens);
- *   - threat (red): what is attacked or in danger, and the check;
- *   - reply (orange): the answer that punishes a mistake.
+ * Serves the moves that have no evidence of the engine (older reviews, variations played by hand); the
+ * others are read by the coach (domain/coach). Both speak and draw the same way: scenes (coach/Staging.ts),
+ * in the colours of coach/Shapes.ts.
  */
-export type InsightTone = 'best' | 'idea' | 'threat' | 'reply';
-
-export interface InsightArrow {
-    kind: 'arrow';
-    from: Square;
-    to: Square;
-    tone: InsightTone;
-    /** A move not played (an idea, a threat to come): drawn dashed. */
-    dashed?: boolean;
-}
-
-export interface InsightSquare {
-    kind: 'square';
-    square: Square;
-    tone: InsightTone;
-}
-
-export type InsightShape = InsightArrow | InsightSquare;
-
 export type MotifKind = 'mate' | 'check' | 'fork' | 'skewer' | 'pin' | 'discovered' | 'threat' | 'capture' | 'defends' | 'opens' | 'center' | 'castle' | 'develops' | 'promotes';
 
 export interface Motif {
@@ -43,7 +25,7 @@ export interface Motif {
 
 export interface Insight {
     motifs: Motif[];
-    shapes: InsightShape[];
+    scenes: Scene[];
     phrases: string[];
 }
 
@@ -58,14 +40,12 @@ type Board = Map<Square, Piece>;
 const VALUE: Record<Role, number> = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 100 };
 const NOUN: Record<Role, string> = { p: 'pion', n: 'cavalier', b: 'fou', r: 'tour', q: 'dame', k: 'roi' };
 const FEMININE: ReadonlySet<Role> = new Set<Role>(['r', 'q']);
+const RAYS: ReadonlySet<Role> = new Set<Role>(['b', 'r', 'q']);
 const CENTER: readonly Square[] = ['d4', 'e4', 'd5', 'e5'];
 const ROOK_DIRS: ReadonlyArray<[number, number]> = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 const BISHOP_DIRS: ReadonlyArray<[number, number]> = [[1, 1], [1, -1], [-1, 1], [-1, -1]];
 const KNIGHT_JUMPS: ReadonlyArray<[number, number]> = [[1, 2], [2, 1], [2, -1], [1, -2], [-1, -2], [-2, -1], [-2, 1], [-1, 2]];
 const KING_STEPS: ReadonlyArray<[number, number]> = [...ROOK_DIRS, ...BISHOP_DIRS];
-
-/** How many arrows a board carries at most: beyond, nobody reads them. */
-const MAX_ARROWS = 3;
 
 // —— The board ——
 
@@ -160,7 +140,6 @@ function ofName(name: string): string {
 }
 
 const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
-const tone = (kind: InsightTone, text: string) => `<b class="tone-${kind}">${text}</b>`;
 const list = (items: string[]) => (items.length <= 1 ? items.join('') : `${items.slice(0, -1).join(', ')} et ${items[items.length - 1]}`);
 
 // —— Reading a move ——
@@ -168,8 +147,6 @@ const list = (items: string[]) => (items.length <= 1 ? items.join('') : `${items
 export interface ExplainOptions {
     /** The player who reads (Michel says « ton fou », « son cavalier »), or null for « le fou ». */
     viewer?: Color | null;
-    /** The move is an idea, not played: its arrows are dashed. */
-    hypothetical?: boolean;
 }
 
 /**
@@ -183,7 +160,7 @@ export function explainMove(fen: string, uci: Uci, options: ExplainOptions = {})
     try {
         move = before.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] });
     } catch {
-        return { motifs: [], shapes: [], phrases: [] };
+        return { motifs: [], scenes: [], phrases: [] };
     }
     const after = new Chess(move.after);
     const b0 = readBoard(new Chess(fen));
@@ -194,24 +171,26 @@ export function explainMove(fen: string, uci: Uci, options: ExplainOptions = {})
     const piece = b1.get(to)!;
     const me = nameOf(piece, to, viewer);
     const motifs: Motif[] = [];
-    const dashed = options.hypothetical ?? false;
-    const arrow = (from: Square, dest: Square, kind: InsightTone): InsightArrow => ({ kind: 'arrow', from, to: dest, tone: kind, ...(dashed ? { dashed } : {}) });
-    const mark = (square: Square, kind: InsightTone): InsightSquare => ({ kind: 'square', square, tone: kind });
+    // What a move does is an idea, or a danger when it is the opponent's (coach/Shapes.ts).
+    const colour: InsightTone = viewer !== null && (side === 'w') !== (viewer === 'white') ? 'threat' : 'idea';
+    const key = (text: string) => `<b class="tone-${colour}">${text}</b>`;
+    const line = (from: Square, dest: Square): InsightShape => ({ kind: 'line', from, to: dest, tone: colour });
+    const ring = (square: Square): InsightShape => ({ kind: 'ring', square, tone: colour });
     const attackedBefore = new Set(b0.get(move.from) ? attacks(b0, move.from) : []);
     const attackedNow = attacks(b1, to);
     const kingSquare = [...b1].find(([, p]) => p.side === enemy && p.role === 'k')?.[0] ?? null;
 
     // Mate and check.
     if (after.isCheckmate()) {
-        motifs.push({ kind: 'mate', priority: 100, phrase: `${tone('threat', 'Échec et mat')} !`, shapes: kingSquare ? [mark(kingSquare, 'threat')] : [] });
+        motifs.push({ kind: 'mate', priority: 100, phrase: `${key('Échec et mat')} !`, shapes: kingSquare ? [...attackersOf(b1, kingSquare, side).slice(0, 2).map((s) => line(s, kingSquare)), ring(kingSquare)] : [] });
     } else if (after.inCheck() && kingSquare) {
         const checkers = attackersOf(b1, kingSquare, side);
         const discovered = !checkers.includes(to);
         motifs.push({
             kind: 'check',
             priority: 90,
-            phrase: discovered ? `${tone('threat', 'Échec à la découverte')} !` : checkers.length > 1 ? `${tone('threat', 'Échec double')} !` : `${capital(me)} donne ${tone('threat', 'échec')}.`,
-            shapes: [...checkers.map((s) => arrow(s, kingSquare, 'threat')), mark(kingSquare, 'threat')],
+            phrase: discovered ? `${key('Échec à la découverte')} !` : checkers.length > 1 ? `${key('Échec double')} !` : `${capital(me)} donne ${key('échec')}.`,
+            shapes: [...checkers.map((s) => line(s, kingSquare)), ring(kingSquare)],
         });
     }
 
@@ -246,16 +225,16 @@ export function explainMove(fen: string, uci: Uci, options: ExplainOptions = {})
                     motifs.push({
                         kind: 'skewer',
                         priority: 82,
-                        phrase: `${tone('threat', 'Enfilade')} : ${me} traverse ${nameOf(front, first, viewer)} jusqu’à ${nameOf(p, s, viewer)}.`,
-                        shapes: [arrow(to, s, 'threat'), mark(first, 'threat'), mark(s, 'threat')],
+                        phrase: `${key('Enfilade')} : ${me} traverse ${nameOf(front, first, viewer)} jusqu’à ${nameOf(p, s, viewer)}.`,
+                        shapes: [line(to, s), ring(first), ring(s)],
                     });
                 } else if (VALUE[p.role] > VALUE[front.role] && (p.role === 'k' || p.role === 'q' || (p.role === 'r' && VALUE[front.role] < 5)) && front.role !== 'p') {
                     lined.add(first);
                     motifs.push({
                         kind: 'pin',
                         priority: 70,
-                        phrase: `${capital(me)} ${tone('threat', 'cloue')} ${nameOf(front, first, viewer)} sur ${nameOf(p, s, viewer)}.`,
-                        shapes: [arrow(to, s, 'threat'), mark(first, 'threat')],
+                        phrase: `${capital(me)} ${key('cloue')} ${nameOf(front, first, viewer)} sur ${nameOf(p, s, viewer)}.`,
+                        shapes: [line(to, s), ring(first)],
                     });
                 }
                 break;
@@ -265,12 +244,12 @@ export function explainMove(fen: string, uci: Uci, options: ExplainOptions = {})
 
     const threats = targets.filter((s) => !lined.has(s)).sort((a, b) => VALUE[b1.get(b)!.role] - VALUE[b1.get(a)!.role]);
     if (threats.length + (inCheck ? 1 : 0) >= 2 && threats.length >= 1 && VALUE[b1.get(threats[0]!)!.role] >= 3) {
-        const forked = (inCheck ? ['le roi'] : []).concat(threats.slice(0, 2).map((s) => nameOf(b1.get(s)!, s, viewer)));
+        const forked = (inCheck ? [nameOf(b1.get(kingSquare!)!, kingSquare!, viewer)] : []).concat(threats.slice(0, inCheck ? 1 : 2).map((s) => nameOf(b1.get(s)!, s, viewer)));
         motifs.push({
             kind: 'fork',
             priority: 85,
-            phrase: `${tone('threat', 'Fourchette')} : ${me} attaque ${list(forked)}.`,
-            shapes: threats.slice(0, 2).flatMap((s) => [arrow(to, s, 'threat'), mark(s, 'threat')]),
+            phrase: `${key('Fourchette')} : ${me} attaque ${list(forked)}.`,
+            shapes: (inCheck ? [kingSquare!, threats[0]!] : threats.slice(0, 2)).flatMap((s) => [line(to, s), ring(s)]),
         });
     } else if (threats.length >= 1) {
         const s = threats[0]!;
@@ -279,8 +258,8 @@ export function explainMove(fen: string, uci: Uci, options: ExplainOptions = {})
         motifs.push({
             kind: 'threat',
             priority: 50 + VALUE[target.role] * 2,
-            phrase: `${capital(me)} ${tone('threat', 'attaque')} ${nameOf(target, s, viewer)}${free ? ', qui n’est pas défendu' + (FEMININE.has(target.role) ? 'e' : '') : ''}.`,
-            shapes: [arrow(to, s, 'threat'), mark(s, 'threat')],
+            phrase: `${capital(me)} ${key('attaque')} ${nameOf(target, s, viewer)}${free ? ', qui n’est pas défendu' + (FEMININE.has(target.role) ? 'e' : '') : ''}.`,
+            shapes: [line(to, s), ring(s)],
         });
     }
 
@@ -301,8 +280,8 @@ export function explainMove(fen: string, uci: Uci, options: ExplainOptions = {})
             motifs.push({
                 kind: 'discovered',
                 priority: 75,
-                phrase: `En quittant ${move.from}, ${me.replace(/ [a-h][1-8]$/, '')} découvre ${nameOf(slider, square, viewer)}, qui ${tone('threat', 'attaque')} ${nameOf(b1.get(s)!, s, viewer)}.`,
-                shapes: [arrow(square, s, 'threat'), mark(s, 'threat')],
+                phrase: `En quittant ${move.from}, ${me.replace(/ [a-h][1-8]$/, '')} découvre ${nameOf(slider, square, viewer)}, qui ${key('attaque')} ${nameOf(b1.get(s)!, s, viewer)}.`,
+                shapes: [line(square, s), ring(s)],
             });
             continue;
         }
@@ -316,12 +295,12 @@ export function explainMove(fen: string, uci: Uci, options: ExplainOptions = {})
     if (opened && opened.count >= 2) {
         const slider = b1.get(opened.slider)!;
         const diagonal = fileOf(opened.far) !== fileOf(opened.slider) && rankOf(opened.far) !== rankOf(opened.slider);
-        const line = diagonal ? 'la diagonale' : fileOf(opened.far) === fileOf(opened.slider) ? 'la colonne' : 'la rangée';
+        const way = diagonal ? 'la diagonale' : fileOf(opened.far) === fileOf(opened.slider) ? 'la colonne' : 'la rangée';
         motifs.push({
             kind: 'opens',
             priority: 30,
-            phrase: `${capital(me)} ${tone('idea', `ouvre ${line}`)} ${ofName(nameOf(slider, opened.slider, viewer))}.`,
-            shapes: [arrow(opened.slider, opened.far, 'idea')],
+            phrase: `${capital(me)} ${key(`ouvre ${way}`)} ${ofName(nameOf(slider, opened.slider, viewer))}.`,
+            shapes: [line(opened.slider, opened.far)],
         });
     }
 
@@ -335,8 +314,8 @@ export function explainMove(fen: string, uci: Uci, options: ExplainOptions = {})
         motifs.push({
             kind: 'defends',
             priority: 35 + VALUE[b1.get(s)!.role],
-            phrase: `${capital(me)} ${tone('idea', 'protège')} ${nameOf(b1.get(s)!, s, viewer)}.`,
-            shapes: [arrow(to, s, 'idea')],
+            phrase: `${capital(me)} ${key('protège')} ${nameOf(b1.get(s)!, s, viewer)}.`,
+            shapes: [line(to, s), ring(s)],
         });
     }
 
@@ -346,105 +325,74 @@ export function explainMove(fen: string, uci: Uci, options: ExplainOptions = {})
         const aimed = attackedNow.filter((s) => CENTER.includes(s) && b1.get(s)?.side !== side && !attackedBefore.has(s));
         const occupies = piece.role === 'p' && CENTER.includes(to);
         if (aimed.length || occupies) {
-            const what = occupies ? `${tone('idea', 'occupe le centre')}${aimed.length ? ` et vise ${list(aimed)}` : ''}` : aimed.length > 1 ? `${tone('idea', 'vise le centre')} (${list(aimed)})` : `${tone('idea', 'vise la case')} ${aimed[0]}`;
+            const what = occupies ? `${key('occupe le centre')}${aimed.length ? ` et vise ${list(aimed)}` : ''}` : aimed.length > 1 ? `${key('vise le centre')} (${list(aimed)})` : `${key('vise la case')} ${aimed[0]}`;
             motifs.push({
                 kind: 'center',
                 priority: 25,
                 phrase: `${capital(me)} ${what}.`,
-                shapes: [...(occupies ? [mark(to, 'idea')] : []), ...aimed.slice(0, 2).map((s) => arrow(to, s, 'idea'))],
+                shapes: aimed.slice(0, 2).flatMap((s) => (RAYS.has(piece.role) ? [line(to, s), ring(s)] : [ring(s)])),
             });
         }
     }
 
     if (castles) {
-        motifs.push({ kind: 'castle', priority: 20, phrase: `Le roi ${tone('idea', 'se met à l’abri')} et la tour entre en jeu.`, shapes: [] });
+        motifs.push({ kind: 'castle', priority: 20, phrase: `Le roi ${key('se met à l’abri')} et la tour entre en jeu.`, shapes: [] });
     }
     if (move.promotion) {
-        motifs.push({ kind: 'promotes', priority: 88, phrase: `Le pion ${tone('idea', 'devient une dame')} !`, shapes: [mark(to, 'idea')] });
+        motifs.push({ kind: 'promotes', priority: 88, phrase: `Le pion ${key('devient une dame')} !`, shapes: [] });
     }
     if (move.captured) {
         const taken: Piece = { role: move.captured as Role, side: enemy };
         const where = move.flags.includes('e') ? `${to[0]}${move.from[1]}` : to;
-        motifs.push({ kind: 'capture', priority: 40 + VALUE[taken.role], phrase: `${capital(me.replace(/ [a-h][1-8]$/, ''))} ${tone('threat', 'prend')} ${nameOf(taken, where, viewer)}.`, shapes: dashed ? [mark(where, 'threat')] : [] });
+        motifs.push({ kind: 'capture', priority: 40 + VALUE[taken.role], phrase: `${capital(me.replace(/ [a-h][1-8]$/, ''))} ${key('prend')} ${nameOf(taken, where, viewer)}.`, shapes: [] });
     }
     // A minor piece leaving its first rank, when nothing else is said.
     const home = side === 'w' ? 0 : 7;
     if (opening && ['n', 'b'].includes(piece.role) && rankOf(move.from) === home && motifs.length === 0) {
-        motifs.push({ kind: 'develops', priority: 10, phrase: `${capital(me)} ${tone('idea', 'entre en jeu')}.`, shapes: [] });
+        motifs.push({ kind: 'develops', priority: 10, phrase: `${capital(me)} ${key('entre en jeu')}.`, shapes: [] });
     }
 
     motifs.sort((a, b) => b.priority - a.priority);
     // Mate says it all.
     if (motifs[0]?.kind === 'mate') motifs.splice(1);
-    return { motifs, shapes: collect(motifs), phrases: motifs.slice(0, 2).map((m) => m.phrase) };
-}
-
-/** The shapes of the strongest ideas, three arrows at most, without the same arrow twice. */
-function collect(motifs: Motif[]): InsightShape[] {
-    const shapes: InsightShape[] = [];
-    let arrows = 0;
-    const seen = new Set<string>();
-    for (const motif of motifs) {
-        const own = motif.shapes.filter((s) => s.kind === 'arrow').length;
-        if (own && arrows + own > MAX_ARROWS) continue;
-        for (const shape of motif.shapes) {
-            const key = shape.kind === 'arrow' ? `${shape.from}${shape.to}` : `sq${shape.square}`;
-            if (seen.has(key)) continue;
-            seen.add(key);
-            shapes.push(shape);
-            if (shape.kind === 'arrow') arrows++;
-        }
-    }
-    return shapes;
+    const told = motifs.slice(0, 2);
+    return { motifs, scenes: stage(told.map((motif) => ({ on: 'after', phrases: [motif.phrase], shapes: motif.shapes }))), phrases: told.map((motif) => motif.phrase) };
 }
 
 /**
- * Why a move was a mistake: the answer that punishes it (orange, dashed), what that answer attacks
- * (red squares), and the move that should have been played (green).
+ * Why a move was a mistake: the answer that punishes it, and what that answer attacks. What should have been played is
+ * a scene of its own (Michel.ts).
  * @param fen the position before the mistake
  * @param played the mistake
- * @param best the move that should have been played, if known
  * @param reply the best answer to the mistake, if known
  */
-export function explainMistake(fen: string, played: Uci, best: Uci | null, reply: Uci | null, options: { viewer?: Color | null } = {}): Insight {
-    const viewer = options.viewer ?? null;
-    const shapes: InsightShape[] = [];
-    const phrases: string[] = [];
-    const motifs: Motif[] = [];
-    if (reply) {
-        const chess = new Chess(fen);
+export function explainMistake(fen: string, played: Uci, reply: Uci | null, options: ExplainOptions = {}): Insight {
+    const chess = new Chess(fen);
+    const move = (uci: Uci) => {
         try {
-            const mistake = chess.move({ from: played.slice(0, 2), to: played.slice(2, 4), promotion: played[4] });
-            const answer = explainMove(mistake.after, reply, { viewer, hypothetical: true });
-            const replySan = new Chess(mistake.after).move({ from: reply.slice(0, 2), to: reply.slice(2, 4), promotion: reply[4] }).san;
-            shapes.push({ kind: 'arrow', from: reply.slice(0, 2), to: reply.slice(2, 4), tone: 'reply', dashed: true });
-            // What the answer attacks, as red squares (its own arrows would crowd the board).
-            for (const shape of answer.shapes) {
-                if (shape.kind === 'square' && shape.tone === 'threat') shapes.push(shape);
-                else if (shape.kind === 'arrow' && shape.tone === 'threat') shapes.push({ kind: 'square', square: shape.to, tone: 'threat' });
-            }
-            motifs.push(...answer.motifs);
-            const idea = answer.motifs.find((m) => m.kind !== 'center' && m.kind !== 'develops' && m.kind !== 'opens');
-            const sentence = idea ? lowerFirst(idea.phrase) : '';
-            phrases.push(`Après ${tone('reply', `<strong>${frenchMove(replySan)}</strong>`)}${sentence ? `, ${sentence}` : '.'}`);
+            return chess.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] });
         } catch {
-            // An answer that does not fit the position: nothing to show.
+            return null;
         }
+    };
+    const after = move(played)?.after;
+    const answer = after && reply ? move(reply) : null;
+    // An answer that does not fit the position: nothing to show.
+    if (!after || !answer || !reply) return { motifs: [], scenes: [], phrases: [] };
+    const viewer = options.viewer ?? null;
+    const { motifs } = explainMove(after, reply, options);
+    const idea = motifs.find((m) => m.kind !== 'center' && m.kind !== 'develops' && m.kind !== 'opens');
+    const mine = viewer !== null && (answer.color === 'w') === (viewer === 'white');
+    const sketch = new Sketch(after);
+    sketch.arrow(reply, mine ? 'best' : 'threat');
+    if (answer.captured) sketch.ring(answer.to, mine ? 'idea' : 'threat');
+    for (const shape of idea?.shapes ?? []) {
+        if (shape.kind === 'line') sketch.line(shape.from, shape.to, shape.tone);
+        else if (shape.kind === 'ring') sketch.ring(shape.square, shape.tone);
     }
-    if (best && best !== played) {
-        shapes.push({ kind: 'arrow', from: best.slice(0, 2), to: best.slice(2, 4), tone: 'best' });
-    }
-    return { motifs, shapes: dedupe(shapes), phrases };
-}
-
-function dedupe(shapes: InsightShape[]): InsightShape[] {
-    const seen = new Set<string>();
-    return shapes.filter((shape) => {
-        const key = shape.kind === 'arrow' ? `${shape.from}${shape.to}` : `sq${shape.square}`;
-        if (seen.has(key)) return false;
-        seen.add(key);
-        return true;
-    });
+    const phrase = `Après <strong>${frenchMove(answer.san)}</strong>${idea ? `, ${lowerFirst(idea.phrase)}` : '.'}`;
+    const scene = tinted({ on: 'after', phrases: [phrase], shapes: sketch.done() });
+    return { motifs, scenes: [scene], phrases: scene.phrases };
 }
 
 function lowerFirst(phrase: string): string {
@@ -452,15 +400,7 @@ function lowerFirst(phrase: string): string {
     return phrase.replace(/^(<b[^>]*>)?([A-ZÉ])/, (_, tag: string | undefined, letter: string) => `${tag ?? ''}${letter.toLowerCase()}`);
 }
 
-const FRENCH: Record<string, string> = { K: 'R', Q: 'D', R: 'T', B: 'F', N: 'C' };
-/** A move written with French letters (Fxe5, Cf3), as on the score sheet. */
-export function frenchMove(san: string): string {
-    return san.replace(/[KQRBN]/g, (letter) => FRENCH[letter] ?? letter);
-}
-
 /** Whether a move is the capture back of a piece just taken on that square (often the only move, never a feat). */
 export function isRecapture(previous: { to: string; captured?: string | undefined } | null, move: { to: string; captured?: string | undefined }): boolean {
     return previous !== null && previous.captured !== undefined && move.captured !== undefined && previous.to === move.to;
 }
-
-export { isHanging };

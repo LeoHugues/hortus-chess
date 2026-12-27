@@ -4,8 +4,9 @@ import { distance, fileOf, other, Position, rankOf, type Role, type Side, VALUE 
 import { pawnStructure } from '../board/Structure.ts';
 import type { MoveClass } from '../Review.ts';
 import type { Square, Uci } from '../types.ts';
+import { castOf } from './Cast.ts';
 import { nullMoveFen, type ProbeLine, scoreFor, THREAT_GAIN } from './Evidence.ts';
-import { type LineNode, TacticalLine } from './Line.ts';
+import { TacticalLine } from './Line.ts';
 import { readLine } from './LineReading.ts';
 import { type Mistake, readAnswer, readMistake, type Remedy } from './Mistake.ts';
 import { type Actor, actor, type Context, type IdeaLine, ideaLine, play, type PlyInput, sideOfFen, winFor } from './Scene.ts';
@@ -39,6 +40,8 @@ export interface Idea {
     theme?: Theme;
     /** The moves that show it. */
     line?: IdeaLine;
+    /** For a tactic: how many moves of the line are played when the actors stand as told (Cast.ts). */
+    at?: number;
     /**
      * The line is the one where the opponent takes back the obvious way (« if he takes back, … »); `fell`:
      * the move commented is that recapture, the trap closed.
@@ -101,6 +104,11 @@ function tactic(line: TacticalLine | null): Found | null {
     const taken = cut.nodes[1]!.move.captured as Role | undefined;
     const toll = tollBetween(...line.span(), other(line.pov), taken ?? null);
     return { theme, gain: line.gain(), toll: toll && { lost: toll.won, won: toll.lost }, line: cut };
+}
+
+/** A tactic in an idea: its name, its pieces and when they are in place, what it wins. */
+function told({ theme, gain, toll, line }: Found): Pick<Idea, 'actors' | 'at' | 'theme' | 'gain' | 'toll'> {
+    return { actors: [], ...castOf(line, theme), theme, gain, toll };
 }
 
 const decisive = (found: { theme: Theme; gain: number } | null, minimum: number) => !!found && (found.gain >= minimum || found.theme.endsWith('Mate'));
@@ -187,7 +195,8 @@ export function reason(context: Context): Idea[] {
         const better = mistake ? betterMove(mistake, context, subtle && ply.class === 'inaccuracy') : null;
         if (better) ideas.push(better);
         if (reply[0]) {
-            const told = !trap && !damage && mistake?.cause !== 'chance' && mistake?.blow?.line.moves[0] === reply[0];
+            const named = trap ? trap.line?.moves[2] : damage || mistake?.cause === 'chance' ? null : mistake?.blow?.line.moves[0];
+            const told = named === reply[0];
             const found = context.next === reply[0];
             const remedy = told ? null : readAnswer(ply);
             const simple = remedy?.does === 'plain' ? purposeOf(evidence.reply!, { ply: { ...ply, fen: move.after }, previous: ply, earlier: previous ?? null }, PRINCIPLES) : null;
@@ -204,9 +213,9 @@ export function reason(context: Context): Idea[] {
         const branchWorks = branchLine && evidence.reply && scoreFor(branchLine, mover) - scoreFor(evidence.reply, mover) >= THREAT_GAIN;
         const branch = branchWorks ? tactic(TacticalLine.play(previous.fen, [previous.uci, ...branchLine!.moves])) : null;
         if (decisive(branch, 2)) {
-            ideas.push({ kind: 'tactic', by: mover, salience: 84, actors: tacticActors(branch!.line, branch!.theme), theme: branch!.theme, gain: branch!.gain, toll: branch!.toll, line: ideaLine(ply.fen, branchLine!.moves), branch: 'if' });
+            ideas.push({ kind: 'tactic', by: mover, salience: 84, ...told(branch!), line: ideaLine(ply.fen, branchLine!.moves), branch: 'if' });
         } else if (decisive(played, 2) && !isPlainCapture(played!, before, move)) {
-            ideas.push({ kind: 'tactic', by: mover, salience: 82, actors: tacticActors(played!.line, played!.theme), theme: played!.theme, gain: played!.gain, toll: played!.toll, line: ideaLine(ply.fen, [ply.uci, ...reply]) });
+            ideas.push({ kind: 'tactic', by: mover, salience: 82, ...told(played!), line: ideaLine(ply.fen, [ply.uci, ...reply]) });
         }
     }
 
@@ -356,10 +365,7 @@ function closedTrap(previous: PlyInput, ply: PlyInput, earlier: PlyInput | null)
         kind: 'tactic',
         by: sideOfFen(previous.fen),
         salience: 87,
-        actors: tacticActors(found!.line, found!.theme),
-        theme: found!.theme,
-        gain: found!.gain,
-        toll: found!.toll,
+        ...told(found!),
         line: ideaLine(previous.fen, branch.moves),
         branch: 'fell',
     };
@@ -390,54 +396,10 @@ function standingThreat(ply: PlyInput): Idea | null {
         kind: 'threat',
         by: mover,
         salience: 72,
-        actors: chosen ? tacticActors(chosen.found.line, chosen.found.theme) : target ? [{ square: first.slice(2, 4), role: target.role, side: target.side }] : [],
-        ...(chosen ? { theme: chosen.found.theme, gain: chosen.found.gain, toll: chosen.found.toll } : {}),
+        ...(chosen ? told(chosen.found) : { actors: target ? [{ square: first.slice(2, 4), role: target.role, side: target.side }] : [] }),
         line: ideaLine(passed, (chosen?.line ?? evidence.threat).moves),
         ...(chosen?.isBranch ? { branch: 'if' as const } : {}),
     };
-}
-
-/**
- * The pieces that tell a tactic: for the capture of a defender, the defender and the piece it guarded;
- * for a fork, the forking piece and its targets; for a pin, the pinning piece, the pinned one and what
- * stands behind; for a piece en prise, that piece.
- */
-function tacticActors(line: TacticalLine, theme: Theme): Actor[] {
-    const nodes = line.nodes;
-    const pov = line.pov;
-    if (theme === 'capturingDefender') {
-        for (let i = 3; i < nodes.length; i += 2) {
-            const take = nodes[i]!;
-            const first = nodes[i - 2]!;
-            if (!take.move.captured || !first.move.captured) continue;
-            const defender = actor(first.before, first.move.to);
-            const guarded = actor(take.before, take.move.to);
-            if (defender && guarded) return [defender, guarded];
-        }
-    }
-    if (theme === 'fork') {
-        for (let i = 1; i < nodes.length; i += 2) {
-            const node: LineNode = nodes[i]!;
-            const targets = node.after.attackedEnemies(node.move.to).filter(([, p]) => p.role !== 'p').map(([s, p]) => ({ square: s, role: p.role, side: p.side }));
-            if (targets.length >= 2) return [actor(node.after, node.move.to)!, ...targets.slice(0, 2)];
-        }
-    }
-    if (theme === 'pin' || theme === 'skewer') {
-        for (let i = 1; i < nodes.length; i += 2) {
-            const board = nodes[i]!.after;
-            const pin = board.pinsOn(other(pov)).find((p) => board.at(p.pinner)?.side === pov && board.at(p.pinned)?.role !== 'p');
-            if (pin) return [actor(board, pin.pinner)!, actor(board, pin.pinned)!, actor(board, pin.behind)!];
-        }
-    }
-    if (theme === 'promotion') {
-        const pawn = nodes.slice(1).find((n, i) => i % 2 === 0 && n.move.piece === 'p');
-        if (pawn) return [actor(pawn.after, pawn.move.to)!];
-    }
-    if (theme === 'hangingPiece' && nodes[1]?.move.captured) {
-        const taken = actor(nodes[1].before, nodes[1].move.to);
-        if (taken) return [taken];
-    }
-    return [];
 }
 
 /** New doubled or isolated pawns for `victim` after these moves (the exchange played out). */
