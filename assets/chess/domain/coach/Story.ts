@@ -38,6 +38,8 @@ export interface Story {
 const ERRORS: readonly MoveClass[] = ['mistake', 'miss', 'blunder'];
 /** A gain is named from this many pawns: one pawn does not tell a game. */
 const TELLING = 2;
+/** An error that costs this much (points of winning chances, out of 100) can decide a game. */
+const DECISIVE = 15;
 const sideOf = (color: Color): Side => (color === 'white' ? 'w' : 'b');
 
 /** « 12.Fxf6 », « 11…Fb4 ». */
@@ -77,38 +79,44 @@ export function storyOf(plies: readonly StoryPly[], player: Color, result: 'win'
             : { kind: 'mate', title: name, text: `Il conclut par un ${name.toLowerCase()} (${label(last)}). On retiendra le motif !`, mood: 'oops', ply: last };
     }
 
-    // The move that turned the game: the error that cost the most.
-    let turning = -1;
-    plies.forEach((ply, i) => {
-        if (ERRORS.includes(ply.class ?? 'good') && (turning < 0 || ply.loss > plies[turning]!.loss)) turning = i;
-    });
-
-    // The tactic that won: by the winner, at or after the turn.
-    if (winner) {
-        for (let i = Math.max(0, turning); i < plies.length; i++) {
-            if (moverOf(i) !== winner) continue;
-            const tactic = ideasAt(i).find((idea) => idea.kind === 'tactic' && idea.by === winner && idea.theme);
-            if (!tactic) continue;
-            // The title names the tactic; the sentence says what it wins.
-            const title = THEME_NAMES[tactic.theme!];
-            // Counted from the mistake that allowed it, as Michel tells it on that move: it may have taken something first.
-            const allowed = i > 0 && moverOf(i - 1) !== winner ? costOf(ideasAt(i - 1)) : null;
-            const toll = allowed ? { lost: allowed.won, won: allowed.lost } : tactic.toll;
-            const gain = allowed ? worthOf(allowed) : tactic.gain ?? 0;
-            const told = gain >= (allowed ? 1 : TELLING);
-            const after = conversion(plies, i, winner, ideasAt);
-            return winner === me
-                ? { kind: 'tactic', title, text: `Le coup de la partie : ${label(i)} !${told ? ` Tu gagnes ${winText(toll, gain)}.` : ''}${after} Une victoire ${after ? 'tactique, puis de la technique' : 'tactique'}.`, mood: 'cheer', ply: i }
-                : { kind: 'tactic', title, text: `Le tournant : ${label(i)}.${told ? ` Tu perds ${lossText(toll && { lost: toll.won, won: toll.lost }, gain, me, voice)}.` : ''} Regardons comment l’éviter.`, mood: 'think', ply: i };
-        }
-    }
+    // The move that turned the game. When it was won: an error of the loser, counted less what the winner gave straight
+    // back (a mistake nobody punished turned nothing), the heaviest of those Michel can tell. In a draw: the one that
+    // could have changed everything.
+    const isError = (i: number) => ERRORS.includes(plies[i]?.class ?? 'good');
+    const weight = (i: number) => (!winner ? plies[i]!.loss : moverOf(i) === winner ? 0 : plies[i]!.loss - (isError(i + 1) ? plies[i + 1]!.loss : 0));
+    const tacticAt = (i: number) => (plies[i] ? ideasAt(i).find((idea) => idea.kind === 'tactic' && idea.by === winner && idea.theme) : undefined);
+    const costAt = (i: number) => {
+        const cost = costOf(ideasAt(i));
+        return cost && worthOf(cost) >= TELLING ? cost : null;
+    };
+    const mates = (i: number) => ideasAt(i).some(({ mistake }) => mistake?.blow?.motif === 'mate' && mistake.blow.by === winner);
+    const errors = plies.map((_, i) => i).filter((i) => isError(i) && weight(i) > 0).sort((a, b) => weight(b) - weight(a) || a - b);
+    const heavy = errors.filter((i) => weight(i) >= DECISIVE);
+    const told = winner ? heavy.find((i) => tacticAt(i + 1) || costAt(i) || mates(i)) : undefined;
+    const turning = told ?? errors[0] ?? -1;
 
     if (!winner) {
-        if (turning >= 0 && plies[turning]!.loss >= 15) {
+        if (heavy.length) {
             return { kind: 'draw', title: 'Le partage', text: `Une nulle, mais pas sans frissons : ${label(turning)} aurait pu tout changer.`, mood: 'think', ply: turning };
         }
         return { kind: 'balanced', title: 'Bataille égale', text: 'Une partie équilibrée de bout en bout : personne n’a vraiment pris le dessus.', mood: 'neutral', ply: null };
     }
+
+    /** The tactic that won, played by the winner: its title names it, the sentence says what it wins. */
+    const won = (i: number): Story => {
+        const tactic = tacticAt(i)!;
+        // Counted from the mistake that allowed it, as Michel tells it on that move: it may have taken something first.
+        const allowed = i > 0 && moverOf(i - 1) !== winner ? costOf(ideasAt(i - 1)) : null;
+        const toll = allowed ? { lost: allowed.won, won: allowed.lost } : tactic.toll;
+        const gain = allowed ? worthOf(allowed) : tactic.gain ?? 0;
+        const counts = gain >= (allowed ? 1 : TELLING);
+        const title = THEME_NAMES[tactic.theme!];
+        const after = conversion(plies, i, winner, ideasAt);
+        return winner === me
+            ? { kind: 'tactic', title, text: `Le coup de la partie : ${label(i)} !${counts ? ` Tu gagnes ${winText(toll, gain)}.` : ''}${after} Une victoire ${after ? 'tactique, puis de la technique' : 'tactique'}.`, mood: 'cheer', ply: i }
+            : { kind: 'tactic', title, text: `Le ${told === undefined ? 'moment clé' : 'tournant'} : ${label(i)}.${counts ? ` Tu perds ${lossText(toll && { lost: toll.won, won: toll.lost }, gain, me, voice)}.` : ''} Regardons comment l’éviter.`, mood: 'think', ply: i };
+    };
+    if (told !== undefined && tacticAt(told + 1)) return won(told + 1);
 
     // A comeback: the winner was lost at some point.
     const winnerWin = (i: number) => (winner === me ? winForMe(i) : 100 - winForMe(i));
@@ -119,17 +127,20 @@ export function storyOf(plies: readonly StoryPly[], player: Color, result: 'win'
             : { kind: 'comeback', title: 'Le retournement', text: `Tu avais la partie en main, puis ${turning >= 0 ? `${label(turning)} a tout fait basculer` : 'elle t’a échappé'}. Ça arrive aux meilleurs.`, mood: 'oops', ply: turning >= 0 ? turning : null };
     }
 
+    // When nothing tells what the turn cost, the first tactic of the winner after it.
+    if (told === undefined) {
+        const later = plies.findIndex((_, i) => i >= turning && tacticAt(i));
+        if (later >= 0) return won(later);
+    }
+
     // A blunder without a named tactic.
-    if (turning >= 0 && plies[turning]!.loss >= 15) {
-        const loser = moverOf(turning);
-        if (loser !== winner) {
-            const cost = costOf(ideasAt(turning));
-            const loss = cost && worthOf(cost) >= TELLING ? lossText(cost, worthOf(cost), loser, voice) : null;
-            const mated = ideasAt(turning).some(({ mistake }) => mistake?.blow?.motif === 'mate' && mistake.blow.by === winner) ? 'ce coup permettait le mat' : null;
-            return winner === me
-                ? { kind: 'blunder', title: 'Le cadeau', text: `Tout s’est joué sur ${label(turning)} : ${loss ? `il y perd ${loss}` : mated ?? 'il a laissé passer quelque chose'}, et tu en as profité.${conversion(plies, turning, winner, ideasAt)}`, mood: 'happy', ply: turning }
-                : { kind: 'blunder', title: 'La gaffe', text: `Tout s’est joué sur ${label(turning)}${loss ? ` : tu y perds ${loss}` : mated ? ` : ${mated}` : ''}. Une gaffe, ça arrive : on la regarde ensemble pour ne plus la refaire.`, mood: 'oops', ply: turning };
-        }
+    if (heavy.length) {
+        const cost = costAt(turning);
+        const loss = cost ? lossText(cost, worthOf(cost), moverOf(turning), voice) : null;
+        const mated = mates(turning) ? 'ce coup permettait le mat' : null;
+        return winner === me
+            ? { kind: 'blunder', title: 'Le cadeau', text: `Tout s’est joué sur ${label(turning)} : ${loss ? `il y perd ${loss}` : mated ?? 'il a laissé passer quelque chose'}, et tu en as profité.${conversion(plies, turning, winner, ideasAt)}`, mood: 'happy', ply: turning }
+            : { kind: 'blunder', title: 'La gaffe', text: `Tout s’est joué sur ${label(turning)}${loss ? ` : tu y perds ${loss}` : mated ? ` : ${mated}` : ''}. Une gaffe, ça arrive : on la regarde ensemble pour ne plus la refaire.`, mood: 'oops', ply: turning };
     }
 
     // Decided in the endgame.

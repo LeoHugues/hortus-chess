@@ -174,6 +174,25 @@ describe('the word of the game', () => {
         expect(storyOf(game, 'black', null)).toMatchObject({ title: 'La gaffe' });
     });
 
+    it('tells the mistake that decided the game, not a tactic that came later', () => {
+        // 3.Cxe5 ?? gives a knight; much later, Black wins a pair of pawns with a fork.
+        const board = new Chess();
+        const game = ['e4', 'e5', 'Nf3', 'Nc6', 'Nxe5', 'Nxe5', 'd4', 'Ng6', 'Bd3', 'Nf6', 'O-O', 'd5'].map((san, i): StoryPly => (
+            { fen: board.fen(), uci: board.move(san).lan, san, phase: 'opening', class: i === 4 ? 'blunder' : 'good', loss: i === 4 ? 28 : 1, cp: i < 4 ? 30 : -320, mate: null, evidence: {} }
+        ));
+        const told: Record<number, Partial<Idea>> = {
+            4: { kind: 'mistake', by: 'w', mistake: { cause: 'swap', blow: { by: 'b', motif: 'take', toll: { lost: ['n'], won: ['p'] } } } as unknown as Idea['mistake'] },
+            11: { kind: 'tactic', by: 'b', theme: 'fork', gain: 2, toll: { lost: [], won: ['p', 'p'] } },
+        };
+        const read = (blunders: StoryPly[]) => storyOf(blunders, 'white', 'loss', 'white', (i) => (told[i] ? [told[i] as Idea] : []));
+        expect(read(game)).toMatchObject({ title: 'La gaffe', ply: 4 });
+        expect(plain(read(game)!.text)).toContain('Tout s’est joué sur 3.Cxe5 : tu y perds ton cavalier contre un pion.');
+        // Given straight back by the opponent, it decided nothing: the fork is what is left to tell, and it is not « the turn ».
+        const unpunished = game.map((ply, i) => (i === 5 ? { ...ply, class: 'blunder' as const, loss: 27 } : ply));
+        expect(read(unpunished)).toMatchObject({ title: 'Fourchette', ply: 11 });
+        expect(plain(read(unpunished)!.text)).toBe('Le moment clé : 6…d5. Tu perds deux pions. Regardons comment l’éviter.');
+    });
+
     it('tells a mate by its name when it has one', () => {
         const board = new Chess('6k1/1r3ppp/8/8/8/8/5PPP/3R2K1 w - - 0 1');
         const game = ['h3', 'Rb8', 'h4', 'Rb2', 'Rd8#'].map((san, i): StoryPly => ({ fen: board.fen(), uci: board.move(san).lan, san, phase: 'endgame', class: 'best', loss: 0, cp: i < 4 ? 0 : null, mate: i < 4 ? null : 0, evidence: {} }));
