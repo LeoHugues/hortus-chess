@@ -8,7 +8,7 @@ import { nullMoveFen, type PlyEvidence, type ProbeLine } from './Evidence.ts';
 import { isCastling, type LineNode, playNodes } from './Line.ts';
 import { type Actor, actor, type Context, type IdeaLine, ideaLine, type PlyInput, sideOfFen, winFor } from './Scene.ts';
 import { isTrapped } from './Tagger.ts';
-import { balance, type Exchange, exchanges, type Toll, tollOf, WORTH } from './Toll.ts';
+import { balance, evenOut, type Exchange, exchanges, type Toll, tollOf, WORTH } from './Toll.ts';
 
 /**
  * Why a move is a mistake, read the way a coach reads it over the player's shoulder: not « the engine prefers », but
@@ -291,6 +291,10 @@ function principal(list: readonly Haul[]): Haul | null {
     return list.find((h) => h.worth >= heaviest / 2) ?? null;
 }
 
+/** A line this long is cut in the middle of the play: what starts in its last two moves is not settled. */
+const LONG = 8;
+const settled = (list: Exchange[], length: number) => (length < LONG ? list : list.filter((e) => e.at[0]! < length - 2));
+
 const total = (list: readonly Exchange[], side: Side) => list.reduce((sum, e) => sum + balance(e, side), 0);
 
 // —— What a line wins ——
@@ -312,7 +316,8 @@ function winOf(reel: Reel, exchange: Exchange, by: Side): Win | null {
     const k = exchange.at.find((i) => i >= 0 && nodes[i]!.mover === by);
     if (k === undefined) return null;
     const node = nodes[k]!;
-    const toll = tollOf(exchange, other(by));
+    const toll = netToll(reel, exchange, by);
+    if (!toll) return null;
     const base = { by, takes: k, toll, line: ideaLine(reel.fen, nodes.map((n) => n.move.lan), k + 1) };
     if (!node.move.captured) {
         return node.move.promotion ? { blow: { ...base, motif: 'promotion', at: k, striker: actor(boards[k]!, node.move.from)!, targets: [] }, since: 0, home: trail(nodes, k, node.move.from)[0]! } : null;
@@ -340,6 +345,19 @@ function winOf(reel: Reel, exchange: Exchange, by: Side): Win | null {
     const found = nodes[turned]!.mover === by ? struck(reel, turned, victims[turned + 1]!, takers[turned + 1]!) : yielded(reel, turned, victims, takers);
     if (!found) return { blow: { ...taking(k), ...prelude(reel, k) }, since, home };
     return { blow: { ...base, ...found.strike, at: found.at, ...prelude(reel, found.at) }, since, home };
+}
+
+/** What an exchange brings once what was given to get there is counted; null when the whole wins nothing. */
+function netToll(reel: Reel, exchange: Exchange, by: Side): Toll | null {
+    const start = exchange.at.find((i) => i >= 0) ?? 0;
+    const given = exchanges(reel.nodes).filter((e) => e.at[0]! < start && !e.at.some((i) => exchange.at.includes(i)));
+    const around = total(given, by);
+    if (balance(exchange, by) + around < WEIGHT) return null;
+    if (around > -WEIGHT) return tollOf(exchange, other(by));
+    const all = (side: Side) => [exchange, ...given].flatMap((e) => e.lost[side]);
+    const toll = evenOut(all(other(by)), all(by));
+    // Even once counted: only what could still be taken back is left, and that is no gain.
+    return toll.lost.length || exchange.made[by] > 0 ? toll : null;
 }
 
 type Strike = Pick<Blow, 'motif' | 'striker' | 'targets' | 'through'>;
@@ -465,7 +483,7 @@ function gestureOf(reel: Reel, by: Side): Blow | null {
     if (coming) return coming;
     if (strike && isMinorOrMore(strike.targets[0]!)) {
         const [target] = strike.targets;
-        const flees = second?.move.from === target!.square;
+        const flees = second?.move.from === target!.square && !second.move.captured;
         return { by, ...strike, motif: flees ? 'chase' : 'attack', at: 0, line: line(flees ? 2 : 1), odds: oddsOn(reel.boards[1]!, target!.square) };
     }
     return null;
@@ -628,8 +646,8 @@ export function readMistake(context: Context): Mistake | null {
     if (missed) return made({ cause: 'chance', blow: missed });
 
     // —— What changes hands. ——
-    const gone = answer ? exchanges(answer.nodes, own) : [];
-    const due = wanted ? exchanges(wanted.nodes) : [];
+    const gone = answer ? settled(exchanges(answer.nodes, own), answer.nodes.length) : [];
+    const due = wanted ? settled(exchanges(wanted.nodes), wanted.nodes.length) : [];
     const cost = total(due, by) - total(gone, by);
     const [lost, won] = apart(gone, due, by);
     const loss = answer && cost >= WEIGHT && total(lost, by) <= -WEIGHT ? lossOf(own, answer, principal(hauls(lost, theirs, 1)), threat, evidence) : null;
@@ -638,14 +656,17 @@ export function readMistake(context: Context): Mistake | null {
     // There to take at once: worth saying even when it falls a move later all the same.
     const atOnce = hauls(due, by, 0).filter((h) => h.when === 0 && h.worth > taken);
     const gains = hauls(won, by, 0).filter((h) => h.when > 0);
-    const chance = !wanted ? null : (cost >= WEIGHT && total(won, by) >= WEIGHT ? chanceOf(wanted, principal([...atOnce, ...gains]), previous ?? null) : null) ?? chanceOf(wanted, atOnce[0] ?? null, previous ?? null);
+    const chance = !wanted ? null : (cost >= WEIGHT && total(won, by) >= WEIGHT ? chanceOf(wanted, principal([...atOnce, ...gains])) : null) ?? chanceOf(wanted, atOnce[0] ?? null);
 
     // —— What the first moves do, taken or not. ——
     const gesture = answer ? gestureOf(answer, theirs) : null;
     const better = wanted ? gestureOf(wanted, by) : null;
     const struck = gesture && answer ? struckBy(own, answer, gesture, threat) : null;
-    const quiet = better && better.motif !== 'attack' && taken < 2 ? { cause: 'chance' as const, blow: better } : null;
+    const quiet = better && (better.motif !== 'attack' || ply.class === 'miss') && taken < 2 ? { cause: 'chance' as const, blow: better } : null;
 
+    // Not taking back what has just been taken comes before anything it leads to.
+    const retake = wanted && own.move.to !== wanted.nodes[0]!.move.to ? retakeOf(wanted, previous ?? null) : null;
+    if (retake && (!loss || loss.blow!.at > 0 || spoils(loss.blow!) <= spoils(retake.blow!))) return made(retake);
     if (chance && ply.class === 'miss' && (chance.blow!.at <= 2 || !loss)) return made(chance);
     if (loss) {
         const later = loss.blow!.at >= 2;
@@ -662,6 +683,8 @@ export function readMistake(context: Context): Mistake | null {
     const checks = answer ? checksOf(answer, theirs) ?? shelterOf(answer, theirs) : null;
     if (checks) return made({ cause: 'king', blow: checks });
     if (quiet) return made(quiet);
+    const hunt = wanted && ply.class !== 'inaccuracy' ? checksOf(wanted, by) : null;
+    if (hunt) return made({ cause: 'chance', blow: hunt });
     if (wanted && pawnEnding(own.before) && wanted.nodes[0]!.move.piece === 'k' && own.move.piece === 'p') return made({ cause: 'endgame' });
     return made({ cause: 'subtle' });
 }
@@ -749,16 +772,23 @@ function trapOf(fen: string, line: ProbeLine, by: Side): Blow | null {
 }
 
 /** What the move that should have been takes. */
-function chanceOf(wanted: Reel, haul: Haul | null, previous: PlyInput | null): Omit<Mistake, 'by' | 'moved' | 'from'> | null {
-    if (!haul) return null;
-    const direct = haul.when === 0;
-    const win = winOf(wanted, haul.exchange, wanted.nodes[0]!.mover);
-    if (!win || !isClear(win, wanted)) return null;
-    const { blow } = win;
-    if (direct && blow.motif === 'take' && previous && previous.uci.slice(2, 4) === wanted.nodes[0]!.move.to && playNodes(previous.fen, [previous.uci])[0]?.move.captured) {
-        return { cause: 'chance', blow: { ...blow, motif: 'retake' } };
-    }
-    return { cause: 'chance', blow };
+function chanceOf(wanted: Reel, haul: Haul | null): Omit<Mistake, 'by' | 'moved' | 'from'> | null {
+    const win = haul ? winOf(wanted, haul.exchange, wanted.nodes[0]!.mover) : null;
+    return win && isClear(win, wanted) ? { cause: 'chance', blow: win.blow } : null;
+}
+
+/** The opponent has just taken: the move that should have been takes back. */
+function retakeOf(wanted: Reel, previous: PlyInput | null): Omit<Mistake, 'by' | 'moved' | 'from'> | null {
+    const node = wanted.nodes[0]!;
+    if (!previous || !takesBack(node, previous) || see(node.before, node.move.from, node.move.to, true) <= 0) return null;
+    const taken = actor(node.before, node.move.to)!;
+    const lost: Role[] = [taken.role];
+    return { cause: 'chance', blow: { by: node.mover, motif: 'retake', at: 0, takes: 0, line: ideaLine(wanted.fen, [node.move.lan], 1), striker: actor(node.before, node.move.from)!, targets: [taken], toll: { lost, won: [] } } };
+}
+
+/** Whether a move takes back on the square the opponent has just taken on. */
+function takesBack(node: LineNode, previous: PlyInput | null): boolean {
+    return !!previous && !!node.move.captured && previous.uci.slice(2, 4) === node.move.to && !!playNodes(previous.fen, [previous.uci])[0]?.move.captured;
 }
 
 // —— The end of the game ——
@@ -813,7 +843,7 @@ function remedyOf(wanted: Reel, mistake: Pick<Mistake, 'cause' | 'blow' | 'fault
     if (node.mate) return { line, does: 'mate' };
     if (tradesQueens(wanted)) return { line, does: 'queens' };
     const taken = node.move.captured ? actor(before, takenSquare(node)) : null;
-    if (taken && previous && previous.uci.slice(2, 4) === to && playNodes(previous.fen, [previous.uci])[0]?.move.captured) return { line, does: 'retakes', piece: taken };
+    if (taken && takesBack(node, previous)) return { line, does: 'retakes', piece: taken };
     if (taken && see(before, from, to, true) > 0) return { line, does: 'takes', piece: taken };
     // The piece in danger, where it stood before the move.
     for (const target of mistake.blow?.targets ?? []) {

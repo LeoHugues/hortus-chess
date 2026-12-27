@@ -148,8 +148,8 @@ export function reason(context: Context): Idea[] {
     if (error) {
         const mistake = readMistake(context);
         const subtle = !mistake || mistake.cause === 'subtle';
-        // A recapture into the trap the opponent's capture set.
-        const trap = previous && isRecapture(previous, move) ? closedTrap(previous, ply, earlier ?? null) : null;
+        // A recapture into the trap the opponent's capture set, when the answer says nothing plainer.
+        const trap = previous && (subtle || mistake.cause === 'chance') && isRecapture(previous, move) ? closedTrap(previous, ply, earlier ?? null) : null;
         // Nothing to say of its own: the pawns it ruins, the exchange it makes.
         const damage = subtle ? lastingDamage(ply.fen, [ply.uci, ...reply], mover) : null;
         if (trap) ideas.push(trap);

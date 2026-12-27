@@ -35,8 +35,7 @@ export type Cause =
     /** Nothing a club player could have told himself: better said than made up. */
     | 'subtle';
 
-/** The rule to remember, for the player who made the mistake. */
-export const LESSONS: Readonly<Partial<Record<Cause, string>>> = {
+const LESSONS: Readonly<Partial<Record<Cause, string>>> = {
     mate: 'Avant de jouer, regarde tous les échecs qu’il peut donner.',
     wasted: 'Quand il n’a presque plus rien, laisse une case à son roi, ou donne échec.',
     enPrise: 'Avant de poser une pièce, regarde qui peut la prendre.',
@@ -51,3 +50,9 @@ export const LESSONS: Readonly<Partial<Record<Cause, string>>> = {
     endgame: 'En finale, le roi passe devant son pion.',
     chance: 'À chaque coup, regarde d’abord les échecs, puis les prises.',
 };
+
+/** The guard was not the piece that moved: it has been taken, lured or chased. */
+const LONE_GUARD = 'Une pièce qui n’a qu’un défenseur tombe avec lui.';
+
+/** The rule to remember, for the player who made the mistake. */
+export const lessonOf = ({ cause, fault }: { cause: Cause; fault?: string }): string | undefined => (cause === 'guard' && !fault ? LONE_GUARD : LESSONS[cause]);
