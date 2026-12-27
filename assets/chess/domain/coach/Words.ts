@@ -352,8 +352,8 @@ export function sentence(idea: Idea, voice: Voice): string {
             const files = [...new Set(idea.actors.map((p) => p.square[0]!))];
             const what = idea.detail === 'doubledIsolated' ? 'doublés et isolés' : 'doublés';
             const owner = idea.actors[0] && isMine(idea.actors[0].side, voice) ? 'tes' : neutral ? 'les' : 'ses';
-            const first = exchangeBefore(idea);
-            return `${capital(`${first.length ? `après ${first.map(move).join(' ')}, ` : ''}${owner}`)} pions ${list(files)} sont ${toneTag(tone, what)} : une faiblesse pour toute la partie.`;
+            const exchange = exchangeBefore(idea);
+            return `${capital(`${exchange.length ? `après ${exchange.map(move).join(' ')}, ` : ''}${owner}`)} pions ${list(files)} sont ${toneTag(tone, what)} : une faiblesse pour toute la partie.`;
         }
         case 'passedPawn':
             return a ? (idea.detail === 'new' ? `${capital(nameOf(a, voice))} devient un ${toneTag('idea', 'pion passé')} : plus aucun pion ne peut l’arrêter.` : `${capital(nameOf(a, voice, false))} ${toneTag('idea', 'passé')} avance vers la promotion.`) : '';
