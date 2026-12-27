@@ -1,11 +1,14 @@
 import { Chess } from 'chess.js';
 import type { Line } from '../Michel.ts';
 import type { Square, Uci } from '../types.ts';
-import { playNodes, TacticalLine } from './Line.ts';
+import type { Side } from '../board/Position.ts';
+import { type LineNode, playNodes, TacticalLine } from './Line.ts';
 import { MEANING, gameIdea, mainIdea } from './PuzzleCoach.ts';
 import type { InsightShape } from './Shapes.ts';
 import type { Theme } from './Tagger.ts';
-import { frenchMove, gainText, THEME_NAMES } from './Words.ts';
+import { type Toll, tollBetween } from './Toll.ts';
+import { lossText, winText } from './Voice.ts';
+import { frenchMove, THEME_NAMES } from './Words.ts';
 
 /**
  * Why a move is not the one: the answer it allows, told with what it costs. The engine gives the answer (its line from
@@ -53,7 +56,8 @@ export function explainWrong(fen: string, wrong: Uci, answer: Answer): Explanati
     if (answer.mate !== null && answer.mate > 0) return said(`Sur ${mine}, il répond ${his}, et le mat ne peut plus être évité.`, shapes);
 
     const read = [wrong, ...line.map((node) => node.move.lan)];
-    const gain = TacticalLine.play(fen, read)?.endingOnPov()?.gain() ?? 0;
+    const told = TacticalLine.play(fen, read)?.endingOnPov() ?? null;
+    const gain = told?.gain() ?? 0;
     if (gain >= 1) {
         // His very answer takes something: that is what the player did not see.
         if (reply.move.captured) {
@@ -64,7 +68,9 @@ export function explainWrong(fen: string, wrong: Uci, answer: Answer): Explanati
         }
         const theme = mainIdea(fen, read);
         const named = theme ? ` C’est l’idée de ${article(theme)}.` : '';
-        return said(`Sur ${mine}, il répond ${his}, et tu perds ${gainText(gain)}.${named}`, shapes, theme);
+        const side = played.mover;
+        const cost = lossText(tollBetween(...told!.span(), side), gain, side, { viewer: side === 'w' ? 'white' : 'black', level: 'debutant' });
+        return said(`Sur ${mine}, il répond ${his}, et tu perds ${cost}.${named}`, shapes, theme);
     }
 
     // The player's own evaluation after the move.
@@ -96,12 +102,18 @@ export function explainBest(fen: string, line: readonly Uci[], before: { fen: st
     const idea = theme ? ` L’idée : <b class="tone-idea">${small(THEME_NAMES[theme])}</b>${meaning ? `, ${meaning}` : ''}.` : '';
     if (nodes.some((node) => node.mate)) return said(`${it} mène au mat.${idea}`, theme);
     const side = best.mover;
-    const diff = (i: number): number => nodes[i]!.after.materialDiff(side);
-    const end = nodes.length > 1 ? Math.min(diff(nodes.length - 1), diff(nodes.length - 2)) : diff(0);
-    const gain = whole?.endingOnPov()?.gain() ?? end - best.before.materialDiff(side);
-    if (gain >= 1) return said(`${it} gagne ${gainText(gain)}.${idea}`, theme);
+    const { gain, toll } = won(nodes, whole?.endingOnPov() ?? null, side);
+    if (gain >= 1) return said(`${it} gagne ${winText(toll, gain)}.${idea}`, theme);
     const then = nodes.length > 2 ? ` La suite : ${nodes.slice(1, 3).map((node) => move(node.move.san)).join(', ')}.` : '';
     return said(`${it} était le plus solide : il garde ta position sans rien laisser.${idea || then}`, theme);
+}
+
+/** What a line wins for a side, the last exchange settled: from the opponent's last move when it is known. */
+function won(nodes: readonly LineNode[], whole: TacticalLine | null, side: Side): { gain: number; toll: Toll | null } {
+    const last = nodes.at(-1)!.after;
+    const before = nodes.at(-2)?.after ?? last;
+    const [from, to] = whole?.span() ?? [nodes[0]!.before, before.materialDiff(side) < last.materialDiff(side) ? before : last];
+    return { gain: to.materialDiff(side) - from.materialDiff(side), toll: tollBetween(from, to, side) };
 }
 
 /** « la fourchette », « le clouage », « l’enfilade »: a theme with its article. */

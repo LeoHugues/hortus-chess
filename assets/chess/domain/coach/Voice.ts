@@ -3,6 +3,7 @@ import type { Color } from '../types.ts';
 import type { Level } from './Pedagogy.ts';
 import type { Actor } from './Scene.ts';
 import type { InsightTone } from './Shapes.ts';
+import type { Toll } from './Toll.ts';
 
 /**
  * How Michel speaks: to the player (« ton fou », « tu menaces »), of the opponent in the third person (« son cavalier »,
@@ -53,7 +54,7 @@ export function says(side: Side, voice: Voice, verbs: { tu: string; il: string; 
     return isMine(side, voice) ? `tu ${verbs.tu}` : `il ${verbs.il}`;
 }
 
-/** « un pion », « une pièce »: what a gain of material amounts to. */
+/** « un pion », « une pièce »: what a gain of material amounts to, when the pieces do not tell it. */
 export function gainText(gain: number): string {
     if (gain >= 9) return 'énormément de matériel';
     if (gain >= 6) return 'plus d’une tour';
@@ -76,4 +77,26 @@ export function piecesText(roles: readonly Role[]): string {
         if (!count) return [];
         return [count === 1 ? ONE[role] : role === 'q' ? MANY.q : `${NUMBER[count] ?? count} ${MANY[role]}`];
     }));
+}
+
+/** Past this many pieces, nobody counts any more. */
+const COUNTED = 4;
+
+/** What is won, in pieces: « la dame contre un cavalier »; by its value after a promotion, or a long line. */
+export function winText(toll: Toll | null | undefined, gain: number): string {
+    if (!toll?.won.length || toll.won.length + toll.lost.length > COUNTED) return gainText(gain);
+    return `${piecesText(toll.won)}${toll.lost.length ? ` contre ${piecesText(toll.lost)}` : ''}`;
+}
+
+/** What a side gives: « ta dame », « deux pièces », « une tour et un pion ». */
+export function givenText(roles: readonly Role[], side: Side, voice: Voice): string {
+    if (roles.length === 1) return `${determiner({ role: roles[0]!, side }, voice)} ${NOUN[roles[0]!]}`;
+    if (roles.length === 2 && roles.every((r) => r === 'n' || r === 'b')) return 'deux pièces';
+    return piecesText(roles);
+}
+
+/** What is lost, in pieces: « ta dame contre un cavalier ». */
+export function lossText(toll: Toll | null | undefined, gain: number, side: Side, voice: Voice): string {
+    if (!toll?.lost.length || toll.won.length + toll.lost.length > COUNTED) return gainText(gain);
+    return `${givenText(toll.lost, side, voice)}${toll.won.length ? ` contre ${piecesText(toll.won)}` : ''}`;
 }

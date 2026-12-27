@@ -1,11 +1,12 @@
-import { distance } from '../board/Position.ts';
+import { distance, type Role } from '../board/Position.ts';
 import type { Square, Uci } from '../types.ts';
 import type { Fact, LineOutcome } from './LineReading.ts';
 import { mistakeShapes, reasonSentences, remedySentence } from './MistakeWords.ts';
 import type { Actor, Idea } from './Reasoning.ts';
 import type { InsightShape, InsightTone } from './Shapes.ts';
 import type { Theme } from './Tagger.ts';
-import { capital, FEMININE, frenchMove, gainText, isMine, list, move, nameOf, NOUN, piecesText, PLURAL, says, toneTag, type Voice } from './Voice.ts';
+import type { Toll } from './Toll.ts';
+import { capital, FEMININE, frenchMove, gainText, isMine, list, lossText, move, nameOf, NOUN, PLURAL, says, toneTag, type Voice, winText } from './Voice.ts';
 
 /**
  * Michel's words for an idea (Reasoning.ts), and what he draws for it. He speaks to the player (« ton
@@ -87,12 +88,31 @@ function factText(fact: Fact, side: Actor['side'], voice: Voice): string {
 export function outcomeText(outcome: LineOutcome, voice: Voice): string {
     if (outcome.mate) return `La suite mène au ${toneTag('threat', 'mat')}.`;
     if (outcome.nature === 'tactic') {
-        const { toll } = outcome;
-        const what = toll?.won.length && toll.won.length + toll.lost.length <= 4 ? `${piecesText(toll.won)}${toll.lost.length ? ` contre ${piecesText(toll.lost)}` : ''}` : gainText(outcome.gain);
-        return `À la fin, ${says(outcome.side, voice, { tu: 'gagnes', il: 'gagne', ils: 'gagnent' })} ${what}${outcome.exchange ? ` : ${toneTag('idea', 'la qualité')}` : ''}.`;
+        const quality = outcome.exchange ? ` : ${toneTag('idea', 'la qualité')}` : '';
+        // Told to the one it happens to: « tu perds ta dame », rather than « il gagne la dame ».
+        const loser = outcome.side === 'w' ? 'b' : 'w';
+        if (isMine(loser, voice)) return `À la fin, tu perds ${lossText(outcome.toll && { lost: outcome.toll.won, won: outcome.toll.lost }, outcome.gain, loser, voice)}${quality}.`;
+        return `À la fin, ${says(outcome.side, voice, { tu: 'gagnes', il: 'gagne', ils: 'gagnent' })} ${winText(outcome.toll, outcome.gain)}${quality}.`;
     }
     if (outcome.nature === 'strategy') return `Pas de matériel gagné, mais un ${toneTag('idea', 'avantage de position')} : ${list(outcome.facts.map((f) => factText(f, outcome.side, voice)))}.`;
     return 'Rien de gagné tout de suite : l’avantage ne se voit que bien plus loin. Retiens surtout l’idée du premier coup.';
+}
+
+/**
+ * What a line Michel plays out leads to: announced on its first move, unless that move has just told the same gain, and
+ * recalled at its end.
+ */
+export function lineOutcomeText(outcome: LineOutcome | null, step: { first: boolean; last: boolean; ideas: readonly Idea[] }, voice: Voice): string {
+    if (!outcome || !(step.first || step.last)) return '';
+    if (step.first) return step.ideas.some((idea) => idea.by === outcome.side && ['wins', 'tactic'].includes(idea.kind) && sameToll(idea.toll, outcome.toll)) ? '' : outcomeText(outcome, voice);
+    return `<em>Le bilan de la suite :</em> ${outcomeText(outcome, voice)}`;
+}
+
+function sameToll(a: Toll | null | undefined, b: Toll | null): boolean {
+    if (!a?.won.length || !b) return false;
+    // A bishop or a knight: « une pièce ».
+    const list = (roles: readonly Role[]) => roles.map((r) => (r === 'b' ? 'n' : r)).sort().join('');
+    return list(a.won) === list(b.won) && list(a.lost) === list(b.lost);
 }
 
 /** « À retenir : avant de prendre, compte qui peut reprendre. » */
@@ -147,7 +167,7 @@ function ifTakesBack(side: Actor['side'], voice: Voice): string {
 function winsWhat(idea: Idea, voice: Voice): string {
     const guarded = idea.theme === 'capturingDefender' ? idea.actors[1] : undefined;
     if (guarded) return `gagne ${nameOf(guarded, voice, false)}`;
-    return idea.gain && idea.gain >= 1 ? `gagne ${gainText(idea.gain)}` : 'fait mal';
+    return idea.gain && idea.gain >= 1 ? `gagne ${winText(idea.toll, idea.gain)}` : 'fait mal';
 }
 
 /**
@@ -164,8 +184,15 @@ function narration(idea: Idea, voice: Voice, from: number): string {
     }
     const shown = sans.slice(from, from + 3);
     if (!shown.length) return '';
-    const gain = idea.gain && idea.gain >= 1 ? ` : ${says(idea.by, voice, { tu: 'gagnes', il: 'gagne', ils: 'gagnent' })} ${gainText(idea.gain)}` : '';
+    const gain = idea.gain && idea.gain >= 1 ? ` : ${says(idea.by, voice, { tu: 'gagnes', il: 'gagne', ils: 'gagnent' })} ${winText(idea.toll, idea.gain)}` : '';
     return ` La suite : ${shown.map(move).join(' ')}${gain}.`;
+}
+
+/** What a capture wins, the piece having just been named: « une pièce », « la dame contre un cavalier ». */
+function wonJustNamed(idea: Idea): string {
+    const { toll } = idea;
+    const minor = !toll?.lost.length && (toll?.won[0] === 'n' || toll?.won[0] === 'b');
+    return minor ? 'une pièce' : winText(toll, idea.gain ?? 1);
 }
 
 /** « Ton fou f4 », « sa dame »: a piece the move threatens or leaves, in a clause. */
@@ -194,13 +221,13 @@ export function sentence(idea: Idea, voice: Voice): string {
             return told ? '' : `${mine ? 'Ta' : neutral ? 'La' : 'Sa'} meilleure réponse : ${move(first)}.`;
         }
         case 'tactic': {
-            const told = idea.branch ? narration(idea, voice, 1) : idea.gain && idea.gain >= 2 && idea.theme !== 'promotion' ? ` ${capital(says(idea.by, voice, { tu: 'gagnes', il: 'gagne', ils: 'gagnent' }))} ${gainText(idea.gain)}.` : '';
+            const told = idea.branch ? narration(idea, voice, 1) : idea.gain && idea.gain >= 2 && idea.theme !== 'promotion' ? ` ${capital(says(idea.by, voice, { tu: 'gagnes', il: 'gagne', ils: 'gagnent' }))} ${winText(idea.toll, idea.gain)}.` : '';
             return `${themeSentence(idea, voice, true)}${told}`;
         }
         case 'wins':
             if (!a || !b) return '';
             if (idea.detail === 'exchange') return `${capital(nameOf(a, voice, false))} ${toneTag('threat', 'prend')} ${nameOf(b, voice)} : ${says(idea.by, voice, { tu: 'gagnes', il: 'gagne', ils: 'gagnent' })} ${toneTag('idea', 'la qualité')}, une tour pour un ${NOUN[a.role]}.`;
-            return `${capital(nameOf(a, voice, false))} ${toneTag('threat', 'prend')} ${nameOf(b, voice)} : ${says(idea.by, voice, { tu: 'gagnes', il: 'gagne', ils: 'gagnent' })} ${gainText(idea.gain ?? 1)}.`;
+            return `${capital(nameOf(a, voice, false))} ${toneTag('threat', 'prend')} ${nameOf(b, voice)} : ${says(idea.by, voice, { tu: 'gagnes', il: 'gagne', ils: 'gagnent' })} ${wonJustNamed(idea)}.`;
         case 'trade': {
             const ahead = idea.ahead && voice.level !== 'confirme' ? ` Avec ${gainText(idea.ahead)} d’avance, ${toneTag('idea', 'chaque échange')} ${mine ? 'te rapproche' : neutral ? 'rapproche' : 'le rapproche'} de la victoire.` : '';
             if (idea.detail === 'queens') return `${capital(says(idea.by, voice, { tu: 'échanges', il: 'échange', ils: 'échangent' }))} ${toneTag('idea', 'les dames')} : ${mine ? 'il doit reprendre' : neutral ? 'il faut reprendre' : 'tu dois reprendre'}.${ahead}`;

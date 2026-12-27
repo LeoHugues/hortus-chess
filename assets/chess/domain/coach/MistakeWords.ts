@@ -4,7 +4,7 @@ import type { Blow, Mistake, Remedy } from './Mistake.ts';
 import type { Actor } from './Scene.ts';
 import type { InsightShape, InsightTone } from './Shapes.ts';
 import type { Toll } from './Toll.ts';
-import { capital, determiner, FEMININE, isMine, list, move, nameOf, NOUN, NUMBER, piecesText, PLURAL, says, toneTag, type Voice } from './Voice.ts';
+import { capital, FEMININE, givenText, isMine, list, move, nameOf, NUMBER, piecesText, PLURAL, says, toneTag, type Voice } from './Voice.ts';
 
 /**
  * Michel's words for a mistake (Mistake.ts): the reason first, with the pieces and the moves that show it, then the move
@@ -49,16 +49,9 @@ function lineBetween(a: Square, b: Square): string {
     return fileOf(a) === fileOf(b) ? 'la colonne' : rankOf(a) === rankOf(b) ? 'la rangée' : 'la diagonale';
 }
 
-/** « ta dame », « deux pièces », « une tour et un pion »: what a side gives. */
-function given(roles: readonly Role[], side: Side, voice: Voice): string {
-    if (roles.length === 1) return `${determiner({ role: roles[0]!, side }, voice)} ${NOUN[roles[0]!]}`;
-    if (roles.length === 2 && roles.every((r) => r === 'n' || r === 'b')) return 'deux pièces';
-    return piecesText(roles);
-}
-
 /** « ta dame contre un cavalier », when both sides give something. */
 function bargain(toll: Toll | undefined, side: Side, voice: Voice): string {
-    return toll?.lost.length && toll.won.length ? `${given(toll.lost, side, voice)} contre ${piecesText(toll.won)}` : '';
+    return toll?.lost.length && toll.won.length ? `${givenText(toll.lost, side, voice)} contre ${piecesText(toll.won)}` : '';
 }
 
 /** « Tu perds ta dame contre un cavalier. », « Tu gagnais son fou. »: when it says more than the blow does. */
@@ -70,7 +63,7 @@ function outcome(blow: Blow, voice: Voice, past: boolean): string[] {
     const deal = bargain(toll, loser, voice);
     if (!deal && (blow.motif === 'guard' || !toll.lost.some((role) => blow.targets.some((t) => t.role === role)))) return [];
     const subject = past ? says(blow.by, voice, { tu: 'gagnais', il: 'gagnait', ils: 'gagnaient' }) : loses(loser, voice);
-    return [`${capital(subject)} ${deal || given(toll.lost, loser, voice)}.`];
+    return [`${capital(subject)} ${deal || givenText(toll.lost, loser, voice)}.`];
 }
 
 const loses = (side: Side, voice: Voice) => says(side, voice, { tu: 'perds', il: 'perd', ils: 'perdent' });
@@ -217,7 +210,7 @@ function takenSentences(mistake: Mistake, blow: Blow, voice: Voice): string[] {
             const { piece, guards } = mistake.took!;
             const who = list(guards.slice(0, 2).map((g) => nameOf(g, voice)));
             const moves = blow.line.sans.slice(0, blow.takes! + 1).map(move).join(' ');
-            return [`${capital(nameOf(piece, voice))} était ${danger(`défendu${e(piece)}`)}${who ? ` par ${who}` : ''}.`, `Après ${moves}, ${loses(by, voice)} ${deal || given(blow.toll!.lost, by, voice)}.`];
+            return [`${capital(nameOf(piece, voice))} était ${danger(`défendu${e(piece)}`)}${who ? ` par ${who}` : ''}.`, `Après ${moves}, ${loses(by, voice)} ${deal || givenText(blow.toll?.lost ?? [victim.role], by, voice)}.`];
         }
         case 'put':
             return blow.takes === 0 ? [`${puts(mistake, voice)}, où ${nameOf(blow.striker, voice)} ${le(victim)} prend (${move(blow.line.sans[0]!)}).`, ...after] : [`${puts(mistake, voice)} : ${falls(blow)}.`, ...after];
@@ -234,7 +227,7 @@ function takenSentences(mistake: Mistake, blow: Blow, voice: Voice): string[] {
             return [`${capital(nameOf(moved, voice))} coupe ${name} de sa défense : ${falls(blow)}.`, ...after];
         default: {
             const moves = blow.line.sans.slice(0, blow.takes! + 1).map(move);
-            return [moves.length === 1 ? `${moves[0]} prend ${name}.` : `Après ${moves.join(' ')}, ${loses(by, voice)} ${deal || given(blow.toll?.lost ?? [victim.role], by, voice)}.`, ...(moves.length === 1 ? after : [])];
+            return [moves.length === 1 ? `${moves[0]} prend ${name}.` : `Après ${moves.join(' ')}, ${loses(by, voice)} ${deal || givenText(blow.toll?.lost ?? [victim.role], by, voice)}.`, ...(moves.length === 1 ? after : [])];
         }
     }
 }

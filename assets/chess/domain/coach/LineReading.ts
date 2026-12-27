@@ -1,10 +1,10 @@
 import { Chess } from 'chess.js';
 import { type Concept, conceptTerms } from '../board/Concepts.ts';
-import { fileOf, other, Position, type Role, type Side } from '../board/Position.ts';
+import { fileOf, other, Position, type Side } from '../board/Position.ts';
 import { FILE_NAMES, structure } from '../board/Structure.ts';
 import type { Square, Uci } from '../types.ts';
 import { winPercent } from '../WinningChances.ts';
-import { evenOut, type Toll } from './Toll.ts';
+import { type Toll, tollBetween } from './Toll.ts';
 
 /**
  * What a line leads to, read at its end: a mate, material, or an edge of position, and then which one.
@@ -98,18 +98,6 @@ function settled(fens: string[], side: Side): Position {
     if (fens.length < 3) return last;
     const before = Position.fromFen(fens.at(-2)!);
     return before.materialDiff(side) < last.materialDiff(side) ? before : last;
-}
-
-const ROLES: readonly Role[] = ['q', 'r', 'b', 'n', 'p'];
-
-/** What a side gives and gets between two positions; null when a pawn has become something else. */
-function tollBetween(before: Position, after: Position, side: Side): Toll | null {
-    const count = (position: Position, s: Side, role: Role) => position.all(s).filter(([, p]) => p.role === role).length;
-    const gone = (s: Side) => ROLES.map((role) => ({ role, n: count(before, s, role) - count(after, s, role) }));
-    const [given, taken] = [gone(side), gone(other(side))];
-    if ([...given, ...taken].some(({ n }) => n < 0)) return null;
-    const roles = (list: typeof given) => list.flatMap(({ role, n }) => Array.from({ length: n }, () => role));
-    return evenOut(roles(given), roles(taken));
 }
 
 function positionFacts(first: Position, last: Position, fen: string, lastFen: string, side: Side): Fact[] {

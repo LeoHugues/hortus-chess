@@ -8,7 +8,7 @@ import { nullMoveFen, type PlyEvidence, type ProbeLine } from './Evidence.ts';
 import { isCastling, type LineNode, playNodes } from './Line.ts';
 import { type Actor, actor, type Context, type IdeaLine, ideaLine, type PlyInput, sideOfFen, winFor } from './Scene.ts';
 import { isTrapped } from './Tagger.ts';
-import { balance, evenOut, type Exchange, exchanges, type Toll, tollOf, WORTH } from './Toll.ts';
+import { balance, type Exchange, exchanges, type Toll, tollBetween, tollOf, WORTH } from './Toll.ts';
 
 /**
  * Why a move is a mistake, read the way a coach reads it over the player's shoulder: not « the engine prefers », but
@@ -75,8 +75,9 @@ export interface Blow {
     through?: Actor;
     /** What the first move does, when the blow comes later. */
     prelude?: Prelude;
-    /** What changes hands. */
+    /** What has changed hands on the board once it is over (after the move `ends` of the line), when something is lost. */
     toll?: Toll;
+    ends?: number;
     /** The line where the piece just taken is taken back the obvious way: « si tu reprends… ». */
     branch?: boolean;
     /** How many times the piece there to take was attacked, and guarded. */
@@ -147,11 +148,13 @@ interface Reel {
     nodes: LineNode[];
     /** The position the line starts from, then after each move. */
     boards: Position[];
+    /** The position the pieces are counted from: before the move the line answers, before the capture it takes back. */
+    base: Position;
 }
 
-function reelOf(fen: string, moves: readonly Uci[]): Reel {
+function reelOf(fen: string, moves: readonly Uci[], base: Position): Reel {
     const nodes = playNodes(fen, moves);
-    return { fen, nodes, boards: [nodes[0]?.before ?? Position.fromFen(fen), ...nodes.map((n) => n.after)] };
+    return { fen, nodes, boards: [nodes[0]?.before ?? Position.fromFen(fen), ...nodes.map((n) => n.after)], base };
 }
 
 /** Where the piece taken stood (beside the arrival square, for a capture in passing). */
@@ -316,9 +319,8 @@ function winOf(reel: Reel, exchange: Exchange, by: Side): Win | null {
     const k = exchange.at.find((i) => i >= 0 && nodes[i]!.mover === by);
     if (k === undefined) return null;
     const node = nodes[k]!;
-    const toll = netToll(reel, exchange, by);
-    if (!toll) return null;
-    const base = { by, takes: k, toll, line: ideaLine(reel.fen, nodes.map((n) => n.move.lan), k + 1) };
+    const { toll, ends } = netToll(reel, exchange, by, k);
+    const base = { by, takes: k, ends, ...(toll.lost.length ? { toll } : {}), line: ideaLine(reel.fen, nodes.map((n) => n.move.lan), k + 1) };
     if (!node.move.captured) {
         return node.move.promotion ? { blow: { ...base, motif: 'promotion', at: k, striker: actor(boards[k]!, node.move.from)!, targets: [] }, since: 0, home: trail(nodes, k, node.move.from)[0]! } : null;
     }
@@ -331,6 +333,8 @@ function winOf(reel: Reel, exchange: Exchange, by: Side): Win | null {
     const home = victims[0]!;
     const taking = (at: number): Blow => ({ ...base, motif: 'take', at, striker: taker, targets: [victim], odds: oddsOn(boards[at]!, square) });
 
+    // Nothing is lost in the end: only a piece there to take from the start, and taken soon, is still worth a word.
+    if (!toll.lost.length && !(prices[0]! > 0 && k <= 2)) return null;
     // Guarded, and taken all the same: the guard cannot take back, or the capture itself strikes.
     if (!prices[k]) {
         const strike = strikeAt(reel, k);
@@ -347,17 +351,19 @@ function winOf(reel: Reel, exchange: Exchange, by: Side): Win | null {
     return { blow: { ...base, ...found.strike, at: found.at, ...prelude(reel, found.at) }, since, home };
 }
 
-/** What an exchange brings once what was given to get there is counted; null when the whole wins nothing. */
-function netToll(reel: Reel, exchange: Exchange, by: Side): Toll | null {
-    const start = exchange.at.find((i) => i >= 0) ?? 0;
-    const given = exchanges(reel.nodes).filter((e) => e.at[0]! < start && !e.at.some((i) => exchange.at.includes(i)));
-    const around = total(given, by);
-    if (balance(exchange, by) + around < WEIGHT) return null;
-    if (around > -WEIGHT) return tollOf(exchange, other(by));
-    const all = (side: Side) => [exchange, ...given].flatMap((e) => e.lost[side]);
-    const toll = evenOut(all(other(by)), all(by));
-    // Even once counted: only what could still be taken back is left, and that is no gain.
-    return toll.lost.length || exchange.made[by] > 0 ? toll : null;
+/** What the board shows once an exchange is over, everything taken on the way counted: what the loser gives and gets. */
+function netToll(reel: Reel, exchange: Exchange, by: Side, first: number): { toll: Toll; ends: number } {
+    // The captures that follow one another closely; the same square may see another exchange much later.
+    let ends = first;
+    for (const at of exchange.at) if (at > ends && at - ends <= 3) ends = at;
+    const running = exchanges(reel.nodes);
+    for (let grown = true; grown;) {
+        const until = Math.max(ends, ...running.flatMap((e) => (e.at[0]! <= ends ? e.at.filter((at) => at - ends <= 3) : [])));
+        grown = until > ends;
+        ends = until;
+    }
+    const victim = reel.nodes[first]!.move.captured ?? null;
+    return { toll: tollBetween(reel.base, reel.boards[ends + 1]!, other(by), victim) ?? tollOf(exchange, other(by)), ends };
 }
 
 type Strike = Pick<Blow, 'motif' | 'striker' | 'targets' | 'through'>;
@@ -624,11 +630,13 @@ export function readMistake(context: Context): Mistake | null {
         ...(own.move.captured ? { took: { piece: actor(own.before, takenSquare(own))!, guards: guardsOf(own.after, theirs, own.move.to).map((s) => actor(own.after, s)!) } } : {}),
         ...(losesCastling(ply.fen, own) ? { uncastled: true } : {}),
     };
-    const wanted = evidence.best?.moves.length ? reelOf(ply.fen, evidence.best.moves) : null;
-    const answer = evidence.reply?.moves.length ? reelOf(own.move.after, evidence.reply.moves) : null;
+    // Taking back wins nothing: the count starts before the capture taken back.
+    const countedFrom = (node: LineNode | undefined) => (node && previous && takesBack(node, previous) ? Position.fromFen(previous.fen) : own.before);
+    const wanted = evidence.best?.moves.length ? reelOf(ply.fen, evidence.best.moves, countedFrom(playNodes(ply.fen, evidence.best.moves.slice(0, 1))[0])) : null;
+    const answer = evidence.reply?.moves.length ? reelOf(own.move.after, evidence.reply.moves, countedFrom(own)) : null;
     const made = (mistake: Omit<Mistake, 'by' | 'moved' | 'from'>): Mistake => {
         const remedy = mistake.cause === 'chance' || !wanted ? null : remedyOf(wanted, mistake, own, previous ?? null);
-        const reel = mistake.cause === 'chance' ? wanted : mistake.blow?.branch ? reelOf(mistake.blow.line.fen, mistake.blow.line.moves) : answer;
+        const reel = mistake.cause === 'chance' ? wanted : mistake.blow?.branch ? reelOf(mistake.blow.line.fen, mistake.blow.line.moves, own.before) : answer;
         const blow = mistake.blow && reel ? { blow: { ...mistake.blow, marks: marksOf(reel, mistake.blow) } } : {};
         return { ...base, ...mistake, ...blow, ...(remedy ? { remedy } : {}) };
     };
@@ -739,7 +747,7 @@ function lossOf(own: LineNode, answer: Reel, haul: Haul | null, threat: Uci | nu
     // A guarded piece taken all the same: what happens if it is taken back tells why.
     if (win.blow.takes === 0 && win.since > 0) {
         const branch = evidence.recaptures?.find((r) => r.of === 'reply')?.line;
-        const trap = branch ? trapOf(answer.fen, branch, theirs) : null;
+        const trap = branch ? trapOf(answer, branch, theirs) : null;
         if (trap) {
             const fault = threat === answer.nodes[0]!.move.lan ? 'before' : openedFor(own, answer, win.blow);
             return { cause: fault === 'before' ? 'threat' : causeOf(trap.motif), blow: trap, ...(fault ? { fault } : {}) };
@@ -749,6 +757,8 @@ function lossOf(own: LineNode, answer: Reel, haul: Haul | null, threat: Uci | nu
     const { blow } = win;
     if (win.since === 0) {
         const fault = faultOf(own, win.home);
+        // An even exchange is no loss.
+        if (fault === 'took' && !blow.toll) return null;
         if (fault) return { cause: CAUSE_OF_FAULT[fault], fault, blow: fault === 'before' ? { ...blow, odds: oddsOn(own.before, win.home) } : blow };
     }
     if (threat !== null && threat === answer.nodes[0]!.move.lan) return { cause: 'threat', fault: 'before', blow };
@@ -757,8 +767,8 @@ function lossOf(own: LineNode, answer: Reel, haul: Haul | null, threat: Uci | nu
 }
 
 /** The trap behind a capture: taken back the obvious way, the line of the engine wins more. */
-function trapOf(fen: string, line: ProbeLine, by: Side): Blow | null {
-    const reel = reelOf(fen, line.moves);
+function trapOf(answer: Reel, line: ProbeLine, by: Side): Blow | null {
+    const reel = reelOf(answer.fen, line.moves, answer.base);
     if (reel.nodes.length < 3) return null;
     const mate = mateFor(line, by);
     const mated = mate !== null ? mateOf(reel, by, mate) : null;
@@ -782,12 +792,11 @@ function retakeOf(wanted: Reel, previous: PlyInput | null): Omit<Mistake, 'by' |
     const node = wanted.nodes[0]!;
     if (!previous || !takesBack(node, previous) || see(node.before, node.move.from, node.move.to, true) <= 0) return null;
     const taken = actor(node.before, node.move.to)!;
-    const lost: Role[] = [taken.role];
-    return { cause: 'chance', blow: { by: node.mover, motif: 'retake', at: 0, takes: 0, line: ideaLine(wanted.fen, [node.move.lan], 1), striker: actor(node.before, node.move.from)!, targets: [taken], toll: { lost, won: [] } } };
+    return { cause: 'chance', blow: { by: node.mover, motif: 'retake', at: 0, takes: 0, ends: 0, line: ideaLine(wanted.fen, [node.move.lan], 1), striker: actor(node.before, node.move.from)!, targets: [taken] } };
 }
 
 /** Whether a move takes back on the square the opponent has just taken on. */
-function takesBack(node: LineNode, previous: PlyInput | null): boolean {
+export function takesBack(node: LineNode, previous: PlyInput | null): boolean {
     return !!previous && !!node.move.captured && previous.uci.slice(2, 4) === node.move.to && !!playNodes(previous.fen, [previous.uci])[0]?.move.captured;
 }
 

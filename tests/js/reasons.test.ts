@@ -1,10 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { comment } from '../../assets/chess/domain/coach/Commentary.ts';
+import { demonstrate } from '../../assets/chess/domain/coach/Demonstration.ts';
 import { playNodes } from '../../assets/chess/domain/coach/Line.ts';
 import { readMistake } from '../../assets/chess/domain/coach/Mistake.ts';
 import { type Level, LEVELS } from '../../assets/chess/domain/coach/Pedagogy.ts';
 import { type Context, type Idea, reason } from '../../assets/chess/domain/coach/Reasoning.ts';
+import { WORTH } from '../../assets/chess/domain/coach/Toll.ts';
 import { frenchMove } from '../../assets/chess/domain/coach/Voice.ts';
+import { outcomeText } from '../../assets/chess/domain/coach/Words.ts';
 import { moveExplanation } from '../../assets/chess/domain/Michel.ts';
 import type { Color } from '../../assets/chess/domain/types.ts';
 import moments from './fixtures/moments.json';
@@ -17,8 +20,14 @@ import { REASONS } from './reasons.ts';
 const scenes = moments as unknown as Record<string, Context>;
 const ids = Object.keys(REASONS);
 const plain = (html: string) => html.replace(/<[^>]+>/g, '');
+const played = (context: Context) => playNodes(context.ply.fen, [context.ply.uci])[0]!.move.after;
 const mover = (context: Context): Color => (context.ply.fen.split(' ')[1] === 'w' ? 'white' : 'black');
 const against = (color: Color): Color => (color === 'white' ? 'black' : 'white');
+/** The material of a side minus the other's, counted on the board itself. */
+const ahead = (fen: string, side: 'w' | 'b') => [...fen.split(' ')[0]!].reduce((sum, c) => {
+    const role = c.toLowerCase() as keyof typeof WORTH;
+    return role in WORTH ? sum + ((c === role) === (side === 'b') ? 1 : -1) * WORTH[role] : sum;
+}, 0);
 
 /** What the bubble says of the move, to one of the players. `ideas`: the move's own, worked out once. */
 function bubble(context: Context, ideas: Idea[], viewer: Color, level: Level = 'debutant'): string {
@@ -40,6 +49,7 @@ describe.each(ids)('%s', (id) => {
     const mistake = readMistake(context)!;
     const ideas = reason(context);
     const said = plain(bubble(context, ideas, mover(context)));
+    const after = played(context);
 
     it('finds the reason a coach gives', () => {
         expect(expected.causes).toContain(mistake.cause);
@@ -64,8 +74,46 @@ describe.each(ids)('%s', (id) => {
         }
         // The line is the one the board shows: the answer to the move, or what should have been played instead of it.
         const { blow } = mistake;
-        const after = playNodes(context.ply.fen, [context.ply.uci])[0]!.move.after;
         if (blow) expect(blow.line.fen).toBe(mistake.cause === 'chance' ? context.ply.fen : after);
+    });
+
+    // « Meilleur » and « Expliquer »: the lines played out on the board.
+    const plies = [context.previous, context.ply].filter((ply) => !!ply);
+    const at = plies.length - 1;
+
+    it('plays out the line it tells, up to the gain it announces', () => {
+        const shown = demonstrate(plies, at, 'explain', true, mistake);
+        // Nothing to play once the game is over: a stalemate.
+        if (!shown) return expect(mistake.drawn).toBeDefined();
+        const missed = mistake.cause === 'chance';
+        expect([shown.kind, shown.from]).toEqual(missed ? ['chance', at] : ['explain', at + 1]);
+        const line = playNodes(missed ? context.ply.fen : after, shown.moves);
+        expect(line.map((n) => n.move.lan)).toEqual(shown.moves);
+        const { blow } = mistake;
+        if (!blow) return;
+        expect(shown.moves.slice(0, blow.line.moves.length)).toEqual(blow.line.moves.slice(0, shown.moves.length));
+        if (!blow.toll) return;
+        // Counted on the board, from the position the player had, or from before the capture that is taken back.
+        const back = context.previous && ahead(context.previous.fen, 'w') !== ahead(context.ply.fen, 'w') && context.previous.uci.slice(2, 4) === (missed ? shown.moves[0]! : context.ply.uci).slice(2, 4);
+        const gain = ahead(line.at(-1)!.move.after, blow.by) - ahead(back ? context.previous!.fen : context.ply.fen, blow.by);
+        const worth = (roles: ReadonlyArray<keyof typeof WORTH>) => roles.reduce((sum, role) => sum + WORTH[role], 0);
+        expect(gain, `${said} — ${line.map((n) => frenchMove(n.move.san)).join(' ')}`).toBeCloseTo(worth(blow.toll.lost) - worth(blow.toll.won));
+        // And the same words for it in the bubble and at the end of the line.
+        const loser: Color = blow.by === 'w' ? 'black' : 'white';
+        const cost = plain(bubble(context, ideas, loser)).match(/Tu perds ([^.]+)\./)?.[1];
+        if (cost) expect(plain(outcomeText(shown.outcome!, { viewer: loser, level: 'debutant' }))).toContain(`tu perds ${cost}`);
+    });
+
+    it('shows the reader the move to play: a better one, or the answer to the opponent’s mistake', () => {
+        const { best, reply } = context.ply.evidence!;
+        const mine = demonstrate(plies, at, 'best', true, mistake);
+        expect([mine?.from, mine?.moves[0]]).toEqual(best!.moves[0] === context.ply.uci ? [at + 1, reply!.moves[0]] : [at, best!.moves[0]]);
+        const answer = demonstrate(plies, at, 'best', false, mistake);
+        if (!answer) return expect(mistake.drawn).toBeDefined();
+        expect([answer.from, answer.moves[0]]).toEqual([at + 1, reply!.moves[0]]);
+        for (const [fen, moves] of [[mine!.from === at ? context.ply.fen : after, mine!.moves], [after, answer.moves]] as const) {
+            expect(playNodes(fen, moves).map((n) => n.move.lan)).toEqual(moves);
+        }
     });
 
     it('speaks plainly to both players, at every level', () => {

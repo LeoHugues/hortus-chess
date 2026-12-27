@@ -10,6 +10,7 @@ import { readLine } from './LineReading.ts';
 import { type Mistake, readMistake } from './Mistake.ts';
 import { type Actor, actor, type Context, type IdeaLine, ideaLine, play, type PlyInput, sideOfFen, winFor } from './Scene.ts';
 import { cook, type Theme } from './Tagger.ts';
+import { evenOut, type Toll, tollBetween } from './Toll.ts';
 
 /**
  * Why a move matters, as typed ideas and not yet words: the coach's reasoning. It reads the evidence the
@@ -45,6 +46,8 @@ export interface Idea {
     branch?: 'if' | 'fell';
     /** Material won by `by`, in pawns. */
     gain?: number;
+    /** The same in pieces: what `by` gives and gets. */
+    toll?: Toll | null;
     /**
      * A detail the words need: « queens » for an exchange of queens, « doubled » pawns, « exchange » for the quality; for
      * the answer to a mistake, « found » when it was played, « told » when the reason has named it.
@@ -73,8 +76,15 @@ const ERRORS: readonly MoveClass[] = ['inaccuracy', 'mistake', 'miss', 'blunder'
 /** A threat or a parry counts when it moves the winning chances by this much (in points of 100). */
 export const THREAT_WIN = 10;
 
+interface Found {
+    theme: Theme;
+    gain: number;
+    toll: Toll | null;
+    line: TacticalLine;
+}
+
 /** The best teachable theme of a line told for its `pov`, with the material it wins. */
-function tactic(line: TacticalLine | null): { theme: Theme; gain: number; line: TacticalLine } | null {
+function tactic(line: TacticalLine | null): Found | null {
     const cut = line?.endingOnPov();
     if (!line || !cut || cut.nodes.length < 2) return null;
     const themes = cook(cut);
@@ -82,7 +92,7 @@ function tactic(line: TacticalLine | null): { theme: Theme; gain: number; line: 
     const queens = cut.nodes[0]!.after.all(cut.pov).some(([, p]) => p.role === 'q');
     const theme = TEACHABLE.find((t) => themes.includes(t) && (t !== 'exposedKing' || queens));
     if (!theme) return null;
-    return { theme, gain: line.gain(), line: cut };
+    return { theme, gain: line.gain(), toll: tollBetween(...line.span(), line.pov), line: cut };
 }
 
 const decisive = (found: { theme: Theme; gain: number } | null, minimum: number) => !!found && (found.gain >= minimum || found.theme.endsWith('Mate'));
@@ -108,7 +118,9 @@ function readCapture(before: Position, move: Move, previous: PlyInput | null | u
     }
     if (balance > 0) {
         const exchange = taken.role === 'r' && (piece.role === 'n' || piece.role === 'b') && answered;
-        return { kind: 'wins', by: mover, salience: 45 + balance * 4, actors: [piece, taken], gain: balance, ...(exchange ? { detail: 'exchange' } : {}) };
+        // Told in pieces when it stops there: the piece taken for nothing, or for the one that took it.
+        const given = VALUE[taken.role] === balance ? [] : VALUE[taken.role] - VALUE[piece.role] === balance ? [piece.role] : null;
+        return { kind: 'wins', by: mover, salience: 45 + balance * 4, actors: [piece, taken], gain: balance, toll: given && evenOut(given, [taken.role]), ...(exchange ? { detail: 'exchange' } : {}) };
     }
     return null;
 }
@@ -174,9 +186,9 @@ export function reason(context: Context): Idea[] {
         const branchWorks = branchLine && evidence.reply && scoreFor(branchLine, mover) - scoreFor(evidence.reply, mover) >= THREAT_GAIN;
         const branch = branchWorks ? tactic(TacticalLine.play(previous.fen, [previous.uci, ...branchLine!.moves])) : null;
         if (decisive(branch, 2)) {
-            ideas.push({ kind: 'tactic', by: mover, salience: 84, actors: tacticActors(branch!.line, branch!.theme), theme: branch!.theme, gain: branch!.gain, line: ideaLine(ply.fen, branchLine!.moves), branch: 'if' });
+            ideas.push({ kind: 'tactic', by: mover, salience: 84, actors: tacticActors(branch!.line, branch!.theme), theme: branch!.theme, gain: branch!.gain, toll: branch!.toll, line: ideaLine(ply.fen, branchLine!.moves), branch: 'if' });
         } else if (decisive(played, 2)) {
-            ideas.push({ kind: 'tactic', by: mover, salience: 82, actors: tacticActors(played!.line, played!.theme), theme: played!.theme, gain: played!.gain, line: ideaLine(ply.fen, [ply.uci, ...reply]) });
+            ideas.push({ kind: 'tactic', by: mover, salience: 82, actors: tacticActors(played!.line, played!.theme), theme: played!.theme, gain: played!.gain, toll: played!.toll, line: ideaLine(ply.fen, [ply.uci, ...reply]) });
         }
     }
 
@@ -328,6 +340,7 @@ function closedTrap(previous: PlyInput, ply: PlyInput, earlier: PlyInput | null)
         actors: tacticActors(found!.line, found!.theme),
         theme: found!.theme,
         gain: found!.gain,
+        toll: found!.toll,
         line: ideaLine(previous.fen, branch.moves),
         branch: 'fell',
     };
@@ -358,7 +371,7 @@ function standingThreat(ply: PlyInput): Idea | null {
         by: mover,
         salience: 72,
         actors: chosen ? tacticActors(chosen.found.line, chosen.found.theme) : target ? [{ square: first.slice(2, 4), role: target.role, side: target.side }] : [],
-        ...(chosen ? { theme: chosen.found.theme, gain: chosen.found.gain } : {}),
+        ...(chosen ? { theme: chosen.found.theme, gain: chosen.found.gain, toll: chosen.found.toll } : {}),
         line: ideaLine(passed, (chosen?.line ?? evidence.threat).moves),
         ...(chosen?.isBranch ? { branch: 'if' as const } : {}),
     };

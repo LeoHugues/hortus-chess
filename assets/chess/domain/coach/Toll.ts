@@ -1,5 +1,5 @@
 import { captureGain } from '../board/Exchange.ts';
-import { other, type Role, type Side } from '../board/Position.ts';
+import { other, type Position, type Role, type Side } from '../board/Position.ts';
 import type { Square } from '../types.ts';
 import type { LineNode } from './Line.ts';
 
@@ -68,14 +68,27 @@ export interface Toll {
 
 export const tollOf = (exchange: Exchange, side: Side): Toll => evenOut(exchange.lost[side], exchange.lost[other(side)]);
 
-export function evenOut(given: readonly Role[], taken: readonly Role[]): Toll {
+/** @param told the piece the words are about: a knight for a bishop being an even trade too, it is not the one cancelled */
+export function evenOut(given: readonly Role[], taken: readonly Role[], told: Role | null = null): Toll {
     const lost = [...given];
     const won: Role[] = [];
     for (const role of taken) {
-        // A knight for a bishop is an even trade too.
-        const at = lost.findIndex((r) => r === role || WORTH[r] === WORTH[role]);
-        if (at >= 0) lost.splice(at, 1);
+        const even = lost.filter((r) => WORTH[r] === WORTH[role]);
+        const cancelled = even.find((r) => r !== told) ?? even[0];
+        if (cancelled) lost.splice(lost.indexOf(cancelled), 1);
         else won.push(role);
     }
     return { lost, won };
+}
+
+const ROLES: readonly Role[] = ['q', 'r', 'b', 'n', 'p'];
+
+/** What a side gives and gets between two positions; null when a pawn has become something else. `told`: see evenOut. */
+export function tollBetween(before: Position, after: Position, side: Side, told: Role | null = null): Toll | null {
+    const count = (position: Position, s: Side, role: Role) => position.all(s).filter(([, p]) => p.role === role).length;
+    const gone = (s: Side) => ROLES.map((role) => ({ role, n: count(before, s, role) - count(after, s, role) }));
+    const [given, taken] = [gone(side), gone(other(side))];
+    if ([...given, ...taken].some(({ n }) => n < 0)) return null;
+    const roles = (list: typeof given) => list.flatMap(({ role, n }) => Array.from({ length: n }, () => role));
+    return evenOut(roles(given), roles(taken), told);
 }

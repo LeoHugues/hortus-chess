@@ -293,11 +293,10 @@ export function moveExplanation(cls: MoveClass, san: string, bestSan: string | n
     return { ...line, text: `${ideas.join(' ')}${mine && label && !said ? ` ${label} : <strong>${bestSan}</strong>.` : ''}` };
 }
 
-/** A move of a line shown by Michel (the best line, the punishment): what it does. */
-export function commentLine(kind: 'best' | 'explain', san: string, ideas: string[], first: boolean): Line {
-    const head = first
-        ? kind === 'best' ? `Le meilleur coup : <strong>${san}</strong>.` : `Voilà pourquoi : <strong>${san}</strong> !`
-        : `Puis <strong>${san}</strong>.`;
+/** A move of a line shown by Michel (the best line, the punishment, the chance missed): what it does. */
+export function commentLine(kind: 'best' | 'explain' | 'chance', san: string, ideas: string[], first: boolean): Line {
+    const heads = { best: `Le meilleur coup : <strong>${san}</strong>.`, explain: `Voilà pourquoi : <strong>${san}</strong> !`, chance: `L’occasion : <strong>${san}</strong> !` };
+    const head = first ? heads[kind] : `Puis <strong>${san}</strong>.`;
     return { text: `${head}${ideas.length ? ` ${ideas.join(' ')}` : ''}`, mood: kind === 'best' ? 'happy' : 'think', tone: first && kind === 'best' ? 'good' : null };
 }
 

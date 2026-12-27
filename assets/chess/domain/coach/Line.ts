@@ -50,14 +50,19 @@ export class TacticalLine {
         return new TacticalLine(first[0]!.mover, [first[0]!, ...rest]);
     }
 
-    /** The material won by `pov` over the line, the last exchange settled (the worse of the last two moves). */
+    /** The material won by `pov` over the line. */
     gain(): number {
+        const [start, end] = this.span();
+        return end.materialDiff(this.pov) - start.materialDiff(this.pov);
+    }
+
+    /** The two positions the material is counted between, the last exchange settled (the worse of the last two moves). */
+    span(): [Position, Position] {
         const n = this.nodes.length;
         // Taking back what the opponent just took wins nothing: the count starts before its capture.
         const retakes = this.nodes[0]!.move.captured !== undefined && this.nodes[1]?.move.to === this.nodes[0]!.move.to;
-        const start = retakes ? this.nodes[0]!.before.materialDiff(this.pov) : this.materialAfter(0);
-        const end = n >= 3 ? Math.min(this.materialAfter(n - 1), this.materialAfter(n - 2)) : this.materialAfter(n - 1);
-        return end - start;
+        const end = n >= 3 && this.materialAfter(n - 2) < this.materialAfter(n - 1) ? n - 2 : n - 1;
+        return [retakes ? this.nodes[0]!.before : this.nodes[0]!.after, this.nodes[end]!.after];
     }
 
     /** The same line cut after the last move of `pov` (a line told for a side ends on its move). */

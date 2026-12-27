@@ -14,11 +14,13 @@ import { LichessData, pieceCount, type ExplorerResult } from '../chess/infrastru
 import { gameAccuracy, LABELS, review, type MoveClass, type PositionEval, type ReviewedPly } from '../chess/domain/Review.ts';
 import { explainMistake, explainMove, isRecapture, type InsightShape } from '../chess/domain/Insight.ts';
 import { gameIdea } from '../chess/domain/coach/PuzzleCoach.ts';
+import { type Demonstration, type LineKind, worthSaying } from '../chess/domain/coach/Demonstration.ts';
 import { investigate, type LineSearch, type PlyEvidence, type ProbeLine } from '../chess/domain/coach/Evidence.ts';
 import { type CoachedPly, type CoachOptions, commentLineMove, GameCoach } from '../chess/domain/coach/GameCoach.ts';
 import { levelOf } from '../chess/domain/coach/Pedagogy.ts';
 import { type LineOutcome, readLine } from '../chess/domain/coach/LineReading.ts';
-import { outcomeText } from '../chess/domain/coach/Words.ts';
+import type { Idea } from '../chess/domain/coach/Reasoning.ts';
+import { lineOutcomeText } from '../chess/domain/coach/Words.ts';
 import { BoardArrows } from '../chess/ui/BoardArrows.ts';
 import {
     classCount, colorOfPly, estimateSeconds, formatDuration, keyMoments, phaseReport, phaseStarts, SHOWN_CLASSES, suggestedTheme,
@@ -60,8 +62,9 @@ const STOPS_MINE: MoveClass[] = ['great', 'inaccuracy', 'mistake', 'miss', 'blun
 const STOPS_THEIRS: MoveClass[] = ['great', 'mistake', 'miss', 'blunder'];
 /** The wide screen of review.css: the options beside the board. */
 const WIDE = '(min-width: 960px) and (min-height: 600px)';
-/** How long a line shown by Michel runs, in moves (plies). */
+/** How long a line shown by Michel runs, in moves (plies), when the engine has to look for it. */
 const LINE_LENGTH = 8;
+const LINE_TITLES: Record<LineKind, string> = { best: 'La meilleure suite', explain: 'Pourquoi c’est une erreur', chance: 'L’occasion manquée' };
 /** The share of the review's progress bar for the evaluations; the rest is for the lines that explain them. */
 const SEARCH_SHARE = 80;
 
@@ -165,7 +168,7 @@ export default class extends Controller<HTMLElement> {
     private board!: BoardView;
     private arrows!: BoardArrows;
     /** A line Michel shows (the best one, or the punishment of a mistake), and where it starts. */
-    private lineKind: 'best' | 'explain' | null = null;
+    private lineKind: LineKind | null = null;
     private lineFrom = 0;
     /** What the line shown leads to (domain/coach/LineReading.ts): told on its first move and its last. */
     private lineOutcome: LineOutcome | null = null;
@@ -442,20 +445,49 @@ export default class extends Controller<HTMLElement> {
         return this.moves.length;
     }
 
-    /** « Meilleur »: the move that should have been played, and the engine's line after it. */
+    /** « Meilleur »: the move to play and the line after it; after the opponent's mistake, the answer to it. */
     async playBest(): Promise<void> {
+        if (this.playDemonstration('best')) return;
         const ply = this.plyAt(this.current);
         const played = this.moves[this.current - 1]?.lan;
-        if (ply?.best && ply.best !== played) await this.playLine(this.current - 1, ply.best, 'best');
+        if (this.theirMistake()) await this.playLine(this.current, this.answer()?.uci ?? null, 'best');
+        else if (ply?.best && ply.best !== played) await this.playLine(this.current - 1, ply.best, 'best');
         else await this.playLine(this.current, null, 'best');
     }
 
-    /** « Expliquer »: after a mistake, the answer that punishes it, played out. */
+    /** « Expliquer »: after a mistake, the answer that punishes it, or the chance it misses, played out. */
     async explain(): Promise<void> {
+        if (!this.explainable() || this.playDemonstration('explain')) return;
+        await this.playLine(this.current, this.answer()?.uci ?? null, 'explain');
+    }
+
+    /** The line Michel's words are about, kept with the review: the same moves and the same gain as in the bubble, at once. */
+    private playDemonstration(kind: 'best' | 'explain'): boolean {
+        const shown = this.demonstration(kind);
+        if (!shown) return false;
+        this.lineId++;
+        window.clearTimeout(this.commentTimer);
+        // Played on from the move shown, the first move has its own sound.
+        if (shown.from < this.current) feedback().play('select');
+        this.showLine(shown.kind, shown.from, shown.moves, () => shown.outcome);
+        return true;
+    }
+
+    private demonstration(kind: 'best' | 'explain'): Demonstration | null {
+        if (this.reviewing || !this.plyAt(this.current)) return null;
+        return this.gameCoach()?.demonstrate(this.current - 1, kind) ?? null;
+    }
+
+    /** Whether the move shown is a mistake of the opponent: what matters then is the player's answer. */
+    private theirMistake(): boolean {
         const ply = this.plyAt(this.current);
-        if (!ply || !ERRORS.includes(ply.class)) return;
-        const reply = this.variationFrom === null ? this.reviewed?.[this.current]?.best ?? null : null;
-        await this.playLine(this.current, reply, 'explain');
+        return !!ply && !this.isMine(this.current - 1) && ERRORS.includes(ply.class);
+    }
+
+    /** The best answer to the move shown, from the review, and whether it is the one the game went on with. */
+    private answer(): { uci: Uci; san: string; played: boolean } | null {
+        const next = this.plyAt(this.current) ? this.reviewed?.[this.current] : undefined;
+        return next?.best && next.bestSan ? { uci: next.best, san: next.bestSan, played: next.best === this.gameMoves[this.current]?.lan } : null;
     }
 
     /**
@@ -524,7 +556,7 @@ export default class extends Controller<HTMLElement> {
         const id = ++this.lineId;
         feedback().play('select');
         window.clearTimeout(this.commentTimer);
-        this.speak({ text: kind === 'best' ? 'Je cherche la meilleure suite…' : 'Regarde bien, je te montre…', mood: 'think' }, this.plainTitle(kind === 'best' ? 'La meilleure suite' : 'Pourquoi c’est une erreur'), { animate: false });
+        this.speak({ text: kind === 'best' ? 'Je cherche la meilleure suite…' : 'Regarde bien, je te montre…', mood: 'think' }, this.plainTitle(LINE_TITLES[kind]), { animate: false });
         this.setLineBusy(true);
         let ucis: Uci[] = first ? [first] : [];
         let end: { cp: number | null; mate: number | null } | null = null;
@@ -542,9 +574,15 @@ export default class extends Controller<HTMLElement> {
         }
         this.setLineBusy(false);
         if (id !== this.lineId || !this.element.isConnected) return;
-        const chess = new Chess(fen);
+        // Read on the moves shown, so that « à la fin » is where the player arrives.
+        this.showLine(kind, from, ucis.slice(0, LINE_LENGTH), (moves) => worthSaying(readLine(fen, moves, end, from > 0 ? this.fenAt(from - 1) : fen), fen));
+    }
+
+    /** A line of Michel's on the board, from a ply: its first move is played, « Suivant » goes on. */
+    private showLine(kind: LineKind, from: number, ucis: readonly Uci[], outcomeOf: (moves: Uci[]) => LineOutcome | null): void {
+        const chess = new Chess(this.fenAt(from));
         const line: Move[] = [];
-        for (const uci of ucis.slice(0, LINE_LENGTH)) {
+        for (const uci of ucis) {
             try {
                 line.push(chess.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] }));
             } catch {
@@ -563,12 +601,11 @@ export default class extends Controller<HTMLElement> {
             this.show(from + 1);
             return;
         }
+        this.lineOutcome = outcomeOf(line.map((m) => m.lan));
         if (this.variationFrom === null) this.engineBeforeVariation = this.engineToggleTarget.checked;
         this.variationFrom = this.variationFrom === null ? from : Math.min(this.variationFrom, from);
         this.moves = [...this.moves.slice(0, from), ...line];
         this.lineKind = kind;
-        // Read on the moves shown, so that « au bout de la suite » is where the player arrives.
-        this.lineOutcome = this.readShownLine(fen, line.map((m) => m.lan), end, from);
         this.lineFrom = from;
         this.element.classList.add('is-variation');
         // The line speaks for itself: the engine's own arrow would cover Michel's.
@@ -586,10 +623,12 @@ export default class extends Controller<HTMLElement> {
         const ply = this.plyAt(this.current);
         const over = new Chess(this.fenAt(this.current)).isGameOver();
         const played = this.moves[this.current - 1]?.lan;
-        const better = ply?.best && ply.best !== played;
+        const theirs = this.theirMistake();
+        const better = !theirs && ply?.best && ply.best !== played;
         this.bestButtonTarget.disabled = !better && over;
-        this.bestButtonTarget.title = better ? 'Jouer le meilleur coup et sa suite' : 'La meilleure suite depuis ici';
-        if (this.hasExplainButtonTarget) this.explainButtonTarget.disabled = !this.explainable();
+        this.bestButtonTarget.title = better ? 'Jouer le meilleur coup et sa suite' : theirs ? 'Ta meilleure réponse et sa suite' : 'La meilleure suite depuis ici';
+        // The game over on that move (a stalemate): there is something to show only if a chance was missed.
+        if (this.hasExplainButtonTarget) this.explainButtonTarget.disabled = !this.explainable() || (over && !this.demonstration('explain'));
         if (this.hasRetryButtonTarget) {
             this.retryButtonTarget.disabled = !this.retryable() && !this.retrying;
             this.retryButtonTarget.classList.toggle('is-active', this.retrying !== null);
@@ -1019,67 +1058,50 @@ export default class extends Controller<HTMLElement> {
         const ply = this.plyAt(this.current);
         if (!ply || ply.class === 'forced') return null;
         const played = this.moves[this.current - 1]?.lan;
-        const next = this.variationFrom === null ? this.reviewed?.[this.current] : undefined;
-        if (ERRORS.includes(ply.class) && !this.isMine(this.current - 1) && next?.best && next.bestSan) {
-            return { uci: next.best, san: next.bestSan, label: 'Pour punir', from: this.current };
-        }
+        const answer = this.theirMistake() ? this.answer() : null;
+        if (answer) return { uci: answer.uci, san: answer.san, label: answer.played ? 'Bien répondu :' : 'Ta meilleure réponse :', from: this.current };
         if (!ply.best || !ply.bestSan || ply.best === played) return null;
-        return { uci: ply.best, san: ply.bestSan, label: ERRORS.includes(ply.class) ? 'Il fallait' : 'Meilleur', from: this.current - 1 };
+        return { uci: ply.best, san: ply.bestSan, label: ERRORS.includes(ply.class) ? 'Mieux :' : 'Encore mieux :', from: this.current - 1 };
     }
 
     /**
      * What the move shown does, drawn by Michel (domain/Insight.ts): after a mistake, the answer that
      * punishes it and the move to play; after any other move, what it aims at, attacks or protects.
      */
-    private insight(): { shapes: InsightShape[]; phrases: string[] } {
+    private insight(): { shapes: InsightShape[]; phrases: string[]; ideas?: readonly Idea[] } {
         const move = this.moves[this.current - 1];
         if (!move) return { shapes: [], phrases: [] };
         const viewer = this.isGame ? this.player : null;
-        // A review that kept the engine's lines: Michel's reading (domain/coach).
+        // A review that kept the engine's lines: Michel's reading (domain/coach), the same when one comes back to the
+        // game from a line he has just shown.
         const coach = this.gameCoach();
-        if (coach && this.variationFrom === null) {
-            const commentary = coach.commentAt(this.current - 1);
-            if (commentary) return { ...commentary, shapes: this.withExpected(commentary.shapes) };
-        }
-        if (coach && this.lineKind && this.current > this.lineFrom) return commentLineMove(this.moves, this.current - 1, this.phases, this.coachOptions());
         const ply = this.plyAt(this.current);
-        if (ply && ERRORS.includes(ply.class)) {
-            const reply = this.variationFrom === null ? this.reviewed?.[this.current]?.best ?? null : null;
-            return explainMistake(move.before, move.lan, ply.best, reply, { viewer });
-        }
+        const commentary = coach && ply ? coach.commentAt(this.current - 1) : null;
+        if (commentary) return { ...commentary, shapes: this.withExpected(commentary.shapes) };
+        if (coach && this.lineKind && this.current > this.lineFrom) return commentLineMove(this.moves, this.current - 1, this.phases, this.coachOptions());
+        if (ply && ERRORS.includes(ply.class)) return explainMistake(move.before, move.lan, ply.best, this.answer()?.uci ?? null, { viewer });
         return explainMove(move.before, move.lan, { viewer });
     }
 
     /**
-     * After a mistake (of either side), the move that was expected, in green: at a glance, what was wrong
-     * and what to play instead.
+     * After a mistake, the player's move to play, in green, the one Michel names: after one's own, what was better;
+     * after the opponent's, the answer to it.
      */
     private withExpected(shapes: InsightShape[]): InsightShape[] {
         const ply = this.plyAt(this.current);
-        const played = this.moves[this.current - 1]?.lan;
-        if (!ply || !ERRORS.includes(ply.class) || !ply.best || ply.best === played) return shapes;
-        const from = ply.best.slice(0, 2);
-        const to = ply.best.slice(2, 4);
+        if (!ply || !ERRORS.includes(ply.class)) return shapes;
+        const best = this.theirMistake() ? this.answer()?.uci : ply.best;
+        if (!best || best === this.moves[this.current - 1]?.lan) return shapes;
+        const from = best.slice(0, 2);
+        const to = best.slice(2, 4);
         return [{ kind: 'arrow', from, to, tone: 'best' }, ...shapes.filter((s) => !(s.kind === 'arrow' && s.from === from && s.to === to))];
     }
 
-    /** What the line Michel plays leads to, kept when it works for the side that starts it. */
-    private readShownLine(fen: string, moves: Uci[], end: { cp: number | null; mate: number | null } | null, from: number): LineOutcome | null {
-        const outcome = readLine(fen, moves, end, from > 0 ? this.fenAt(from - 1) : fen);
-        const mover = new Chess(fen).turn();
-        if (!outcome || outcome.side !== mover) return null;
-        return outcome.nature !== 'unclear' || (outcome.chances ?? 0) >= 60 ? outcome : null;
-    }
-
     /** The line's outcome, announced on its first move and recalled on its last. */
-    private withLineOutcome(line: Line): Line {
-        const outcome = this.lineOutcome;
-        if (!outcome) return line;
-        const first = this.current === this.lineFrom + 1;
-        const last = this.current === this.moves.length && this.current - this.lineFrom > 2;
-        if (!first && !last) return line;
-        const text = outcomeText(outcome, this.coachOptions());
-        return { ...line, text: `${line.text} ${last ? `<em>Le bilan de la suite :</em> ${text}` : text}` };
+    private withLineOutcome(line: Line, ideas: readonly Idea[]): Line {
+        const step = { first: this.current === this.lineFrom + 1, last: this.current === this.moves.length && this.current - this.lineFrom > 2, ideas };
+        const text = lineOutcomeText(this.lineOutcome, step, this.coachOptions());
+        return text ? { ...line, text: `${line.text} ${text}` } : line;
     }
 
     private gameCoach(): GameCoach | null {
@@ -1139,9 +1161,10 @@ export default class extends Controller<HTMLElement> {
             }
             if (this.variationFrom !== null && this.current > this.variationFrom) {
                 const san = frenchSan(this.moves[this.current - 1]!.san);
-                const title = this.lineKind === 'best' ? 'La meilleure suite' : this.lineKind === 'explain' ? 'Pourquoi c’est une erreur' : 'Ta variante';
+                const title = this.lineKind ? LINE_TITLES[this.lineKind] : 'Ta variante';
+                const { phrases, ideas = [] } = this.insight();
                 this.speak(this.lineKind && this.current > this.lineFrom
-                    ? this.withLineOutcome(commentLine(this.lineKind, san, this.insight().phrases, this.current === this.lineFrom + 1))
+                    ? this.withLineOutcome(commentLine(this.lineKind, san, phrases, this.current === this.lineFrom + 1), ideas)
                     : reviewVariation(san), this.plainTitle(`${title} · ${this.moveName(this.current - 1)}`));
                 return;
             }
@@ -1769,10 +1792,11 @@ export default class extends Controller<HTMLElement> {
         const best = document.createElement('span');
         best.className = 'moment-best';
         if (moment.mine) {
-            best.innerHTML = ply.bestSan && ply.best !== move.lan ? `Il fallait <strong>${escapeHtml(frenchSan(ply.bestSan))}</strong>` : '';
+            best.innerHTML = ply.bestSan && ply.best !== move.lan ? `Mieux : <strong>${escapeHtml(frenchSan(ply.bestSan))}</strong>` : '';
         } else {
             const answer = this.reviewed![moment.index + 1];
-            best.innerHTML = answer?.bestSan ? `Il fallait répondre <strong>${escapeHtml(frenchSan(answer.bestSan))}</strong>` : 'Une occasion à saisir';
+            const played = !!answer?.best && answer.best === this.gameMoves[moment.index + 1]?.lan;
+            best.innerHTML = answer?.bestSan ? `${played ? 'Bien répondu' : 'Ta meilleure réponse'} : <strong>${escapeHtml(frenchSan(answer.bestSan))}</strong>` : 'Une occasion à saisir';
         }
         const swing = document.createElement('span');
         swing.className = 'moment-eval';
