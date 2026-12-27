@@ -7,7 +7,7 @@ import type { Square, Uci } from '../types.ts';
 import { nullMoveFen, type ProbeLine, scoreFor, THREAT_GAIN } from './Evidence.ts';
 import { type LineNode, TacticalLine } from './Line.ts';
 import { readLine } from './LineReading.ts';
-import { type Mistake, readMistake } from './Mistake.ts';
+import { type Mistake, readAnswer, readMistake, type Remedy } from './Mistake.ts';
 import { type Actor, actor, type Context, type IdeaLine, ideaLine, play, type PlyInput, sideOfFen, winFor } from './Scene.ts';
 import { cook, type Theme } from './Tagger.ts';
 import { evenOut, type Toll, tollBetween } from './Toll.ts';
@@ -59,7 +59,9 @@ export interface Idea {
     mistake?: Mistake;
     /** An inaccuracy no one could explain in a sentence: nothing serious. */
     light?: boolean;
-    /** What the better move does (the first idea of its own reasoning), when the reason does not tell. */
+    /** What the answer to a mistake does, when the reason has not named it. */
+    remedy?: Remedy;
+    /** What the better move, or the answer, does (the first idea of its own reasoning), when nothing else tells. */
     simple?: Idea;
     /** A move nearly as good as the better one, and easier to understand. */
     simpler?: { line: IdeaLine; simple: Idea };
@@ -184,7 +186,9 @@ export function reason(context: Context): Idea[] {
         if (reply[0]) {
             const told = !trap && !damage && mistake?.cause !== 'chance' && mistake?.blow?.line.moves[0] === reply[0];
             const found = context.next === reply[0];
-            ideas.push({ kind: 'answer', by: opponent, salience: 36, actors: [], line: ideaLine(move.after, reply, 1), ...(found || told ? { detail: [found ? 'found' : '', told ? 'told' : ''].filter(Boolean).join(' ') } : {}) });
+            const remedy = told ? null : readAnswer(ply);
+            const simple = remedy?.does === 'plain' ? purposeOf(evidence.reply!, { ply: { ...ply, fen: move.after }, previous: ply, earlier: previous ?? null }, PRINCIPLES) : null;
+            ideas.push({ kind: 'answer', by: opponent, salience: 36, actors: [], line: ideaLine(move.after, reply, 1), ...(found || told ? { detail: [found ? 'found' : '', told ? 'told' : ''].filter(Boolean).join(' ') } : {}), ...(remedy ? { remedy } : {}), ...(simple ? { simple } : {}) });
         }
         return finish(ideas);
     }
@@ -288,7 +292,8 @@ function piecesOf(mistake: Mistake): Actor[] {
 /** How much worse the engine's second choice may be, in winning chances, to be « nearly as good ». */
 const SIMPLER_GAP = 4;
 /** What makes a move simple to find: a principle, or a plain gain. */
-const PLAIN: readonly IdeaKind[] = ['tactic', 'wins', 'castles', 'develops', 'center', 'recapture', 'trade', 'unpins', 'parries', 'passedPawn', 'kingActivity'];
+const PRINCIPLES: readonly IdeaKind[] = ['castles', 'develops', 'center', 'recapture', 'trade', 'unpins', 'parries', 'passedPawn', 'kingActivity'];
+const PLAIN: readonly IdeaKind[] = ['tactic', 'wins', ...PRINCIPLES];
 
 /** The first thing a move does that a player recognises, read as if it had been played. */
 function purposeOf(line: ProbeLine, context: Context, kinds: readonly IdeaKind[]): Idea | null {
@@ -307,7 +312,7 @@ function betterMove(mistake: Mistake, context: Context, light: boolean): Idea | 
     const { remedy, by } = mistake;
     const { best } = context.ply.evidence ?? {};
     if (!remedy || !best) return null;
-    const simple = remedy.does === 'plain' ? purposeOf(best, context, PLAIN.filter((k) => k !== 'tactic' && k !== 'wins')) : null;
+    const simple = remedy.does === 'plain' ? purposeOf(best, context, PRINCIPLES) : null;
     const simpler = remedy.does === 'plain' && !simple && !light ? simplerMove(context) : null;
     return { kind: 'better', by, salience: 40, actors: remedy.piece ? [remedy.piece] : [], line: remedy.line, mistake, ...(light ? { light } : {}), ...(simple ? { simple } : {}), ...(simpler ? { simpler } : {}) };
 }

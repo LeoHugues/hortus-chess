@@ -155,6 +155,23 @@ describe('the word of the game', () => {
     });
 });
 
+describe('the answer to a mistake of the opponent', () => {
+    const said = (uci: string, reply: string[], next: string | null = null) => {
+        const ply = { fen: '4k3/6p1/8/7n/8/2N5/4B3/4K3 w - - 0 1', uci, class: 'mistake' as const, phase: 'middlegame' as const, evidence: { best: { moves: ['e2h5'], cp: 500, mate: null }, reply: { moves: reply, cp: 100, mate: null } } };
+        return plain(sentence(reason({ ply, previous: null, next }).find((i) => i.kind === 'answer')!, { viewer: 'black', level: 'debutant' }));
+    };
+
+    it('comes with what it does', () => {
+        // 1.Ca4 forgets to take the knight h5, still attacked by the bishop.
+        expect(said('c3a4', ['h5f4'])).toBe('Ta meilleure réponse : Cf4, qui met ton cavalier à l’abri.');
+        expect(said('c3a4', ['g7g6'])).toBe('Ta meilleure réponse : g6, qui défend ton cavalier h5.');
+    });
+
+    it('is praised when it was found', () => {
+        expect(said('c3a4', ['h5f4'], 'h5f4')).toBe('Bien vu : tu as trouvé la bonne réponse, Cf4.');
+    });
+});
+
 describe('a piece there to take', () => {
     const position = (fen: string, uci: string, evidence = {}) => ({ fen, uci, class: 'best' as const, phase: 'opening' as const, evidence });
 

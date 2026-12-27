@@ -22,7 +22,7 @@ export interface Demonstration {
     moves: Uci[];
     /** What it leads to, when it is worth saying. */
     outcome: LineOutcome | null;
-    /** The better move, as the bubble has just told it, when the line starts with it. */
+    /** The better move, or the answer to a mistake, as the bubble has just told it, when the line starts with it. */
     better?: Idea;
 }
 

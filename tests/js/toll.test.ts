@@ -101,6 +101,13 @@ describe('the words on a line Michel plays out', () => {
         expect(said(0, [develops], { kind: 'best', from: 0, moves: ['d4f3'], outcome: null })).toEqual(['Ton cavalier f3 entre en jeu.']);
     });
 
+    it('do not say after the mate that it is mate', () => {
+        const mate: Demonstration = { kind: 'explain', from: 0, moves: ['h5f7'], outcome: { ...outcome, mate: true, gain: 0, toll: null, plies: 1 } };
+        const mated: Idea = { kind: 'mate', by: 'b', salience: 100, actors: [] };
+        expect(said(0, [mated], mate)).toEqual(['Échec et mat !']);
+        expect(said(0, [check], { ...mate, moves: ['h5f7', 'e8e7', 'f7e7'] })).toEqual(['Son cavalier donne échec.', 'La suite mène au mat.']);
+    });
+
     it('name each move', () => {
         expect(commentLine('explain', 'Cc6+', ['Ton roi est en échec.'], true).text).toBe('Voilà pourquoi : <strong>Cc6+</strong> ! Ton roi est en échec.');
         expect(commentLine('explain', 'Rxd8', ['À la fin, tu perds ta dame.'], false).text).toBe('Puis <strong>Rxd8</strong>. À la fin, tu perds ta dame.');

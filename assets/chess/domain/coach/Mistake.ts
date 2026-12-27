@@ -119,6 +119,8 @@ export type Fault =
 
 /** What the move that should have been does about it. */
 export interface Remedy {
+    /** The side that plays it. */
+    by: Side;
     line: IdeaLine;
     does: 'takes' | 'retakes' | 'removes' | 'saves' | 'guards' | 'covers' | 'castles' | 'queens' | 'check' | 'mate' | 'strikes' | 'plain';
     /** What it takes (`removes`: the piece that was attacking), saves or guards. */
@@ -856,37 +858,52 @@ function losesCastling(fen: string, own: LineNode): boolean {
 
 // —— What the better move does ——
 
-function remedyOf(wanted: Reel, mistake: Pick<Mistake, 'cause' | 'blow' | 'fault'>, own: LineNode, previous: PlyInput | null): Remedy | null {
-    const node = wanted.nodes[0]!;
-    if (node.move.lan === own.move.lan) return null;
-    const after = wanted.boards[1]!;
+function remedyOf(wanted: Reel, mistake: Pick<Mistake, 'blow'>, own: LineNode, previous: PlyInput | null): Remedy | null {
+    if (wanted.nodes[0]!.move.lan === own.move.lan) return null;
     const before = wanted.boards[0]!;
-    const line = ideaLine(wanted.fen, [node.move.lan], 1);
+    // The pieces the mistake costs, where they stood before the move; safe there, the better move is about something else.
+    const homes = (mistake.blow?.targets ?? []).filter((t) => t.role !== 'k' && t.side === own.mover).map((t) => origin(own, t.square));
+    return purposeOf(wanted, homes.filter((home) => before.at(home)?.side === own.mover && (home !== own.move.from || exposure(before, home, true) > 0)), previous);
+}
+
+/** What the answer to a move does for the one who plays it, seen from what he has in danger once the move is played. */
+export function readAnswer(ply: PlyInput): Remedy | null {
+    const own = playNodes(ply.fen, [ply.uci])[0];
+    const moves = ply.evidence?.reply?.moves ?? [];
+    if (!own || !moves.length) return null;
+    const answer = reelOf(own.move.after, moves, own.after);
+    const by = answer.nodes[0]?.mover;
+    if (!by) return null;
+    const endangered = own.after.all().filter(([square, piece]) => piece.side === by && piece.role !== 'k' && exposure(own.after, square, true) > 0);
+    return purposeOf(answer, endangered.sort(([, a], [, b]) => WORTH[b.role] - WORTH[a.role]).map(([square]) => square), ply);
+}
+
+/** What the first move of a line does. `homes`: where the pieces it may be about stand before it. */
+function purposeOf(reel: Reel, homes: readonly Square[], previous: PlyInput | null): Remedy {
+    const node = reel.nodes[0]!;
+    const by = node.mover;
+    const before = reel.boards[0]!;
+    const after = reel.boards[1]!;
+    const line = ideaLine(reel.fen, [node.move.lan], 1);
     const { from, to } = node.move;
-    if (node.mate) return { line, does: 'mate' };
-    if (tradesQueens(wanted)) return { line, does: 'queens' };
+    if (node.mate) return { by, line, does: 'mate' };
+    if (tradesQueens(reel)) return { by, line, does: 'queens' };
     const taken = node.move.captured ? actor(before, takenSquare(node)) : null;
-    if (taken && takesBack(node, previous)) return { line, does: 'retakes', piece: taken };
-    if (taken && see(before, from, to, true) > 0) return { line, does: 'takes', piece: taken };
-    // The piece in danger, where it stood before the move.
-    for (const target of mistake.blow?.targets ?? []) {
-        if (target.role === 'k' || target.side !== own.mover) continue;
-        const home = origin(own, target.square);
-        if (!before.at(home) || before.at(home)!.side !== own.mover) continue;
+    if (taken && takesBack(node, previous)) return { by, line, does: 'retakes', piece: taken };
+    if (taken && see(before, from, to, true) > 0) return { by, line, does: 'takes', piece: taken };
+    for (const home of homes) {
         const danger = exposure(before, home, true) > 0;
-        // It was safe where it was: the better move is about something else.
-        if (home === own.move.from && !danger) continue;
         const at = home === from ? to : home;
         // Castling has taken it along, or it is still in danger there.
-        if (after.at(at)?.side !== own.mover || exposure(after, at, true) > 0) continue;
-        if (taken && danger && home !== from && before.attackers(taken.side, home).includes(taken.square)) return { line, does: 'removes', piece: taken };
-        if (home === from) return { line, does: 'saves', piece: actor(after, to)! };
-        if (after.attacks(to).includes(home) && !before.attacks(from).includes(home)) return { line, does: 'guards', piece: actor(after, home)! };
-        if (danger && stepBetween(home, to)) return { line, does: 'covers', piece: actor(after, home)! };
+        if (after.at(at)?.side !== by || exposure(after, at, true) > 0) continue;
+        if (taken && danger && home !== from && before.attackers(taken.side, home).includes(taken.square)) return { by, line, does: 'removes', piece: taken };
+        if (home === from) return { by, line, does: 'saves', piece: actor(after, to)! };
+        if (after.attacks(to).includes(home) && !before.attacks(from).includes(home)) return { by, line, does: 'guards', piece: actor(after, home)! };
+        if (danger && stepBetween(home, to)) return { by, line, does: 'covers', piece: actor(after, home)! };
     }
-    if (isCastling(node)) return { line, does: 'castles' };
-    const strike = gestureOf(wanted, own.mover);
-    if (strike && strike.motif !== 'attack') return { line, does: 'strikes', blow: strike };
-    if (node.move.san.includes('+')) return { line, does: 'check' };
-    return { line, does: 'plain' };
+    if (isCastling(node)) return { by, line, does: 'castles' };
+    const strike = gestureOf(reel, by);
+    if (strike && strike.motif !== 'attack') return { by, line, does: 'strikes', blow: strike };
+    if (node.move.san.includes('+')) return { by, line, does: 'check' };
+    return { by, line, does: 'plain' };
 }

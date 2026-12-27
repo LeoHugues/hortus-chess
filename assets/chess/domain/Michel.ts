@@ -234,7 +234,8 @@ export function reviewSummary(accuracy: number | null, blunders: number, mistake
     if (accuracy === null) return { text: 'Voici le bilan de la partie. Parcours-la avec moi !', mood: 'neutral' };
     if (accuracy >= 90) return { text: pick([`${frenchPercent(accuracy)} de précision ! On dirait du Capablanca.`, `Quelle partie ! ${frenchPercent(accuracy)} de précision, c’est du grand art.`], random), mood: 'cheer', tone: 'good' };
     if (accuracy >= 75) return { text: `Une partie solide, ${frenchPercent(accuracy)} de précision.${blunders ? ` Mais ${blunders === 1 ? 'une gaffe' : `${blunders} gaffes`} : on les regarde ?` : ' Pas une seule gaffe, bravo !'}`, mood: 'happy', tone: 'good' };
-    if (accuracy >= 55) return { text: `${frenchPercent(accuracy)} de précision. ${mistakes + blunders > 0 ? `Il y a ${mistakes + blunders} moment${mistakes + blunders > 1 ? 's' : ''} où tout a basculé : regardons-les.` : 'On peut faire mieux, je te montre.'}`, mood: 'think' };
+    const turns = mistakes + blunders;
+    if (accuracy >= 55) return { text: `${frenchPercent(accuracy)} de précision. ${turns > 1 ? `Il y a ${turns} moments où tout a basculé : regardons-les.` : turns === 1 ? 'Il y a un moment où tout a basculé : regardons-le.' : 'On peut faire mieux, je te montre.'}`, mood: 'think' };
     return { text: result === 'win' ? `Gagné, mais à ${frenchPercent(accuracy)} de précision… La chance sourit aux audacieux ! Regardons tes erreurs.` : `Une partie difficile : ${frenchPercent(accuracy)} de précision. Pas de panique, on va comprendre ensemble.`, mood: result === 'win' ? 'wow' : 'oops' };
 }
 

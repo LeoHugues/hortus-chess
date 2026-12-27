@@ -65,7 +65,7 @@ const STOPS_THEIRS: MoveClass[] = ['great', 'mistake', 'miss', 'blunder'];
 const WIDE = '(min-width: 960px) and (min-height: 600px)';
 /** How long a line shown by Michel runs, in moves (plies), when the engine has to look for it. */
 const LINE_LENGTH = 8;
-const LINE_TITLES: Record<LineKind, string> = { best: 'La meilleure suite', explain: 'Pourquoi c’est une erreur', chance: 'L’occasion manquée' };
+const LINE_TITLES: Record<LineKind, string> = { best: 'La meilleure suite', explain: 'Pourquoi ?', chance: 'L’occasion' };
 /** The share of the review's progress bar for the evaluations; the rest is for the lines that explain them. */
 const SEARCH_SHARE = 80;
 
@@ -1113,7 +1113,7 @@ export default class extends Controller<HTMLElement> {
         const san = `<strong>${escapeHtml(frenchSan(this.moves[this.current - 1]!.san))}</strong>`;
         const better = this.gameCoach()?.betterAt(mistake - 1);
         const why = better ? betterReason(better, this.coachOptions()) : '';
-        const text = why ? [`Bravo ! ${san}, ${why} : c’était le coup à jouer.`] : [`Bravo, ${san} ! C’était le coup à jouer.`, ...this.insight().phrases];
+        const text = why ? [`Bravo, c’était ${san}, ${why}.`] : [`Bravo, ${san} ! C’était le coup à jouer.`, ...this.insight().phrases];
         return { text: text.join(' '), mood: 'cheer', tone: 'good' };
     }
 

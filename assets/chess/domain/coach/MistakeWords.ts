@@ -1,5 +1,6 @@
 import { between, fileOf, other, rankOf, type Role, type Side } from '../board/Position.ts';
 import type { Square, Uci } from '../types.ts';
+import type { Cause } from './Causes.ts';
 import type { Blow, Mistake, Remedy } from './Mistake.ts';
 import type { Actor } from './Scene.ts';
 import type { InsightShape, InsightTone } from './Shapes.ts';
@@ -358,16 +359,14 @@ export function remedySentence(mistake: Mistake, voice: Voice, light: boolean, a
     const { remedy } = mistake;
     const san = remedy?.line.sans[0];
     if (!remedy || !san) return '';
-    const does = remedyReason(mistake, voice, aside);
+    const does = remedyClause(remedy, voice, mistake.cause) || aside;
     // The opponent's move has just been named the same: « d5 attaque ton cavalier… Mieux : d5 d’abord ».
     const first = mistake.cause !== 'chance' && mistake.blow?.line.sans.some((s, i) => i % 2 === 0 && s === san) ? ' d’abord' : '';
     return `${toneTag('best', light ? 'Un peu plus précis' : 'Mieux')} : ${move(san)}${first}${does ? `, ${does}` : ''}.`;
 }
 
-/** Why the better move is better, in a clause: « qui met ton fou à l’abri ». */
-export const remedyReason = (mistake: Mistake, voice: Voice, aside = ''): string => (mistake.remedy ? remedyClause(mistake.remedy, mistake, voice) : '') || aside;
-
-function remedyClause(remedy: Remedy, mistake: Mistake, voice: Voice): string {
+/** What the better move does, or the answer to a mistake, in a clause: « qui met ton fou à l’abri ». */
+export function remedyClause(remedy: Remedy, voice: Voice, cause?: Cause): string {
     const { piece, blow, line } = remedy;
     switch (remedy.does) {
         case 'mate': return 'qui fait mat';
@@ -377,8 +376,8 @@ function remedyClause(remedy: Remedy, mistake: Mistake, voice: Voice): string {
         case 'saves': return `qui met ${nameOf(piece!, voice, false)} à l’abri`;
         case 'guards': return `qui défend ${nameOf(piece!, voice)}`;
         case 'covers': return `qui protège ${nameOf(piece!, voice)}`;
-        case 'castles': return `et ${nameOf({ square: 'e1', role: 'k', side: mistake.by }, voice)} est à l’abri`;
-        case 'queens': return `qui échange les dames${mistake.cause === 'king' ? ' : sans elles, plus d’attaque' : ''}`;
+        case 'castles': return `et ${nameOf({ square: 'e1', role: 'k', side: remedy.by }, voice)} est à l’abri`;
+        case 'queens': return `qui échange les dames${cause === 'king' ? ' : sans elles, plus d’attaque' : ''}`;
         case 'check': return line.sans[0]!.includes('x') ? 'qui prend avec échec' : 'avec échec';
         case 'strikes':
             if (blow!.next) return `qui menace ${blow!.motif === 'mate' ? 'mat' : move(blow!.next.san)}`;

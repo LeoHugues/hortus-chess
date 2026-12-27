@@ -2,7 +2,7 @@ import { distance, type Role } from '../board/Position.ts';
 import type { Square, Uci } from '../types.ts';
 import type { Demonstration } from './Demonstration.ts';
 import type { Fact, LineOutcome } from './LineReading.ts';
-import { mistakeShapes, reasonSentences, remedyReason, remedySentence } from './MistakeWords.ts';
+import { mistakeShapes, reasonSentences, remedyClause, remedySentence } from './MistakeWords.ts';
 import { ROUTINE } from './Pedagogy.ts';
 import type { Actor, Idea } from './Reasoning.ts';
 import type { InsightShape, InsightTone } from './Shapes.ts';
@@ -117,14 +117,14 @@ export function lineSentences(shown: Demonstration, step: number, ideas: readonl
     const told = kept.map((idea) => sentence(idea, voice)).filter(Boolean);
     if (!outcome || !(first || last)) return told;
     if (last) return outcome.nature === 'unclear' ? told : [outcomeText(outcome, voice), ...told];
-    const counted = kept.some((idea) => idea.by === outcome.side && ['wins', 'tactic'].includes(idea.kind) && sameToll(idea.toll, outcome.toll));
+    const counted = outcome.mate && moves.length === 1 ? reason || told.length : kept.some((idea) => idea.by === outcome.side && ['wins', 'tactic'].includes(idea.kind) && sameToll(idea.toll, outcome.toll));
     const gist = outcome.nature === 'unclear' && (reason || told.length) ? ['Retiens surtout l’idée de ce coup.'] : [];
     return counted ? told : [...told, outcomeText(outcome, voice), ...gist];
 }
 
 /** Whether an idea says again the reason the better move was given with, or a principle next to it. */
 function saysAgain(idea: Idea, better: Idea): boolean {
-    const remedy = better.mistake?.remedy;
+    const remedy = remedyFor(better);
     switch (idea.kind) {
         case 'wins': return remedy?.does === 'takes' || remedy?.does === 'removes' || remedy?.does === 'retakes';
         case 'trade': return remedy?.does === 'queens' || better.simple?.kind === 'trade';
@@ -166,8 +166,13 @@ function simpleClause(idea: Idea, voice: Voice): string {
 
 const asideOf = (better: Idea, voice: Voice) => (better.simple ? simpleClause(better.simple, voice) : '');
 
-/** The reason the bubble gives for the better move, in a clause: « qui défend ton cavalier d5 ». */
-export const betterReason = (better: Idea, voice: Voice): string => (better.mistake ? remedyReason(better.mistake, voice, asideOf(better, voice)) : '');
+/** The reason the bubble gives for the better move, or for the answer, in a clause: « qui défend ton cavalier d5 ». */
+export function betterReason(better: Idea, voice: Voice): string {
+    const remedy = remedyFor(better);
+    return (remedy ? remedyClause(remedy, voice, better.mistake?.cause) : '') || asideOf(better, voice);
+}
+
+const remedyFor = (better: Idea) => (better.kind === 'answer' ? better.remedy : better.mistake?.remedy);
 
 /**
  * A tactic told with its pieces: « Élimination du défenseur : son cavalier f6 protège son fou g4. »
@@ -250,7 +255,8 @@ export function sentence(idea: Idea, voice: Voice): string {
             const told = idea.detail?.includes('told');
             if (!first) return '';
             if (mine && idea.detail?.includes('found')) return told ? `${toneTag('best', 'Bien vu')}, tu l’as joué !` : `${toneTag('best', 'Bien vu')} : tu as trouvé la bonne réponse, ${move(first)}.`;
-            return told ? '' : `${mine ? 'Ta' : neutral ? 'La' : 'Sa'} meilleure réponse : ${move(first)}.`;
+            const why = betterReason(idea, voice);
+            return told ? '' : `${mine ? 'Ta' : neutral ? 'La' : 'Sa'} meilleure réponse : ${move(first)}${why ? `, ${why}` : ''}.`;
         }
         case 'tactic': {
             const told = idea.branch ? narration(idea, voice, 1) : idea.gain && idea.gain >= 2 && idea.theme !== 'promotion' ? ` ${capital(says(idea.by, voice, { tu: 'gagnes', il: 'gagne', ils: 'gagnent' }))} ${winText(idea.toll, idea.gain)}.` : '';
