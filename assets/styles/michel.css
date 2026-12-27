@@ -146,7 +146,8 @@
 .coach-pages[hidden] { display: none; }
 .coach-pages > i { width: 6px; height: 6px; border-radius: 3px; background: currentColor; opacity: .4; }
 .coach-pages > i.is-on { width: 14px; opacity: .95; }
-.coach-bubble.has-pages .coach-text::before { content: ""; float: right; width: 44px; height: 100%; shape-outside: inset(calc(100% - var(--coach-lh)) 0 0 0); }
+.coach-bubble.has-pages .coach-text::before { content: ""; float: right; width: 44px; height: 100%; shape-outside: inset(calc(100% - var(--coach-last, var(--coach-lh)) + 1px) 0 0 0); }
+.coach-bubble[data-fit="2"] { --coach-last: calc(var(--coach-box) / (var(--coach-lines) + 1)); }
 .coach-bubble.is-turned .coach-text { animation: coach-turn .28s var(--ease-out); }
 @keyframes coach-turn { from { opacity: 0; transform: translateX(8px); } }
 
