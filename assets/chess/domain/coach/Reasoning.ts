@@ -97,7 +97,10 @@ function tactic(line: TacticalLine | null): Found | null {
     const queens = cut.nodes[0]!.after.all(cut.pov).some(([, p]) => p.role === 'q');
     const theme = TEACHABLE.find((t) => themes.includes(t) && (t !== 'exposedKing' || queens));
     if (!theme) return null;
-    return { theme, gain: line.gain(), toll: tollBetween(...line.span(), line.pov), line: cut };
+    // Counted for the one who loses it: the piece the first move takes, the one the words are about, stays in the count.
+    const taken = cut.nodes[1]!.move.captured as Role | undefined;
+    const toll = tollBetween(...line.span(), other(line.pov), taken ?? null);
+    return { theme, gain: line.gain(), toll: toll && { lost: toll.won, won: toll.lost }, line: cut };
 }
 
 const decisive = (found: { theme: Theme; gain: number } | null, minimum: number) => !!found && (found.gain >= minimum || found.theme.endsWith('Mate'));

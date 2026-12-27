@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { see } from '../../assets/chess/domain/board/Exchange.ts';
 import { Position } from '../../assets/chess/domain/board/Position.ts';
 import { pawnStructure } from '../../assets/chess/domain/board/Structure.ts';
+import { comment } from '../../assets/chess/domain/coach/Commentary.ts';
 import { type CoachedPly, commentLineMove, GameCoach } from '../../assets/chess/domain/coach/GameCoach.ts';
 import { levelOf, select } from '../../assets/chess/domain/coach/Pedagogy.ts';
 import { reason, type Idea } from '../../assets/chess/domain/coach/Reasoning.ts';
@@ -115,7 +116,8 @@ describe('Michel reads the reference game', () => {
         expect(story?.ply).toBe(at(12));
         // The title names the tactic, the sentence what it wins or costs.
         expect(plain(story!.text)).toContain('Le coup de la partie : 12.Fxf6 ! Tu gagnes');
-        expect(plain(coach('black').story('black', 'loss')!.text)).toMatch(/^Le tournant : 12\.Fxf6\. Tu perds .+\. Regardons comment l’éviter\.$/);
+        // The same loss as in the bubble of the mistake that allowed it (11…Fb4: « Fxg4 prend ton fou »).
+        expect(plain(coach('black').story('black', 'loss')!.text)).toBe('Le tournant : 12.Fxf6. Tu perds ton fou. Regardons comment l’éviter.');
     });
 
     it('finds the player’s fine moves', () => {
@@ -177,6 +179,21 @@ describe('the word of the game', () => {
         const game = ['h3', 'Rb8', 'h4', 'Rb2', 'Rd8#'].map((san, i): StoryPly => ({ fen: board.fen(), uci: board.move(san).lan, san, phase: 'endgame', class: 'best', loss: 0, cp: i < 4 ? 0 : null, mate: i < 4 ? null : 0, evidence: {} }));
         expect(storyOf(game, 'black', 'loss')).toMatchObject({ title: 'Mat du couloir', ply: 4 });
         expect(plain(storyOf(game, 'black', 'loss')!.text)).toBe('Il conclut par un mat du couloir (3.Td8#). On retiendra le motif !');
+    });
+});
+
+describe('what a tactic wins', () => {
+    it('names the piece it takes, not another of the same worth', () => {
+        // 1.e4 e5 2.Cf3 Cc6 3.Fc4 a6 4.Fxa6 ?? Txa6: the bishop, though a pair of knights goes off later in the line.
+        const board = new Chess();
+        for (const san of ['e4', 'e5', 'Nf3', 'Nc6', 'Bc4', 'a6']) board.move(san);
+        const before = { fen: board.fen(), uci: board.move('Bxa6').lan, class: 'blunder' as const, phase: 'opening' as const, evidence: {} };
+        const ply = {
+            fen: board.fen(), uci: board.move('Rxa6').lan, class: 'best' as const, phase: 'opening' as const,
+            evidence: { reply: { moves: ['e1g1', 'd7d6', 'd2d4', 'g8f6', 'h2h3', 'c6d4', 'f3d4', 'e5d4', 'd1d4', 'f8e7'], cp: -250, mate: null } },
+        };
+        const { phrases } = comment({ ply, previous: before }, { viewer: 'black', level: 'debutant' });
+        expect(plain(phrases.join(' '))).toContain('Tu gagnes un fou contre un pion.');
     });
 });
 

@@ -91,11 +91,15 @@ export function storyOf(plies: readonly StoryPly[], player: Color, result: 'win'
             if (!tactic) continue;
             // The title names the tactic; the sentence says what it wins.
             const title = THEME_NAMES[tactic.theme!];
-            const gain = tactic.gain ?? 0;
+            // Counted from the mistake that allowed it, as Michel tells it on that move: it may have taken something first.
+            const allowed = i > 0 && moverOf(i - 1) !== winner ? costOf(ideasAt(i - 1)) : null;
+            const toll = allowed ? { lost: allowed.won, won: allowed.lost } : tactic.toll;
+            const gain = allowed ? worthOf(allowed) : tactic.gain ?? 0;
+            const told = gain >= (allowed ? 1 : TELLING);
             const after = conversion(plies, i, winner, ideasAt);
             return winner === me
-                ? { kind: 'tactic', title, text: `Le coup de la partie : ${label(i)} !${gain >= TELLING ? ` Tu gagnes ${winText(tactic.toll, gain)}.` : ''}${after} Une victoire ${after ? 'tactique, puis de la technique' : 'tactique'}.`, mood: 'cheer', ply: i }
-                : { kind: 'tactic', title, text: `Le tournant : ${label(i)}.${gain >= TELLING ? ` Tu perds ${lossText(tactic.toll && { lost: tactic.toll.won, won: tactic.toll.lost }, gain, me, voice)}.` : ''} Regardons comment l’éviter.`, mood: 'think', ply: i };
+                ? { kind: 'tactic', title, text: `Le coup de la partie : ${label(i)} !${told ? ` Tu gagnes ${winText(toll, gain)}.` : ''}${after} Une victoire ${after ? 'tactique, puis de la technique' : 'tactique'}.`, mood: 'cheer', ply: i }
+                : { kind: 'tactic', title, text: `Le tournant : ${label(i)}.${told ? ` Tu perds ${lossText(toll && { lost: toll.won, won: toll.lost }, gain, me, voice)}.` : ''} Regardons comment l’éviter.`, mood: 'think', ply: i };
         }
     }
 
@@ -120,7 +124,7 @@ export function storyOf(plies: readonly StoryPly[], player: Color, result: 'win'
         const loser = moverOf(turning);
         if (loser !== winner) {
             const cost = costOf(ideasAt(turning));
-            const loss = cost ? lossText(cost, worthOf(cost), loser, voice) : null;
+            const loss = cost && worthOf(cost) >= TELLING ? lossText(cost, worthOf(cost), loser, voice) : null;
             const mated = ideasAt(turning).some(({ mistake }) => mistake?.blow?.motif === 'mate' && mistake.blow.by === winner) ? 'ce coup permettait le mat' : null;
             return winner === me
                 ? { kind: 'blunder', title: 'Le cadeau', text: `Tout s’est joué sur ${label(turning)} : ${loss ? `il y perd ${loss}` : mated ?? 'il a laissé passer quelque chose'}, et tu en as profité.${conversion(plies, turning, winner, ideasAt)}`, mood: 'happy', ply: turning }
@@ -145,11 +149,10 @@ export function storyOf(plies: readonly StoryPly[], player: Color, result: 'win'
 
 const worthOf = ({ lost, won }: Toll) => lost.reduce((sum, role) => sum + WORTH[role], 0) - won.reduce((sum, role) => sum + WORTH[role], 0);
 
-/** What a mistake costs the one who makes it, when it is worth telling. */
+/** What a mistake costs the one who makes it, as Michel tells it on that move. */
 function costOf(ideas: readonly Idea[]): Toll | null {
     const mistake = ideas.find((idea) => idea.mistake)?.mistake;
-    const toll = mistake && mistake.cause !== 'chance' ? mistake.blow?.toll : undefined;
-    return toll && worthOf(toll) >= TELLING ? toll : null;
+    return (mistake && mistake.cause !== 'chance' && mistake.blow?.toll) || null;
 }
 
 /** What a slow advantage is made of, told for the winner and for the loser. */
