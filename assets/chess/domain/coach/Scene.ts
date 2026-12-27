@@ -41,6 +41,8 @@ export interface Context {
     previous?: PlyInput | null;
     /** The move before that one (the scene of the opponent's move). */
     earlier?: PlyInput | null;
+    /** The answer played, if any: whether a mistake was punished. */
+    next?: Uci | null;
 }
 
 export const sideOfFen = (fen: string): Side => (fen.split(' ')[1] === 'b' ? 'b' : 'w');

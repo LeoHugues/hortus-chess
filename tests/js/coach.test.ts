@@ -36,8 +36,10 @@ describe('Michel reads the reference game', () => {
     it('9.Dxd7+ trades the queens, it does not leave the queen en prise', () => {
         const kinds = ideas(at(9)).map((i) => i.kind);
         expect(kinds).toContain('trade');
-        expect(kinds).not.toContain('hangs');
-        expect(text(at(9))).toContain('les dames');
+        expect(kinds).not.toContain('mistake');
+        expect(text(at(9))).toContain('Tu échanges les dames');
+        // Nothing serious: the engine's choice is only more precise.
+        expect(text(at(9))).toContain('Un peu plus précis : Fg5');
     });
 
     it('11.Fxe5 threatens to remove the defender of the bishop g4', () => {
@@ -48,9 +50,9 @@ describe('Michel reads the reference game', () => {
     });
 
     it('11…Fb4 ignores that threat', () => {
-        const ignored = ideas(at(11, true)).find((i) => i.kind === 'ignoresThreat');
-        expect(ignored?.theme).toBe('capturingDefender');
-        expect(text(at(11, true))).toContain('Il n’a pas vu ta menace');
+        const ignored = ideas(at(11, true)).find((i) => i.kind === 'mistake')?.mistake;
+        expect(ignored).toMatchObject({ cause: 'threat', fault: 'before', blow: { motif: 'guard', through: { square: 'f6' } } });
+        expect(text(at(11, true))).toContain('Tu menaçais Fxf6 : son cavalier f6 protège son fou g4. S’il reprend (gxf6), Fxg4 prend son fou.');
     });
 
     it('12.Fxf6 removes the defender, and 12…gxf6 walks into it', () => {
@@ -83,7 +85,24 @@ describe('Michel reads the reference game', () => {
     });
 
     it('speaks to Black the other way round', () => {
-        expect(text(at(11, true), 'black')).toContain('Tu n’as pas vu sa menace');
+        expect(text(at(11, true), 'black')).toContain('Il menaçait Fxf6 : ton cavalier f6 protège ton fou g4. Si tu reprends (gxf6), Fxg4 prend ton fou.');
+    });
+
+    it('says what was better to the one who erred, and « bien vu » to the one who answered', () => {
+        expect(text(at(11, true), 'black')).toContain('Mieux : Fe6, qui met ton fou à l’abri.');
+        expect(text(at(11, true))).not.toContain('Mieux');
+        expect(text(at(11, true))).toContain('Bien vu, tu l’as joué !');
+        expect(text(at(11, true), 'black')).not.toContain('Bien vu');
+        // Not when another move was played: 8.dxe5, taken back, then 9.Dxd7+.
+        expect(text(at(7))).not.toContain('Bien vu');
+    });
+
+    it('gives the rule of a mistake once a game', () => {
+        const rule = 'À retenir : avant de jouer, demande-toi ce qu’il menace.';
+        const given = plies.map((_, i) => i).filter((i) => text(i, 'black').includes(rule));
+        expect(given).toEqual([at(9, true)]);
+        // The opponent's mistakes teach nothing to the player's face.
+        expect(plies.some((_, i) => i % 2 === 1 && text(i).includes('À retenir'))).toBe(false);
     });
 
     it('tells the word of the game', () => {

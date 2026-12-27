@@ -22,14 +22,11 @@ export function levelOf(rating: number | null | undefined): Level {
 
 /** From which level to which level an idea is worth saying. */
 const SPAN: Record<IdeaKind, [Level, Level]> = {
+    mistake: ['debutant', 'confirme'],
+    better: ['debutant', 'confirme'],
+    answer: ['debutant', 'confirme'],
     mate: ['debutant', 'confirme'],
     tactic: ['debutant', 'confirme'],
-    missed: ['debutant', 'confirme'],
-    ignoresThreat: ['debutant', 'confirme'],
-    hangs: ['debutant', 'confirme'],
-    punish: ['debutant', 'confirme'],
-    finesse: ['debutant', 'confirme'],
-    simpler: ['debutant', 'intermediaire'],
     wins: ['debutant', 'confirme'],
     threat: ['debutant', 'confirme'],
     parries: ['debutant', 'confirme'],
@@ -65,7 +62,7 @@ export function spans(kind: IdeaKind, level: Level): boolean {
  */
 export function select(ideas: Idea[], level: Level, recent: readonly IdeaKind[] = [], viewer: Side | null = null): Idea[] {
     const kept = ideas
-        .filter((idea) => spans(idea.kind, level))
+        .filter((idea) => spans(idea.kind, level) && concerns(idea, viewer))
         .map((idea) => {
             const routine = ROUTINE.has(idea.kind);
             // The opponent's routine moves interest the player less than their own.
@@ -85,16 +82,17 @@ export function select(ideas: Idea[], level: Level, recent: readonly IdeaKind[] 
     return out;
 }
 
+/** The better move is for the one who made the mistake, the answer for the one who faces it. */
+const concerns = (idea: Idea, viewer: Side | null) => viewer === null || (idea.kind !== 'better' && idea.kind !== 'answer') || idea.by === viewer;
+
 /** An idea that says again what a stronger one already says. */
 function redundant(said: Idea[], idea: Idea): boolean {
     const kinds = new Set(said.map((i) => i.kind));
     if (idea.kind === 'check' || idea.kind === 'recapture') return true;
     if (idea.kind === 'wins' && (kinds.has('tactic') || kinds.has('trade'))) return true;
-    if (idea.kind === 'hangs' && (kinds.has('tactic') || kinds.has('ignoresThreat'))) return true;
-    if (idea.kind === 'punish' && (kinds.has('tactic') || kinds.has('ignoresThreat') || kinds.has('hangs'))) return true;
     if (idea.kind === 'pins' && kinds.has('tactic')) return true;
     if (idea.kind === 'passedPawn' && said.some((i) => i.theme === 'promotion')) return true;
     if (idea.kind === 'parries' && kinds.has('unpins')) return true;
-    if (idea.kind === 'threat' && (kinds.has('tactic') || kinds.has('ignoresThreat'))) return true;
+    if (idea.kind === 'threat' && kinds.has('tactic')) return true;
     return false;
 }

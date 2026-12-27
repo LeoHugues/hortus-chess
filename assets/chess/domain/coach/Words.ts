@@ -1,10 +1,11 @@
 import { distance } from '../board/Position.ts';
 import type { Square, Uci } from '../types.ts';
 import type { Fact, LineOutcome } from './LineReading.ts';
-import type { Actor, Idea, IdeaKind } from './Reasoning.ts';
+import { mistakeShapes, reasonSentences, remedySentence } from './MistakeWords.ts';
+import type { Actor, Idea } from './Reasoning.ts';
 import type { InsightShape, InsightTone } from './Shapes.ts';
 import type { Theme } from './Tagger.ts';
-import { capital, FEMININE, frenchMove, gainText, isMine, list, move, nameOf, NOUN, PLURAL, says, toneTag, type Voice } from './Voice.ts';
+import { capital, FEMININE, frenchMove, gainText, isMine, list, move, nameOf, NOUN, piecesText, PLURAL, says, toneTag, type Voice } from './Voice.ts';
 
 /**
  * Michel's words for an idea (Reasoning.ts), and what he draws for it. He speaks to the player (« ton
@@ -80,26 +81,40 @@ function factText(fact: Fact, side: Actor['side'], voice: Voice): string {
 }
 
 /**
- * What a line leads to, at its end: « Au bout de la suite, tu gagnes une pièce. », « Pas de matériel
- * gagné, mais un avantage de position : la paire de fous et plus d'espace. »
+ * What a line leads to, at its end: « À la fin, tu gagnes un cavalier. », « Pas de matériel gagné, mais un
+ * avantage de position : la paire de fous et plus d'espace. »
  */
 export function outcomeText(outcome: LineOutcome, voice: Voice): string {
     if (outcome.mate) return `La suite mène au ${toneTag('threat', 'mat')}.`;
-    if (outcome.nature === 'tactic') return `Au bout de la suite, ${says(outcome.side, voice, { tu: 'gagnes', il: 'gagne', ils: 'gagnent' })} ${outcome.exchange ? `${toneTag('idea', 'la qualité')}, une tour contre une pièce` : gainText(outcome.gain)}.`;
+    if (outcome.nature === 'tactic') {
+        const { toll } = outcome;
+        const what = toll?.won.length && toll.won.length + toll.lost.length <= 4 ? `${piecesText(toll.won)}${toll.lost.length ? ` contre ${piecesText(toll.lost)}` : ''}` : gainText(outcome.gain);
+        return `À la fin, ${says(outcome.side, voice, { tu: 'gagnes', il: 'gagne', ils: 'gagnent' })} ${what}${outcome.exchange ? ` : ${toneTag('idea', 'la qualité')}` : ''}.`;
+    }
     if (outcome.nature === 'strategy') return `Pas de matériel gagné, mais un ${toneTag('idea', 'avantage de position')} : ${list(outcome.facts.map((f) => factText(f, outcome.side, voice)))}.`;
-    return 'Pas de matériel gagné : un avantage que le moteur voit loin, difficile à résumer en une phrase. Retiens surtout l’idée du premier coup.';
+    return 'Rien de gagné tout de suite : l’avantage ne se voit que bien plus loin. Retiens surtout l’idée du premier coup.';
 }
 
-/** What a simple move does, in a clause: « qui sort une pièce ». */
-const SIMPLE: Partial<Record<IdeaKind, string>> = {
-    develops: 'qui sort une pièce', castles: 'qui met le roi à l’abri', center: 'qui prend le centre', recapture: 'qui reprend',
-    trade: 'qui échange', unpins: 'qui lève le clouage', parries: 'qui pare la menace', passedPawn: 'qui crée un pion passé', kingActivity: 'qui active le roi',
-};
+/** « À retenir : avant de prendre, compte qui peut reprendre. » */
+export const lessonText = (lesson: string): string => `<em>À retenir :</em> ${lesson.charAt(0).toLowerCase()}${lesson.slice(1)}`;
 
-function simpleClause(idea: Idea): string {
-    if (idea.kind === 'wins') return `qui gagne ${gainText(idea.gain ?? 1)}`;
-    if (idea.kind === 'tactic' && idea.theme) return `avec ${THEME_NAMES[idea.theme].toLowerCase()} à la clé`;
-    return SIMPLE[idea.kind] ?? 'plus naturel';
+/** What a move does, in a clause: « qui sort ton cavalier ». */
+function simpleClause(idea: Idea, voice: Voice): string {
+    const [a, b] = idea.actors;
+    switch (idea.kind) {
+        case 'wins': return `qui gagne ${b ? nameOf(b, voice) : gainText(idea.gain ?? 1)}`;
+        case 'tactic': return `avec ${toneTag('threat', THEME_NAMES[idea.theme!].toLowerCase())} à la clé`;
+        case 'develops': return `qui sort ${nameOf(a!, voice, false)}`;
+        case 'castles': return `et ${nameOf({ ...a!, role: 'k' }, voice, false)} est à l’abri`;
+        case 'center': return 'qui occupe le centre';
+        case 'recapture': return 'qui reprend';
+        case 'trade': return idea.detail === 'offer' ? 'qui propose un échange' : a && b ? `qui échange ${a.role === b.role ? `les ${PLURAL[a.role]}` : `${nameOf(a, voice, false)} contre ${nameOf(b, voice, false)}`}` : 'qui échange';
+        case 'unpins': return 'qui lève le clouage';
+        case 'parries': return `qui pare ${voice.viewer === null ? 'la' : isMine(idea.by, voice) ? 'sa' : 'ta'} menace${idea.line?.sans[0] ? ` (${move(idea.line.sans[0])})` : ''}`;
+        case 'passedPawn': return idea.detail === 'push' ? `qui pousse ${nameOf(a!, voice, false)} passé` : 'qui crée un pion passé';
+        case 'kingActivity': return `qui active ${nameOf(a!, voice, false)}`;
+        default: return '';
+    }
 }
 
 /**
@@ -165,44 +180,23 @@ export function sentence(idea: Idea, voice: Voice): string {
     switch (idea.kind) {
         case 'mate':
             return idea.theme ? `${toneTag('threat', `${THEME_NAMES[idea.theme]}`)} !` : `${toneTag('threat', 'Échec et mat')} !`;
+        case 'mistake':
+            return reasonSentences(idea.mistake!, voice, !!idea.light).join(' ');
+        case 'better': {
+            const better = remedySentence(idea.mistake!, voice, !!idea.light, idea.simple ? simpleClause(idea.simple, voice) : '');
+            const { simpler } = idea;
+            return simpler && voice.level !== 'confirme' ? `${better} Plus simple, et presque aussi bon : ${move(simpler.line.sans[0]!)}, ${simpleClause(simpler.simple, voice)}.` : better;
+        }
+        case 'answer': {
+            const told = idea.detail?.includes('told');
+            if (!first) return '';
+            if (mine && idea.detail?.includes('found')) return told ? `${toneTag('best', 'Bien vu')}, tu l’as joué !` : `${toneTag('best', 'Bien vu')} : tu as trouvé la bonne réponse, ${move(first)}.`;
+            return told ? '' : `${mine ? 'Ta' : neutral ? 'La' : 'Sa'} meilleure réponse : ${move(first)}.`;
+        }
         case 'tactic': {
-            // The punishment of a mistake starts with the answer; a tactic played, with the move itself.
-            const head = idea.answer && first ? `${mine ? 'Tu pouvais répondre' : neutral ? 'La réponse :' : 'Il pouvait répondre'} ${move(first)} ! ` : '';
-            const told = idea.answer || idea.branch ? narration(idea, voice, 1) : idea.gain && idea.gain >= 2 && idea.theme !== 'promotion' ? ` ${capital(says(idea.by, voice, { tu: 'gagnes', il: 'gagne', ils: 'gagnent' }))} ${gainText(idea.gain)}.` : '';
-            return `${head}${themeSentence(idea, voice, !idea.answer)}${told}`;
+            const told = idea.branch ? narration(idea, voice, 1) : idea.gain && idea.gain >= 2 && idea.theme !== 'promotion' ? ` ${capital(says(idea.by, voice, { tu: 'gagnes', il: 'gagne', ils: 'gagnent' }))} ${gainText(idea.gain)}.` : '';
+            return `${themeSentence(idea, voice, true)}${told}`;
         }
-        case 'ignoresThreat': {
-            const head = mine ? `Il n’a pas vu ta menace : ${first ? move(first) : ''} !` : neutral ? `La menace ${first ? move(first) : ''} n’a pas été vue !` : `Tu n’as pas vu sa menace : ${first ? move(first) : ''} !`;
-            const why = idea.theme ? ` ${themeSentence(idea, voice, false)}${narration(idea, voice, 1)}` : a ? ` ${capital(aimed(a, voice))} était visé${FEMININE.has(a.role) ? 'e' : ''}.` : '';
-            return `${head}${why}`;
-        }
-        case 'missed': {
-            const head = mine ? `Tu pouvais jouer ${first ? move(first) : 'mieux'} !` : neutral ? `Il y avait ${first ? move(first) : 'mieux'} !` : `Il pouvait jouer ${first ? move(first) : 'mieux'}.`;
-            if (idea.theme) return `${head} ${themeSentence(idea, voice, false)}`;
-            if (idea.outcome) return `${head}${a ? ` Il attaquait ${list(idea.actors.map((p) => nameOf(p, voice)))}.` : ''} ${outcomeText(idea.outcome, voice)}`;
-            return a ? `${head} Il attaquait ${list(idea.actors.map((p) => nameOf(p, voice)))}, juste après l’erreur adverse.` : `${head} L’adversaire venait de se tromper.`;
-        }
-        case 'punish': {
-            if (!first) return '';
-            const head = mine ? `Tu pouvais en profiter : ${move(first)}` : neutral ? `La réponse : ${move(first)}` : `Il peut en profiter : ${move(first)}`;
-            if (idea.gain && idea.gain >= 1) return `${head}, qui gagne ${gainText(idea.gain)}.`;
-            if (idea.outcome) return `${head}${a ? `, qui attaque ${list(idea.actors.map((p) => nameOf(p, voice)))}` : ''}. ${outcomeText(idea.outcome, voice)}`;
-            return a ? `${head}, qui attaque ${list(idea.actors.map((p) => nameOf(p, voice)))}.` : `${head}.`;
-        }
-        case 'finesse': {
-            if (!first) return '';
-            if (idea.detail === 'better' && idea.outcome) return `Il fallait ${move(first)}. ${outcomeText(idea.outcome, voice)}`;
-            if (idea.outcome?.nature === 'tactic') return `Le moteur préférait ${move(first)}. ${outcomeText(idea.outcome, voice)}`;
-            const facts = idea.outcome?.facts.length ? ` Au bout de la suite : ${list(idea.outcome.facts.map((f) => factText(f, idea.outcome!.side, voice)))}.` : '';
-            if (!mine) return `Une petite imprécision : le moteur préférait ${move(first)}.${facts}`;
-            return voice.level === 'debutant'
-                ? `Une finesse de moteur : il préférait ${move(first)}.${facts} Rien de grave à ton niveau.`
-                : `Le moteur préférait ${move(first)} : une ${toneTag('idea', 'nuance de position')}.${facts}`;
-        }
-        case 'simpler':
-            return first && idea.simple ? `Plus simple, et presque aussi bon : ${move(first)}, ${simpleClause(idea.simple)}.` : '';
-        case 'hangs':
-            return a ? `${capital(nameOf(a, voice))} reste en prise${first ? ` : ${move(first)} ${FEMININE.has(a.role) ? 'la' : 'le'} prend` : ''}.` : '';
         case 'wins':
             if (!a || !b) return '';
             if (idea.detail === 'exchange') return `${capital(nameOf(a, voice, false))} ${toneTag('threat', 'prend')} ${nameOf(b, voice)} : ${says(idea.by, voice, { tu: 'gagnes', il: 'gagne', ils: 'gagnent' })} ${toneTag('idea', 'la qualité')}, une tour pour un ${NOUN[a.role]}.`;
@@ -258,25 +252,19 @@ export function sentence(idea: Idea, voice: Voice): string {
 }
 
 /** What Michel draws for an idea. */
-export function shapesOf(idea: Idea, played: Uci | null): InsightShape[] {
+export function shapesOf(idea: Idea, played: Uci | null, voice: Voice): InsightShape[] {
     const shapes: InsightShape[] = [];
     const arrow = (uci: Uci, tone: InsightTone, dashed = true): InsightShape => ({ kind: 'arrow', from: uci.slice(0, 2), to: uci.slice(2, 4), tone, ...(dashed ? { dashed } : {}) });
     const square = (s: Square, tone: InsightTone): InsightShape => ({ kind: 'square', square: s, tone });
     const moves = idea.line?.moves ?? [];
     const [a, b, c] = idea.actors;
     switch (idea.kind) {
-        case 'ignoresThreat':
-        case 'hangs':
-            if (moves[0]) shapes.push(arrow(moves[0], 'reply'));
-            if (idea.branch && moves[2]) shapes.push(arrow(moves[2], 'threat'));
-            for (const actor of idea.actors.slice(0, 2)) shapes.push(square(actor.square, 'threat'));
-            break;
+        case 'mistake':
+            return mistakeShapes(idea.mistake!, voice);
         case 'tactic':
-        case 'missed':
             // The move of the game is on the board already; the rest of the idea is drawn.
-            if (idea.kind === 'missed' && moves[0]) shapes.push(arrow(moves[0], 'best', false));
             if (idea.branch && moves[2]) shapes.push(arrow(moves[2], 'threat'));
-            else if (idea.kind === 'tactic' && moves[0] && moves[0] !== played) shapes.push(arrow(moves[0], 'reply'));
+            else if (moves[0] && moves[0] !== played) shapes.push(arrow(moves[0], 'reply'));
             for (const actor of idea.actors.slice(0, 2)) shapes.push(square(actor.square, 'threat'));
             break;
         case 'threat':

@@ -6,15 +6,16 @@ import type { MoveClass } from '../Review.ts';
 import type { Square, Uci } from '../types.ts';
 import { nullMoveFen, type ProbeLine, scoreFor, THREAT_GAIN } from './Evidence.ts';
 import { type LineNode, TacticalLine } from './Line.ts';
-import { type LineOutcome, readLine } from './LineReading.ts';
+import { readLine } from './LineReading.ts';
+import { type Mistake, readMistake } from './Mistake.ts';
 import { type Actor, actor, type Context, type IdeaLine, ideaLine, play, type PlyInput, sideOfFen, winFor } from './Scene.ts';
 import { cook, type Theme } from './Tagger.ts';
 
 /**
  * Why a move matters, as typed ideas and not yet words: the coach's reasoning. It reads the evidence the
  * engine left (Evidence.ts) the way the « concept-guided » commentary does (Kim et al., NAACL 2025):
- * what changed between before and after the move, and, for a mistake, between the line played and the
- * line that should have been. The tactics are named by Lichess's own tagger (Tagger.ts); the exchanges by
+ * what changed between before and after the move. A mistake has its own reading (Mistake.ts): which piece
+ * is lost, since when, by what. The tactics are named by Lichess's own tagger (Tagger.ts); the exchanges by
  * the SEE (board/Exchange.ts); the pawns by the usual structure terms (board/Structure.ts).
  *
  * Words come later (Words.ts), and the choice of what to say for the player's level (Pedagogy.ts).
@@ -22,7 +23,8 @@ import { cook, type Theme } from './Tagger.ts';
 export type { Actor, Context, IdeaLine, PlyInput } from './Scene.ts';
 
 export type IdeaKind =
-    | 'mate' | 'tactic' | 'missed' | 'punish' | 'finesse' | 'simpler' | 'ignoresThreat' | 'hangs' | 'wins' | 'trade' | 'recapture' | 'threat' | 'parries'
+    | 'mistake' | 'better' | 'answer'
+    | 'mate' | 'tactic' | 'wins' | 'trade' | 'recapture' | 'threat' | 'parries'
     | 'unpins' | 'pins' | 'structure' | 'passedPawn' | 'promotes' | 'castles' | 'develops' | 'center' | 'kingActivity' | 'check';
 
 export interface Idea {
@@ -43,16 +45,21 @@ export interface Idea {
     branch?: 'if' | 'fell';
     /** Material won by `by`, in pawns. */
     gain?: number;
-    /** A detail the words need: « queens » for an exchange of queens, « doubled » pawns, « exchange » for the quality… */
+    /**
+     * A detail the words need: « queens » for an exchange of queens, « doubled » pawns, « exchange » for the quality; for
+     * the answer to a mistake, « found » when it was played, « told » when the reason has named it.
+     */
     detail?: string;
     /** For an exchange: the material the side is ahead by (every exchange brings it closer to the win). */
     ahead?: number;
-    /** The line starts with the opponent's answer to the move (the punishment of a mistake), not the move. */
-    answer?: boolean;
-    /** What the line leads to at its end, when it works for `by` and can be told (LineReading.ts). */
-    outcome?: LineOutcome;
-    /** For a simpler move: what it does (the first idea of its own reasoning). */
+    /** Why the move is a mistake, for it and for the move that was better. */
+    mistake?: Mistake;
+    /** An inaccuracy no one could explain in a sentence: nothing serious. */
+    light?: boolean;
+    /** What the better move does (the first idea of its own reasoning), when the reason does not tell. */
     simple?: Idea;
+    /** A move nearly as good as the better one, and easier to understand. */
+    simpler?: { line: IdeaLine; simple: Idea };
 }
 
 /** The themes worth naming to a player, the most telling first. */
@@ -137,61 +144,25 @@ export function reason(context: Context): Idea[] {
 
     const capture = readCapture(before, move, previous, reply);
 
-    // —— A mistake: why. ——
+    // —— A mistake: why, what was better, and the answer. ——
     if (error) {
-        // An exchange stays an exchange, even a poor one.
-        if (capture?.kind === 'trade') ideas.push(capture);
+        const mistake = readMistake(context);
+        const subtle = !mistake || mistake.cause === 'subtle';
         // A recapture into the trap the opponent's capture set.
         const trap = previous && isRecapture(previous, move) ? closedTrap(previous, ply, earlier ?? null) : null;
-        // The threat the opponent had made, still there.
-        const threat = previous && !trap ? standingThreat(previous) : null;
+        // Nothing to say of its own: the pawns it ruins, the exchange it makes.
+        const damage = subtle ? lastingDamage(ply.fen, [ply.uci, ...reply], mover) : null;
         if (trap) ideas.push(trap);
-        else if (threat && reply[0] === threat.line?.moves[0]) ideas.push({ ...threat, kind: 'ignoresThreat', by: opponent, salience: 88 });
-        else if (evidence.reply) {
-            const punishment = explainLine(move.after, evidence.reply, ply.fen, ply.uci, opponent, evidence.recaptures?.find((r) => r.of === 'reply')?.line);
-            if (punishment) ideas.push(punishment);
+        else if (damage) ideas.push({ ...damage, by: opponent, salience: 84 });
+        else if (subtle && capture?.kind === 'trade') ideas.push(capture);
+        else if (mistake) ideas.push({ kind: 'mistake', by: mistake.blow?.by ?? mover, salience: 86, actors: piecesOf(mistake), mistake, ...(mistake.blow ? { line: mistake.blow.line } : {}), ...(subtle && ply.class === 'inaccuracy' ? { light: true } : {}) });
+        const better = mistake ? betterMove(mistake, context, subtle && ply.class === 'inaccuracy') : null;
+        if (better) ideas.push(better);
+        if (reply[0]) {
+            const told = !trap && !damage && mistake?.cause !== 'chance' && mistake?.blow?.line.moves[0] === reply[0];
+            const found = context.next === reply[0];
+            ideas.push({ kind: 'answer', by: opponent, salience: 36, actors: [], line: ideaLine(move.after, reply, 1), ...(found || told ? { detail: [found ? 'found' : '', told ? 'told' : ''].filter(Boolean).join(' ') } : {}) });
         }
-        // A piece left where it can be taken (not the one that has just taken: that is an exchange).
-        const first = reply[0];
-        if (first && !(move.captured && first.slice(2, 4) === move.to)) {
-            const target = after.at(first.slice(2, 4));
-            if (target && target.side === mover && target.role !== 'p') {
-                const loss = see(after, first.slice(0, 2), first.slice(2, 4));
-                if (loss >= 2) ideas.push({ kind: 'hangs', by: opponent, salience: 70 + loss, actors: [{ square: first.slice(2, 4), role: target.role, side: mover }], gain: loss, line: ideaLine(move.after, reply, 2) });
-            }
-        }
-        // A missed chance: what the move should have done.
-        if (ply.class === 'miss' && evidence.best) {
-            const found = previous ? tactic(TacticalLine.play(previous.fen, [previous.uci, ...evidence.best.moves])) : null;
-            const best = evidence.best.moves;
-            const named = decisive(found, 1);
-            const outcome = named ? null : told(readLine(ply.fen, best, evidence.best, previous?.fen ?? ply.fen), mover);
-            ideas.push({ kind: 'missed', by: mover, salience: 84, actors: named ? tacticActors(found!.line, found!.theme) : attackedBy(ply.fen, best[0]!), ...(named ? { theme: found!.theme, gain: found!.gain } : {}), ...(outcome ? { outcome } : {}), line: ideaLine(ply.fen, best) });
-        }
-        // The pawns it ruins.
-        const damage = structureDamage(ply.fen, [ply.uci, ...reply.slice(0, 2)], mover);
-        if (damage) ideas.push({ ...damage, by: opponent, salience: 38 });
-        // No named reason: the answer that punishes it.
-        const retaken = !!move.captured && reply[0]?.slice(2, 4) === move.to;
-        if (!ideas.some((i) => i.kind !== 'trade' && i.kind !== 'structure') && reply.length) {
-            const line = TacticalLine.play(ply.fen, [ply.uci, ...reply]);
-            const gain = retaken || !line ? 0 : line.gain();
-            const outcome = gain >= 1 ? null : told(readLine(move.after, reply, evidence.reply ?? null, ply.fen), opponent);
-            const best = evidence.best?.moves ?? [];
-            if (gain >= 1 || (outcome && !retaken)) {
-                ideas.push({ kind: 'punish', by: opponent, salience: 50, actors: attackedBy(move.after, reply[0]!), line: ideaLine(move.after, reply, 3), ...(gain >= 1 ? { gain } : {}), ...(outcome ? { outcome } : {}) });
-            } else if (best.length) {
-                // Nothing to show in the answer: what the engine's move leads to; for an inaccuracy, a nuance said as such.
-                const preferred = told(readLine(ply.fen, best, evidence.best ?? null, previous?.fen ?? ply.fen), mover);
-                if (ply.class === 'inaccuracy' || preferred) {
-                    ideas.push({ kind: 'finesse', by: mover, salience: 46, actors: [], line: ideaLine(ply.fen, best, 1), ...(preferred ? { outcome: preferred } : {}), ...(ply.class === 'inaccuracy' ? {} : { detail: 'better' }) });
-                } else if (!retaken) {
-                    ideas.push({ kind: 'punish', by: opponent, salience: 50, actors: attackedBy(move.after, reply[0]!), line: ideaLine(move.after, reply, 3) });
-                }
-            }
-        }
-        const simpler = simplerMove(ply, previous ?? null, earlier ?? null);
-        if (simpler) ideas.push(simpler);
         return finish(ideas);
     }
 
@@ -285,22 +256,10 @@ export function reason(context: Context): Idea[] {
     return finish(ideas);
 }
 
-/** The pieces a move attacks that matter: worth more than the attacker, or not defended. */
-function attackedBy(fen: string, uci: Uci): Actor[] {
-    const played = play(fen, uci);
-    if (!played) return [];
-    const after = Position.fromFen(played.after);
-    const piece = after.at(played.to)!;
-    return after
-        .attackedEnemies(played.to)
-        .filter(([s, p]) => p.role !== 'p' && p.role !== 'k' && (VALUE[p.role] > VALUE[piece.role] || after.isHanging(s)))
-        .map(([s, p]) => ({ square: s, role: p.role, side: p.side }))
-        .slice(0, 2);
-}
-
-/** A line's outcome, kept when it works for `side` and has something to tell. */
-function told(outcome: LineOutcome | null, side: Side): LineOutcome | null {
-    return outcome && outcome.side === side && outcome.nature !== 'unclear' ? outcome : null;
+/** The pieces a mistake is about: those struck, the one that strikes, the one in between. */
+function piecesOf(mistake: Mistake): Actor[] {
+    const { blow } = mistake;
+    return blow ? [...blow.targets, blow.striker, ...(blow.through ? [blow.through] : [])] : [mistake.moved];
 }
 
 /** How much worse the engine's second choice may be, in winning chances, to be « nearly as good ». */
@@ -308,55 +267,49 @@ const SIMPLER_GAP = 4;
 /** What makes a move simple to find: a principle, or a plain gain. */
 const PLAIN: readonly IdeaKind[] = ['tactic', 'wins', 'castles', 'develops', 'center', 'recapture', 'trade', 'unpins', 'parries', 'passedPawn', 'kingActivity'];
 
+/** The first thing a move does that a player recognises, read as if it had been played. */
+function purposeOf(line: ProbeLine, context: Context, kinds: readonly IdeaKind[]): Idea | null {
+    const { ply, previous, earlier } = context;
+    const mover = sideOfFen(ply.fen);
+    const own = reason({
+        ply: { fen: ply.fen, uci: line.moves[0]!, class: 'good', phase: ply.phase, evidence: { reply: { ...line, moves: line.moves.slice(1) } } },
+        previous: previous ?? null,
+        earlier: earlier ?? null,
+    });
+    return own.find((idea) => kinds.includes(idea.kind) && idea.by === mover) ?? null;
+}
+
+/** The move that was better: what it does about the mistake (Mistake.ts), or else in general. */
+function betterMove(mistake: Mistake, context: Context, light: boolean): Idea | null {
+    const { remedy, by } = mistake;
+    const { best } = context.ply.evidence ?? {};
+    if (!remedy || !best) return null;
+    const simple = remedy.does === 'plain' ? purposeOf(best, context, PLAIN.filter((k) => k !== 'tactic' && k !== 'wins')) : null;
+    const simpler = remedy.does === 'plain' && !simple && !light ? simplerMove(context) : null;
+    return { kind: 'better', by, salience: 40, actors: remedy.piece ? [remedy.piece] : [], line: remedy.line, mistake, ...(light ? { light } : {}), ...(simple ? { simple } : {}), ...(simpler ? { simpler } : {}) };
+}
+
 /**
  * A move nearly as good as the engine's and easier to understand, when the engine's own is a matter of
  * position: its second choice, if it does something a player recognises (it develops, castles, takes
  * back, wins material…). A human move, in the sense that it follows the principles taught.
  */
-function simplerMove(ply: PlyInput, previous: PlyInput | null, earlier: PlyInput | null): Idea | null {
+function simplerMove(context: Context): Idea['simpler'] | null {
+    const { ply, previous } = context;
     const { best, second } = ply.evidence ?? {};
     if (!best?.moves.length || !second?.moves.length || second.moves[0] === ply.uci || second.moves[0] === best.moves[0]) return null;
     const mover = sideOfFen(ply.fen);
     if (winFor(best, mover) - winFor(second, mover) > SIMPLER_GAP) return null;
     // The engine's move wins something concrete: that one is to learn.
     if (readLine(ply.fen, best.moves, best, previous?.fen ?? ply.fen)?.nature === 'tactic') return null;
-    const own = reason({
-        ply: { fen: ply.fen, uci: second.moves[0]!, class: 'good', phase: ply.phase, evidence: { reply: { ...second, moves: second.moves.slice(1) } } },
-        previous,
-        earlier,
-    });
-    const simple = own.find((idea) => PLAIN.includes(idea.kind) && idea.by === mover);
-    if (!simple) return null;
-    return { kind: 'simpler', by: mover, salience: 44, actors: simple.actors.slice(0, 1), line: ideaLine(ply.fen, second.moves, 1), simple };
+    const simple = purposeOf(second, context, PLAIN);
+    return simple ? { line: ideaLine(ply.fen, second.moves, 1), simple } : null;
 }
 
 /** The strongest first; one idea per kind. */
 function finish(ideas: Idea[]): Idea[] {
     const seen = new Set<IdeaKind>();
     return ideas.sort((a, b) => b.salience - a.salience).filter((i) => (seen.has(i.kind) ? false : (seen.add(i.kind), true)));
-}
-
-/**
- * The punishment of a mistake as an idea: a tactic of the engine's answer, or of the line where the
- * player takes back the obvious way (when that one is worse for them, it is the one to show).
- */
-function explainLine(afterFen: string, reply: ProbeLine, fen: string, uci: Uci, punisher: Side, branch: ProbeLine | undefined): Idea | null {
-    const main = tactic(TacticalLine.play(fen, [uci, ...reply.moves]));
-    const branchWorse = branch && scoreFor(branch, punisher) - scoreFor(reply, punisher) >= THREAT_GAIN;
-    const alt = branchWorse ? tactic(TacticalLine.play(fen, [uci, ...branch!.moves])) : null;
-    const chosen = decisive(alt, 2) ? { found: alt!, line: branch!, isBranch: true } : decisive(main, 1) ? { found: main!, line: reply, isBranch: false } : null;
-    if (!chosen) return null;
-    return {
-        kind: 'tactic',
-        by: punisher,
-        salience: 86,
-        actors: tacticActors(chosen.found.line, chosen.found.theme),
-        theme: chosen.found.theme,
-        gain: chosen.found.gain,
-        line: ideaLine(afterFen, chosen.line.moves),
-        answer: true,
-        ...(chosen.isBranch ? { branch: 'if' as const } : {}),
-    };
 }
 
 /**
@@ -473,6 +426,14 @@ function structureDamage(fen: string, moves: Uci[], victim: Side): Pick<Idea, 'k
     const pawns = position.all(victim).filter(([s, p]) => p.role === 'p' && doubled.includes(fileOf(s))).map(([s, p]) => ({ square: s, role: p.role, side: p.side }));
     const alsoIsolated = pawns.some((p) => isolated.includes(p.square));
     return { kind: 'structure', actors: pawns, detail: alsoIsolated ? 'doubledIsolated' : 'doubled', line: ideaLine(fen, moves, moves.length) };
+}
+
+/** The pawns ruined by the first exchange of a line and still so at its end: a pawn on its way to take is not doubled. */
+function lastingDamage(fen: string, moves: Uci[], victim: Side): ReturnType<typeof structureDamage> {
+    const files = (found: ReturnType<typeof structureDamage>) => found?.actors.map((p) => fileOf(p.square)) ?? [];
+    const now = structureDamage(fen, moves.slice(0, 3), victim);
+    const later = files(structureDamage(fen, moves, victim));
+    return files(now).some((f) => later.includes(f)) ? now : null;
 }
 
 function newPassedPawn(before: Position, after: Position, mover: Side, move: Move): Idea | null {

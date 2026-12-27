@@ -5,6 +5,7 @@ import { type CoachedPly, GameCoach } from '../../assets/chess/domain/coach/Game
 import { readLine } from '../../assets/chess/domain/coach/LineReading.ts';
 import { reason } from '../../assets/chess/domain/coach/Reasoning.ts';
 import { phaseStarts } from '../../assets/chess/domain/GameReport.ts';
+import { outcomeText } from '../../assets/chess/domain/coach/Words.ts';
 import { moveExplanation } from '../../assets/chess/domain/Michel.ts';
 import fixture from './fixtures/partie-a45-differee.json';
 
@@ -13,8 +14,10 @@ const plies = fixture.plies as unknown as Array<CoachedPly & { fen: string; uci:
 const moves = plies.map((p) => ({ before: p.fen, lan: p.uci }));
 const phases = phaseStarts([plies[0]!.fen, ...plies.map((p) => new Chess(p.fen).move(p.san).after)]);
 const at = (move: number, black = false) => (move - 1) * 2 + (black ? 1 : 0);
-const coach = (level: 'debutant' | 'intermediaire') => GameCoach.of(plies, moves, phases, { viewer: 'white', level })!;
-const text = (index: number, level: 'debutant' | 'intermediaire' = 'intermediaire') => coach(level).commentAt(index)!.phrases.join(' ').replace(/<[^>]+>/g, '');
+const coach = GameCoach.of(plies, moves, phases, { viewer: 'white', level: 'intermediaire' })!;
+const plain = (html: string) => html.replace(/<[^>]+>/g, '');
+const text = (index: number) => plain(coach.commentAt(index)!.phrases.join(' '));
+const told = (outcome: Parameters<typeof outcomeText>[0]) => plain(outcomeText(outcome, { viewer: 'white', level: 'intermediaire' }));
 const after = (index: number) => new Chess(plies[index]!.fen).move(plies[index]!.san).after;
 
 describe('the classical evaluation of Stockfish, by concept', () => {
@@ -35,7 +38,9 @@ describe('Michel reads a line to its end', () => {
         expect(outcome.side).toBe('w');
         expect(outcome.nature).toBe('strategy');
         expect(outcome.facts.map((f) => f.kind)).toContain('bishopPair');
-        expect(text(index)).toContain('avantage de position : la paire de fous');
+        expect(told(outcome)).toContain('avantage de position : la paire de fous');
+        // The bubble has nearer to say: the knight has to run.
+        expect(text(index)).toContain('d5 attaque son cavalier c6, qui doit fuir');
     });
 
     it('8.dxe5: Fg5 wins the exchange at the end of its line', () => {
@@ -43,7 +48,9 @@ describe('Michel reads a line to its end', () => {
         const best = plies[index]!.evidence!.best!;
         const outcome = readLine(plies[index]!.fen, best.moves, best, plies[index - 1]!.fen)!;
         expect(outcome).toMatchObject({ side: 'w', nature: 'tactic', gain: 2, exchange: true });
-        expect(text(index)).toContain('Il fallait Fg5. Au bout de la suite, tu gagnes la qualité');
+        // In pieces, not in points.
+        expect(told(outcome)).toMatch(/^À la fin, tu gagnes une tour contre un (fou|cavalier) : la qualité\.$/);
+        expect(text(index)).toContain('ton fou f4 est toujours attaqué. Mieux : Fg5, qui met ton fou à l’abri.');
     });
 
     it('a recapture is not a gain: the line is counted from the position before the move', () => {
@@ -51,11 +58,6 @@ describe('Michel reads a line to its end', () => {
         const reply = plies[index]!.evidence!.reply!;
         const outcome = readLine(after(index), reply.moves, reply, plies[index]!.fen);
         expect(outcome?.gain ?? 0).toBe(0);
-    });
-
-    it('9.Dxd7+, an inaccuracy: a finesse of the engine, nothing serious for a beginner', () => {
-        expect(text(at(9), 'debutant')).toContain('Une finesse de moteur : il préférait Fg5. Rien de grave à ton niveau.');
-        expect(text(at(9))).toContain('nuance de position');
     });
 });
 
@@ -66,10 +68,10 @@ describe('a simpler move, nearly as good', () => {
             ply: {
                 fen,
                 uci: 'h2h4',
-                class: 'inaccuracy',
+                class: 'mistake',
                 phase: 'opening',
                 evidence: {
-                    best: { moves: ['f1c4', 'g8f6', 'd2d3'], cp: 40, mate: null },
+                    best: { moves: ['a2a3', 'g8f6', 'd2d3'], cp: 40, mate: null },
                     second: { moves: ['g1f3', 'b8c6', 'f1b5'], cp: 32, mate: null },
                     reply: { moves: ['d7d5', 'e4d5', 'd8d5'], cp: -10, mate: null },
                 },
@@ -77,17 +79,22 @@ describe('a simpler move, nearly as good', () => {
             previous: null,
             earlier: null,
         });
-        const simpler = ideas.find((i) => i.kind === 'simpler');
-        expect(simpler?.line?.moves[0]).toBe('g1f3');
-        expect(simpler?.simple?.kind).toBe('develops');
+        const simpler = ideas.find((i) => i.kind === 'better')?.simpler;
+        expect(simpler?.line.moves[0]).toBe('g1f3');
+        expect(simpler?.simple.kind).toBe('develops');
     });
 });
 
 describe('the expected move', () => {
-    it('is named after a mistake of the opponent too', () => {
-        const line = moveExplanation('mistake', 'h5', 'Cf6', false, ['Il ouvre son roi.'], () => 0);
-        expect(line.text).toContain('Le coup attendu : <strong>Cf6</strong>.');
-        const said = moveExplanation('mistake', 'h5', 'Cf6', false, ['Il fallait <strong>Cf6</strong>.'], () => 0);
-        expect(said.text).not.toContain('Le coup attendu');
+    const line = (mine: boolean, ideas: string[], cls: 'mistake' | 'good' = 'mistake') => moveExplanation(cls, 'h5', 'Cf6', mine, ideas, () => 0).text;
+
+    it('is named after the player’s own mistake, once', () => {
+        expect(line(true, ['Il ouvre son roi.'])).toBe('Il ouvre son roi. Mieux : <strong>Cf6</strong>.');
+        expect(line(true, ['Mieux : <strong>Cf6</strong>, qui sort ton cavalier.'])).toBe('Mieux : <strong>Cf6</strong>, qui sort ton cavalier.');
+        expect(line(true, ['Le pion avance.'], 'good')).toBe('Le pion avance. Encore mieux : <strong>Cf6</strong>.');
+    });
+
+    it('is not after the opponent’s: what matters then is the answer', () => {
+        expect(line(false, ['Il ouvre son roi.'])).toBe('Il ouvre son roi.');
     });
 });

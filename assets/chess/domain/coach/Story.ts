@@ -83,7 +83,7 @@ export function storyOf(plies: readonly StoryPly[], player: Color, result: 'win'
     if (winner) {
         for (let i = Math.max(0, turning); i < plies.length; i++) {
             if (moverOf(i) !== winner) continue;
-            const tactic = ideasAt(i).find((idea) => idea.kind === 'tactic' && idea.by === winner && !idea.answer && idea.theme);
+            const tactic = ideasAt(i).find((idea) => idea.kind === 'tactic' && idea.by === winner && idea.theme);
             if (!tactic) continue;
             const name = THEME_NAMES[tactic.theme!];
             const after = conversion(plies, i, winner, ideasAt);

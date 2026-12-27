@@ -1,6 +1,6 @@
 import { Chess } from 'chess.js';
 import { exposure, isFreeToTake, see } from '../board/Exchange.ts';
-import { between, other, Position, RAY_ROLES, rankOf, type Role, type Side, stepBetween } from '../board/Position.ts';
+import { between, other, Position, RAY_ROLES, type Role, type Side, stepBetween } from '../board/Position.ts';
 import { kingShelter } from '../board/Structure.ts';
 import type { Square, Uci } from '../types.ts';
 import type { Cause } from './Causes.ts';
@@ -51,8 +51,6 @@ export type Motif =
     | 'checks'
     /** A pawn that queens. */
     | 'promotion'
-    /** The queens exchanged. */
-    | 'queens'
     /** The pawns in front of the king broken. */
     | 'shelter'
     | 'mate';
@@ -117,8 +115,8 @@ export type Fault =
 /** What the move that should have been does about it. */
 export interface Remedy {
     line: IdeaLine;
-    does: 'takes' | 'retakes' | 'saves' | 'guards' | 'covers' | 'castles' | 'queens' | 'check' | 'mate' | 'strikes' | 'plain';
-    /** What it takes, saves or guards. */
+    does: 'takes' | 'retakes' | 'removes' | 'saves' | 'guards' | 'covers' | 'castles' | 'queens' | 'check' | 'mate' | 'strikes' | 'plain';
+    /** What it takes (`removes`: the piece that was attacking), saves or guards. */
     piece?: Actor;
     blow?: Blow;
 }
@@ -283,7 +281,8 @@ const WEIGHT = 0.5;
 function hauls(list: readonly Exchange[], side: Side, shift: number): Haul[] {
     return list
         .map((exchange) => ({ exchange, worth: balance(exchange, side), when: exchange.at[0]! + shift }))
-        .filter((h) => h.worth >= WEIGHT);
+        // What could still be taken back when the line stops is no gain by itself.
+        .filter((h) => h.worth >= WEIGHT && (tollOf(h.exchange, other(side)).lost.length > 0 || h.exchange.made[side] > 0));
 }
 
 /** The one to talk about: the first that weighs at least half of the heaviest. */
@@ -465,8 +464,9 @@ function gestureOf(reel: Reel, by: Side): Blow | null {
     const coming = announced(reel) ?? nailed(reel);
     if (coming) return coming;
     if (strike && isMinorOrMore(strike.targets[0]!)) {
-        const flees = second?.move.from === strike.targets[0]!.square;
-        return { by, ...strike, motif: flees ? 'chase' : 'attack', at: 0, line: line(flees ? 2 : 1) };
+        const [target] = strike.targets;
+        const flees = second?.move.from === target!.square;
+        return { by, ...strike, motif: flees ? 'chase' : 'attack', at: 0, line: line(flees ? 2 : 1), odds: oddsOn(reel.boards[1]!, target!.square) };
     }
     return null;
 }
@@ -481,7 +481,9 @@ function nailed(reel: Reel): Blow | null {
     const guarded = after.attacks(pin.pinned);
     const used = reel.nodes.findIndex((n, i) => i > 0 && i <= SIGHT && n.mover === first.mover && !!n.move.captured && (n.move.to === pin.pinned || guarded.includes(n.move.to)));
     if (used < 0) return null;
-    return { by: first.mover, motif: 'pin', at: 0, takes: used, line: ideaLine(reel.fen, reel.nodes.map((n) => n.move.lan), used + 1), striker: actor(after, pin.pinner)!, targets: [actor(after, pin.pinned)!], through: actor(after, pin.behind)! };
+    const prize = trail(reel.nodes, used, takenSquare(reel.nodes[used]!))[1]!;
+    const targets = [pin.pinned, prize].filter((s, i, all) => all.indexOf(s) === i && after.at(s)?.side === side).map((s) => actor(after, s)!);
+    return { by: first.mover, motif: 'pin', at: 0, takes: used, line: ideaLine(reel.fen, reel.nodes.map((n) => n.move.lan), used + 1), striker: actor(after, pin.pinner)!, targets, through: actor(after, pin.behind)! };
 }
 
 /** The blow that comes once a check or a trade has been answered: « après Txg6, Cxe5 attaque la dame et la tour ». */
@@ -582,7 +584,7 @@ function causeOf(motif: Motif): Cause {
         case 'chase': return 'time';
         case 'pin': return 'pinned';
         case 'guard': return 'guard';
-        case 'checks': case 'shelter': case 'queens': return 'king';
+        case 'checks': case 'shelter': return 'king';
         case 'promotion': return 'endgame';
         case 'mate': return 'mate';
         default: return 'threat';
@@ -822,7 +824,9 @@ function remedyOf(wanted: Reel, mistake: Pick<Mistake, 'cause' | 'blow' | 'fault
         // It was safe where it was: the better move is about something else.
         if (home === own.move.from && !danger) continue;
         const at = home === from ? to : home;
-        if (exposure(after, at, true) > 0) continue;
+        // Castling has taken it along, or it is still in danger there.
+        if (after.at(at)?.side !== own.mover || exposure(after, at, true) > 0) continue;
+        if (taken && danger && home !== from && before.attackers(taken.side, home).includes(taken.square)) return { line, does: 'removes', piece: taken };
         if (home === from) return { line, does: 'saves', piece: actor(after, to)! };
         if (after.attacks(to).includes(home) && !before.attacks(from).includes(home)) return { line, does: 'guards', piece: actor(after, home)! };
         if (danger && stepBetween(home, to)) return { line, does: 'covers', piece: actor(after, home)! };
@@ -833,7 +837,3 @@ function remedyOf(wanted: Reel, mistake: Pick<Mistake, 'cause' | 'blow' | 'fault
     if (node.move.san.includes('+')) return { line, does: 'check' };
     return { line, does: 'plain' };
 }
-
-/** The rank a side's pieces start on: a piece still there has not come out. */
-export const homeRank = (side: Side): number => (side === 'w' ? 0 : 7);
-export const isHome = (piece: Actor): boolean => rankOf(piece.square) === homeRank(piece.side);

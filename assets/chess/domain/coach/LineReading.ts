@@ -1,9 +1,10 @@
 import { Chess } from 'chess.js';
 import { type Concept, conceptTerms } from '../board/Concepts.ts';
-import { fileOf, other, Position, type Side } from '../board/Position.ts';
+import { fileOf, other, Position, type Role, type Side } from '../board/Position.ts';
 import { FILE_NAMES, structure } from '../board/Structure.ts';
 import type { Square, Uci } from '../types.ts';
 import { winPercent } from '../WinningChances.ts';
+import { evenOut, type Toll } from './Toll.ts';
 
 /**
  * What a line leads to, read at its end: a mate, material, or an edge of position, and then which one.
@@ -29,6 +30,8 @@ export interface LineOutcome {
     mate: boolean;
     /** Material won by `side`, in pawns. */
     gain: number;
+    /** The same in pieces, unless a pawn queened on the way. */
+    toll: Toll | null;
     /** The material won is the quality: a rook for a bishop or a knight. */
     exchange: boolean;
     /** What the edge of position is made of, the strongest first (at most MAX_FACTS). */
@@ -69,16 +72,17 @@ export function readLine(fen: string, moves: readonly Uci[], end: { cp: number |
     // The side the line works for: the engine's, else the material's, else the side that starts it.
     const white = end ? winPercent(end) : null;
     const mover: Side = fen.split(' ')[1] === 'b' ? 'b' : 'w';
-    const materialWhite = settled(fens, 'w') - base.materialDiff('w');
+    const materialWhite = settled(fens, 'w').materialDiff('w') - base.materialDiff('w');
     const side: Side = white !== null && Math.abs(white - 50) >= 5 ? (white > 50 ? 'w' : 'b') : materialWhite !== 0 ? (materialWhite > 0 ? 'w' : 'b') : mover;
-    const gain = settled(fens, side) - base.materialDiff(side);
+    const settledIn = settled(fens, side);
+    const gain = settledIn.materialDiff(side) - base.materialDiff(side);
     const mate = chess.isCheckmate() || (end?.mate !== null && end?.mate !== undefined && (end.mate > 0) === (side === 'w'));
     const chances = white === null ? null : side === 'w' ? white : 100 - white;
     const exchange = gain === 2 && wonTheExchange(base, last, side);
 
     const facts = gain >= 1 || mate ? [] : positionFacts(first, last, fen, fens.at(-1)!, side);
     const nature = mate || gain >= 1 ? 'tactic' : facts.length && (chances === null || chances >= CLEAR_EDGE) ? 'strategy' : 'unclear';
-    return { side, nature, mate, gain: Math.max(0, gain), exchange, facts, chances, plies: fens.length - 1 };
+    return { side, nature, mate, gain: Math.max(0, gain), toll: tollBetween(base, settledIn, side), exchange, facts, chances, plies: fens.length - 1 };
 }
 
 /** One rook more against one minor piece less, the rest even: the quality. */
@@ -88,11 +92,24 @@ function wonTheExchange(before: Position, after: Position, side: Side): boolean 
     return lost(other(side), 'r') - lost(side, 'r') === 1 && lost(side, 'nb') - lost(other(side), 'nb') === 1;
 }
 
-/** The material at the end of the line for a side, the last exchange played out (the worse of the last two). */
-function settled(fens: string[], side: Side): number {
-    const at = (i: number) => Position.fromFen(fens[i]!).materialDiff(side);
-    const n = fens.length - 1;
-    return n >= 2 ? Math.min(at(n), at(n - 1)) : at(n);
+/** The position the material of a side is counted in at the end of a line: the last exchange played out (the worse of the last two). */
+function settled(fens: string[], side: Side): Position {
+    const last = Position.fromFen(fens.at(-1)!);
+    if (fens.length < 3) return last;
+    const before = Position.fromFen(fens.at(-2)!);
+    return before.materialDiff(side) < last.materialDiff(side) ? before : last;
+}
+
+const ROLES: readonly Role[] = ['q', 'r', 'b', 'n', 'p'];
+
+/** What a side gives and gets between two positions; null when a pawn has become something else. */
+function tollBetween(before: Position, after: Position, side: Side): Toll | null {
+    const count = (position: Position, s: Side, role: Role) => position.all(s).filter(([, p]) => p.role === role).length;
+    const gone = (s: Side) => ROLES.map((role) => ({ role, n: count(before, s, role) - count(after, s, role) }));
+    const [given, taken] = [gone(side), gone(other(side))];
+    if ([...given, ...taken].some(({ n }) => n < 0)) return null;
+    const roles = (list: typeof given) => list.flatMap(({ role, n }) => Array.from({ length: n }, () => role));
+    return evenOut(roles(given), roles(taken));
 }
 
 function positionFacts(first: Position, last: Position, fen: string, lastFen: string, side: Side): Fact[] {

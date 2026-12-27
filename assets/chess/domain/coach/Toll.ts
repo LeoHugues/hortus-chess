@@ -66,12 +66,14 @@ export interface Toll {
     won: Role[];
 }
 
-export function tollOf(exchange: Exchange, side: Side): Toll {
-    const lost = [...exchange.lost[side]];
+export const tollOf = (exchange: Exchange, side: Side): Toll => evenOut(exchange.lost[side], exchange.lost[other(side)]);
+
+export function evenOut(given: readonly Role[], taken: readonly Role[]): Toll {
+    const lost = [...given];
     const won: Role[] = [];
-    for (const role of exchange.lost[other(side)]) {
+    for (const role of taken) {
         // A knight for a bishop is an even trade too.
-        const at = lost.findIndex((r) => r === role || (WORTH[r] === WORTH[role]));
+        const at = lost.findIndex((r) => r === role || WORTH[r] === WORTH[role]);
         if (at >= 0) lost.splice(at, 1);
         else won.push(role);
     }
