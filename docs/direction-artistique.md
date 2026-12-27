@@ -98,11 +98,21 @@ en « sur mesure ». Tout est déclaré dans `App\Settings\Settings` (`TABLES`, 
   partagé avec `loup.mjs`), sans socle ni ombres : lisible jusqu’à 24 px. Sur Android, le fond de l’icône
   adaptative est la couleur `clay`.
 - **Marques** : dernier coup soleil, sélection terre cuite cerclée, destinations et prises à l’encre, échec
-  corail, prémouvements sauge ; toutes translucides pour s’accorder à chaque damier.
-- **Les dessins de Michel** (`ui/BoardArrows.ts`) : des flèches épaisses, translucides, d’une seule pièce,
-  soulevées par une ombre douce (vert le bon coup, bleu l’idée, rouge la menace, orange la réponse) ; les flèches
-  du moteur et des leçons prennent les mêmes couleurs. Une case désignée **prend elle-même la couleur**, sous
-  la pièce (surbrillances de Chessground), jamais un cadre posé dessus ; une menace pulse deux fois.
+  corail, prémouvements sauge, coup faux d’un exercice en rouge ; toutes translucides pour s’accorder à chaque damier.
+- **Les dessins sur l’échiquier** (`domain/coach/Shapes.ts` dit le sens de chaque signe, `ui/BoardArrows.ts` les trace) :
+  les mêmes partout, du bilan aux problèmes, aux leçons et aux indices. Un signe n’a qu’un sens.
+  - **La forme dit ce que c’est** : une flèche, un coup ; un trait sans pointe, ce qu’une pièce vise de là où elle est
+    (une attaque, un clouage, une colonne) ; un cercle, la pièce ou la case dont parle la phrase.
+  - **La couleur dit ce que ça vaut pour celui qui lit** : vert `#2E9E50`, le coup à jouer, un seul à la fois ; rouge
+    `#DD3B31`, ce que l’adversaire prend ou menace ; bleu `#2F7FD6`, l’idée ; gris `#6E655C`, la réponse au milieu d’une
+    combinaison ; orange `#F08A2A`, un coup donné sans explication (l’indice demandé, le moteur). Dans la bulle, le mot
+    prend la couleur de son dessin.
+  - **Le tracé** : une flèche part du bord de la pièce et s’arrête avant celle qu’elle vise ; le saut du cavalier tourne à
+    angle droit, la grande branche d’abord. La première est la plus épaisse, la réponse la plus fine ; numérotées dès
+    qu’il y en a deux, trois au plus. Les flèches passent sur les pièces, les traits et les cercles **dessous** ; un
+    liseré crème les garde lisibles sur chaque damier. Aucun dessin ne peint une case. Une pièce menacée pulse deux fois.
+  - **Rien d’impossible** : une flèche part d’une pièce qui est là et montre un coup qui se joue (`domain/coach/Sketch.ts`
+    refuse les autres) ; `tests/js/drawings.ts` le revérifie à part, et que le dessin montre le coup nommé.
 - Dans les réglages, l’aperçu change en direct, sans recharger ni remonter la page.
 
 ## Écrans
@@ -130,8 +140,8 @@ reste garde sa place dessous (lue une fois par mise en page : l’échiquier ne 
 - **Ta séance** : une pastille par position, à la couleur de ce qu’elle est (corail : tes parties ; soleil : à
   refaire ; prune : le motif du jour ; terre cuite : le défi), puis à celle de son résultat (sauge trouvée, soleil
   avec un indice, corail manquée). Les mêmes pastilles sur la carte, au pied de l’en-tête et au bilan.
-- **Un coup manqué** (problèmes, séance, Mes erreurs) : la bulle passe en corail, une flèche montre ce que
-  l’adversaire répond, et Michel dit ce qu’on y perd (`domain/coach/Refutation.ts`). On réessaie, ou on regarde.
+- **Un coup manqué** (problèmes, séance, Mes erreurs) : la bulle passe en corail, les cases du coup en rouge, une flèche
+  rouge montre ce que l’adversaire répond, et Michel dit ce qu’on y perd (`domain/coach/Refutation.ts`). On réessaie, ou on regarde.
 - **Barre du bas** : la même partout où l’on s’exerce. À gauche les aides, sans relief ; à droite le geste principal.
   « Suivant » est toujours en terre cuite, y compris dans la revue d’une partie.
 - **Une série, un niveau, un badge** gagnés au milieu d’un exercice attendent la fin de l’exercice pour s’afficher
@@ -148,10 +158,9 @@ reste garde sa place dessous (lue une fois par mise en page : l’échiquier ne 
   au trait, puis le verdict), « Les Blancs jouent », le classement du problème, et une pastille par coup à
   trouver (sauge trouvé, corail manqué, cerclée montrée par la solution). Une fois fini, les motifs remplacent
   la ligne du classement et la barre du prochain palier court au pied de l’en-tête. « Comprendre » : Michel
-  reprend la solution coup par coup, avec ses flèches, puis dit l’idée du problème (`domain/coach/PuzzleCoach.ts`).
+  reprend la solution coup par coup, avec ses dessins, puis dit l’idée du problème (`domain/coach/PuzzleCoach.ts`).
 - **Indice** : d’abord l’idée du problème dans les mots de Michel (« Cherche une fourchette… »), puis une case
-  dorée qui clignote doucement sur la pièce à jouer, puis la flèche du coup.
-- **Flèches** du moteur et des leçons plus épaisses et plus franches (vert, rouge, or), lisibles sur tous les damiers.
+  dorée qui clignote doucement sur la pièce à jouer, puis la flèche du coup, en orange.
 - **Rush** en plein écran : barre de temps (terre cuite → soleil, rouge clignotant à la fin), score central qui
   grossit à chaque réussite, échiquier qui tremble à chaque erreur.
 - **Jouer** (`templates/play/`) : des décisions dans leur ordre (contre qui, quelle cadence), les options dans une
@@ -182,6 +191,10 @@ reste garde sa place dessous (lue une fois par mise en page : l’échiquier ne 
   coups, du plus foncé au plus clair (meilleur `#2F9A4C`, excellent `#62B85A`, bon `#A9D88E`), bleu pour le très
   bien `#5FA2E6`, marron clair pour la théorie `#C9A27A`, puis l’orange et le rouge quand ça se gâte
   (imprécision `#F2B13F`, erreur `#EC7A2F`, occasion manquée `#F47A6C`, gaffe `#DC3B2E`).
+- **Les scènes de Michel** (« Coup par coup », `domain/coach/Staging.ts`) : une scène, c’est une position, un dessin et une
+  phrase, nés de la même idée. Une erreur en a deux, jamais l’une sur l’autre : pourquoi, sur la position d’après ; que
+  jouer, sur celle d’avant (`ui/SceneBoard.ts` reprend le coup, sans bruit, puis le rejoue). Chaque scène a sa page dans
+  la bulle : on la touche pour passer à la suivante, un point par page, à la couleur de son dessin.
 
 ## Composants partagés
 
@@ -229,7 +242,8 @@ humeur, sautille de joie (`cheer`) et secoue la tête quand ça rate (`oops`).
   13 px, puis montre « … » et s’ouvre d’un toucher par-dessus l’échiquier. Dans les problèmes, les leçons et
   les parties, les mots s’écrivent un à un, mais tout le texte est posé dès le départ (les mots non dits sont
   seulement transparents) : rien ne bouge. Dans l’analyse (bilan, coup par coup), on lit : ses mots sont là
-  tout de suite, avec l’échiquier.
+  tout de suite, avec l’échiquier. Dans « Coup par coup », la bulle ne grandit pas : ce qui n’y tient pas va à la page
+  suivante, coupé entre deux phrases.
 - **Ordre des retours** : la case et le son tout de suite, Michel 120 ms après (`REACTION_DELAY`), la récompense
   (confettis, XP) vers 450 ms.
 - Les noms de joueurs viennent des pseudos : ils sont échappés avant d’entrer dans ses bulles.
