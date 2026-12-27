@@ -10,9 +10,16 @@ import { other, type Piece, type Position, type Side } from './Position.ts';
  */
 const SEE_VALUE: Record<Piece['role'], number> = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 100 };
 
-function cheapestAttacker(position: Position, side: Side, square: Square): Square | null {
+/** Whether the piece on a square may go to another without uncovering its king. */
+export function isFreeToTake(position: Position, from: Square, to: Square): boolean {
+    const ray = position.pin(from);
+    return ray === null || ray.includes(to);
+}
+
+function cheapestAttacker(position: Position, side: Side, square: Square, pins: boolean): Square | null {
     let best: Square | null = null;
     for (const from of position.attackers(side, square)) {
+        if (pins && !isFreeToTake(position, from, square)) continue;
         if (best === null || SEE_VALUE[position.at(from)!.role] < SEE_VALUE[position.at(best)!.role]) best = from;
     }
     return best;
@@ -21,8 +28,9 @@ function cheapestAttacker(position: Position, side: Side, square: Square): Squar
 /**
  * What the side moving from `from` to `to` wins, in pawns, the exchanges on `to` played out: positive
  * when it wins material, 0 when even (or a safe square), negative when the piece is lost on the way.
+ * @param pins count out the pieces pinned to their king, as Stockfish does: they defend nothing
  */
-export function see(position: Position, from: Square, to: Square): number {
+export function see(position: Position, from: Square, to: Square, pins = false): number {
     const attacker = position.at(from);
     if (!attacker) return 0;
     const target = position.at(to);
@@ -31,7 +39,7 @@ export function see(position: Position, from: Square, to: Square): number {
     let onSquare = attacker;
     let side = other(attacker.side);
     for (;;) {
-        const next = cheapestAttacker(board, side, to);
+        const next = cheapestAttacker(board, side, to, pins);
         if (next === null) break;
         const piece = board.at(next)!;
         const after = board.with({ [next]: null, [to]: piece });
@@ -47,19 +55,20 @@ export function see(position: Position, from: Square, to: Square): number {
 }
 
 /** The most a side wins by taking on a square (0 when it cannot take, or would lose by taking). */
-export function captureGain(position: Position, side: Side, square: Square): number {
+export function captureGain(position: Position, side: Side, square: Square, pins = false): number {
     let best = 0;
     for (const from of position.attackers(side, square)) {
         if (position.at(from)!.role === 'k' && position.attackers(other(side), square).length) continue;
-        best = Math.max(best, see(position, from, square));
+        if (pins && !isFreeToTake(position, from, square)) continue;
+        best = Math.max(best, see(position, from, square, pins));
     }
     return best;
 }
 
 /** What the opponent wins by taking the piece on a square: the piece is « en prise » when it is above 0. */
-export function exposure(position: Position, square: Square): number {
+export function exposure(position: Position, square: Square, pins = false): number {
     const piece = position.at(square);
-    return piece ? captureGain(position, other(piece.side), square) : 0;
+    return piece ? captureGain(position, other(piece.side), square, pins) : 0;
 }
 
 /** The pieces of a side the opponent can win (by the exchange), the most costly first. */

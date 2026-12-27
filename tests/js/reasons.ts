@@ -94,7 +94,7 @@ export const REASONS: Readonly<Record<string, Expected>> = {
         coach: 'Tg1 clouait son cavalier g6 sur son roi : c’est là qu’était l’attaque, pas en a5.',
     },
     'gaspard-ines/37…Rf6': {
-        causes: ['double', 'king'], names: ['Ce3'],
+        causes: ['double', 'king', 'trapped'], names: ['Ce3'],
         coach: 'Ton roi sort de son abri : Ce3 menace Cd5+, une fourchette sur ton roi et ta dame.',
     },
     'gaspard-ines/38…Tg7': {
@@ -106,7 +106,7 @@ export const REASONS: Readonly<Record<string, Expected>> = {
         coach: 'Tu poses ta tour là où la sienne la prend. Et sa dame f4 était à prendre.',
     },
     'gaspard-margaux/7…Cf6': {
-        causes: ['double'], pieces: ['e8', 'b4'], names: ['Da4+'],
+        causes: ['double', 'threat'], pieces: ['e8', 'b4'], names: ['Da4+'],
         coach: 'Da4+ attaque ton roi et ton fou b4 en même temps. Il fallait d’abord échanger ce fou.',
     },
     'gaspard-margaux/9.Fb5': {
@@ -174,7 +174,7 @@ export const REASONS: Readonly<Record<string, Expected>> = {
         coach: 'Tu gagnes une tour, c’est très bien aussi. Dxe5 prenait le cavalier qui vient donner échec.',
     },
     'margaux-gaspard/12…Fxc3': {
-        causes: ['double', 'king'], pieces: ['h8'], names: ['Dxc3'],
+        causes: ['guard', 'double', 'king'], pieces: ['h8'], names: ['Dxc3'],
         coach: 'Ton fou gardait la grande diagonale : sans lui, Dxc3 attaque ta tour h8 et ton roi doit sortir.',
     },
     'margaux-gaspard/15.Cb6+': {

@@ -46,7 +46,10 @@ export function exchanges(nodes: readonly LineNode[], own: LineNode | null = nul
     nodes.forEach(count);
     const last = nodes.at(-1);
     if (last) {
-        for (const [square, exchange] of open) exchange.pending[last.after.turn] += captureGain(last.after, last.after.turn, square);
+        const turn = last.after.turn;
+        for (const [square, exchange] of open) {
+            if (last.after.at(square)?.side === other(turn)) exchange.pending[turn] += captureGain(last.after, turn, square, true);
+        }
     }
     return out;
 }

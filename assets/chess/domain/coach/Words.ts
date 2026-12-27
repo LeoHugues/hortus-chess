@@ -1,10 +1,10 @@
 import { distance } from '../board/Position.ts';
-import type { Color, Square, Uci } from '../types.ts';
-import type { Level } from './Pedagogy.ts';
+import type { Square, Uci } from '../types.ts';
 import type { Fact, LineOutcome } from './LineReading.ts';
 import type { Actor, Idea, IdeaKind } from './Reasoning.ts';
 import type { InsightShape, InsightTone } from './Shapes.ts';
 import type { Theme } from './Tagger.ts';
+import { capital, FEMININE, frenchMove, gainText, isMine, list, move, nameOf, NOUN, PLURAL, says, toneTag, type Voice } from './Voice.ts';
 
 /**
  * Michel's words for an idea (Reasoning.ts), and what he draws for it. He speaks to the player (« ton
@@ -12,9 +12,7 @@ import type { Theme } from './Tagger.ts';
  * board that is nobody's, of « les Blancs » and « les Noirs ». Short sentences, the reason first, the
  * moves written the French way (Fxf6).
  */
-const NOUN: Record<Actor['role'], string> = { p: 'pion', n: 'cavalier', b: 'fou', r: 'tour', q: 'dame', k: 'roi' };
-const PLURAL: Record<Actor['role'], string> = { p: 'pions', n: 'cavaliers', b: 'fous', r: 'tours', q: 'dames', k: 'rois' };
-const FEMININE = new Set<Actor['role']>(['r', 'q']);
+export { frenchMove, gainText, nameOf, type Voice } from './Voice.ts';
 
 /** The names Lichess gives its themes in French. */
 export const THEME_NAMES: Record<Theme, string> = {
@@ -45,53 +43,6 @@ const THEME_HINTS: Partial<Record<Theme, string>> = {
     sacrifice: 'on donne du matériel pour gagner davantage',
     exposedKing: 'le roi n’a plus ses pions pour l’abriter',
 };
-
-const FRENCH: Record<string, string> = { K: 'R', Q: 'D', R: 'T', B: 'F', N: 'C' };
-/** A move written with French letters (Fxe5, Cf3), as on the score sheet. */
-export function frenchMove(san: string): string {
-    return san.replace(/[KQRBN]/g, (letter) => FRENCH[letter] ?? letter);
-}
-
-const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
-const toneTag = (kind: InsightTone, text: string) => `<b class="tone-${kind}">${text}</b>`;
-const move = (san: string) => `<strong>${frenchMove(san)}</strong>`;
-const list = (items: string[]) => (items.length <= 1 ? items.join('') : `${items.slice(0, -1).join(', ')} et ${items[items.length - 1]}`);
-
-export interface Voice {
-    /** The player who reads, or null on a board that is nobody's. */
-    viewer: Color | null;
-    level: Level;
-}
-
-const sideColor = (side: Actor['side']): Color => (side === 'w' ? 'white' : 'black');
-
-/** « ton fou e2 », « sa dame », « le pion f7 ». */
-export function nameOf(piece: Actor, voice: Voice, withSquare = true): string {
-    const feminine = FEMININE.has(piece.role);
-    const mine = voice.viewer !== null && sideColor(piece.side) === voice.viewer;
-    const det = voice.viewer === null ? (feminine ? 'la' : 'le') : mine ? (feminine ? 'ta' : 'ton') : feminine ? 'sa' : 'son';
-    const where = withSquare && piece.role !== 'q' && piece.role !== 'k' ? ` ${piece.square}` : '';
-    return `${det} ${NOUN[piece.role]}${where}`;
-}
-
-/** The subject for a side, and its verb: « tu menaces », « il menace », « les Blancs menacent ». */
-function says(side: Actor['side'], voice: Voice, verbs: { tu: string; il: string; ils: string }): string {
-    if (voice.viewer === null) return `${side === 'w' ? 'les Blancs' : 'les Noirs'} ${verbs.ils}`;
-    return sideColor(side) === voice.viewer ? `tu ${verbs.tu}` : `il ${verbs.il}`;
-}
-
-const isMine = (side: Actor['side'], voice: Voice) => voice.viewer !== null && sideColor(side) === voice.viewer;
-
-/** « un pion », « une pièce »: what a gain of material amounts to. */
-export function gainText(gain: number): string {
-    if (gain >= 9) return 'énormément de matériel';
-    if (gain >= 6) return 'plus d’une tour';
-    if (gain === 5) return 'une tour';
-    if (gain === 4) return 'une pièce et un pion';
-    if (gain >= 3) return 'une pièce';
-    if (gain >= 2) return 'deux pions';
-    return 'un pion';
-}
 
 /** « tes pièces », « ses pièces », « les pièces noires »: what a side owns. */
 function owned(owner: Actor['side'], voice: Voice, noun: 'pièces' | 'pions' | 'roi'): string {

@@ -2,13 +2,12 @@ import { Chess, type Move } from 'chess.js';
 import { see } from '../board/Exchange.ts';
 import { distance, fileOf, other, Position, rankOf, type Role, type Side, VALUE } from '../board/Position.ts';
 import { pawnStructure } from '../board/Structure.ts';
-import type { Phase } from '../GameReport.ts';
 import type { MoveClass } from '../Review.ts';
 import type { Square, Uci } from '../types.ts';
-import { winPercent } from '../WinningChances.ts';
-import { nullMoveFen, type PlyEvidence, type ProbeLine, scoreFor, THREAT_GAIN } from './Evidence.ts';
+import { nullMoveFen, type ProbeLine, scoreFor, THREAT_GAIN } from './Evidence.ts';
 import { type LineNode, TacticalLine } from './Line.ts';
 import { type LineOutcome, readLine } from './LineReading.ts';
+import { type Actor, actor, type Context, type IdeaLine, ideaLine, play, type PlyInput, sideOfFen, winFor } from './Scene.ts';
 import { cook, type Theme } from './Tagger.ts';
 
 /**
@@ -20,24 +19,11 @@ import { cook, type Theme } from './Tagger.ts';
  *
  * Words come later (Words.ts), and the choice of what to say for the player's level (Pedagogy.ts).
  */
+export type { Actor, Context, IdeaLine, PlyInput } from './Scene.ts';
+
 export type IdeaKind =
     | 'mate' | 'tactic' | 'missed' | 'punish' | 'finesse' | 'simpler' | 'ignoresThreat' | 'hangs' | 'wins' | 'trade' | 'recapture' | 'threat' | 'parries'
     | 'unpins' | 'pins' | 'structure' | 'passedPawn' | 'promotes' | 'castles' | 'develops' | 'center' | 'kingActivity' | 'check';
-
-/** A piece in an idea: where it stands, what it is, whose it is. */
-export interface Actor {
-    square: Square;
-    role: Role;
-    side: Side;
-}
-
-export interface IdeaLine {
-    /** The position the moves start from. */
-    fen: string;
-    moves: Uci[];
-    /** The same moves in SAN (English letters: Words.ts writes them the French way). */
-    sans: string[];
-}
 
 export interface Idea {
     kind: IdeaKind;
@@ -76,60 +62,9 @@ export const TEACHABLE: readonly Theme[] = [
     'xRayAttack', 'intermezzo', 'interference', 'clearance', 'promotion', 'underPromotion', 'sacrifice', 'hangingPiece', 'exposedKing',
 ];
 
-export interface PlyInput {
-    /** The position before the move. */
-    fen: string;
-    uci: Uci;
-    class: MoveClass | null;
-    evidence?: PlyEvidence | undefined;
-    phase: Phase;
-}
-
-export interface Context {
-    ply: PlyInput;
-    /** The opponent's move just before, if any: the scene a tactic is set in, the threat it made. */
-    previous?: PlyInput | null;
-    /** The move before that one (the scene of the opponent's move). */
-    earlier?: PlyInput | null;
-}
-
 const ERRORS: readonly MoveClass[] = ['inaccuracy', 'mistake', 'miss', 'blunder'];
 /** A threat or a parry counts when it moves the winning chances by this much (in points of 100). */
 export const THREAT_WIN = 10;
-
-const sideOfFen = (fen: string): Side => (fen.split(' ')[1] === 'b' ? 'b' : 'w');
-const winFor = (line: Pick<ProbeLine, 'cp' | 'mate'>, side: Side) => (side === 'w' ? winPercent(line) : 100 - winPercent(line));
-
-function actor(position: Position, square: Square): Actor | null {
-    const piece = position.at(square);
-    return piece ? { square, role: piece.role, side: piece.side } : null;
-}
-
-function play(fen: string, uci: Uci): Move | null {
-    try {
-        return new Chess(fen).move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] });
-    } catch {
-        return null;
-    }
-}
-
-function sansOf(fen: string, moves: readonly Uci[]): string[] {
-    const chess = new Chess(fen);
-    const out: string[] = [];
-    for (const uci of moves) {
-        try {
-            out.push(chess.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] }).san);
-        } catch {
-            break;
-        }
-    }
-    return out;
-}
-
-function ideaLine(fen: string, moves: readonly Uci[], plies = 4): IdeaLine {
-    const kept = moves.slice(0, plies);
-    return { fen, moves: kept, sans: sansOf(fen, kept) };
-}
 
 /** The best teachable theme of a line told for its `pov`, with the material it wins. */
 function tactic(line: TacticalLine | null): { theme: Theme; gain: number; line: TacticalLine } | null {
