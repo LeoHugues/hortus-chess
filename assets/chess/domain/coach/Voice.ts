@@ -88,11 +88,12 @@ export function winText(toll: Toll | null | undefined, gain: number): string {
     return `${piecesText(toll.won)}${toll.lost.length ? ` contre ${piecesText(toll.lost)}` : ''}`;
 }
 
-/** What a side gives: « ta dame », « deux pièces », « une tour et un pion ». */
-export function givenText(roles: readonly Role[], side: Side, voice: Voice): string {
-    if (roles.length === 1) return `${determiner({ role: roles[0]!, side }, voice)} ${NOUN[roles[0]!]}`;
+/** What a side gives: « ta dame », « un pion », « deux pièces », « ta dame et un pion ». `twin`: one of two alike, « un fou ». */
+export function givenText(roles: readonly Role[], side: Side, voice: Voice, twin = false): string {
+    const own = (role: Role) => `${determiner({ role, side }, voice)} ${NOUN[role]}`;
+    if (roles.length === 1 && roles[0] !== 'p' && !twin) return own(roles[0]!);
     if (roles.length === 2 && roles.every((r) => r === 'n' || r === 'b')) return 'deux pièces';
-    return piecesText(roles);
+    return piecesText(roles).replace(/^la dame/, own('q'));
 }
 
 /** What is lost, in pieces: « ta dame contre un cavalier ». */

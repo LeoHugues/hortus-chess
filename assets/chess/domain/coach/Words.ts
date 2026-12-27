@@ -129,7 +129,7 @@ const tellsGain = (idea: Idea, outcome: LineOutcome) => idea.by === outcome.side
 function saysAgain(idea: Idea, better: Idea): boolean {
     const remedy = remedyFor(better);
     switch (idea.kind) {
-        case 'wins': return remedy?.does === 'takes' || remedy?.does === 'removes' || remedy?.does === 'retakes';
+        case 'wins': return !!remedy && ['takes', 'retakes', 'retakesWith', 'removes'].includes(remedy.does);
         case 'trade': return remedy?.does === 'queens' || better.simple?.kind === 'trade';
         case 'pins': return remedy?.blow?.motif === 'pin';
         case 'mate': return remedy?.does === 'mate';

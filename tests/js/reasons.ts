@@ -193,6 +193,61 @@ export const REASONS: Readonly<Record<string, Expected>> = {
         coach: 'Tu poses ton fou là où son pion e4 le prend.',
     },
 
+    // —— Read last, once everything else was settled ——
+    'capucine-ines/8…gxf6': {
+        // The pawns are an idea of their own (Reasoning.ts), said when no blow explains the mistake.
+        causes: ['subtle'], names: ['Cxf6'], says: /pions f sont doublés.*reprend avec ton cavalier/,
+        coach: 'Il fallait reprendre avec le cavalier : là, tes pions f sont doublés et ton roi n’a plus d’abri de ce côté.',
+    },
+    'capucine-ines/15.Dxd6+': {
+        causes: ['exchange'], pieces: ['d6'], names: ['cxd6'], says: /ta dame contre un pion/,
+        coach: 'Le pion d6 était défendu par le pion c7 : ta dame contre un pion.',
+    },
+    'capucine-leon-2/5…Fa3': {
+        causes: ['enPrise'], pieces: ['a3'], names: ['bxa3'],
+        coach: 'Tu poses ton fou là où son pion b2 le prend. Et ton cavalier f6 est attaqué par dxe5 en plus.',
+    },
+    'capucine-leon-2/10…Te6': {
+        causes: ['guard'], pieces: ['a5'], names: ['Dxa5'], says: /cavalier a5/,
+        coach: 'Ta tour a6 défendait ton cavalier a5 : sans elle, sa dame le prend.',
+    },
+    'capucine-leon-2/15…Re8': {
+        causes: ['mate'], names: ['De7#'], says: /mat/,
+        coach: 'De7 est mat.',
+    },
+    'basile-leon/14.Tae1': {
+        causes: ['subtle'],
+        coach: 'Le pion b2 est à une case de la promotion : ta tour devait rester sur la colonne. e6, lui, arrive dans tous les cas.',
+    },
+    'basile-leon/14…Fc8': {
+        causes: ['chance'], pieces: ['h4'], names: ['e6'],
+        coach: 'e6 ouvrait la diagonale de ta dame sur son cavalier h4.',
+    },
+    'gaspard-capucine-2/3.c4': {
+        causes: ['threat'], pieces: ['d4'], names: ['Cxd4'],
+        coach: 'Ton pion d4 était attaqué deux fois et défendu une seule fois.',
+    },
+    'gaspard-capucine-2/4…Cxd4': {
+        causes: ['guard'], pieces: ['b4'], names: ['Fxb4'], says: /ton fou contre un pion/,
+        coach: 'Ton cavalier c6 défendait ton fou b4 : en partant, il le laisse à son fou.',
+    },
+    'gaspard-margaux-2/13.Fg5': {
+        causes: ['threat', 'double'], pieces: ['c4', 'e5'], names: ['Fxc4', 'Dc7'],
+        coach: 'Il menaçait Fxc4 : si tu reprends, Dc7 attaque ton fou et ton pion e5 en même temps.',
+    },
+    'ines-capucine/18…Db6+': {
+        causes: ['chance'], pieces: ['d1'], names: ['Cxd1'], says: /tour/,
+        coach: 'Sa tour d1 était à prendre avec ton cavalier.',
+    },
+    'margaux-gaspard-2/14…Cd5': {
+        causes: ['enPrise'], pieces: ['d5'], names: ['Fxd5'], says: /cavalier/,
+        coach: 'Tu poses ton cavalier là où son fou le prend.',
+    },
+    'leon-gaspard/6.Db3': {
+        causes: ['enPrise'], pieces: ['b3'], names: ['cxb3'], says: /dame/,
+        coach: 'Tu poses ta dame là où son pion la prend.',
+    },
+
     // —— A real game (correspondence, 1.d4 Cf6 2.Ff4) ——
     'a45/6…O-O-O': {
         causes: ['time'], pieces: ['c6'], names: ['d5'],
@@ -267,6 +322,10 @@ export const REASONS: Readonly<Record<string, Expected>> = {
     'ecole-legal/5…Fxd1': {
         causes: ['mate'], names: ['Fxf7+', 'Cd5#'], says: /mat/,
         coach: 'Tu prends sa dame, et tu te fais mater : Fxf7+, puis Cd5.',
+    },
+    'ecole-opera/6…Cf6': {
+        causes: ['double'], pieces: ['b7', 'f7'], names: ['Db3'], says: /pion/,
+        coach: 'Db3 attaque f7, avec son fou, et b7 en même temps : tu ne peux pas défendre les deux pions.',
     },
     'ecole-opera/9…b5': {
         causes: ['king'], names: ['Cxb5'],

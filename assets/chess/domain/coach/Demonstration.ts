@@ -53,7 +53,9 @@ export function demonstrate(plies: readonly PlyInput[], index: number, kind: 'be
     if (instead) return best ? shown(kind === 'explain' ? 'chance' : kind, ply.fen, best, index, previous?.fen ?? ply.fen, blow) : null;
     // « If he takes back… »: the line of the bubble is the one with the obvious recapture.
     const branch = kind === 'explain' && blow?.branch ? evidence.recaptures?.find((r) => r.of === 'reply')?.line : undefined;
-    const line = branch ?? reply;
+    // A piece put there to be taken is taken, even if the engine has better still.
+    const plain = kind === 'explain' && blow && !blow.branch && blow.line.moves[0] !== reply?.moves[0] ? { moves: blow.line.moves, cp: null, mate: null } : undefined;
+    const line = branch ?? plain ?? reply;
     // A move that takes back wins nothing by it: the count starts before the capture it answers.
     const baseline = previous && takesBack(played, previous) ? previous.fen : ply.fen;
     return line ? shown(kind, played.move.after, line, index + 1, baseline, blow) : null;

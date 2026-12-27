@@ -26,8 +26,6 @@ export type Cause =
     | 'king'
     /** Moves lost: a piece chased, pieces still at home. */
     | 'time'
-    /** Pawns ruined. */
-    | 'pawns'
     /** The technique of an ending. */
     | 'endgame'
     /** Something was there to take. */
