@@ -26,6 +26,7 @@ const SPAN: Record<IdeaKind, [Level, Level]> = {
     better: ['debutant', 'confirme'],
     answer: ['debutant', 'confirme'],
     mate: ['debutant', 'confirme'],
+    mates: ['debutant', 'confirme'],
     tactic: ['debutant', 'confirme'],
     wins: ['debutant', 'confirme'],
     threat: ['debutant', 'confirme'],
@@ -88,11 +89,13 @@ const concerns = (idea: Idea, viewer: Side | null) => viewer === null || (idea.k
 /** An idea that says again what a stronger one already says. */
 function redundant(said: Idea[], idea: Idea): boolean {
     const kinds = new Set(said.map((i) => i.kind));
-    if (idea.kind === 'check' || idea.kind === 'recapture') return true;
+    if (idea.kind === 'check' || idea.kind === 'recapture' || kinds.has('mates')) return true;
     if (idea.kind === 'wins' && (kinds.has('tactic') || kinds.has('trade'))) return true;
     if (idea.kind === 'pins' && kinds.has('tactic')) return true;
     if (idea.kind === 'passedPawn' && said.some((i) => i.theme === 'promotion')) return true;
     if (idea.kind === 'parries' && kinds.has('unpins')) return true;
     if (idea.kind === 'threat' && kinds.has('tactic')) return true;
+    // A piece one means to take is not offered in exchange.
+    if (idea.kind === 'trade' && idea.detail === 'offer' && kinds.has('threat')) return true;
     return false;
 }

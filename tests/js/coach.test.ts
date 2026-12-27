@@ -11,6 +11,7 @@ import { storyOf, type StoryPly } from '../../assets/chess/domain/coach/Story.ts
 import { sentence } from '../../assets/chess/domain/coach/Words.ts';
 import { phaseStarts } from '../../assets/chess/domain/GameReport.ts';
 import type { MoveClass } from '../../assets/chess/domain/Review.ts';
+import goodMoves from './fixtures/good-moves.json';
 import fixture from './fixtures/partie-a45-differee.json';
 
 /**
@@ -66,8 +67,8 @@ describe('Michel reads the reference game', () => {
         expect(text(at(12, true))).toContain('Après gxf6, Fxg4 gagne son fou');
     });
 
-    it('13.Fxg4 pins the rook, 14.Fxd7+ wins the quality', () => {
-        expect(ideas(at(13)).find((i) => i.kind === 'tactic')?.theme).toBe('pin');
+    it('13.Fxg4 takes the bishop and pins the rook, 14.Fxd7+ wins the quality', () => {
+        expect(text(at(13))).toBe('Ton fou prend son fou g4, qui n’était pas défendu : tu gagnes une pièce. Ton fou g4 cloue sa tour d7 sur son roi : elle ne peut plus bouger.');
         expect(text(at(14))).toContain('la qualité');
     });
 
@@ -212,7 +213,7 @@ describe('what a tactic wins', () => {
             evidence: { reply: { moves: ['e1g1', 'd7d6', 'd2d4', 'g8f6', 'h2h3', 'c6d4', 'f3d4', 'e5d4', 'd1d4', 'f8e7'], cp: -250, mate: null } },
         };
         const { phrases } = comment({ ply, previous: before }, { viewer: 'black', level: 'debutant' });
-        expect(plain(phrases.join(' '))).toContain('Tu gagnes un fou contre un pion.');
+        expect(plain(phrases.join(' '))).toBe('Ta tour prend son fou a6 : tu gagnes un fou contre un pion.');
     });
 });
 
@@ -244,8 +245,17 @@ describe('a piece there to take', () => {
             threat: { moves: ['g6h5', 'g1f3', 'd7d6', 'c3b5', 'c8e6', 'c4e6', 'f7e6'], cp: -978, mate: null },
         });
         const threat = reason({ ply: chased, previous: before }).find((i) => i.kind === 'threat')!;
-        expect(threat.theme).toBeUndefined();
         expect(plain(sentence(threat, { viewer: 'white', level: 'debutant' }))).toBe('Il menace de prendre ta dame (gxh5).');
+    });
+
+    it('is said to have no defender when it has none', () => {
+        // The knight d5 left alone, then held by a pawn and attacked by another.
+        const threat = (fen: string, uci: string, next: string) => {
+            const ply = position(fen, uci, { threat: { moves: [next], cp: 300, mate: null }, reply: { moves: ['e8e7'], cp: 0, mate: null } });
+            return plain(sentence(reason({ ply, previous: null }).find((i) => i.kind === 'threat')!, { viewer: 'black', level: 'debutant' }));
+        };
+        expect(threat('4k3/8/8/3n4/8/8/8/R3K3 w Q - 0 1', 'a1d1', 'd1d5')).toBe('Il menace de prendre ton cavalier d5, qui n’est pas défendu (Txd5).');
+        expect(threat('4k3/8/2p5/3n4/8/8/2P5/4K3 w - - 0 1', 'c2c4', 'c4d5')).toBe('Il menace de prendre ton cavalier d5 (cxd5).');
     });
 
     it('is a gain even when it has just taken something: a queen for a pawn', () => {
@@ -255,6 +265,56 @@ describe('a piece there to take', () => {
         // A knight taken back for a knight is no gain.
         const knights = [position('4k3/8/2n5/8/3N4/4P3/8/4K3 b - - 0 1', 'c6d4'), position('4k3/8/8/8/3n4/4P3/8/4K3 w - - 0 2', 'e3d4')] as const;
         expect(reason({ ply: knights[1], previous: knights[0] }).map((i) => i.kind)).toContain('recapture');
+    });
+});
+
+describe('a capture after a loss', () => {
+    /** What White says of a capture on h5, Black having just taken something on a4. */
+    const taking = (prey: string, victim: string) => {
+        const fen = `r5k1/8/8/7${victim}/${prey}7/8/4B3/4K3 b - - 0 1`;
+        const previous = { fen, uci: 'a8a4', class: 'best' as const, phase: 'middlegame' as const, evidence: {} };
+        const ply = { ...previous, fen: new Chess(fen).move('Rxa4').after, uci: 'e2h5' };
+        return plain(sentence(reason({ ply, previous })[0]!, { viewer: 'white', level: 'debutant' }));
+    };
+
+    it('is told as an exchange, not as a gain', () => {
+        expect(taking('N', 'n')).toBe('Ton fou prend son cavalier h5 en échange.');
+        expect(taking('N', 'b')).toBe('Ton fou prend son fou h5 en échange.');
+    });
+
+    it('gets something back when it takes less, wins the difference when it takes more', () => {
+        expect(taking('R', 'n')).toBe('Ton fou prend son cavalier h5 : tu récupères une pièce.');
+        expect(taking('P', 'n')).toBe('Ton fou prend son cavalier h5, qui n’était pas défendu : tu gagnes un cavalier contre un pion.');
+    });
+});
+
+describe('a pin', () => {
+    const pinned = (piece: string) => {
+        const ply = { fen: `6k1/8/8/8/8/2q5/8/5${piece}K1 b - - 0 1`, uci: 'c3c1', class: 'best' as const, phase: 'middlegame' as const, evidence: {} };
+        const pin = reason({ ply, previous: null }).find((i) => i.kind === 'pins');
+        return pin && plain(sentence(pin, { viewer: 'black', level: 'debutant' }));
+    };
+
+    it('is told when the piece cannot take the one that pins it', () => {
+        expect(pinned('N')).toBe('Ta dame cloue son cavalier f1 sur son roi : il ne peut plus bouger.');
+        expect(pinned('R')).toBeUndefined();
+    });
+});
+
+describe('a mate no one can stop', () => {
+    const said = (id: string, viewer: 'white' | 'black') => {
+        const context = (goodMoves as unknown as Record<string, Parameters<typeof reason>[0]>)[id]!;
+        return plain(comment(context, { viewer, level: 'debutant' }).phrases.join(' '));
+    };
+
+    it('comes before everything else, even a queen given up for it', () => {
+        expect(said('opera/16.Db8+', 'white')).toBe('Il n’a qu’un coup, Cxb8, et Td8# est mat.');
+        expect(said('opera/16.Db8+', 'black')).toBe('Tu n’as qu’un coup, Cxb8, et Td8# est mat.');
+    });
+
+    it('is told as a threat when it is ready, move by move when it takes two', () => {
+        expect(said('gaspard-capucine/29.Ff6', 'white')).toBe('Tu menaces mat (Td8#), et plus rien ne peut l’empêcher.');
+        expect(said('basile-margaux/31…Tc1+', 'black')).toBe('Mat en deux coups, quoi qu’il joue : Re2 Tc2+ Re1 Dxh1#.');
     });
 });
 

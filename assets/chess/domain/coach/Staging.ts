@@ -1,5 +1,5 @@
 import type { Move } from 'chess.js';
-import { between, Position, RAY_ROLES, type Side } from '../board/Position.ts';
+import { between, other, Position, RAY_ROLES, type Side } from '../board/Position.ts';
 import type { Square, Uci } from '../types.ts';
 import type { Cast } from './Cast.ts';
 import type { Blow, Mistake, Remedy } from './Mistake.ts';
@@ -219,6 +219,16 @@ function draw(sketch: Sketch, idea: Idea, tone: InsightTone, first = tone): void
         case 'threat':
             tactic(sketch, idea, tone, first);
             break;
+        case 'mates': {
+            // One move away, it is shown; further, the king it falls on.
+            const [answer, last] = idea.line!.moves;
+            if (idea.line!.moves.length === 2) {
+                if (idea.detail !== 'threat') sketch.arrow(answer, 'reply');
+                sketch.arrow(last, tone);
+            }
+            sketch.ring(a?.square, tone);
+            break;
+        }
         case 'parries':
             // The threat is no more: what is drawn is the piece now guarded, when that is how.
             if (a && board.at(a.square)?.side === idea.by) {
@@ -262,46 +272,79 @@ function draw(sketch: Sketch, idea: Idea, tone: InsightTone, first = tone): void
  * A tactic of the move, or the one it threatens. The moves that show it first: the threat, the trap up to the move that
  * wins, a tactic to come up to where its pieces are in place; then those pieces, from where they stand on the board shown.
  */
-function tactic(sketch: Sketch, idea: Pick<Idea, 'kind' | 'by' | 'actors' | 'line' | 'branch' | 'theme' | 'at'>, tone: InsightTone, first: InsightTone): void {
-    const { line, branch, theme, actors, at = 1 } = idea;
+function tactic(sketch: Sketch, idea: Pick<Idea, 'kind' | 'by' | 'actors' | 'line' | 'branch' | 'theme' | 'at' | 'toll'>, tone: InsightTone, first: InsightTone): void {
+    const { line, branch, theme, actors, by, at = 1 } = idea;
     if (!line) return;
     const road = new Road(line, sketch.fen);
+    const board = Position.fromFen(sketch.fen);
     const until = branch ? Math.max(3, at) : idea.kind === 'threat' || at > road.done ? at : 0;
     for (let k = road.done; k < until; k++) sketch.arrow(line.moves[k], k % 2 ? 'reply' : k === road.done ? first : tone);
-    const ring = (actor: Actor | undefined) => sketch.ring(actor && road.home(actor.square, at), tone);
+    const ring = (actor: Actor | undefined) => sketch.ring(actor && road.home(actor, at), tone);
     const [a, b, c, d] = actors;
-    // The trap closed on the piece taken in the end.
-    if (branch && at < until) return sketch.ring(road.taken(until - 1), tone);
-    if (theme === 'fork' && a && b && c) {
-        for (const target of [b, c]) {
-            sketch.line(a.square, target.square, tone);
-            ring(target);
-        }
-    } else if ((theme === 'pin' || theme === 'skewer') && a && b && c) {
-        sketch.line(a.square, c.square, tone);
-        ring(b);
-        if (theme === 'skewer') ring(c);
-    } else if (theme === 'discoveredAttack' && a && b && c) {
-        sketch.line(a.square, b.square, tone);
-        ring(b);
-        if (d && !later(idea)) {
-            sketch.line(c.square, d.square, tone);
-            ring(d);
-        }
-    } else if (theme === 'promotion' && a) {
-        sketch.line(a.square, `${a.square[0]}${a.side === 'w' ? 8 : 1}`, tone);
-        ring(a);
-    } else if (theme === 'capturingDefender' && b) {
-        ring(b);
-    } else if (a && (theme === 'trappedPiece' || idea.kind === 'threat')) {
-        ring(a);
-    } else if (idea.kind === 'threat' && line.sans[0]!.includes('+')) {
-        sketch.ring(Position.fromFen(sketch.fen).king(idea.by === 'w' ? 'b' : 'w') ?? undefined, tone);
-    } else if (theme !== 'hangingPiece') {
-        // Named without its pieces: the one that falls in the end.
-        const fallen = road.prize(idea.by);
-        sketch.ring(fallen?.square, tone);
-        if (!until && fallen?.taker) sketch.line(fallen.taker, fallen.square, tone);
+    // The trap closed on the piece it wins. The line may stop short of it: the only one there is, of the kind the words name.
+    if (branch && at < until) {
+        const [named] = idea.toll?.won ?? [];
+        const [only, ...others] = named && named !== 'p' ? board.all(other(by)).filter(([, p]) => p.role === named) : [];
+        return sketch.ring(road.prize(by, until - 1) ?? (others.length ? undefined : only?.[0]) ?? road.taken(until - 1), tone);
+    }
+    switch (theme) {
+        case 'fork':
+            for (const target of [b, c]) {
+                if (a && target) sketch.line(a.square, target.square, tone);
+                ring(target);
+            }
+            break;
+        case 'pin':
+        case 'skewer':
+            if (a && c) sketch.line(a.square, c.square, tone);
+            ring(b);
+            if (theme === 'skewer') ring(c);
+            break;
+        case 'discoveredAttack':
+            if (a && b) sketch.line(a.square, b.square, tone);
+            ring(b);
+            if (c && d && !later(idea)) {
+                sketch.line(c.square, d.square, tone);
+                ring(d);
+            }
+            break;
+        case 'doubleCheck':
+            for (const checker of [a, b]) if (checker && c) sketch.line(checker.square, c.square, tone);
+            ring(c);
+            break;
+        case 'deflection':
+            // What the piece drawn away was guarding.
+            if (a && b) sketch.line(a.square, b.square, tone);
+            ring(b);
+            break;
+        case 'capturingDefender':
+            ring(b);
+            break;
+        case 'promotion':
+            // The pawn takes its last step, or has a way to go.
+            if (until) sketch.ring(road.taken(until - 1), tone);
+            else if (a) {
+                sketch.line(a.square, `${a.square[0]}${a.side === 'w' ? 8 : 1}`, tone);
+                ring(a);
+            }
+            break;
+        case 'trappedPiece':
+        case 'exposedKing':
+            ring(a);
+            break;
+        default:
+            if (idea.kind === 'threat') {
+                // What it takes, or the king it checks.
+                if (a) ring(a);
+                else if (/[+#]/.test(line.sans[0]!)) sketch.ring(board.king(other(by)) ?? undefined, tone);
+            } else if (a && !theme) {
+                // The piece that falls, and the one that attacks it already.
+                const hunters = board.attackers(by, road.home(a, at));
+                const played = line.moves[road.done - 1]?.slice(2, 4);
+                const hunter = hunters.find((square) => square === played) ?? hunters[0];
+                if (hunter) sketch.line(hunter, road.home(a, at), tone);
+                ring(a);
+            }
     }
 }
 
@@ -348,28 +391,27 @@ class Road {
         return this.moves.slice(this.done);
     }
 
-    /** Where a piece standing on a square once `at` moves are played stands on the board shown. */
-    home(square: Square, at: number): Square {
+    /** Where a piece seen on a square once `at` moves are played (taken there by the last of them, perhaps) stands on the board shown. */
+    home({ square, side }: Pick<Actor, 'square' | 'side'>, at: number): Square {
         let from = square;
-        for (let k = Math.min(at, this.moves.length) - 1; k >= this.done; k--) if (this.moves[k]!.to === from) from = this.moves[k]!.from;
+        for (let k = Math.min(at, this.moves.length) - 1; k >= this.done; k--) {
+            const move = this.moves[k]!;
+            // Back along its own moves: another side's move there is the one that takes it.
+            if (move.to === from && move.color === side) from = move.from;
+        }
         return from;
     }
 
     /** Where the piece a move takes stands on the board shown. */
     taken(k: number): Square | undefined {
         const move = this.moves[k];
-        return move?.captured ? this.home(move.flags.includes('e') ? `${move.to[0]}${move.from[1]}` : move.to, k) : undefined;
+        return move?.captured ? this.home({ square: move.flags.includes('e') ? `${move.to[0]}${move.from[1]}` : move.to, side: other(move.color) }, k) : undefined;
     }
 
-    /** The first piece a side takes in the moves to come, and the one that takes it when it has not moved meanwhile. */
-    prize(by: Side): { square: Square; taker?: Square } | null {
-        for (let k = this.done; k < this.moves.length; k++) {
-            const move = this.moves[k]!;
-            if (move.color !== by || !move.captured || move.captured === 'p') continue;
-            const still = !this.moves.slice(this.done, k).some((m) => m.to === move.from || m.color === by);
-            return { square: this.taken(k)!, ...(still ? { taker: move.from } : {}) };
-        }
-        return null;
+    /** Where the first piece a side takes from the k-th move on stands on the board shown; a pawn does not count. */
+    prize(by: Side, from: number): Square | undefined {
+        const k = this.moves.findIndex((move, i) => i >= from && move.color === by && !!move.captured && move.captured !== 'p');
+        return k < 0 ? undefined : this.taken(k);
     }
 }
 

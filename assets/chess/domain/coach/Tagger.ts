@@ -8,7 +8,7 @@
  * engine says how good, this says what happens.
  */
 import { Chess } from 'chess.js';
-import { between, collinear, distance, fileOf, KING_VALUE, other, Position, RAY_ROLES, rankOf, type Role, squareAt, VALUE } from '../board/Position.ts';
+import { between, collinear, distance, fileOf, KING_VALUE, other, Position, RAY_ROLES, rankOf, type Role, type Side, squareAt, VALUE } from '../board/Position.ts';
 import type { Square } from '../types.ts';
 import { isCapture, isCastling, isLegal, type LineNode, type TacticalLine } from './Line.ts';
 
@@ -155,18 +155,17 @@ export function xRay(line: TacticalLine): boolean {
 }
 
 export function fork(line: TacticalLine): boolean {
-    for (const i of povMoves(line).slice(0, -1)) {
-        const node = line.nodes[i]!;
-        const board = node.after;
-        if (board.isInBadSpot(node.move.to)) continue;
-        let nb = 0;
-        for (const [square, piece] of board.attackedEnemies(node.move.to)) {
-            if (piece.role === 'p') continue;
-            if (KING_VALUE[piece.role] > KING_VALUE[node.moved] || (board.isHanging(square) && !board.attackers(other(line.pov), node.move.to).includes(square))) nb++;
-        }
-        if (nb > 1) return true;
-    }
-    return false;
+    return povMoves(line).slice(0, -1).some((i) => forked(line.nodes[i]!).length > 1);
+}
+
+/** The pieces a move attacks at once, that count for a fork: worth more than it, or loose and unable to take it. */
+export function forked(node: LineNode): Square[] {
+    const board = node.after;
+    if (board.isInBadSpot(node.move.to)) return [];
+    return board.attackedEnemies(node.move.to).flatMap(([square, piece]) => {
+        if (piece.role === 'p') return [];
+        return KING_VALUE[piece.role] > KING_VALUE[node.moved] || (board.isHanging(square) && !board.attackers(other(node.mover), node.move.to).includes(square)) ? [square] : [];
+    });
 }
 
 export function hangingPiece(line: TacticalLine): boolean {
@@ -274,7 +273,10 @@ export function attraction(line: TacticalLine): boolean {
     return false;
 }
 
-export function deflection(line: TacticalLine): boolean {
+export const deflection = (line: TacticalLine): boolean => deflected(line) !== null;
+
+/** Where the line takes what a piece drawn away no longer guards. */
+export function deflected(line: TacticalLine): number | null {
     for (const i of povMoves(line).slice(1)) {
         const node = line.nodes[i]!;
         const captured = node.before.at(node.move.to);
@@ -294,9 +296,9 @@ export function deflection(line: TacticalLine): boolean {
             && (prevOp.to === prevPlayer.to || grandpa.after.isCheck())
             && (attacksFrom.includes(square) || (!!node.move.promotion && fileOf(node.move.to) === fileOf(prevOp.from) && attacksFrom.includes(node.move.from)))
             && !node.before.attacks(prevOp.to).includes(square)
-        ) return true;
+        ) return i;
     }
-    return false;
+    return null;
 }
 
 export function exposedKing(line: TacticalLine): boolean {
@@ -318,7 +320,10 @@ export function exposedKing(line: TacticalLine): boolean {
     return povMoves(line).slice(1, -1).some((i) => line.nodes[i]!.after.isCheck());
 }
 
-export function skewer(line: TacticalLine): boolean {
+export const skewer = (line: TacticalLine): boolean => skewered(line) !== null;
+
+/** Where the line takes the piece behind the one that had to go. */
+export function skewered(line: TacticalLine): number | null {
     for (const i of povMoves(line).slice(1)) {
         const node = line.nodes[i]!;
         const prev = line.nodes[i - 1]!;
@@ -326,10 +331,10 @@ export function skewer(line: TacticalLine): boolean {
         if (capture && RAY_ROLES.has(node.moved) && !node.mate) {
             const ray = between(node.move.from, node.move.to);
             if (prev.move.to === node.move.to || !ray.includes(prev.move.from)) continue;
-            if (KING_VALUE[prev.moved] > KING_VALUE[capture.role] && node.before.isInBadSpot(node.move.to)) return true;
+            if (KING_VALUE[prev.moved] > KING_VALUE[capture.role] && node.before.isInBadSpot(node.move.to)) return i;
         }
     }
-    return false;
+    return null;
 }
 
 export function selfInterference(line: TacticalLine): boolean {
@@ -381,41 +386,41 @@ export function intermezzo(line: TacticalLine): boolean {
 
 /** The pinned piece cannot attack a piece of pov's. */
 export function pinPreventsAttack(line: TacticalLine): boolean {
-    for (const i of povMoves(line)) {
-        const board = line.nodes[i]!.after;
-        for (const [square, piece] of board.all(other(line.pov))) {
-            const pinDir = board.pin(square);
-            if (!pinDir) continue;
-            for (const attack of board.attacks(square)) {
-                const attacked = board.at(attack);
-                if (attacked && attacked.side === line.pov && !pinDir.includes(attack) && (VALUE[attacked.role] > VALUE[piece.role] || board.isHanging(attack))) return true;
-            }
-        }
-    }
-    return false;
+    return povMoves(line).some((i) => keptFromAttacking(line.nodes[i]!.after, line.pov).length > 0);
+}
+
+function keptFromAttacking(board: Position, pov: Side): Square[] {
+    return board.all(other(pov)).flatMap(([square, piece]) => {
+        const pinDir = board.pin(square);
+        return pinDir && board.attacks(square).some((attack) => {
+            const attacked = board.at(attack);
+            return attacked?.side === pov && !pinDir.includes(attack) && (VALUE[attacked.role] > VALUE[piece.role] || board.isHanging(attack));
+        }) ? [square] : [];
+    });
 }
 
 /** The pinned piece cannot escape the attack. */
 export function pinPreventsEscape(line: TacticalLine): boolean {
-    for (const i of povMoves(line)) {
-        const board = line.nodes[i]!.after;
-        for (const [pinnedSquare, pinned] of board.all(other(line.pov))) {
-            const pinDir = board.pin(pinnedSquare);
-            if (!pinDir) continue;
-            for (const attackerSquare of board.attackers(line.pov, pinnedSquare)) {
-                if (!pinDir.includes(attackerSquare)) continue;
-                const attacker = board.at(attackerSquare)!;
-                if (VALUE[pinned.role] > VALUE[attacker.role]) return true;
-                if (
-                    board.isHanging(pinnedSquare)
-                    && !board.attackers(other(line.pov), attackerSquare).includes(pinnedSquare)
-                    && board.pseudoTargets(pinnedSquare).some((to) => !pinDir.includes(to))
-                ) return true;
-            }
-        }
-    }
-    return false;
+    return povMoves(line).some((i) => keptFromEscaping(line.nodes[i]!.after, line.pov).length > 0);
 }
+
+function keptFromEscaping(board: Position, pov: Side): Square[] {
+    return board.all(other(pov)).flatMap(([pinnedSquare, pinned]) => {
+        const pinDir = board.pin(pinnedSquare);
+        return pinDir && board.attackers(pov, pinnedSquare).some((attackerSquare) => {
+            if (!pinDir.includes(attackerSquare)) return false;
+            const attacker = board.at(attackerSquare)!;
+            return VALUE[pinned.role] > VALUE[attacker.role] || (
+                board.isHanging(pinnedSquare)
+                && !board.attackers(other(pov), attackerSquare).includes(pinnedSquare)
+                && board.pseudoTargets(pinnedSquare).some((to) => !pinDir.includes(to))
+            );
+        }) ? [pinnedSquare] : [];
+    });
+}
+
+/** The pieces a pin holds, that count for the theme: they would attack, or run away. */
+export const held = (board: Position, pov: Side): Square[] => [...new Set([...keptFromAttacking(board, pov), ...keptFromEscaping(board, pov)])];
 
 export function attackingF2F7(line: TacticalLine): boolean {
     for (const i of povMoves(line)) {

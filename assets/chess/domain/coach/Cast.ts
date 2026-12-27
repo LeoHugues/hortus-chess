@@ -1,8 +1,8 @@
-import { between, other, Position, VALUE } from '../board/Position.ts';
+import { between, KING_VALUE, other, Position, VALUE } from '../board/Position.ts';
 import type { Square } from '../types.ts';
 import type { LineNode, TacticalLine } from './Line.ts';
 import { type Actor, actor } from './Scene.ts';
-import { isTrapped, type Theme } from './Tagger.ts';
+import { deflected, forked, held, isTrapped, skewered, type Theme } from './Tagger.ts';
 
 /**
  * The pieces that tell a tactic (Tagger.ts names it), and when they are in place: a fork that comes after the next
@@ -14,53 +14,101 @@ export interface Cast {
     at: number;
 }
 
-/** Further than this, no one follows: the tactic is named without its pieces. */
+/** Further than this, no one follows. */
 const SIGHT = 3;
 
 /**
- * For the capture of a defender, the defender and the piece it guarded; for a fork, the piece that forks and its two
- * targets; for a pin or a skewer, the piece on the line, the one in front, the one behind; for an attack uncovered, the
- * piece that attacks, its target, the one that steps aside, and what this one attacks too; for a trapped piece, a
- * piece taken, a pawn on its way, that piece alone.
+ * For the capture of a defender, the defender and the piece it guarded, as for one drawn away; for a fork, the piece
+ * that forks and its two targets; for a pin or a skewer, the piece on the line, the one in front, the one behind; for an
+ * attack uncovered, the piece that attacks, its target, the one that steps aside, and what this one attacks too; for a
+ * double check, the two pieces that give it and the king; for a trapped piece, a piece taken, a pawn on its way, a king
+ * without its pawns, that piece alone. The other themes are about moves more than pieces: null.
  */
 export function castOf(line: TacticalLine, theme: Theme): Cast | null {
     const cast = find(line, theme);
     return cast && cast.at <= SIGHT && cast.actors.every(Boolean) ? cast : null;
 }
 
-function find({ nodes, pov }: TacticalLine, theme: Theme): Cast | null {
+/** With no theme to name, the piece under attack that the line takes with its second move, whatever the answer to the first. */
+export function falling({ nodes, pov }: TacticalLine): Actor | null {
+    const [answer, take] = [nodes[2], nodes[3]];
+    if (!answer || !take?.move.captured || take.move.captured === 'p') return null;
+    const piece = actor(answer.before, answer.move.to === take.move.to ? answer.move.from : take.move.to);
+    return piece && answer.before.attackers(pov, piece.square).length ? piece : null;
+}
+
+function find(line: TacticalLine, theme: Theme): Cast | null {
+    const { nodes, pov } = line;
     const theirs = other(pov);
     /** The moves of the side the line is told for: 1, 3, 5… */
     const own = nodes.flatMap((node, i) => (i % 2 ? [{ node, i }] : []));
+    /** Later than the first move, a piece is told to act when it has just moved. */
+    const moves = (i: number, piece: Square) => i === 1 || nodes[i]!.move.to === piece;
     switch (theme) {
         case 'capturingDefender':
             for (const { node: take, i } of own.slice(1)) {
                 const first = nodes[i - 2]!;
-                const defender = first.move.captured && actor(first.before, first.move.to);
-                const guarded = take.move.captured && actor(take.before, take.move.to);
-                if (defender && guarded) return { actors: [defender, guarded], at: i - 2 };
+                if (!first.move.captured || !take.move.captured || take.move.captured === 'p') continue;
+                // The piece taken did guard the other one, which has not moved since.
+                if (nodes[i - 1]!.move.to === take.move.to || !first.before.attackers(theirs, take.move.to).includes(first.move.to)) continue;
+                return { actors: [actor(first.before, first.move.to)!, actor(take.before, take.move.to)!], at: i - 2 };
             }
             return null;
         case 'fork':
             for (const { node, i } of own) {
-                const targets = node.after.attackedEnemies(node.move.to).filter(([, p]) => p.role !== 'p').map(([square]) => actor(node.after, square)!);
+                const targets = forked(node).map((square) => actor(node.after, square)!).sort((a, b) => KING_VALUE[b.role] - KING_VALUE[a.role]);
                 if (targets.length >= 2) return { actors: [actor(node.after, node.move.to)!, ...targets.slice(0, 2)], at: i };
             }
             return null;
         case 'pin':
-        case 'skewer':
             for (const { node: { after }, i } of own) {
-                const pin = after.pinsOn(theirs).find((p) => after.at(p.pinner)?.side === pov && after.at(p.pinned)?.role !== 'p');
-                if (pin) return { actors: [pin.pinner, pin.pinned, pin.behind].map((square) => actor(after, square)!), at: i };
+                const [pinned] = held(after, pov).map((square) => actor(after, square)!).filter(({ role }) => role !== 'p').sort((a, b) => VALUE[b.role] - VALUE[a.role]);
+                const pin = pinned && after.pinsOn(theirs).find((p) => p.absolute && p.pinned === pinned.square && after.holds(p));
+                if (!pin) continue;
+                // Since when: the pin may have been there before it matters.
+                const same = (board: Position) => board.pinsOn(theirs).some((p) => p.pinner === pin.pinner && p.pinned === pin.pinned && p.absolute);
+                const at = own.find(({ node }) => same(node.after))!.i;
+                return moves(at, pin.pinner) ? { actors: [pin.pinner, pin.pinned, pin.behind].map((square) => actor(after, square)!), at } : null;
             }
             return null;
+        case 'skewer': {
+            const take = skewered(line);
+            if (take === null || nodes[take]!.move.captured === 'p' || !moves(take - 2, nodes[take]!.move.from)) return null;
+            return { actors: [nodes[take]!.move.from, nodes[take - 1]!.move.from, nodes[take]!.move.to].map((square) => actor(nodes[take - 2]!.after, square)!), at: take - 2 };
+        }
+        case 'deflection': {
+            const take = deflected(line);
+            if (take === null || !nodes[take]!.move.captured || nodes[take]!.move.captured === 'p') return null;
+            return { actors: [nodes[take - 1]!.move.from, nodes[take]!.move.to].map((square) => actor(nodes[take - 2]!.after, square)!), at: take - 2 };
+        }
+        case 'doubleCheck':
+            for (const { node: { after }, i } of own) {
+                const checkers = after.checkers();
+                if (checkers.length > 1) return { actors: [...checkers, after.king(theirs)!].map((square) => actor(after, square)!), at: i };
+            }
+            return null;
+        case 'exposedKing': {
+            // The check that comes at once, or that a quiet move prepares.
+            const check = own.find(({ node }) => node.after.isCheck());
+            const { after } = check?.node ?? {};
+            return check && after && (check.i === 1 || !nodes[1]!.move.captured) ? { actors: [actor(after, after.king(theirs)!)!], at: check.i } : null;
+        }
         case 'discoveredAttack':
             return uncovered(nodes, own.map(({ i }) => i));
         case 'trappedPiece':
             for (const { node, i } of own.slice(1)) {
-                const answer = nodes[i - 1]!;
-                const home = answer.move.to === node.move.to ? answer.move.from : node.move.to;
-                if (node.move.captured && isTrapped(answer.move.before, home)) return { actors: [actor(answer.before, home)!], at: i - 2 };
+                let square = node.move.to;
+                let at = i;
+                if (!node.move.captured) continue;
+                // Since when: it may have been trapped before it is taken.
+                for (let j = i - 1; j > 1; j -= 2) {
+                    const answer = nodes[j]!.move;
+                    const from = answer.to === square ? answer.from : square;
+                    if (!isTrapped(answer.before, from)) break;
+                    square = from;
+                    at = j - 1;
+                }
+                if (at < i) return { actors: [actor(nodes[at]!.after, square)!], at };
             }
             return null;
         case 'promotion': {
@@ -84,9 +132,11 @@ function uncovered(nodes: readonly LineNode[], own: readonly number[]): Cast | n
         const { move, after } = nodes[i]!;
         const slider = after.checkers().find((square) => square !== move.to);
         if (slider) return set(after, move.to, slider, after.king(after.turn)!, i);
-        const next = nodes[i + 2];
-        if (next?.move.captured && between(next.move.from, next.move.to).includes(move.from) && next.move.from !== move.to && nodes[i + 1]!.move.to !== next.move.to) {
-            return set(after, move.to, next.move.from, next.move.to, i);
+        const next = nodes[i + 2]?.move;
+        if (!next?.captured || next.captured === 'p' || next.from === move.to || nodes[i + 1]!.move.to === next.to) continue;
+        // The way is open at once, with nothing else on it.
+        if (between(next.from, next.to).includes(move.from) && after.attackers(other(after.turn), next.to).includes(next.from)) {
+            return set(after, move.to, next.from, next.to, i);
         }
     }
     return null;

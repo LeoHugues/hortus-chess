@@ -45,9 +45,11 @@ export class Sketch {
         this.add({ kind: 'line', from, to, tone });
     }
 
-    /** The piece the sentence is about. */
+    /** The piece the sentence is about; not once an arrow has it leave, and another comes in its place. */
     ring(square: Square | undefined, tone: InsightTone): void {
-        if (square && this.board.at(square)) this.spot(square, tone);
+        if (!square || !this.board.at(square)) return;
+        const gone = this.arrows.findIndex((arrow) => arrow.from === square);
+        if (gone < 0 || !this.arrows.slice(gone + 1).some((arrow) => arrow.to === square)) this.spot(square, tone);
     }
 
     /** A square that matters, empty or not. */

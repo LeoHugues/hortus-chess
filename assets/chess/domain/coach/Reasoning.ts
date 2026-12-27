@@ -4,14 +4,14 @@ import { distance, fileOf, other, Position, rankOf, type Role, type Side, VALUE 
 import { pawnStructure } from '../board/Structure.ts';
 import type { MoveClass } from '../Review.ts';
 import type { Square, Uci } from '../types.ts';
-import { castOf } from './Cast.ts';
+import { type Cast, castOf, falling } from './Cast.ts';
 import { nullMoveFen, type ProbeLine, scoreFor, THREAT_GAIN } from './Evidence.ts';
 import { TacticalLine } from './Line.ts';
 import { readLine } from './LineReading.ts';
 import { type Mistake, readAnswer, readMistake, type Remedy } from './Mistake.ts';
 import { type Actor, actor, type Context, type IdeaLine, ideaLine, play, type PlyInput, sideOfFen, winFor } from './Scene.ts';
-import { cook, type Theme } from './Tagger.ts';
-import { evenOut, type Toll, tollBetween } from './Toll.ts';
+import { cook, mateTheme, type Theme } from './Tagger.ts';
+import { evenOut, type Toll, tollBetween, WORTH } from './Toll.ts';
 
 /**
  * Why a move matters, as typed ideas and not yet words: the coach's reasoning. It reads the evidence the
@@ -26,7 +26,7 @@ export type { Actor, Context, IdeaLine, PlyInput } from './Scene.ts';
 
 export type IdeaKind =
     | 'mistake' | 'better' | 'answer'
-    | 'mate' | 'tactic' | 'wins' | 'trade' | 'recapture' | 'threat' | 'parries'
+    | 'mate' | 'mates' | 'tactic' | 'wins' | 'trade' | 'recapture' | 'threat' | 'parries'
     | 'unpins' | 'pins' | 'structure' | 'passedPawn' | 'promotes' | 'castles' | 'develops' | 'center' | 'kingActivity' | 'check';
 
 export interface Idea {
@@ -40,7 +40,7 @@ export interface Idea {
     theme?: Theme;
     /** The moves that show it. */
     line?: IdeaLine;
-    /** For a tactic: how many moves of the line are played when the actors stand as told (Cast.ts). */
+    /** For a tactic: how many moves of the line are played when the actors stand as told (Cast.ts). Without a theme, the actor is the piece that falls. */
     at?: number;
     /**
      * The line is the one where the opponent takes back the obvious way (« if he takes back, … »); `fell`:
@@ -52,8 +52,11 @@ export interface Idea {
     /** The same in pieces: what `by` gives and gets. */
     toll?: Toll | null;
     /**
-     * A detail the words need: « queens » for an exchange of queens, « doubled » pawns, « exchange » for the quality; for
-     * the answer to a mistake, « found » when it was played, « told » when the reason has named it.
+     * A detail the words need: « queens » for an exchange of queens, « even » for a piece taken in exchange for the one
+     * just lost elsewhere, « doubled » pawns, « exchange » for the quality, « loose » for a piece taken that nothing
+     * defended, « back » when it does not make up for what was just lost; for a mate no one can stop, « only » when a
+     * single move is left before it, « threat » when it is ready; for the answer to a mistake, « found » when it was
+     * played, « told » when the reason has named it.
      */
     detail?: string;
     /** For an exchange: the material the side is ahead by (every exchange brings it closer to the win). */
@@ -74,7 +77,7 @@ export interface Idea {
 export const TEACHABLE: readonly Theme[] = [
     'smotheredMate', 'backRankMate', 'anastasiaMate', 'arabianMate', 'hookMate', 'bodenMate', 'doubleBishopMate', 'dovetailMate',
     'capturingDefender', 'fork', 'skewer', 'discoveredAttack', 'doubleCheck', 'pin', 'deflection', 'attraction', 'trappedPiece',
-    'xRayAttack', 'intermezzo', 'interference', 'clearance', 'promotion', 'underPromotion', 'sacrifice', 'hangingPiece', 'exposedKing',
+    'xRayAttack', 'intermezzo', 'interference', 'clearance', 'promotion', 'underPromotion', 'sacrifice', 'exposedKing',
 ];
 
 /** Names for the way a line is played: when the move simply takes a piece there to take, that is what to say. */
@@ -85,37 +88,47 @@ const ERRORS: readonly MoveClass[] = ['inaccuracy', 'mistake', 'miss', 'blunder'
 export const THREAT_WIN = 10;
 
 interface Found {
-    theme: Theme;
+    /** None when no name fits that the board can show. */
+    theme?: Theme;
+    /** The pieces that show it; a mate speaks for itself. */
+    cast: Cast | null;
     gain: number;
     toll: Toll | null;
     line: TacticalLine;
 }
 
-/** The best teachable theme of a line told for its `pov`, with the material it wins. */
+/**
+ * What a line told for its `pov` is about, with the material it wins: the best teachable theme among those whose pieces
+ * can be shown, for a name with nothing to see on the board teaches nothing.
+ */
 function tactic(line: TacticalLine | null): Found | null {
     const cut = line?.endingOnPov();
     if (!line || !cut || cut.nodes.length < 2) return null;
-    const themes = cook(cut);
-    // A king without its pawns is a theme of attacks with the heavy pieces, not of endgames.
-    const queens = cut.nodes[0]!.after.all(cut.pov).some(([, p]) => p.role === 'q');
-    const theme = TEACHABLE.find((t) => themes.includes(t) && (t !== 'exposedKing' || queens));
-    if (!theme) return null;
     // Counted for the one who loses it: the piece the first move takes, the one the words are about, stays in the count.
     const taken = cut.nodes[1]!.move.captured as Role | undefined;
     const toll = tollBetween(...line.span(), other(line.pov), taken ?? null);
-    return { theme, gain: line.gain(), toll: toll && { lost: toll.won, won: toll.lost }, line: cut };
+    const found = { gain: line.gain(), toll: toll && { lost: toll.won, won: toll.lost }, line: cut };
+    const themes = cook(cut);
+    // A king without its pawns is a theme of attacks with the heavy pieces, not of endgames.
+    const queens = cut.nodes[0]!.after.all(cut.pov).some(([, p]) => p.role === 'q');
+    for (const theme of TEACHABLE) {
+        if (!themes.includes(theme) || (theme === 'exposedKing' && !queens)) continue;
+        const cast = castOf(cut, theme);
+        if (cast || theme.endsWith('Mate')) return { ...found, theme, cast };
+    }
+    return { ...found, cast: null };
 }
 
 /** A tactic in an idea: its name, its pieces and when they are in place, what it wins. */
-function told({ theme, gain, toll, line }: Found): Pick<Idea, 'actors' | 'at' | 'theme' | 'gain' | 'toll'> {
-    return { actors: [], ...castOf(line, theme), theme, gain, toll };
-}
+const told = ({ theme, cast, gain, toll }: Found): Pick<Idea, 'actors' | 'at' | 'theme' | 'gain' | 'toll'> => ({ actors: [], ...cast, ...(theme ? { theme } : {}), gain, toll });
 
-const decisive = (found: { theme: Theme; gain: number } | null, minimum: number) => !!found && (found.gain >= minimum || found.theme.endsWith('Mate'));
+const decisive = (found: Found | null, minimum: number): found is Found => !!found && (found.gain >= minimum || !!found.theme?.endsWith('Mate'));
+
+/** Whether a recapture falls into a trap, and not merely into a second one on the same square. */
+const isTrap = ({ theme, line: { nodes } }: Found) => !!theme || (!!nodes[3] && nodes[3].move.to !== nodes[2]!.move.to);
 
 /** Whether a line merely starts by taking a piece that was there to take, whatever its name. */
-const isPlainCapture = (found: Found, board: Position, move: Move | null) =>
-    INCIDENTAL.includes(found.theme) && !!move?.captured && found.gain - see(board, move.from, move.to) < 2;
+const isPlainCapture = ({ gain }: Found, board: Position, move: Move) => !!move.captured && gain - see(board, move.from, move.to) < 2;
 
 /** The piece the opponent's last move took, when a move takes back on that square. */
 function takenBefore(previous: PlyInput | null | undefined, move: Move): Role | null {
@@ -125,7 +138,16 @@ function takenBefore(previous: PlyInput | null | undefined, move: Move): Role | 
 const isRecapture = (previous: PlyInput | null | undefined, move: Move) => takenBefore(previous, move) !== null;
 
 /** What a capture does: an exchange, a piece won, a recapture. */
-function readCapture(before: Position, move: Move, previous: PlyInput | null | undefined, reply: readonly Uci[]): Idea | null {
+/** The piece the opponent's last move has just won elsewhere: what a capture takes next comes in exchange, before it is a gain. */
+function justLost(previous: PlyInput | null | undefined, earlier: PlyInput | null | undefined, move: Move): Role | null {
+    const last = previous && play(previous.fen, previous.uci);
+    if (!last?.captured || last.to === move.to) return null;
+    // Unless it answered a capture worth as much.
+    const first = earlier && play(earlier.fen, earlier.uci)?.captured;
+    return VALUE[last.captured as Role] > (first ? VALUE[first as Role] : 0) ? (last.captured as Role) : null;
+}
+
+function readCapture(before: Position, move: Move, { previous, earlier }: Context, reply: readonly Uci[]): Idea | null {
     if (!move.captured) return null;
     const mover = move.color;
     const taken: Actor = { square: move.to, role: move.captured as Role, side: other(mover) };
@@ -141,10 +163,18 @@ function readCapture(before: Position, move: Move, previous: PlyInput | null | u
         return { kind: 'trade', by: mover, salience: queens ? 62 : 42, actors: [piece, taken], ...(queens ? { detail: 'queens' } : {}) };
     }
     if (balance > 0) {
-        const exchange = taken.role === 'r' && (piece.role === 'n' || piece.role === 'b') && answered;
+        // A piece won outright comes before what the move threatens, or parries; a pawn, after.
+        const salience = balance >= 2 ? 74 + Math.min(balance, 6) : 49;
+        const lost = justLost(previous, earlier, move);
+        const total = balance - (lost ? VALUE[lost] : 0);
+        if (lost && total < 2 && WORTH[lost] === WORTH[taken.role]) return { kind: 'trade', by: mover, salience, actors: [piece, taken], detail: 'even' };
         // Told in pieces when it stops there: the piece taken for nothing, or for the one that took it.
         const given = VALUE[taken.role] === worth ? [] : VALUE[taken.role] - VALUE[piece.role] === worth ? [piece.role] : null;
-        return { kind: 'wins', by: mover, salience: 45 + balance * 4, actors: [piece, taken], gain: balance, toll: given && evenOut(lent ? [lent, ...given] : given, [taken.role]), ...(exchange ? { detail: 'exchange' } : {}) };
+        if (lost && total < 2) return { kind: 'wins', by: mover, salience, actors: [piece, taken], gain: balance, toll: given && { won: [taken.role], lost: given }, detail: 'back' };
+        const exchange = taken.role === 'r' && (piece.role === 'n' || piece.role === 'b') && answered;
+        const loose = !lent && before.isHanging(move.to);
+        const paid = [lent, lost].filter((role) => role !== null);
+        return { kind: 'wins', by: mover, salience, actors: [piece, taken], gain: total, toll: given && evenOut([...paid, ...given], [taken.role]), ...(exchange && !lost ? { detail: 'exchange' } : loose ? { detail: 'loose' } : {}) };
     }
     return null;
 }
@@ -174,11 +204,11 @@ export function reason(context: Context): Idea[] {
 
     if (chess.isCheckmate()) {
         const found = previous ? tactic(TacticalLine.play(previous.fen, [previous.uci, ply.uci])) : null;
-        ideas.push({ kind: 'mate', by: mover, salience: 100, actors: [moved], ...(found && found.theme.endsWith('Mate') ? { theme: found.theme } : {}) });
+        ideas.push({ kind: 'mate', by: mover, salience: 100, actors: [moved], ...(found?.theme?.endsWith('Mate') ? { theme: found.theme } : {}) });
         return ideas;
     }
 
-    const capture = readCapture(before, move, previous, reply);
+    const capture = readCapture(before, move, context, reply);
 
     // —— A mistake: why, what was better, and the answer. ——
     if (error) {
@@ -205,36 +235,54 @@ export function reason(context: Context): Idea[] {
         return finish(ideas);
     }
 
+    // A mate no one can stop: nothing else matters.
+    const mate = forcedMate(ply, move);
+    if (mate) ideas.push(mate);
+
     // —— What the move does. ——
     // A tactic it starts (its own line, or the line if the opponent takes back the obvious way).
     if (previous) {
         const played = evidence.reply ? tactic(TacticalLine.play(previous.fen, [previous.uci, ply.uci, ...reply])) : null;
+        const plain = capture?.kind === 'wins' && (capture.gain ?? 0) >= 2;
         const branchLine = evidence.recaptures?.find((r) => r.of === 'played')?.line;
         const branchWorks = branchLine && evidence.reply && scoreFor(branchLine, mover) - scoreFor(evidence.reply, mover) >= THREAT_GAIN;
         const branch = branchWorks ? tactic(TacticalLine.play(previous.fen, [previous.uci, ...branchLine!.moves])) : null;
-        if (decisive(branch, 2)) {
-            ideas.push({ kind: 'tactic', by: mover, salience: 84, ...told(branch!), line: ideaLine(ply.fen, branchLine!.moves), branch: 'if' });
-        } else if (decisive(played, 2) && !isPlainCapture(played!, before, move)) {
-            ideas.push({ kind: 'tactic', by: mover, salience: 82, ...told(played!), line: ideaLine(ply.fen, [ply.uci, ...reply]) });
+        if (decisive(branch, 2) && isTrap(branch) && (branch.theme || !plain)) {
+            // A piece won outright is told first, then what would come of taking back.
+            ideas.push({ kind: 'tactic', by: mover, salience: plain ? 73 : branch.theme ? 84 : 66, ...told(branch), line: ideaLine(ply.fen, branchLine!.moves), branch: 'if' });
+        } else if (decisive(played, 2) && !(isPlainCapture(played, before, move) && (capture?.kind === 'wins' || capture?.kind === 'trade' || INCIDENTAL.includes(played.theme!)))) {
+            // Without a name, the piece that falls; before the promotion of a pawn that is not on its way yet. Not one given
+            // up to win: the side it falls to must be the one that is well.
+            const fallen = move.captured || winFor(evidence.reply!, mover) < 50 ? null : falling(played.line);
+            const falls = fallen && played.toll?.won.includes(fallen.role) ? fallen : null;
+            const far = played.theme === 'promotion' && ![1, 6].includes(rankOf(played.cast!.actors[0]!.square));
+            const found: Found = falls && (!played.theme || far) ? { ...played, theme: undefined, cast: { actors: [falls], at: 1 } } : played;
+            // A pawn that has just become a queen says it by itself.
+            if (found.cast && !(found.theme === 'promotion' && move.promotion)) ideas.push({ kind: 'tactic', by: mover, salience: 82, ...told(found), line: ideaLine(ply.fen, [ply.uci, ...reply]) });
         }
     }
 
     if (capture) ideas.push(capture);
 
     // An exchange offered: the opponent's best answer takes the piece, and it is taken back.
+    let offered: Square | null = null;
     if (!move.captured && reply[0]?.slice(2, 4) === move.to && reply[1]?.slice(2, 4) === move.to && VALUE[moved.role] >= 3) {
         const taker = actor(after, reply[0].slice(0, 2));
-        if (taker && VALUE[taker.role] === VALUE[moved.role]) ideas.push({ kind: 'trade', by: mover, salience: 40, actors: [moved, taker], detail: 'offer' });
+        if (taker && VALUE[taker.role] === VALUE[moved.role]) {
+            ideas.push({ kind: 'trade', by: mover, salience: 40, actors: [moved, taker], detail: 'offer' });
+            offered = taker.square;
+        }
     }
     // Trading when ahead: every exchange brings the win closer.
     const ahead = before.materialDiff(mover);
     for (const idea of ideas) {
-        if (idea.kind === 'trade' && ahead >= 2) Object.assign(idea, { ahead, salience: idea.salience + 12 });
+        if (idea.kind === 'trade' && idea.detail !== 'even' && ahead >= 2) Object.assign(idea, { ahead, salience: idea.salience + 12 });
     }
 
     // The threat it makes.
     const threat = standingThreat(ply);
-    if (threat) ideas.push(threat);
+    // The two pieces look at each other: it is the exchange that is offered, not the piece that is threatened.
+    if (threat && threat.actors[0]?.square !== offered) ideas.push(threat);
 
     // The opponent's threat it answers.
     const theirs = previous ? standingThreat(previous) : null;
@@ -244,7 +292,7 @@ export function reason(context: Context): Idea[] {
 
     // Pins: one on its own pieces undone, one on the opponent's made.
     const worth = (pinned: Actor | null, behind: Actor | null) => !!pinned && !!behind && pinned.role !== 'p' && (behind.role === 'k' || behind.role === 'q' || behind.role === 'r');
-    for (const pin of before.pinsOn(mover)) {
+    for (const pin of before.pinsOn(mover).filter((p) => before.holds(p))) {
         const pinned = actor(after, pin.pinned);
         const behind = actor(after, pin.behind) ?? actor(before, pin.behind);
         if (pin.pinned === move.from || !pinned || pinned.side !== mover || !worth(pinned, behind)) continue;
@@ -254,7 +302,7 @@ export function reason(context: Context): Idea[] {
         ideas.push({ kind: 'unpins', by: mover, salience: 56, actors: [moved, pinned, behind!, pinner] });
         break;
     }
-    const newPin = after.pinsOn(opponent).find((p) => p.pinner === move.to && !before.pinsOn(opponent).some((q) => q.pinned === p.pinned && q.pinner === p.pinner));
+    const newPin = after.pinsOn(opponent).find((p) => p.pinner === move.to && after.holds(p) && !before.pinsOn(opponent).some((q) => q.pinned === p.pinned && q.pinner === p.pinner));
     if (newPin && worth(actor(after, newPin.pinned), actor(after, newPin.behind))) {
         const behind = after.at(newPin.behind)!;
         ideas.push({ kind: 'pins', by: mover, salience: newPin.absolute || behind.role === 'q' ? 52 : 40, actors: [moved, actor(after, newPin.pinned)!, actor(after, newPin.behind)!], ...(newPin.absolute ? { detail: 'absolute' } : {}) });
@@ -360,15 +408,33 @@ function closedTrap(previous: PlyInput, ply: PlyInput, earlier: PlyInput | null)
     const branch = previous.evidence?.recaptures?.find((r) => r.of === 'played')?.line;
     if (!earlier || !branch || branch.moves[0] !== previous.uci || branch.moves[1] !== ply.uci) return null;
     const found = tactic(TacticalLine.play(earlier.fen, [earlier.uci, ...branch.moves]));
-    if (!decisive(found, 2)) return null;
+    if (!decisive(found, 2) || !isTrap(found)) return null;
     return {
         kind: 'tactic',
         by: sideOfFen(previous.fen),
         salience: 87,
-        ...told(found!),
+        ...told(found),
         line: ideaLine(previous.fen, branch.moves),
         branch: 'fell',
     };
+}
+
+/** How many moves ahead a mate that cannot be avoided is worth telling: no one sees further. */
+const MATE_SIGHT = 3;
+
+/** The mate a move forces, whatever the answer: the king it falls on, the moves that lead to it. */
+function forcedMate(ply: PlyInput, move: Move): Idea | null {
+    const reply = ply.evidence?.reply;
+    if (!reply?.mate || (reply.mate > 0) !== (move.color === 'w')) return null;
+    const left = 2 * Math.abs(reply.mate);
+    const line = ideaLine(move.after, reply.moves, left);
+    if (left > 2 * MATE_SIGHT || line.sans.length < left || !line.sans[left - 1]!.endsWith('#')) return null;
+    const passed = nullMoveFen(move.after);
+    // One move away: the only answer there is, or a mate ready whatever is played.
+    const only = left === 2 && new Chess(move.after).moves().length === 1;
+    const threat = left === 2 && !only && !!passed && !!play(passed, line.moves[1]!)?.san.endsWith('#');
+    const king = actor(Position.fromFen(move.after), Position.fromFen(move.after).king(other(move.color))!)!;
+    return { kind: 'mates', by: move.color, salience: 96, actors: [king], line, ...(only ? { detail: 'only' } : threat ? { detail: 'threat' } : {}) };
 }
 
 /**
@@ -383,23 +449,29 @@ function standingThreat(ply: PlyInput): Idea | null {
     const afterMove = play(ply.fen, ply.uci);
     const passed = afterMove ? nullMoveFen(afterMove.after) : null;
     if (!passed) return null;
-    const branch = evidence.recaptures?.find((r) => r.of === 'threat')?.line;
-    const viaBranch = branch ? tactic(TacticalLine.afterPass(ply.fen, ply.uci, passed, branch.moves)) : null;
-    const direct = tactic(TacticalLine.afterPass(ply.fen, ply.uci, passed, evidence.threat.moves));
-    const first = evidence.threat.moves[0]!;
-    const firstMove = play(passed, first);
+    const next = play(passed, evidence.threat.moves[0]!);
+    if (!next) return null;
+    const threat = { kind: 'threat', by: mover, salience: 72 } as const;
+    const line = ideaLine(passed, evidence.threat.moves);
     const board = Position.fromFen(passed);
-    const chosen = decisive(viaBranch, 2) ? { found: viaBranch!, line: branch!, isBranch: true } : decisive(direct, 1) && !isPlainCapture(direct!, board, firstMove) ? { found: direct!, line: evidence.threat, isBranch: false } : null;
-    if (!chosen && !firstMove?.captured && !firstMove?.san.includes('+')) return null;
-    const target = board.at(first.slice(2, 4));
-    return {
-        kind: 'threat',
-        by: mover,
-        salience: 72,
-        ...(chosen ? told(chosen.found) : { actors: target ? [{ square: first.slice(2, 4), role: target.role, side: target.side }] : [] }),
-        line: ideaLine(passed, (chosen?.line ?? evidence.threat).moves),
-        ...(chosen?.isBranch ? { branch: 'if' as const } : {}),
-    };
+    const target = actor(board, next.to);
+    // A piece to take outright, a mate: nothing more to say.
+    if (!next.san.includes('#') && !(target && see(board, next.from, next.to) >= 2)) {
+        const branch = evidence.recaptures?.find((r) => r.of === 'threat')?.line;
+        const viaBranch = branch ? tactic(TacticalLine.afterPass(ply.fen, ply.uci, passed, branch.moves)) : null;
+        // Without a name for it, only what one sees coming: a check or a capture.
+        const forcing = /[x+#]/.test(viaBranch?.line.nodes[3]?.move.san ?? '');
+        if (decisive(viaBranch, 2) && isTrap(viaBranch) && (viaBranch.theme || forcing)) return { ...threat, ...told(viaBranch), line: ideaLine(passed, branch!.moves), branch: 'if' };
+        const direct = tactic(TacticalLine.afterPass(ply.fen, ply.uci, passed, evidence.threat.moves));
+        // What it threatens to do next, not later; and a piece is trapped by the move that attacks it.
+        const traps = direct?.theme !== 'trappedPiece' || Position.fromFen(next.after).attacks(next.to).includes(direct.cast!.actors[0]!.square);
+        const incidental = !!direct?.theme && INCIDENTAL.includes(direct.theme) && isPlainCapture(direct, board, next);
+        if (direct?.theme && direct.cast?.at === 1 && decisive(direct, 1) && traps && !incidental) return { ...threat, ...told(direct), line };
+    }
+    const named = next.san.includes('#') ? mateTheme(TacticalLine.afterPass(ply.fen, ply.uci, passed, evidence.threat.moves)!) : null;
+    if (!next.captured && !/[+#]/.test(next.san)) return null;
+    const loose = target && target.role !== 'p' && board.isHanging(next.to);
+    return { ...threat, actors: target ? [target] : [], line, ...(named ? { theme: named } : loose ? { theme: 'hangingPiece' } : {}) };
 }
 
 /** New doubled or isolated pawns for `victim` after these moves (the exchange played out). */

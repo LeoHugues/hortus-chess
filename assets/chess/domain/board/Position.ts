@@ -312,6 +312,14 @@ export class Position {
         return pins;
     }
 
+    /** Whether a pin holds: the piece cannot take the one that pins it, and leaving would cost what stands behind. */
+    holds({ pinner, pinned, behind }: Pin): boolean {
+        const { side } = this.at(pinned)!;
+        const [front, back] = [this.at(pinner)!, this.at(behind)!];
+        if (this.attackers(side, pinner).includes(pinned)) return false;
+        return back.role === 'k' || VALUE[back.role] > VALUE[front.role] || !this.attackers(side, behind).some((square) => square !== pinned);
+    }
+
     /** The number of pieces on the board, kings and pawns included. */
     count(): number {
         return this.pieces.size;

@@ -410,7 +410,7 @@ function struck(reel: Reel, at: number, victim: Square, taker: Square): { strike
         if (before.attacks(gone.square).includes(victim)) return { strike: { motif: 'guard', striker, targets: [prize], through: gone }, at };
     }
     // The guard has just been pinned.
-    const pin = after.pinsOn(prize.side).find((p) => p.absolute && p.pinner === node.move.to && after.attacks(p.pinned).includes(victim));
+    const pin = after.pinsOn(prize.side).find((p) => p.absolute && p.pinner === node.move.to && after.holds(p) && after.attacks(p.pinned).includes(victim));
     if (pin) return { strike: { motif: 'pin', striker: actor(after, pin.pinner)!, targets: [actor(after, pin.pinned)!, prize], through: actor(after, pin.behind)! }, at };
     // One more attack on it, behind the piece that takes or beside it: with another target in sight, both cannot be held.
     const reach = after.attacks(node.move.to);
@@ -531,7 +531,7 @@ function nailed(reel: Reel): Blow | null {
     const first = reel.nodes[0]!;
     const after = reel.boards[1]!;
     const side = other(first.mover);
-    const pin = after.pinsOn(side).find((p) => p.absolute && p.pinner === first.move.to && after.at(p.pinned)!.role !== 'p');
+    const pin = after.pinsOn(side).find((p) => p.absolute && p.pinner === first.move.to && after.holds(p) && after.at(p.pinned)!.role !== 'p');
     if (!pin || reel.boards[0]!.isPinned(pin.pinned)) return null;
     const guarded = after.attacks(pin.pinned);
     const used = reel.nodes.findIndex((n, i) => i > 0 && i <= SIGHT && n.mover === first.mover && !!n.move.captured && (n.move.to === pin.pinned || guarded.includes(n.move.to)));
