@@ -344,12 +344,12 @@ export const REASONS: Readonly<Record<string, Expected>> = {
         coach: 'Ton cavalier f3 était cloué sur ta dame : en partant, il la laisse en prise.',
     },
     'ecole-couloir/1…Tb2': {
-        causes: ['mate', 'guard'], names: ['Td8#'], says: /mat/,
-        coach: 'Ta tour gardait la dernière rangée : sans elle, Td8 est mat.',
+        causes: ['mate', 'guard'], names: ['Td8#'], says: /mat du couloir/,
+        coach: 'Ta tour gardait la dernière rangée : sans elle, Td8 est mat, le mat du couloir.',
     },
     'ecole-mat-manque/1.h3': {
-        causes: ['chance'], names: ['Ta8#'], says: /mat/,
-        coach: 'Il y avait mat en un : Ta8, sur la dernière rangée.',
+        causes: ['chance'], names: ['Ta8#'], says: /mat du couloir/,
+        coach: 'Il y avait mat en un : Ta8, le mat du couloir.',
     },
     'ecole-opposition/1.e5': {
         causes: ['endgame'], names: ['Rd6'],

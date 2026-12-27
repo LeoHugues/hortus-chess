@@ -3,6 +3,7 @@ import type { Color } from '../types.ts';
 import type { Level } from './Pedagogy.ts';
 import type { Actor } from './Scene.ts';
 import type { InsightTone } from './Shapes.ts';
+import type { Theme } from './Tagger.ts';
 import type { Toll } from './Toll.ts';
 
 /**
@@ -19,6 +20,20 @@ export interface Voice {
 export const NOUN: Readonly<Record<Role, string>> = { p: 'pion', n: 'cavalier', b: 'fou', r: 'tour', q: 'dame', k: 'roi' };
 export const PLURAL: Readonly<Record<Role, string>> = { p: 'pions', n: 'cavaliers', b: 'fous', r: 'tours', q: 'dames', k: 'rois' };
 export const FEMININE: ReadonlySet<Role> = new Set<Role>(['r', 'q']);
+
+/** The names Lichess gives its themes in French. */
+export const THEME_NAMES: Record<Theme, string> = {
+    mate: 'Mat', mateIn1: 'Mat en 1', mateIn2: 'Mat en 2', mateIn3: 'Mat en 3', mateIn4: 'Mat en 4', mateIn5: 'Mat en 5 ou plus',
+    smotheredMate: 'Mat étouffé', backRankMate: 'Mat du couloir', anastasiaMate: 'Mat d’Anastasia', hookMate: 'Mat du crochet', arabianMate: 'Mat arabe',
+    bodenMate: 'Mat de Boden', doubleBishopMate: 'Mat des deux fous', dovetailMate: 'Mat de la queue d’aronde',
+    attraction: 'Attraction', deflection: 'Déviation', overloading: 'Surcharge', advancedPawn: 'Pion avancé', doubleCheck: 'Échec double', quietMove: 'Coup tranquille',
+    defensiveMove: 'Coup défensif', sacrifice: 'Sacrifice', xRayAttack: 'Attaque aux rayons X', fork: 'Fourchette', hangingPiece: 'Pièce en prise', trappedPiece: 'Pièce piégée',
+    discoveredAttack: 'Attaque à la découverte', exposedKing: 'Roi exposé', skewer: 'Enfilade', collinearMove: 'Coup sur la ligne', interference: 'Interférence',
+    intermezzo: 'Coup intermédiaire', pin: 'Clouage', attackingF2F7: 'Attaque sur f2 ou f7', clearance: 'Dégagement', enPassant: 'Prise en passant', castling: 'Roque',
+    promotion: 'Promotion', underPromotion: 'Sous-promotion', capturingDefender: 'Élimination du défenseur', pawnEndgame: 'Finale de pions', queenEndgame: 'Finale de dames',
+    rookEndgame: 'Finale de tours', bishopEndgame: 'Finale de fous', knightEndgame: 'Finale de cavaliers', queenRookEndgame: 'Finale dame et tour',
+    kingsideAttack: 'Attaque à l’aile roi', queensideAttack: 'Attaque à l’aile dame',
+};
 
 const FRENCH: Record<string, string> = { K: 'R', Q: 'D', R: 'T', B: 'F', N: 'C' };
 /** A move written with French letters (Fxe5, Cf3), as on the score sheet. */

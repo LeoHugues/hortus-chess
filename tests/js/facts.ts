@@ -231,7 +231,7 @@ const CLAIMS: ReadonlyArray<readonly [string, Check]> = [
     // The moves that follow one another.
     [`Après (${SAN}(?: ${SAN})*), `, ([line], { before, after }) => !!(play(after.fen, line!.split(' ')) ?? play(before.fen, line!.split(' ')))],
     // Mates.
-    [`(${SAN.replace('[+#]?', '#')}) est mat`, ([san], { after }) => new Chess(play(after.fen, [san!])?.[0]?.after ?? after.fen).isCheckmate()],
+    [`(${SAN.replace('[+#]?', '#')})(?: est mat|, et c’est le mat )`, ([san], { after }) => new Chess(play(after.fen, [san!])?.[0]?.after ?? after.fen).isCheckmate()],
     [`mat en un coup : (${SAN})`, ([san], { before }) => new Chess(play(before.fen, [san!])?.[0]?.after ?? before.fen).isCheckmate()],
     ['C’est pat', (_, { after }) => new Chess(after.fen).isStalemate()],
     // The move that was better, and what it does.

@@ -4,8 +4,9 @@ import type { Cause } from './Causes.ts';
 import type { Blow, Mistake, Remedy } from './Mistake.ts';
 import type { Actor } from './Scene.ts';
 import type { InsightShape, InsightTone } from './Shapes.ts';
+import type { Theme } from './Tagger.ts';
 import type { Toll } from './Toll.ts';
-import { capital, FEMININE, givenText, isMine, list, move, nameOf, NUMBER, piecesText, PLURAL, says, toneTag, type Voice } from './Voice.ts';
+import { capital, FEMININE, givenText, isMine, list, move, nameOf, NUMBER, piecesText, PLURAL, says, THEME_NAMES, toneTag, type Voice } from './Voice.ts';
 
 /**
  * Michel's words for a mistake (Mistake.ts): the reason first, with the pieces and the moves that show it, then the move
@@ -301,7 +302,7 @@ function chanceSentences(blow: Blow, voice: Voice): string[] {
         case 'mate': {
             if (blow.next) return [`${told}.`];
             const moves = Math.ceil((blow.at + 1) / 2);
-            return [`Il y avait ${danger(moves === 1 ? 'mat en un coup' : `mat en ${NUMBER[moves] ?? moves} coups`)} : ${mating(blow).join(', puis ')}.`];
+            return [`Il y avait ${danger(moves === 1 ? 'mat en un coup' : `mat en ${NUMBER[moves] ?? moves} coups`)} : ${mating(blow).join(', puis ')}${blow.theme ? `, le ${mateName(blow.theme)}` : ''}.`];
         }
         case 'retake':
             return [`${capital(says(loser, voice, { tu: 'venais', il: 'venait', ils: 'venaient' }))} de prendre en ${victim!.square} : il fallait ${toneTag('best', 'reprendre')}, ${san(0)}.`];
@@ -326,11 +327,15 @@ function chanceSentences(blow: Blow, voice: Voice): string[] {
 
 /** The moves of the side that mates, in order. */
 const mating = (blow: Blow) => blow.line.sans.filter((_, i) => i % 2 === blow.at % 2).map(move);
+/** « mat du couloir », « mat étouffé ». */
+const mateName = (theme: Theme) => THEME_NAMES[theme].replace(/^M/, 'm');
 
 function mateSentences(mistake: Mistake, blow: Blow, voice: Voice): string[] {
     const moves = mating(blow);
-    const played = moves.length === 1 ? `${moves[0]} est ${MATE}` : `${moves.join(', puis ')} : c’est ${MATE}`;
-    if (blow.branch && moves.length > 1) return [`${capital(opening(blow, voice, false))}${moves.slice(1).join(', puis ')} : c’est ${MATE}.`];
+    const named = blow.theme ? `le ${danger(mateName(blow.theme))}` : '';
+    const alone = named ? `${moves[0]}, et c’est ${named}` : `${moves[0]} est ${MATE}`;
+    const played = moves.length === 1 ? alone : `${moves.join(', puis ')} : c’est ${named || MATE}`;
+    if (blow.branch && moves.length > 1) return [`${capital(opening(blow, voice, false))}${moves.slice(1).join(', puis ')} : c’est ${named || MATE}.`];
     if (mistake.fault === 'before') {
         const many = moves.length > 2 ? `${danger(`mat en ${NUMBER[moves.length] ?? moves.length} coups`)}` : MATE;
         return [`${capital(threatens(blow.by, voice))} ${many} : ${moves.join(', puis ')}.`];

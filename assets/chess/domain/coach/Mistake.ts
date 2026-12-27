@@ -5,9 +5,9 @@ import { kingShelter } from '../board/Structure.ts';
 import type { Square, Uci } from '../types.ts';
 import type { Cause } from './Causes.ts';
 import { nullMoveFen, type PlyEvidence, type ProbeLine } from './Evidence.ts';
-import { isCastling, type LineNode, playNodes } from './Line.ts';
+import { isCastling, type LineNode, playNodes, TacticalLine } from './Line.ts';
 import { type Actor, actor, type Context, type IdeaLine, ideaLine, type PlyInput, sideOfFen, winFor } from './Scene.ts';
-import { isTrapped } from './Tagger.ts';
+import { isTrapped, mateTheme, type Theme } from './Tagger.ts';
 import { balance, evenOut, type Exchange, exchanges, type Toll, tollBetween, tollOf, WORTH } from './Toll.ts';
 
 /**
@@ -75,6 +75,8 @@ export interface Blow {
     through?: Actor;
     /** A line uncovered: what still stands in front of the target. */
     front?: Actor;
+    /** The name of the mate, when it has one. */
+    theme?: Theme;
     /** What the first move does, when the blow comes later. */
     prelude?: Prelude;
     /**
@@ -883,7 +885,8 @@ function mateOf(reel: Reel, by: Side, moves: number): Blow | null {
     const at = reel.nodes.findIndex((n) => n.mate && n.mover === by);
     if (at < 0 || moves > MATE_IN) return null;
     const node = reel.nodes[at]!;
-    return { by, motif: 'mate', at, takes: at, line: ideaLine(reel.fen, reel.nodes.map((n) => n.move.lan), at + 1), striker: actor(node.after, node.move.to)!, targets: [{ square: node.after.king(other(by))!, role: 'k', side: other(by) }] };
+    const theme = mateTheme(new TacticalLine(by, reel.nodes.slice(0, at + 1)));
+    return { by, motif: 'mate', ...(theme ? { theme } : {}), at, takes: at, line: ideaLine(reel.fen, reel.nodes.map((n) => n.move.lan), at + 1), striker: actor(node.after, node.move.to)!, targets: [{ square: node.after.king(other(by))!, role: 'k', side: other(by) }] };
 }
 
 /** Whether the piece that moved was guarding the mating square, or the line to it. */
