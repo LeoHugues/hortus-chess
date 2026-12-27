@@ -1,8 +1,8 @@
 import type { Square } from '../types.ts';
 
 /**
- * What Michel draws on a board (ui/BoardArrows.ts): a small language, the same on every board of the app, one meaning for
- * each sign.
+ * What is drawn on a board (ui/BoardArrows.ts), by Michel or by the page: a small language, the same on every board of the
+ * app, one meaning for each sign.
  *
  * The form says what it is:
  *   - an arrow, a move; numbered in the order they are played as soon as there are two of them;
@@ -13,11 +13,12 @@ import type { Square } from '../types.ts';
  *   - best (green), the move to play: one at most;
  *   - threat (red), what the opponent takes or threatens;
  *   - idea (blue), what a move is good for;
- *   - reply (grey), the answer in the middle of a combination.
+ *   - reply (grey), the answer in the middle of a combination;
+ *   - hint (orange), a move given with no word about it: the hint asked for, the engine's.
  *
  * The squares of the move just played keep the board's own tint: no drawing paints a square.
  */
-export type InsightTone = 'best' | 'idea' | 'threat' | 'reply';
+export type InsightTone = 'best' | 'idea' | 'threat' | 'reply' | 'hint';
 
 /** A move, from a piece that stands there (or gets there with the arrow before it). */
 export interface InsightArrow {

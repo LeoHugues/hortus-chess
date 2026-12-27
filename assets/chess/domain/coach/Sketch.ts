@@ -76,6 +76,15 @@ export class Sketch {
     }
 }
 
+/** What a lesson shows on its board (content/lessons.yaml): what its pieces bear on, the ones to look at, else what those lines reach. */
+export function lessonDrawing(fen: string, lines: readonly string[] = [], squares: readonly Square[] = []): InsightShape[] {
+    const sketch = new Sketch(fen);
+    for (const line of lines) sketch.line(line.slice(0, 2), line.slice(2, 4), 'idea');
+    if (squares.length) for (const square of squares) sketch.spot(square, 'idea');
+    else for (const line of lines) sketch.ring(line.slice(2, 4), 'idea');
+    return sketch.done();
+}
+
 /** Whether a piece goes from a square to another on an empty board (a pawn: what it attacks, and its file up to the last rank). */
 function reaches(piece: Piece, from: Square, to: Square): boolean {
     const files = Math.abs(fileOf(to) - fileOf(from));

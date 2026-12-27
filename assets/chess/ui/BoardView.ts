@@ -1,10 +1,11 @@
 import { Chessground } from 'chessground';
 import type { Api } from 'chessground/api';
 import type { Config } from 'chessground/config';
-import type { DrawShape } from 'chessground/draw';
 import type { Key } from 'chessground/types';
 import { Chess, type Move } from 'chess.js';
+import type { InsightArrow, InsightShape, InsightTone } from '../domain/coach/Shapes.ts';
 import { colorOfTurn, parseUci, type Color, type Uci } from '../domain/types.ts';
+import { BoardArrows, TONE_COLORS } from './BoardArrows.ts';
 import { choosePromotion } from './Promotion.ts';
 import { DragFeel } from './DragFeel.ts';
 import { effectOf, type EffectStyle, MOVE_MS, MoveEffects } from './MoveEffects.ts';
@@ -38,20 +39,12 @@ export interface BoardOptions {
     onPremove?: (uci: Uci) => void;
 }
 
-/**
- * The arrows and circles drawn on the board, in the app's colours and easy to see on every board theme:
- * green for the best move, paleBlue for a hint or the engine's idea (warm and golden), red for a warning.
- */
-/** The arrows' colours: the same as Michel's (ui/BoardArrows.ts), thick and translucent, lifted by a soft shadow (board.css). */
-export const BRUSHES = {
-    green: { key: 'g', color: '#36A257', opacity: 0.84, lineWidth: 14 },
-    red: { key: 'r', color: '#E0433A', opacity: 0.84, lineWidth: 14 },
-    blue: { key: 'b', color: '#3F8FE0', opacity: 0.84, lineWidth: 14 },
+/** What the player draws with the right button (Chessground's own arrows), in the colours of the app's. */
+const BRUSHES = {
+    green: { key: 'g', color: TONE_COLORS.best, opacity: 0.84, lineWidth: 14 },
+    red: { key: 'r', color: TONE_COLORS.threat, opacity: 0.84, lineWidth: 14 },
+    blue: { key: 'b', color: TONE_COLORS.idea, opacity: 0.84, lineWidth: 14 },
     yellow: { key: 'y', color: '#F2B13F', opacity: 0.88, lineWidth: 14 },
-    paleBlue: { key: 'pb', color: '#F08A2A', opacity: 0.84, lineWidth: 14 },
-    paleGreen: { key: 'pg', color: '#36A257', opacity: 0.5, lineWidth: 15 },
-    paleRed: { key: 'pr', color: '#E0433A', opacity: 0.5, lineWidth: 15 },
-    paleGrey: { key: 'pgr', color: '#4A4A4A', opacity: 0.35, lineWidth: 15 },
 };
 
 export class BoardView {
@@ -65,6 +58,9 @@ export class BoardView {
     private readonly illegal: IllegalFeedback;
     /** What a move leaves for a blink; null when the player wants no animation. */
     private readonly effects: MoveEffects | null;
+    /** What the page draws (setShapes). */
+    private readonly signs = new BoardArrows(null, () => this.ground);
+    private shapes: readonly InsightShape[] = [];
 
     constructor(private readonly element: HTMLElement, options: BoardOptions) {
         this.chess = new Chess(options.fen);
@@ -119,35 +115,38 @@ export class BoardView {
     }
 
     setOrientation(color: Color): void {
-        this.ground.set({ orientation: color });
+        if (color !== this.orientation) this.flip();
     }
 
     flip(): void {
         this.ground.toggleOrientation();
+        this.signs.draw(this.shapes, this.orientation, { animate: false });
     }
 
     get orientation(): Color {
         return this.ground.state.orientation;
     }
 
-    /** Arrows and circles drawn by the page (the engine's best move, a hint, a lesson). */
-    setShapes(shapes: DrawShape[]): void {
-        this.ground.setAutoShapes(shapes);
-        const custom = this.ground.state.highlight.custom;
-        if (custom && [...custom.values()].includes('is-marked')) this.mark([]);
+    /** What the page draws (the engine's move, a hint, a lesson), in place of what it had drawn or lit up; the same again stays still. */
+    setShapes(shapes: readonly InsightShape[], animate = this.settings.animation): void {
+        if (this.ground.state.highlight.custom?.size) this.light([], '');
+        if (JSON.stringify(shapes) === JSON.stringify(this.shapes)) return;
+        this.shapes = shapes;
+        this.signs.draw(shapes, this.orientation, { animate });
     }
 
-    /** Lights squares up in gold, pulsing gently: "this piece" (a hint, a lesson's focus). */
-    mark(squares: string[]): void {
-        this.ground.set({ highlight: { custom: new Map(squares.map((square) => [square as Key, 'is-marked'])) } });
+    /** Lights squares up in gold, pulsing gently: "this piece" (a hint). */
+    mark(squares: readonly string[]): void {
+        this.light(squares, 'is-marked');
     }
 
-    arrow(uci: Uci, brush = 'green'): DrawShape {
-        return { orig: uci.slice(0, 2) as Key, dest: uci.slice(2, 4) as Key, brush };
+    /** The move just played is not the one: its squares turn red, until the next drawing. */
+    markWrong(uci: Uci): void {
+        this.light([uci.slice(0, 2), uci.slice(2, 4)], 'is-wrong');
     }
 
-    circle(square: string, brush = 'green'): DrawShape {
-        return { orig: square as Key, brush };
+    arrow(uci: Uci, tone: InsightTone = 'best'): InsightArrow {
+        return { kind: 'arrow', from: uci.slice(0, 2), to: uci.slice(2, 4), tone };
     }
 
     /** Briefly shows a wrong move before taking it back (puzzles, lessons). */
@@ -170,6 +169,10 @@ export class BoardView {
         this.illegal.destroy();
         this.effects?.destroy();
         this.ground.destroy();
+    }
+
+    private light(squares: readonly string[], look: string): void {
+        this.ground.set({ highlight: { custom: new Map(squares.map((square) => [square as Key, look])) } });
     }
 
     private async userMove(orig: Key, dest: Key): Promise<void> {

@@ -132,7 +132,7 @@ export default class extends Controller<HTMLElement> {
         }
         const level = (idea ? this.hints - 1 : this.hints) as 1 | 2;
         if (level === 1) this.board.mark([mistake.best.slice(0, 2)]);
-        else this.board.setShapes([this.board.arrow(mistake.best, 'paleBlue')]);
+        else this.board.setShapes([this.board.arrow(mistake.best, 'hint')]);
         this.coach.say(puzzleHint(level));
     }
 
@@ -152,7 +152,7 @@ export default class extends Controller<HTMLElement> {
         if (!mistake || !this.board) return;
         this.arrows.clear();
         this.board.setPosition(mistake.fen);
-        this.board.setShapes([this.board.arrow(mistake.best, 'green')]);
+        this.board.setShapes([this.board.arrow(mistake.best)]);
         this.board.setMovable('none');
         this.coach.say(mistakeAnswer(this.bestSan(mistake)));
         this.show('done');
@@ -261,7 +261,7 @@ export default class extends Controller<HTMLElement> {
         feedback().play('error');
         const said = explainWrong(mistake.fen, uci, reply ?? { pv: [], cp: null, mate: null });
         this.coach.say(said, { delay: REACTION_DELAY });
-        this.board.setShapes([this.board.circle(uci.slice(2, 4), 'red')]);
+        this.board.markWrong(uci);
         this.arrows.draw(said.shapes, this.board.orientation, { delay: 200 });
         this.frameTarget.classList.remove('is-shaken');
         void this.frameTarget.offsetWidth;
@@ -344,10 +344,10 @@ export default class extends Controller<HTMLElement> {
         return (await this.engine.search(fen, SEARCH)).lines[0] ?? null;
     }
 
-    /** The engine's move, as a French move ("Cf3"), bold for Michel's bubble. */
+    /** The engine's move, as a French move ("Cf3"), in the colour of its arrow for Michel's bubble. */
     private bestSan(mistake: Mistake): string {
         try {
-            return `<strong>${frenchSan(new Chess(mistake.fen).move(parseUci(mistake.best)).san)}</strong>`;
+            return `<strong class="tone-best">${frenchSan(new Chess(mistake.fen).move(parseUci(mistake.best)).san)}</strong>`;
         } catch {
             return 'un autre coup';
         }

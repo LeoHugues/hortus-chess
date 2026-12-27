@@ -113,13 +113,14 @@
 .engine-peek-off:active { transform: scale(.95); }
 @media (max-height: 720px) { .engine-peek-lines .engine-line { font-size: 14px; } }
 
-/* Michel's drawings (ui/BoardArrows.ts; domain/coach/Shapes.ts says what each sign means). The moves, in arrows above the
-   pieces, under the badge; the rings and the lines in Chessground's board, under the pieces (they are at 2). A pale edge
+/* The drawings, Michel's and the page's (ui/BoardArrows.ts; domain/coach/Shapes.ts says what each sign means). The moves, in arrows
+   above the pieces, under the badge; the rings and the lines in Chessground's board, under the pieces (they are at 2). A pale edge
    around every sign keeps it readable on every board, and each is one piece of colour: its parts never darken where they
    meet. */
 .insight-host { position: absolute; inset: 0; z-index: 8; pointer-events: none; }
 .insight-layer { display: block; width: 100%; height: 100%; overflow: visible; }
-.insight-under { position: absolute; inset: 0; z-index: 1; pointer-events: none; }
+.cg-wrap .insight-layer { position: absolute; inset: 0; z-index: 2; pointer-events: none; }
+.cg-wrap .insight-under { z-index: 1; }
 .insight-layer { --edge: #FFF9EF; }
 .insight-shaft { fill: none; stroke: var(--c); stroke-linecap: round; stroke-linejoin: round; }
 .insight-head { fill: var(--c); stroke: var(--c); stroke-width: 4; stroke-linejoin: round; }

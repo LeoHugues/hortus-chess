@@ -92,7 +92,7 @@ export default class extends Controller<HTMLElement> {
     hint(): void {
         if (!this.board || !this.answer || this.done) return;
         const best = goodMoves(this.goalValue, this.answer)[0];
-        if (best) this.board.setShapes([this.board.arrow(best, 'green')]);
+        if (best) this.board.setShapes([this.board.arrow(best, 'hint')]);
         // The endgame's hint is about its first move; afterwards, the arrow says it all.
         this.say('Indice', this.playerMoves === 0 ? this.hintValue : 'La flèche montre le meilleur coup selon la table de finales.', 'think', 'sun', 'read');
     }

@@ -1447,7 +1447,7 @@ export default class extends Controller<HTMLElement> {
     /** The engine's move, on a board where Michel shows nothing: one message at a time. */
     private renderEngineArrow(): void {
         const free = !!this.engineMove && !this.stage.drawn && this.praised === null;
-        this.board.setShapes(free ? [this.board.arrow(this.engineMove!, 'paleBlue')] : []);
+        this.board.setShapes(free ? [this.board.arrow(this.engineMove!, 'hint')] : [], false);
     }
 
     /** The engine off: over the board, a button to turn it on. */

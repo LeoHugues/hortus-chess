@@ -4,7 +4,7 @@ import type { Color } from '../domain/types.ts';
 import { arrowOutline, type ArrowSize, centre, type Point } from './arrowGeometry.ts';
 
 /**
- * The coach's drawings on a board (domain/coach/Shapes.ts says what each sign means). The moves are arrows over the pieces,
+ * The drawings on a board, the coach's and the page's (domain/coach/Shapes.ts says what each sign means). The moves are arrows over the pieces,
  * from the edge of the one that moves to just before the one it reaches; the rings and the lines go under the pieces, in
  * Chessground's own board, so that nothing is hidden. A pale edge keeps every sign readable on every board. They come once
  * the move is on the board: what it is about first, then the moves, one after the other in the order they are played.
@@ -16,6 +16,7 @@ export const TONE_COLORS: Record<InsightTone, string> = {
     idea: '#2F7FD6',
     threat: '#DD3B31',
     reply: '#6E655C',
+    hint: '#F08A2A',
 };
 
 /** The move to see first is the thickest; the opponent's answer in a combination, the thinnest. */
@@ -37,14 +38,14 @@ export class BoardArrows {
     private readonly under: SVGSVGElement;
 
     /**
-     * @param host the layer over the board
+     * @param host a layer of the page over the board; null: in the board itself
      * @param ground the board itself, looked up at each drawing (it can be made again meanwhile)
      * @param small a board of a thumb's size
      */
-    constructor(host: HTMLElement, private readonly ground: () => Api | undefined, private readonly small = false) {
+    constructor(private readonly host: HTMLElement | null, private readonly ground: () => Api | undefined, private readonly small = false) {
         this.over = layer('insight-layer');
         this.under = layer('insight-layer insight-under');
-        host.append(this.over);
+        host?.append(this.over);
     }
 
     clear(): void {
@@ -58,9 +59,10 @@ export class BoardArrows {
     draw(shapes: readonly InsightShape[], orientation: Color, options: { animate?: boolean; delay?: number } = {}): void {
         this.clear();
         const state = this.ground()?.state;
-        // Under the pieces, in Chessground's board: made again when the board is turned.
-        const board = state?.dom.elements.board;
+        // Under the pieces, in Chessground's board, made again when it is turned; over them too, without a layer of the page.
+        const { board, container } = state?.dom.elements ?? {};
         if (board && this.under.parentNode !== board) board.append(this.under);
+        if (container && !this.host && this.over.parentNode !== container) container.append(this.over);
         const animate = !this.small && (options.animate ?? true);
         const weight = this.small ? BOLD : 1;
         let at = options.delay ?? 0;

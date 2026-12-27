@@ -103,6 +103,7 @@
       body: Dans une enfilade, la pièce attaquée est la plus précieuse. Elle s'écarte… et découvre celle qui était derrière.
       fen: 4q3/p5pp/8/4k3/8/8/PP3PPP/4R1K1 b - - 0 1
       arrows: [e1e8]
+      highlights: [e5, e8]
     - type: move
       title: À toi
       body: Le roi et la dame noirs sont sur la même colonne. Donne l'échec qui les met en enfilade.
