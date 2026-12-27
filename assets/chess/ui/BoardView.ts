@@ -127,8 +127,9 @@ export class BoardView {
         return this.ground.state.orientation;
     }
 
-    /** What the page draws (the engine's move, a hint, a lesson), in place of what it had drawn or lit up; the same again stays still. */
+    /** Arrows and circles drawn by the page (the engine's best move, a hint, a lesson). */
     setShapes(shapes: readonly InsightShape[], animate = this.settings.animation): void {
+        // In place of what it had drawn or lit up; the same again stays still.
         if (this.ground.state.highlight.custom?.size) this.light([], '');
         if (JSON.stringify(shapes) === JSON.stringify(this.shapes)) return;
         this.shapes = shapes;
