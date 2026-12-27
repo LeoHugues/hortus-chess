@@ -58,24 +58,23 @@ export function storyOf(plies: readonly StoryPly[], player: Color, result: 'win'
     const me = sideOf(player);
     const moverOf = (i: number): Side => (plies[i]!.fen.split(' ')[1] === 'b' ? 'b' : 'w');
     const mine = (i: number) => moverOf(i) === me;
+    const last = plies.length - 1;
+    const mate = ideasAt(last).find((i) => i.kind === 'mate');
     const winForMe = (i: number) => {
+        if (mate && i === last) return mine(last) ? 100 : 0;
         const w = winPercent({ cp: plies[i]!.cp, mate: plies[i]!.mate });
         return me === 'w' ? w : 100 - w;
     };
     const label = (i: number) => `<strong>${moveLabel(i, plies[i]!.san, first)}</strong>`;
-    const winner: Side | null = result === 'win' ? me : result === 'loss' ? (me === 'w' ? 'b' : 'w') : null;
+    const winner: Side | null = result === 'win' ? me : result === 'loss' ? (me === 'w' ? 'b' : 'w') : mate ? moverOf(last) : null;
     const voice: Voice = { viewer: player, level: 'debutant' };
 
-    // A mate with a name.
-    const last = plies.length - 1;
-    if (plies[last]!.mate === 0 || ideasAt(last).some((i) => i.kind === 'mate')) {
-        const mate = ideasAt(last).find((i) => i.kind === 'mate');
-        if (mate) {
-            const name = mate.theme ? THEME_NAMES[mate.theme] : 'Échec et mat';
-            return mine(last)
-                ? { kind: 'mate', title: name, text: `${name} pour finir : ${label(last)} ! Une partie conclue en beauté.`, mood: 'cheer', ply: last }
-                : { kind: 'mate', title: name, text: `Il conclut par un ${name.toLowerCase()} (${label(last)}). On retiendra le motif !`, mood: 'oops', ply: last };
-        }
+    // A mate with a name. One without says nothing the score does not: what turned the game comes first.
+    if (mate?.theme) {
+        const name = THEME_NAMES[mate.theme];
+        return mine(last)
+            ? { kind: 'mate', title: name, text: `${name} pour finir : ${label(last)} ! Une partie conclue en beauté.`, mood: 'cheer', ply: last }
+            : { kind: 'mate', title: name, text: `Il conclut par un ${name.toLowerCase()} (${label(last)}). On retiendra le motif !`, mood: 'oops', ply: last };
     }
 
     // The move that turned the game: the error that cost the most.
@@ -122,9 +121,10 @@ export function storyOf(plies: readonly StoryPly[], player: Color, result: 'win'
         if (loser !== winner) {
             const cost = costOf(ideasAt(turning));
             const loss = cost ? lossText(cost, worthOf(cost), loser, voice) : null;
+            const mated = ideasAt(turning).some(({ mistake }) => mistake?.blow?.motif === 'mate' && mistake.blow.by === winner) ? 'ce coup permettait le mat' : null;
             return winner === me
-                ? { kind: 'blunder', title: 'Le cadeau', text: `Tout s’est joué sur ${label(turning)} : ${loss ? `il y perd ${loss}` : 'il a laissé passer quelque chose'}, et tu en as profité.${conversion(plies, turning, winner, ideasAt)}`, mood: 'happy', ply: turning }
-                : { kind: 'blunder', title: 'La gaffe', text: `Tout s’est joué sur ${label(turning)}${loss ? ` : tu y perds ${loss}` : ''}. Une gaffe, ça arrive : on la regarde ensemble pour ne plus la refaire.`, mood: 'oops', ply: turning };
+                ? { kind: 'blunder', title: 'Le cadeau', text: `Tout s’est joué sur ${label(turning)} : ${loss ? `il y perd ${loss}` : mated ?? 'il a laissé passer quelque chose'}, et tu en as profité.${conversion(plies, turning, winner, ideasAt)}`, mood: 'happy', ply: turning }
+                : { kind: 'blunder', title: 'La gaffe', text: `Tout s’est joué sur ${label(turning)}${loss ? ` : tu y perds ${loss}` : mated ? ` : ${mated}` : ''}. Une gaffe, ça arrive : on la regarde ensemble pour ne plus la refaire.`, mood: 'oops', ply: turning };
         }
     }
 

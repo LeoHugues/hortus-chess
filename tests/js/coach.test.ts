@@ -153,6 +153,31 @@ describe('the word of the game', () => {
         expect(plain(storyOf(short, 'white', 'loss')!.text)).toContain('Tout s’est joué sur 3.Cxe5 : tu y perds ton cavalier contre un pion.');
         expect(plain(storyOf(short, 'black', 'win')!.text)).toContain('Tout s’est joué sur 3.Cxe5 : il y perd son cavalier contre un pion, et tu en as profité.');
     });
+
+    it('goes to what turned the game when the mate has no name', () => {
+        // 1.e4 e5 2.Fc4 Cc6 3.Dh5 Cf6 ?? 4.Dxf7#
+        const board = new Chess();
+        const game = ['e4', 'e5', 'Bc4', 'Nc6', 'Qh5', 'Nf6', 'Qxf7#'].map((san, i): StoryPly => {
+            const fen = board.fen();
+            const blunder = i === 5;
+            return {
+                fen, uci: board.move(san).lan, san, phase: 'opening', class: blunder ? 'blunder' : 'best', loss: blunder ? 50 : 0, cp: i < 5 ? 20 : null, mate: i < 5 ? null : 6 - i,
+                evidence: blunder ? { best: { moves: ['g7g6', 'h5f3', 'g8f6'], cp: 20, mate: null }, reply: { moves: ['h5f7'], cp: null, mate: 1 } } : {},
+            };
+        });
+        expect(storyOf(game, 'black', 'loss')).toMatchObject({ title: 'La gaffe', ply: 5 });
+        expect(plain(storyOf(game, 'black', 'loss')!.text)).toContain('Tout s’est joué sur 3…Cf6 : ce coup permettait le mat.');
+        expect(plain(storyOf(game, 'white', 'win')!.text)).toContain('Tout s’est joué sur 3…Cf6 : ce coup permettait le mat, et tu en as profité.');
+        // The result of an imported game can be missing: the board tells who won.
+        expect(storyOf(game, 'black', null)).toMatchObject({ title: 'La gaffe' });
+    });
+
+    it('tells a mate by its name when it has one', () => {
+        const board = new Chess('6k1/1r3ppp/8/8/8/8/5PPP/3R2K1 w - - 0 1');
+        const game = ['h3', 'Rb8', 'h4', 'Rb2', 'Rd8#'].map((san, i): StoryPly => ({ fen: board.fen(), uci: board.move(san).lan, san, phase: 'endgame', class: 'best', loss: 0, cp: i < 4 ? 0 : null, mate: i < 4 ? null : 0, evidence: {} }));
+        expect(storyOf(game, 'black', 'loss')).toMatchObject({ title: 'Mat du couloir', ply: 4 });
+        expect(plain(storyOf(game, 'black', 'loss')!.text)).toBe('Il conclut par un mat du couloir (3.Td8#). On retiendra le motif !');
+    });
 });
 
 describe('the answer to a mistake of the opponent', () => {
