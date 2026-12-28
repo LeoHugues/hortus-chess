@@ -1,103 +1,162 @@
-import type { MoveClass } from '../Review.ts';
+import type { Move } from 'chess.js';
+import { isError } from '../Review.ts';
 import type { Uci } from '../types.ts';
-import type { ProbeLine } from './Evidence.ts';
-import { playNodes } from './Line.ts';
-import { type LineOutcome, readLine } from './LineReading.ts';
-import { type Blow, type Mistake, takesBack } from './Mistake.ts';
-import type { Idea } from './Reasoning.ts';
-import { type PlyInput, sideOfFen } from './Scene.ts';
-import { WORTH } from './Toll.ts';
+import { alsoGood, answer, better, easier } from './Advice.ts';
+import { ending } from './Ending.ts';
+import { merits } from './Merits.ts';
+import { type Blow, captureIn } from './Mistake.ts';
+import type { Context, Idea } from './Reasoning.ts';
+import { lastMove, play, sideOfFen } from './Scene.ts';
+import type { InsightShape } from './Shapes.ts';
+import { Sketch } from './Sketch.ts';
+import { tinted } from './Staging.ts';
+import { mistakeOf, situation, type Step, taleOf, unfold } from './Unfolding.ts';
+import { isMine, type Voice } from './Voice.ts';
 
 /**
- * What « Meilleur » and « Expliquer » play out on the board: the line Michel has just told in the bubble, kept with the
- * review, and not the one of another search. It stops once the piece is won, so that both announce the same thing.
+ * Michel's answers to the two questions a move raises, played out on the board: « Pourquoi ? », what it allows, what it
+ * brings, or the chance it misses; « Que jouer ? », the move to play instead of it, or in answer to it.
+ *
+ * An answer is a few beats. A beat is the moves that lead to a board, what is said of that board, what is drawn on it. All
+ * of it comes from the lines kept with the review (Evidence.ts), read the way the bubble reads them (Mistake.ts), so that it
+ * never says anything else than the bubble did; how a blow is cut into beats is in Unfolding.ts.
  */
-export type LineKind = 'best' | 'explain' | 'chance';
+export type Question = 'why' | 'play';
+
+/** A board of an answer. */
+export interface Board {
+    fen: string;
+    /** The squares to light: the move that led there, in the game or in the answer. */
+    last: Uci | null;
+    /** The move played to get there; none when one is taken back. */
+    move?: Move;
+}
+
+export interface Beat {
+    /** The boards gone through, the last one being the one it is about; none, the board as the beat before left it. */
+    boards: Board[];
+    phrases: string[];
+    shapes: InsightShape[];
+}
 
 export interface Demonstration {
-    /** `chance`: « Expliquer » shows what could have been played, not what the opponent answers. */
-    kind: LineKind;
-    /** How many moves of the game are played before it starts. */
-    from: number;
-    moves: Uci[];
-    /** What comes after them, not shown, until nothing is taken any more: what the line wins is counted there. */
-    beyond?: Uci[];
-    /** What it leads to, when it is worth saying. */
-    outcome: LineOutcome | null;
-    /** The better move, or the answer to a mistake, as the bubble has just told it, when the line starts with it. */
-    better?: Idea;
+    question: Question;
+    /** The move shown, the one to play instead of it, the answer to it, or the chance it missed. */
+    about: 'move' | 'instead' | 'answer' | 'chance';
+    beats: Beat[];
 }
 
-/** A line with nothing to win is shown up to here. */
-const LENGTH = 8;
-/** An edge that cannot be put in a sentence is still announced from these winning chances. */
-const EDGE = 60;
-const ERRORS: readonly MoveClass[] = ['inaccuracy', 'mistake', 'miss', 'blunder'];
+/** What the rest of the game adds to a move. */
+export interface Known {
+    /** The blow the move before allowed, when this move is the one that strikes it. */
+    punishes?: Blow | null;
+    /** The rule to take away, when it has not been given yet. */
+    lesson?: string;
+}
 
 /**
- * @param index the move commented (from 0)
- * @param kind `best`: the move to play, the reader's (after a mistake of the opponent, the answer to it); `explain`: why
- *   the move is a mistake, the answer it allows or the chance it misses
- * @param mine whether the reader played it
- * @param mistake what Michel has read in it (Mistake.ts)
+ * @param context the move shown, with those around it
+ * @param ideas what Michel reads in it (Reasoning.ts)
+ * @returns null when there is nothing to show: the best move was played, or nothing a player could see
  */
-export function demonstrate(plies: readonly PlyInput[], index: number, kind: 'best' | 'explain', mine: boolean, mistake: Mistake | null): Demonstration | null {
-    const ply = plies[index];
-    const evidence = ply?.evidence;
-    const played = ply ? playNodes(ply.fen, [ply.uci])[0] : undefined;
-    if (!ply || !evidence || !played) return null;
-    const { best, reply } = evidence;
-    const error = ply.class !== null && ERRORS.includes(ply.class);
-    if (kind === 'explain' && !error) return null;
-    const blow = mistake?.blow ?? null;
-    const instead = kind === 'explain' ? mistake?.cause === 'chance' : (!error || mine) && !!best?.moves.length && best.moves[0] !== ply.uci;
-    const previous = plies[index - 1];
-    if (instead) return best ? shown(kind === 'explain' ? 'chance' : kind, ply.fen, best, index, previous?.fen ?? ply.fen, blow) : null;
-    // « If he takes back… »: the line of the bubble is the one with the obvious recapture.
-    const branch = kind === 'explain' && blow?.branch ? evidence.recaptures?.find((r) => r.of === 'reply')?.line : undefined;
-    // A piece put there to be taken is taken, even if the engine has better still.
-    const plain = kind === 'explain' && blow && !blow.branch && blow.line.moves[0] !== reply?.moves[0] ? { moves: blow.line.moves, cp: null, mate: null } : undefined;
-    const line = branch ?? plain ?? reply;
-    // A move that takes back wins nothing by it: the count starts before the capture it answers.
-    const baseline = previous && takesBack(played, previous) ? previous.fen : ply.fen;
-    return line ? shown(kind, played.move.after, line, index + 1, baseline, blow) : null;
+export function demonstrate(context: Context, ideas: readonly Idea[], question: Question, voice: Voice, { punishes = null, lesson = '' }: Known = {}): Demonstration | null {
+    const shown = question === 'why' ? why(context, ideas, punishes, voice) : toPlay(context, ideas, voice, lesson);
+    return shown?.beats.length ? { question, ...shown } : null;
 }
 
-function shown(kind: LineKind, fen: string, line: ProbeLine, from: number, baseline: string, blow: Blow | null): Demonstration | null {
-    if (!line.moves.length) return null;
-    // The blow of the bubble, if it is this line that strikes it.
-    const told = blow && blow.line.fen === fen && blow.line.moves.every((move, i) => line.moves[i] === move) ? blow : null;
-    if (told?.motif === 'mate' && !told.next) {
-        const moves = line.moves.slice(0, told.at + 1);
-        return { kind, from, moves, outcome: readLine(fen, moves, line, baseline) };
+type Answer = Pick<Demonstration, 'about' | 'beats'>;
+
+/** « À toi »: what a move tried in place of the one shown is for, when it is the one to play, or nearly as good; else null. */
+export function tried(context: Context, ideas: readonly Idea[], uci: Uci, voice: Voice, { lesson = '' }: Known = {}): Demonstration | null {
+    const { ply, previous } = context;
+    const steps = uci === ply.evidence?.best?.moves[0] ? better(context, ideas, voice) : alsoGood(context, ideas, uci, voice);
+    return steps.length ? { question: 'play', about: 'instead', beats: new Tape(ply.fen).back(ply.fen, previous?.uci ?? null).play(steps).add([lesson]).beats } : null;
+}
+
+// —— « Pourquoi ? » ——
+
+function why(context: Context, ideas: readonly Idea[], punishes: Blow | null, voice: Voice): Answer | null {
+    const { ply, previous } = context;
+    const after = play(ply.fen, ply.uci)?.after;
+    if (!after) return null;
+    const tape = new Tape(after);
+    if (!isError(ply.class)) {
+        const steps = merits(context, ideas, punishes, voice);
+        return steps.length ? { about: 'move', beats: tape.back(ply.fen, previous?.uci ?? null).play(steps).beats } : null;
     }
-    if (told?.ends !== undefined) {
-        const moves = [...line.moves.slice(0, told.ends + 1), ...(told.back ? [told.back] : [])];
-        return { kind, from, moves, beyond: settling(fen, line.moves, moves), outcome: told.toll ? gainOf(told, moves.length) : null };
+    const mistake = mistakeOf(ideas);
+    const blow = mistake?.blow ?? sprung(after, ply.evidence?.reply?.moves, ideas);
+    if (!blow) return { about: 'move', beats: tape.play(ending(context, mistake, voice)).beats };
+    const tale = taleOf(blow, context, ideas);
+    if (mistake?.cause !== 'chance') return { about: 'move', beats: tape.play(unfold(tale, voice)).beats };
+    // What it missed: the board as it was, what there was to see, and the move.
+    const seen = situation({ ...tale, past: true }, voice, lastMove(context));
+    return { about: 'chance', beats: tape.back(ply.fen, previous?.uci ?? null).play([...(seen ? [seen] : []), ...unfold({ ...tale, past: true, seen: !!seen }, voice)]).beats };
+}
+
+/** The trap has closed on a recapture (Reasoning.ts): what the answer takes. */
+function sprung(after: string, reply: readonly Uci[] = [], ideas: readonly Idea[]): Blow | null {
+    return ideas.some((idea) => idea.kind === 'tactic' && idea.branch === 'fell') ? captureIn(after, reply) : null;
+}
+
+// —— « Que jouer ? » ——
+
+function toPlay(context: Context, ideas: readonly Idea[], voice: Voice, lesson: string): Answer | null {
+    const { ply, previous } = context;
+    const after = play(ply.fen, ply.uci)?.after;
+    if (!after) return null;
+    const tape = new Tape(after);
+    if (voice.viewer !== null && !isMine(sideOfFen(ply.fen), voice)) return { about: 'answer', beats: tape.play(answer(context, ideas, voice)).beats };
+    const steps = better(context, ideas, voice);
+    if (!steps.length) return null;
+    tape.back(ply.fen, previous?.uci ?? null).play(steps);
+    const simpler = easier(context, ideas, voice);
+    if (simpler) tape.back(ply.fen, previous?.uci ?? null).take(simpler);
+    return { about: mistakeOf(ideas)?.cause === 'chance' ? 'chance' : 'instead', beats: tape.add([lesson]).beats };
+}
+
+// —— The answer, as it is put together ——
+
+/** The moves played one after the other, and what is said and drawn on the boards they lead to. */
+export class Tape {
+    readonly beats: Beat[] = [];
+    private boards: Board[] = [];
+    private at: string;
+
+    /** @param fen the board as it stands: after the move shown */
+    constructor(fen: string) {
+        this.at = fen;
     }
-    const moves = line.moves.slice(0, LENGTH);
-    return { kind, from, moves, beyond: settling(fen, line.moves, moves), outcome: worthSaying(readLine(fen, moves, line, baseline), fen) };
-}
 
-/** The moves of the line after those shown, up to the first that takes nothing. */
-function settling(fen: string, line: readonly Uci[], shown: readonly Uci[]): Uci[] {
-    if (shown.some((move, i) => line[i] !== move)) return [];
-    const nodes = playNodes(fen, line);
-    let end = shown.length;
-    while (nodes[end]?.move.captured) end++;
-    return line.slice(shown.length, end + 1);
-}
+    get fen(): string {
+        return this.at;
+    }
 
-/** The gain the bubble announces. */
-function gainOf(blow: Blow, plies: number): LineOutcome {
-    const { lost, won } = blow.toll!;
-    const gain = [...lost.map((r) => WORTH[r]), ...won.map((r) => -WORTH[r])].reduce((a, b) => a + b, 0);
-    const exchange = lost.length === 1 && lost[0] === 'r' && won.length === 1 && (won[0] === 'n' || won[0] === 'b');
-    return { side: blow.by, nature: 'tactic', mate: false, gain, toll: { lost: won, won: lost }, exchange, facts: [], chances: null, plies };
-}
+    /** The move shown is taken back. */
+    back(fen: string, last: Uci | null): this {
+        this.at = fen;
+        this.boards.push({ fen, last });
+        return this;
+    }
 
-/** What a line leads to, when it works for the side that starts it. */
-export function worthSaying(outcome: LineOutcome | null, fen: string): LineOutcome | null {
-    if (!outcome || outcome.side !== sideOfFen(fen)) return null;
-    return outcome.nature !== 'unclear' || (outcome.chances ?? 0) >= EDGE ? outcome : null;
+    take({ moves, phrases, draw }: Step): this {
+        for (const move of moves) this.boards.push({ fen: move.after, last: move.lan, move });
+        this.at = moves.at(-1)?.after ?? this.at;
+        const sketch = new Sketch(this.at);
+        draw?.(sketch);
+        this.beats.push(tinted({ boards: this.boards, phrases: phrases.filter(Boolean), shapes: sketch.done() }));
+        this.boards = [];
+        return this;
+    }
+
+    play(steps: readonly Step[]): this {
+        for (const step of steps) this.take(step);
+        return this;
+    }
+
+    /** A word more on the last board. */
+    add(phrases: readonly string[]): this {
+        this.beats.at(-1)?.phrases.push(...phrases.filter(Boolean));
+        return this;
+    }
 }

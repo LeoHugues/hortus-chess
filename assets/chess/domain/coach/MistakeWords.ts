@@ -5,15 +5,15 @@ import type { Blow, Mistake, Remedy } from './Mistake.ts';
 import type { Actor } from './Scene.ts';
 import type { Theme } from './Tagger.ts';
 import type { Toll } from './Toll.ts';
-import { capital, FEMININE, givenText, isMine, list, move, nameOf, NUMBER, piecesText, PLURAL, says, THEME_NAMES, toneFor, toneTag, type Voice } from './Voice.ts';
+import { capital, FEMININE, givenText, isMine, key, list, move, nameOf, NUMBER, piecesText, PLURAL, says, THEME_NAMES, type Voice } from './Voice.ts';
 
 /**
- * Michel's words for a mistake (Mistake.ts): the reason first, with the pieces and the moves that show it, then the move
- * that was better and what it does. Whole, short sentences: the bubble of the review cuts between two of them.
+ * Michel's words for a mistake (Mistake.ts), as one comes to it: the reason, with the pieces and the moves that show it.
+ * Whole, short sentences: the bubble of the review cuts between two of them. While it is played out, move by move, the words
+ * are BeatWords.ts's; a chance missed has no other.
  *
  * The same sentence serves both sides (« ton fou h4 était déjà attaqué par son pion g5 », « son fou h4 était déjà attaqué
- * par ton pion g5 »), and a chance missed is the same blow told in the past (« Cd5 attaquait sa dame et son fou »). A piece
- * is named with its square only if it stands there on the board shown.
+ * par ton pion g5 »). A piece is named with its square only if it stands there on the board shown.
  */
 
 const feminine = (piece: Pick<Actor, 'role'>) => FEMININE.has(piece.role);
@@ -23,8 +23,6 @@ const il = (piece: Pick<Actor, 'role'>) => (feminine(piece) ? 'elle' : 'il');
 const lui = (piece: Pick<Actor, 'role'>) => (feminine(piece) ? 'elle' : 'lui');
 const e = (piece: Pick<Actor, 'role'>) => (feminine(piece) ? 'e' : '');
 const times = (n: number) => (n === 1 ? 'une seule fois' : `${NUMBER[n] ?? n} fois`);
-/** The words that matter, in the colour of the side that strikes. */
-const key = (text: string, by: Side, voice: Voice) => toneTag(toneFor(by, voice), text);
 
 const PRICE: Readonly<Record<Role, number>> = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 100 };
 
@@ -56,8 +54,8 @@ function bargain(toll: Toll | undefined, side: Side, voice: Voice, twin = false)
     return toll?.lost.length && toll.won.length ? `${givenText(toll.lost, side, voice, twin)} contre ${piecesText(toll.won)}` : '';
 }
 
-/** « Tu perds ta dame contre un cavalier. », « Tu gagnais son fou. »: when it says more than the blow does. */
-function outcome(blow: Blow, voice: Voice, past: boolean): string[] {
+/** « Tu perds ta dame contre un cavalier. »: when it says more than the blow does. */
+function outcome(blow: Blow, voice: Voice): string[] {
     const loser = other(blow.by);
     const { toll } = blow;
     // Past three pieces, nobody counts any more.
@@ -66,8 +64,7 @@ function outcome(blow: Blow, voice: Voice, past: boolean): string[] {
     const twin = blow.targets.filter((t) => t.role === toll.lost[0]).length > 1;
     const deal = bargain(toll, loser, voice, twin);
     if (!deal && (blow.motif === 'guard' || !toll.lost.some((role) => blow.targets.some((t) => t.role === role)))) return [];
-    const subject = past ? says(blow.by, voice, { tu: 'gagnais', il: 'gagnait', ils: 'gagnaient' }) : loses(loser, voice);
-    return [`${capital(subject)} ${deal || givenText(toll.lost, loser, voice, twin)}.`];
+    return [`${capital(loses(loser, voice))} ${deal || givenText(toll.lost, loser, voice, twin)}.`];
 }
 
 const loses = (side: Side, voice: Voice) => says(side, voice, { tu: 'perds', il: 'perd', ils: 'perdent' });
@@ -82,19 +79,25 @@ function ifTakenBack(blow: Blow, voice: Voice): string {
 // —— The blow ——
 
 /** The moves before the blow: « Tcd1 chasse ta dame, puis », « Après hxg6+ Txg6, ». */
-function opening(blow: Blow, voice: Voice, past: boolean): string {
+function opening(blow: Blow, voice: Voice): string {
     const sans = blow.line.sans;
     if (blow.branch && sans[1]) return `${move(sans[0]!)}, et ${ifTakenBack(blow, voice)} (${move(sans[1])}), `;
     if (!blow.prelude || blow.at < 2 || !sans[0]) return '';
     switch (blow.prelude.kind) {
         case 'check': case 'trade': return `Après ${sans.slice(0, blow.at).map(move).join(' ')}, `;
-        case 'chase': return `${move(sans[0])} ${past ? 'chassait' : 'chasse'} ${nameOf(blow.prelude.piece!, voice)}, puis `;
+        case 'chase': return `${move(sans[0])} chasse ${nameOf(blow.prelude.piece!, voice)}, puis `;
         default: return `${move(sans[0])}, puis `;
     }
 }
 
-/** The move that strikes and what it does: « Cd5 attaque ta dame et ton fou e7 en même temps ». */
-function strike(blow: Blow, voice: Voice, past: boolean): string {
+/** The piece chased by the first move has just been named. */
+const chasedAgain = (blow: Blow) => blow.prelude?.kind === 'chase' && blow.marks?.[0] === blow.prelude.piece!.square;
+
+/**
+ * The move that strikes and what it does: « Cd5 attaque ta dame et ton fou e7 en même temps ».
+ * @param again its first target has just been named: « Fg3 l’attaque »
+ */
+export function strike(blow: Blow, voice: Voice, past: boolean, again = chasedAgain(blow)): string {
     const say = (now: string, then: string) => (past ? then : now);
     const san = move(blow.line.sans[blow.at]!);
     const [a, b] = blow.targets;
@@ -102,8 +105,6 @@ function strike(blow: Blow, voice: Voice, past: boolean): string {
         const next = move(blow.next.san);
         return blow.motif === 'mate' ? `${san} ${say('menace', 'menaçait')} ${key('mat', blow.by, voice)} (${next})` : `${san} ${say('menace', 'menaçait')} ${next}, une ${key('fourchette', blow.by, voice)} sur ${allAimed(blow, voice)}`;
     }
-    // The piece chased by the first move has just been named.
-    const again = blow.prelude?.kind === 'chase' && blow.marks?.[0] === blow.prelude.piece!.square;
     const attacks = again ? `${san} l’${say('attaque', 'attaquait')}` : a ? `${san} ${say('attaque', 'attaquait')} ${aimed(blow, 0, voice)}` : san;
     switch (blow.motif) {
         case 'fork':
@@ -124,6 +125,8 @@ function strike(blow: Blow, voice: Voice, past: boolean): string {
         case 'pin':
             return `${san} ${say('cloue', 'clouait')} ${aimed(blow, 0, voice)} sur ${nameOf(blow.through!, voice)}${b ? ` : ${il(a!)} ne ${say('défend', 'défendait')} plus ${aimed(blow, 1, voice)}` : ''}`;
         case 'trap':
+            // Attacked already by another piece.
+            if (blow.striker.square !== blow.line.moves[blow.at]!.slice(2, 4)) return `${san} : ${aimed(blow, 0, voice)} ${say('n’a', 'n’avait')} ${key('aucune fuite', blow.by, voice)}`;
             return `${attacks}, qui ${say('n’a', 'n’avait')} ${key('aucune fuite', blow.by, voice)}`;
         case 'guard': {
             const guard = blow.through!;
@@ -143,7 +146,7 @@ function strike(blow: Blow, voice: Voice, past: boolean): string {
 }
 
 /** Attacked by a piece worth as much or more: it only matters because nothing guards it. */
-const exposed = (blow: Blow) => blow.odds?.guards === 0 && PRICE[blow.striker.role] >= PRICE[blow.targets[0]!.role];
+export const exposed = (blow: Blow) => blow.odds?.guards === 0 && PRICE[blow.striker.role] >= PRICE[blow.targets[0]!.role];
 
 /** The same blow, once threatened: « Cd5+, une fourchette sur ton roi et ta dame ». */
 function threatened(blow: Blow, voice: Voice): string {
@@ -181,9 +184,9 @@ function lossSentences(mistake: Mistake, blow: Blow, voice: Voice): string[] {
         case 'retake':
             return takenSentences(mistake, blow, voice);
         case 'checks':
-            return [hunted(blow, voice, false)];
+            return [hunted(blow, voice)];
         case 'shelter':
-            return [`${capital(opening(blow, voice, false))}${san(blow.at)} casse les pions devant ${nameOf(blow.targets[0]!, voice)}.`];
+            return [`${capital(opening(blow, voice))}${san(blow.at)} casse les pions devant ${nameOf(blow.targets[0]!, voice)}.`];
         case 'promotion':
             return [`Plus rien n’arrête ${nameOf(blow.striker, voice)} : ${says(blow.by, voice, { tu: 'fais', il: 'fait', ils: 'font' })} une dame (${san(blow.at)}).`];
         default:
@@ -192,13 +195,12 @@ function lossSentences(mistake: Mistake, blow: Blow, voice: Voice): string[] {
 }
 
 /** « De3+, puis Dd3+ : ton roi est resté au centre, sous les échecs. » */
-function hunted(blow: Blow, voice: Voice, past: boolean): string {
+function hunted(blow: Blow, voice: Voice): string {
     const king = blow.targets[0]!;
     const checks = blow.line.sans.filter((s, i) => i >= blow.at && (i - blow.at) % 2 === 0 && s.includes('+')).slice(0, 2);
-    const lead = blow.branch ? opening(blow, voice, past) : blow.at > 0 ? `${move(blow.line.sans[0]!)}, puis ` : '';
+    const lead = blow.branch ? opening(blow, voice) : blow.at > 0 ? `${move(blow.line.sans[0]!)}, puis ` : '';
     const home = rankOf(king.square) === (king.side === 'w' ? 0 : 7) && [3, 4].includes(fileOf(king.square));
-    const how = home ? (past ? 'était resté au centre' : 'est resté au centre') : past ? 'n’avait plus d’abri' : 'n’a plus d’abri';
-    const told = `${nameOf(king, voice)} ${how}, sous les ${key('échecs', blow.by, voice)}.`;
+    const told = `${nameOf(king, voice)} ${home ? 'est resté au centre' : 'n’a plus d’abri'}, sous les ${key('échecs', blow.by, voice)}.`;
     // Four moves and a cause make two sentences: the bubble has a page for each.
     return `${capital(`${lead}${checks.map(move).join(', puis ')}`)}${blow.branch ? `. ${capital(told)}` : ` : ${told}`}`;
 }
@@ -247,8 +249,8 @@ function struckSentences(mistake: Mistake, blow: Blow, voice: Voice): string[] {
     const { fault, moved } = mistake;
     const { sans } = blow.line;
     const [victim] = blow.targets;
-    const told = `${opening(blow, voice, false)}${strike(blow, voice, false)}`;
-    const after = outcome(blow, voice, false);
+    const told = `${opening(blow, voice)}${strike(blow, voice, false)}`;
+    const after = outcome(blow, voice);
 
     // The guard taken: what happens if it is taken back.
     if (blow.branch && blow.motif === 'guard' && blow.takes !== undefined) {
@@ -290,53 +292,19 @@ function struckSentences(mistake: Mistake, blow: Blow, voice: Voice): string[] {
     return [`${capital(`${walked}${told}`)}.`, ...after];
 }
 
-// —— The chance missed ——
-
-function chanceSentences(blow: Blow, voice: Voice): string[] {
-    const san = (i: number) => move(blow.line.sans[i]!);
-    const [victim] = blow.targets;
-    const loser = other(blow.by);
-    const deal = bargain(blow.toll, loser, voice);
-    const cost = deal ? `, ${deal}` : '';
-    const told = capital(`${opening(blow, voice, true)}${strike(blow, voice, true)}`);
-    switch (blow.motif) {
-        case 'mate': {
-            if (blow.next) return [`${told}.`];
-            const moves = Math.ceil((blow.at + 1) / 2);
-            return [`Il y avait ${key(moves === 1 ? 'mat en un coup' : `mat en ${NUMBER[moves] ?? moves} coups`, blow.by, voice)} : ${mating(blow).join(', puis ')}${blow.theme ? `, le ${mateName(blow.theme)}` : ''}.`];
-        }
-        case 'retake':
-            return [`${capital(says(loser, voice, { tu: 'venais', il: 'venait', ils: 'venaient' }))} de prendre en ${victim!.square} : il fallait ${key('reprendre', blow.by, voice)}, ${san(0)}.`];
-        case 'take': {
-            if (blow.prelude?.kind === 'saves') return [`${san(0)} mettait ${nameOf(blow.prelude.piece!, voice, false)} à l’abri, et ${aimed(blow, 0, voice)} restait à prendre${cost}.`];
-            if (blow.at > 0) return [`${capital(opening(blow, voice, true))}${san(blow.at)} prenait ${aimed(blow, 0, voice)}${cost}.`];
-            if (blow.odds?.guards === 0) return [`${capital(aimed(blow, 0, voice))} n’était ${key(`pas défendu${e(victim!)}`, blow.by, voice)} : ${san(0)} ${le(victim!)} prenait${cost}.`];
-            return [`${capital(aimed(blow, 0, voice))} était ${key('à prendre', blow.by, voice)}, ${thereToTake(blow, voice)} : ${san(0)}${cost}.`];
-        }
-        case 'chase':
-            return [`${told}${exposed(blow) ? ` : ${il(victim!)} devait fuir,` : ', qui devait fuir :'} ${key('un coup de gagné', blow.by, voice)}.`];
-        case 'checks':
-            return [hunted(blow, voice, true)];
-        case 'promotion':
-            return [`${capital(nameOf(blow.striker, voice))} pouvait aller à dame : ${san(0)}.`];
-        default:
-            return [`${told}.`, ...outcome(blow, voice, true)];
-    }
-}
-
 // —— The mate ——
 
 /** The moves of the side that mates, in order. */
 const mating = (blow: Blow) => blow.line.sans.filter((_, i) => i % 2 === blow.at % 2).map(move);
 /** « mat du couloir », « mat étouffé ». */
-const mateName = (theme: Theme) => THEME_NAMES[theme].replace(/^M/, 'm');
+export const mateName = (theme: Theme) => THEME_NAMES[theme].replace(/^M/, 'm');
 
 function mateSentences(mistake: Mistake, blow: Blow, voice: Voice): string[] {
     const moves = mating(blow);
     const named = blow.theme ? `le ${key(mateName(blow.theme), blow.by, voice)}` : '';
     const alone = named ? `${moves[0]}, et c’est ${named}` : `${moves[0]} est ${key('mat', blow.by, voice)}`;
     const played = moves.length === 1 ? alone : `${moves.join(', puis ')} : c’est ${named || key('mat', blow.by, voice)}`;
-    if (blow.branch && moves.length > 1) return [`${capital(opening(blow, voice, false))}${moves.slice(1).join(', puis ')} : c’est ${named || key('mat', blow.by, voice)}.`];
+    if (blow.branch && moves.length > 1) return [`${capital(opening(blow, voice))}${moves.slice(1).join(', puis ')} : c’est ${named || key('mat', blow.by, voice)}.`];
     if (mistake.fault === 'before') {
         const many = moves.length > 2 ? `${key(`mat en ${NUMBER[moves.length] ?? moves.length} coups`, blow.by, voice)}` : key('mat', blow.by, voice);
         return [`${capital(threatens(blow.by, voice))} ${many} : ${moves.join(', puis ')}.`];
@@ -365,19 +333,8 @@ export function reasonSentences(mistake: Mistake, voice: Voice, light: boolean):
         if (light) return isMine(by, voice) || voice.viewer === null ? ['Rien de grave.'] : [];
         return [isMine(by, voice) ? 'Coup difficile à voir, passons.' : 'Une erreur difficile à voir.'];
     }
-    if (cause === 'mate' || (blow.motif === 'mate' && cause !== 'chance' && !blow.next)) return mateSentences(mistake, blow, voice);
-    return [...(cause === 'chance' ? chanceSentences(blow, voice) : lossSentences(mistake, blow, voice)), ...uncastled];
-}
-
-/** « Mieux : Fg3, qui met ton fou à l’abri. » `aside`: what the move does, when it has nothing to do with the reason. */
-export function remedySentence(mistake: Mistake, voice: Voice, light: boolean, aside = ''): string {
-    const { remedy } = mistake;
-    const san = remedy?.line.sans[0];
-    if (!remedy || !san) return '';
-    const does = remedyClause(remedy, voice, mistake.cause) || aside;
-    // The opponent's move has just been named the same: « d5 attaque ton cavalier… Mieux : d5 d’abord ».
-    const first = mistake.cause !== 'chance' && mistake.blow?.line.sans.some((s, i) => i % 2 === 0 && s === san) ? ' d’abord' : '';
-    return `${toneTag('best', light ? 'Un peu plus précis' : 'Mieux')} : ${move(san)}${first}${does ? `, ${does}` : ''}.`;
+    if (cause === 'mate' || (blow.motif === 'mate' && !blow.next)) return mateSentences(mistake, blow, voice);
+    return [...lossSentences(mistake, blow, voice), ...uncastled];
 }
 
 /** What the better move does, or the answer to a mistake, in a clause: « qui met ton fou à l’abri ». */
@@ -388,10 +345,10 @@ export function remedyClause(remedy: Remedy, voice: Voice, cause?: Cause): strin
         case 'takes': return `qui prend ${nameOf(piece!, voice)}`;
         case 'retakes': return 'qui reprend';
         case 'retakesWith': return `qui reprend avec ${nameOf(piece!, voice, false)}`;
-        case 'removes': return `qui prend ${nameOf(piece!, voice)}, l’attaquant`;
+        case 'removes': return `qui prend ${nameOf(piece!, voice)}, qui attaquait ${nameOf(remedy.against!, voice)}`;
         case 'saves': return `qui met ${nameOf(piece!, voice, false)} à l’abri${line.sans[0]!.includes('+') ? ' avec échec' : ''}`;
         case 'guards': return `qui défend ${nameOf(piece!, voice)}`;
-        case 'covers': return `qui protège ${nameOf(piece!, voice)}`;
+        case 'covers': return `qui barre la route à ${nameOf(remedy.against!, voice)}`;
         case 'castles': return `et ${nameOf({ square: 'e1', role: 'k', side: remedy.by }, voice)} est à l’abri`;
         case 'queens': return `qui échange les dames${cause === 'king' ? ' : sans elles, plus d’attaque' : ''}`;
         case 'check': return line.sans[0]!.includes('x') ? 'qui prend avec échec' : 'avec échec';

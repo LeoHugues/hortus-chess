@@ -1,6 +1,7 @@
 import { Chess, type Square as ChessSquare } from 'chess.js';
+import { legalMoves, play } from '../board/Legal.ts';
 import { VALUE } from '../board/Position.ts';
-import type { MoveClass } from '../Review.ts';
+import { isError, type MoveClass } from '../Review.ts';
 import type { Uci } from '../types.ts';
 
 /**
@@ -64,7 +65,7 @@ export function nullMoveFen(fen: string): string | null {
 
 /** The obvious way to take back on a square: with the cheapest piece, the king last. */
 export function naturalRecapture(fen: string, square: string): Uci | null {
-    const moves = new Chess(fen).moves({ verbose: true }).filter((m) => m.to === square && m.captured);
+    const moves = legalMoves(fen).filter((m) => m.to === square && m.captured);
     if (!moves.length) return null;
     const cost = (m: (typeof moves)[number]) => (m.piece === 'k' ? 100 : VALUE[m.piece]);
     const best = moves.reduce((a, b) => (cost(b) < cost(a) ? b : a));
@@ -83,19 +84,11 @@ export function scoreFor(line: Pick<ProbeLine, 'cp' | 'mate'>, side: 'w' | 'b'):
     return sign * (line.cp ?? 0);
 }
 
-function play(fen: string, uci: Uci): string | null {
-    try {
-        return new Chess(fen).move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] }).after;
-    } catch {
-        return null;
-    }
-}
-
 /** Whether the line begins with a capture the next move does not take back on the same square. */
 function leavesRecapture(fen: string, moves: Uci[]): string | null {
     const first = moves[0];
     if (!first) return null;
-    const after = play(fen, first);
+    const after = play(fen, first)?.after;
     if (!after || !new Chess(fen).get(first.slice(2, 4) as ChessSquare)) return null;
     const square = first.slice(2, 4);
     if (moves[1]?.slice(2, 4) === square) return null;
@@ -108,8 +101,6 @@ export interface PlyToInvestigate {
     uci: Uci;
     class: MoveClass;
 }
-
-const ERRORS: readonly MoveClass[] = ['inaccuracy', 'mistake', 'miss', 'blunder'];
 
 /**
  * The evidence of every move of a game.
@@ -124,7 +115,7 @@ export async function investigate(plies: PlyToInvestigate[], lines: Array<ProbeL
     const total = plies.length;
     // The threats.
     for (const [i, ply] of plies.entries()) {
-        const after = play(ply.fen, ply.uci);
+        const after = play(ply.fen, ply.uci)?.after;
         const flipped = after ? nullMoveFen(after) : null;
         if (flipped) {
             const found = await search(flipped, THREAT_SEARCH);
@@ -136,10 +127,10 @@ export async function investigate(plies: PlyToInvestigate[], lines: Array<ProbeL
     for (const [i, ply] of plies.entries()) {
         const mine = evidence[i]!;
         const mover = ply.fen.split(' ')[1] as 'w' | 'b';
-        const after = play(ply.fen, ply.uci);
+        const after = play(ply.fen, ply.uci)?.after;
         if (!after) continue;
         const asks: Array<{ of: RecaptureOf; fen: string; moves: Uci[] }> = [];
-        const error = ERRORS.includes(ply.class);
+        const error = isError(ply.class);
         if (!error) asks.push({ of: 'played', fen: ply.fen, moves: [ply.uci, ...(mine.reply?.moves ?? [])] });
         if (error && mine.reply) asks.push({ of: 'reply', fen: after, moves: mine.reply.moves });
         if (error && mine.best) asks.push({ of: 'best', fen: ply.fen, moves: mine.best.moves });
@@ -151,7 +142,7 @@ export async function investigate(plies: PlyToInvestigate[], lines: Array<ProbeL
             const afterFirst = leavesRecapture(ask.fen, ask.moves);
             if (!afterFirst) continue;
             const recapture = naturalRecapture(afterFirst, ask.moves[0]!.slice(2, 4))!;
-            const afterRecapture = play(afterFirst, recapture);
+            const afterRecapture = play(afterFirst, recapture)?.after;
             if (!afterRecapture) continue;
             const found = new Chess(afterRecapture).isGameOver() ? null : await search(afterRecapture, BRANCH_SEARCH);
             const outcome = found ?? { cp: 0, mate: null, pv: [] };

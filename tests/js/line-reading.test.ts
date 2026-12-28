@@ -1,24 +1,11 @@
 import { Chess } from 'chess.js';
 import { describe, expect, it } from 'vitest';
 import { CONCEPTS, conceptTerms } from '../../assets/chess/domain/board/Concepts.ts';
-import { type CoachedPly, GameCoach } from '../../assets/chess/domain/coach/GameCoach.ts';
-import { readLine } from '../../assets/chess/domain/coach/LineReading.ts';
-import { reason } from '../../assets/chess/domain/coach/Reasoning.ts';
-import { phaseStarts } from '../../assets/chess/domain/GameReport.ts';
-import { outcomeText } from '../../assets/chess/domain/coach/Words.ts';
-import { moveScenes } from '../../assets/chess/domain/Michel.ts';
-import fixture from './fixtures/partie-a45-differee.json';
-
-/** What the engine's lines lead to, read at their end (LineReading.ts), on the reference game. */
-const plies = fixture.plies as unknown as Array<CoachedPly & { fen: string; uci: string; san: string }>;
-const moves = plies.map((p) => ({ before: p.fen, lan: p.uci }));
-const phases = phaseStarts([plies[0]!.fen, ...plies.map((p) => new Chess(p.fen).move(p.san).after)]);
-const at = (move: number, black = false) => (move - 1) * 2 + (black ? 1 : 0);
-const coach = GameCoach.of(plies, moves, phases, { viewer: 'white', level: 'intermediaire' })!;
-const plain = (html: string) => html.replace(/<[^>]+>/g, '');
-const text = (index: number) => plain(coach.commentAt(index)!.phrases.join(' '));
-const told = (outcome: Parameters<typeof outcomeText>[0]) => plain(outcomeText(outcome, { viewer: 'white', level: 'intermediaire' }));
-const after = (index: number) => new Chess(plies[index]!.fen).move(plies[index]!.san).after;
+import { demonstrate } from '../../assets/chess/domain/coach/Demonstration.ts';
+import type { ProbeLine } from '../../assets/chess/domain/coach/Evidence.ts';
+import { winsSomething } from '../../assets/chess/domain/coach/LineReading.ts';
+import { type Context, reason } from '../../assets/chess/domain/coach/Reasoning.ts';
+import { written } from './answers.ts';
 
 describe('the classical evaluation of Stockfish, by concept', () => {
     it('sees nothing in the starting position', () => {
@@ -31,73 +18,47 @@ describe('the classical evaluation of Stockfish, by concept', () => {
     });
 });
 
-describe('Michel reads a line to its end', () => {
-    it('6…O-O-O: d5 wins no material, but the bishop pair', () => {
-        const index = at(6, true);
-        const outcome = readLine(after(index), plies[index + 1]!.evidence!.best!.moves, plies[index + 1]!.evidence!.best!, plies[index]!.fen)!;
-        expect(outcome.side).toBe('w');
-        expect(outcome.nature).toBe('strategy');
-        expect(outcome.facts.map((f) => f.kind)).toContain('bishopPair');
-        expect(told(outcome)).toContain('avantage de position : la paire de fous');
-        // The bubble has nearer to say: the knight has to run.
-        expect(text(index)).toContain('d5 attaque son cavalier c6, qui doit fuir');
+describe('a line that wins something', () => {
+    const even = { cp: 20, mate: null };
+
+    it('ends in a mate, or with material won', () => {
+        expect(winsSomething('6k1/5ppp/8/8/8/8/8/3RK3 w - - 0 1', ['d1d8'], { cp: null, mate: 1 })).toBe(true);
+        expect(winsSomething('4k3/8/8/3n4/8/1B6/8/4K3 w - - 0 1', ['b3d5', 'e8e7'], { cp: 400, mate: null })).toBe(true);
+        expect(winsSomething(new Chess().fen(), ['g1f3', 'd7d5', 'd2d4'], even)).toBe(false);
+        expect(winsSomething(new Chess().fen(), ['e2e5'], even)).toBe(false);
     });
 
-    it('8.dxe5: Fg5 wins the exchange at the end of its line', () => {
-        const index = at(8);
-        const best = plies[index]!.evidence!.best!;
-        const outcome = readLine(plies[index]!.fen, best.moves, best, plies[index - 1]!.fen)!;
-        expect(outcome).toMatchObject({ side: 'w', nature: 'tactic', gain: 2, exchange: true });
-        // In pieces, not in points.
-        expect(told(outcome)).toMatch(/^À la fin, tu gagnes une tour contre un (fou|cavalier) : la qualité\.$/);
-        expect(text(index)).toContain('ton fou f4 est toujours attaqué. Mieux : Fg5, qui met ton fou à l’abri.');
+    it('counts its last capture only once it has gone on: it could still be taken back', () => {
+        const fen = '4k3/8/3p4/4p3/8/5N2/8/4K3 w - - 0 1';
+        expect(winsSomething(fen, ['f3e5', 'd6e5'], even)).toBe(false);
+        expect(winsSomething(fen, ['f3e5', 'd6e5', 'e1e2'], even)).toBe(true);
     });
 
-    it('a recapture is not a gain: the line is counted from the position before the move', () => {
-        const index = at(9);
-        const reply = plies[index]!.evidence!.reply!;
-        const outcome = readLine(after(index), reply.moves, reply, plies[index]!.fen);
-        expect(outcome?.gain ?? 0).toBe(0);
+    it('does not win what it only takes back', () => {
+        // Black has just taken a knight on d4; the pawn takes back.
+        const before = '4k3/8/2n5/8/3N4/4P3/8/4K3 b - - 0 1';
+        const after = new Chess(before).move('Nxd4').after;
+        expect(winsSomething(after, ['e3d4', 'e8e7'], even)).toBe(true);
+        expect(winsSomething(after, ['e3d4', 'e8e7'], even, before)).toBe(false);
     });
 });
 
 describe('a simpler move, nearly as good', () => {
-    it('offers the engine’s second choice when it follows a principle', () => {
-        const fen = 'rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2';
-        const ideas = reason({
-            ply: {
-                fen,
-                uci: 'h2h4',
-                class: 'mistake',
-                phase: 'opening',
-                evidence: {
-                    best: { moves: ['a2a3', 'g8f6', 'd2d3'], cp: 40, mate: null },
-                    second: { moves: ['g1f3', 'b8c6', 'f1b5'], cp: 32, mate: null },
-                    reply: { moves: ['d7d5', 'e4d5', 'd8d5'], cp: -10, mate: null },
-                },
-            },
-            previous: null,
-            earlier: null,
-        });
-        const simpler = ideas.find((i) => i.kind === 'better')?.simpler;
-        expect(simpler?.line.moves[0]).toBe('g1f3');
-        expect(simpler?.simple.kind).toBe('develops');
+    const line = (cp: number, ...moves: string[]): ProbeLine => ({ moves, cp, mate: null });
+    const context = (best: ProbeLine, second: ProbeLine): Context => ({
+        ply: { fen: 'rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2', uci: 'h2h4', class: 'mistake', phase: 'opening', evidence: { best, second, reply: line(-10, 'd7d5', 'e4d5', 'd8d5') } },
+        previous: null,
     });
-});
+    const played = (seen: Context) => written(demonstrate(seen, reason(seen), 'play', { viewer: 'white', level: 'debutant' }));
 
-describe('the expected move', () => {
-    const START = 'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1';
-    const said = (mine: boolean, phrase: string, cls: 'mistake' | 'good' = 'mistake') =>
-        moveScenes(cls, 'h5', { uci: 'g8f6', san: 'Cf6' }, mine, START, [{ on: 'after', phrases: [phrase], shapes: [] }], () => 0).map(({ on, text, shapes }) => [on, text.replace(/<[^>]+>/g, ''), shapes.length]);
-
-    it('is named after the player’s own mistake, once', () => {
-        // On its own board, the one before the move, with its arrow.
-        expect(said(true, 'Il ouvre son roi.')).toEqual([['after', 'Il ouvre son roi.', 0], ['before', 'Mieux : Cf6.', 1]]);
-        expect(said(true, 'Mieux : <strong class="tone-best">Cf6</strong>, qui sort ton cavalier.')).toHaveLength(1);
-        expect(said(true, 'Le pion avance.', 'good')[1]).toEqual(['before', 'Encore mieux : Cf6.', 1]);
+    it('is offered after the engine’s own, when that one does nothing a player recognises', () => {
+        const [first, second] = played(context(line(40, 'a2a3', 'g8f6', 'd2d3'), line(32, 'g1f3', 'b8c6', 'f1b5')));
+        expect(first).toMatch(/^\[↩ a3\]/);
+        expect(second).toMatch(/^\[↩ Cf3\] Plus simple, et presque aussi bon : Cf3/);
     });
 
-    it('is not after the opponent’s: what matters then is the answer', () => {
-        expect(said(false, 'Il ouvre son roi.')).toEqual([['after', 'Il ouvre son roi.', 0]]);
+    it('is not when the engine’s has a purpose, nor when it is much better', () => {
+        expect(played(context(line(40, 'g1f3', 'b8c6', 'f1b5'), line(32, 'b1c3', 'g8f6')))).toHaveLength(1);
+        expect(played(context(line(140, 'a2a3', 'g8f6', 'd2d3'), line(-60, 'g1f3', 'b8c6', 'f1b5')))).toHaveLength(1);
     });
 });

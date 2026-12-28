@@ -2,8 +2,8 @@ import type { Move } from 'chess.js';
 import { between, other, Position, RAY_ROLES, type Side } from '../board/Position.ts';
 import type { Square, Uci } from '../types.ts';
 import type { Cast } from './Cast.ts';
-import type { Demonstration } from './Demonstration.ts';
-import type { Blow, Mistake, Remedy } from './Mistake.ts';
+import { hinted } from './BeatWords.ts';
+import type { Blow, Mistake } from './Mistake.ts';
 import { reasonSentences } from './MistakeWords.ts';
 import type { Idea } from './Reasoning.ts';
 import { type Actor, type IdeaLine, ideaLine, play } from './Scene.ts';
@@ -11,58 +11,31 @@ import { type InsightArrow, type InsightShape, type InsightTone, MAX_ARROWS } fr
 import { Sketch } from './Sketch.ts';
 import type { Theme } from './Tagger.ts';
 import { move, toneFor, type Voice } from './Voice.ts';
-import { lineWords, remedyFor, sentence, simplerSentence } from './Words.ts';
+import { sentence } from './Words.ts';
 
 /**
- * Michel's scenes: a board, what he draws on it, what he says of it. The three come from the same fact (an idea of
- * Reasoning.ts), so that the drawing always shows what the sentence tells.
- *
- * A mistake has two of them, never one over the other: why, on the board after the move; what to play, on the board
- * before it. A chance missed, a move no one could explain, have the second alone. A good move has one, about what it does.
+ * Michel's scenes: what he says of a move, what he draws of it on the board it has just been played on. Both come from the
+ * same fact (an idea of Reasoning.ts), so that the drawing always shows what the sentence tells. What needs other boards,
+ * why a move is a mistake and what to play instead, is played out when it is asked for (Demonstration.ts).
  */
 export interface Scene {
-    on: Stage;
     phrases: string[];
     shapes: InsightShape[];
-}
-
-/** The board of a scene: after the move commented, or before it. */
-export type Stage = 'after' | 'before';
-
-/** An idea on its board, before the scenes are put together. `on` null: words with no board of their own. */
-export interface Panel {
-    on: Stage | null;
-    phrases: string[];
-    shapes: InsightShape[];
-}
-
-/** The two boards of a move. */
-export interface Boards {
-    before: string;
-    after: string;
 }
 
 /**
- * The panels in scenes: a scene has one message, so that two drawings never share a board, and that a drawing never comes
- * with the words of another idea; what has no drawing of its own goes with what was just said on the same board.
+ * What is said of a move, put together: a scene has one message, so that two drawings never share a board, and that a drawing
+ * never comes with the words of another idea; what has no drawing of its own goes with what was just said.
  */
-export function stage(panels: readonly Panel[]): Scene[] {
+export function stage(told: readonly Scene[]): Scene[] {
     const scenes: Scene[] = [];
-    let waiting: string[] = [];
-    for (const { on, phrases, shapes } of panels) {
+    for (const { phrases, shapes } of told) {
         if (!phrases.length && !shapes.length) continue;
         const last = scenes.at(-1);
-        if (on === null) {
-            if (last) last.phrases.push(...phrases);
-            else waiting.push(...phrases);
-        } else if (last?.on === on && (!shapes.length || shows(last.shapes, shapes))) {
-            last.phrases.push(...phrases);
-        } else {
-            scenes.push({ on, phrases: [...waiting, ...phrases], shapes });
-            waiting = [];
-        }
+        if (last && (!shapes.length || shows(last.shapes, shapes))) last.phrases.push(...phrases);
+        else scenes.push({ phrases: [...phrases], shapes });
     }
-    return waiting.length ? [{ on: 'after', phrases: waiting, shapes: [] }] : scenes;
+    return scenes;
 }
 
 /** Whether a drawing already shows the move another one is about. */
@@ -73,7 +46,7 @@ function shows(shapes: readonly InsightShape[], others: readonly InsightShape[])
 }
 
 /** The moves drawn in a scene take, in its words, the colour of their arrow; written the same (« axb4 », then « axb4 »), each its own. */
-export function tinted(scene: Scene): Scene {
+export function tinted<T extends Scene>(scene: T): T {
     const drawn = scene.shapes.flatMap((shape) => (shape.kind === 'arrow' && shape.san ? [shape as InsightArrow & { san: string }] : []));
     if (!drawn.length) return scene;
     const paint = (phrase: string) => phrase.replace(/<strong>([^<]*)<\/strong>/g, (whole, san: string) => {
@@ -89,53 +62,17 @@ const QUIET: ReadonlySet<Idea['kind']> = new Set<Idea['kind']>(['develops', 'pas
 
 /**
  * What Michel says and draws for an idea.
+ * @param fen the board the move leaves
  * @param answer the best answer to the move, when the engine gave it: green as soon as the reader is the one to play it
  */
-export function panelsOf(idea: Idea, boards: Boards, voice: Voice, answer?: Uci): Panel[] {
+export function sceneOf(idea: Idea, fen: string, voice: Voice, answer?: Uci): Scene {
+    if (idea.mistake) return mistaken(idea.mistake, !!idea.light, fen, voice, answer);
     const said = sentence(idea, voice);
-    const phrases = said ? [said] : [];
-    switch (idea.kind) {
-        case 'mistake':
-            return [mistakePanel(idea.mistake!, reasonSentences(idea.mistake!, voice, !!idea.light), boards, voice, answer)];
-        case 'better': {
-            const panels: Panel[] = [{ on: 'before', phrases, shapes: toPlay(boards.before, idea.line!.moves[0]!, idea.mistake?.remedy) }];
-            const simpler = simplerSentence(idea, voice);
-            if (simpler) panels.push({ on: 'before', phrases: [simpler], shapes: toPlay(boards.before, idea.simpler!.line.moves[0]!) });
-            return panels;
-        }
-        case 'answer':
-            // Named by the reason already, or played: nothing more to show.
-            return [{ on: 'after', phrases, shapes: idea.detail?.includes('told') ? [] : toPlay(boards.after, idea.line!.moves[0]!, idea.remedy) }];
-        default: {
-            const sketch = new Sketch(boards.after);
-            const tone = QUIET.has(idea.kind) ? 'idea' : toneFor(idea.by, voice);
-            // The trap closed: the move that wins is the one to play.
-            draw(sketch, idea, tone, tone === 'idea' && idea.branch === 'fell' && idea.line?.moves[2] === answer ? 'best' : tone);
-            return [{ on: 'after', phrases, shapes: sketch.done() }];
-        }
-    }
-}
-
-/**
- * The scenes of a move of the line he plays out: what it is played for, then what it does, each with its drawing; what the
- * line leads to.
- * @param head the move, as he names it
- * @param read what the move does: its ideas, or the scenes of an older review
- */
-export function lineScenes(shown: Demonstration, step: number, head: string, read: { ideas?: readonly Idea[]; scenes: readonly Scene[] }, boards: Boards, voice: Voice): Scene[] {
-    const { before, kept, after } = lineWords<Scene>(shown, step, read.ideas ?? read.scenes, voice);
-    const own: Panel = { on: 'after', phrases: [head], shapes: step === 0 && shown.better ? served(shown.better, boards.after) : [] };
-    const does = kept.flatMap((it) => ('kind' in it ? panelsOf(it, boards, voice) : [it]));
-    const words = (phrases: string[]): Panel => ({ on: null, phrases, shapes: [] });
-    return stage([own, words(before), ...does, words(after)]).map(tinted);
-}
-
-/** What a better move is for, once it is on the board. */
-export function served(better: Idea, fen: string): InsightShape[] {
-    const remedy = remedyFor(better);
     const sketch = new Sketch(fen);
-    if (remedy) purpose(sketch, remedy, true);
-    return sketch.done();
+    const tone = QUIET.has(idea.kind) ? 'idea' : toneFor(idea.by, voice);
+    // The trap closed: the move that wins is the one to play.
+    draw(sketch, idea, tone, tone === 'idea' && idea.branch === 'fell' && idea.line?.moves[2] === answer ? 'best' : tone);
+    return { phrases: said ? [said] : [], shapes: sketch.done() };
 }
 
 /** A tactic that starts with the first move of a line, on the board before it: the reader's to play, or the opponent's to fear. */
@@ -145,39 +82,43 @@ export function tacticAhead(fen: string, moves: readonly Uci[], by: Side, theme:
     return sketch.done();
 }
 
-/** A move to play and nothing else, with what it does. */
-export function toPlay(fen: string, uci: Uci, remedy?: Remedy): InsightShape[] {
-    const sketch = new Sketch(fen);
-    if (sketch.arrow(uci, 'best') && remedy) purpose(sketch, remedy);
-    return sketch.done();
-}
-
 // —— A mistake ——
 
-function mistakePanel(mistake: Mistake, phrases: string[], boards: Boards, voice: Voice, answer: Uci | undefined): Panel {
-    const { blow, by } = mistake;
+function mistaken(mistake: Mistake, light: boolean, fen: string, voice: Voice, answer: Uci | undefined): Scene {
+    const { blow, by, cause } = mistake;
+    if (blow && cause === 'chance') return hint(blow, fen, voice);
+    const sketch = new Sketch(fen);
+    const phrases = reasonSentences(mistake, voice, light);
     if (!blow) {
-        // Drawn, or the king that has moved: the king is what to look at. Nothing found: the words go with the better move.
-        const sketch = new Sketch(boards.after);
-        const board = Position.fromFen(boards.after);
-        const harm = toneFor(by === 'w' ? 'b' : 'w', voice);
-        if (mistake.cause === 'wasted') sketch.ring(board.king(by === 'w' ? 'b' : 'w') ?? undefined, harm);
-        else if (mistake.cause === 'endgame') sketch.ring(board.king(by) ?? undefined, toneFor(by, voice));
+        // Drawn, or the king that has moved: the king is what to look at.
+        const board = Position.fromFen(fen);
+        const harm = toneFor(other(by), voice);
+        if (cause === 'wasted') sketch.ring(board.king(other(by)) ?? undefined, harm);
+        else if (cause === 'endgame') sketch.ring(board.king(by) ?? undefined, toneFor(by, voice));
         else if (mistake.uncastled) sketch.ring(mistake.moved.square, harm);
-        const shapes = sketch.done();
-        return { on: shapes.length ? 'after' : null, phrases, shapes };
+        return { phrases, shapes: sketch.done() };
     }
-    const on: Stage = samePlacement(blow.line.fen, boards.before) ? 'before' : 'after';
-    const sketch = new Sketch(boards[on]);
     const tone = toneFor(blow.by, voice);
     // Green, the move the reader has to play: the first one, and no other. What it leads to is the idea.
-    const first: InsightTone = tone === 'idea' && (on === 'before' || blow.line.moves[0] === answer) ? 'best' : tone;
+    const first: InsightTone = tone === 'idea' && blow.line.moves[0] === answer ? 'best' : tone;
     const last = lastNamed(blow, phrases);
     for (let i = 0; i <= last; i++) sketch.arrow(blow.line.moves[i], i % 2 ? 'reply' : i ? tone : first);
     if (blow.next) sketch.arrow(blow.next.uci, tone);
     if (blow.motif === 'promotion' && last < 0) sketch.line(blow.striker.square, blow.line.moves[blow.at]!.slice(2, 4), tone);
     strike(sketch, blow, tone, last === blow.at);
-    return { on, phrases, shapes: sketch.done() };
+    return { phrases, shapes: sketch.done() };
+}
+
+/** A chance missed, before the move is asked for: what to look at, on the board as the game went on. */
+function hint(blow: Blow, fen: string, voice: Voice): Scene {
+    const sketch = new Sketch(fen);
+    const board = Position.fromFen(fen);
+    const pieces = blow.motif === 'promotion' ? [blow.striker] : blow.targets.slice(0, 2).map((target, i) => ({ ...target, square: blow.marks?.[i] ?? target.square }));
+    for (const { square, role, side } of pieces) {
+        const there = board.at(square);
+        if (there?.role === role && there.side === side) sketch.ring(square, toneFor(blow.by, voice));
+    }
+    return { phrases: [hinted(blow, voice)], shapes: sketch.done() };
 }
 
 /** The last move of the blow that the words name, as far as the arrows go: the line is drawn up to there. */
@@ -192,7 +133,7 @@ function lastNamed(blow: Blow, phrases: readonly string[]): number {
  * What a blow is after: its targets ringed; as long as it is the last move drawn, a line to each of them from the piece
  * that strikes, through the one in between for a pin, a skewer, an attack uncovered.
  */
-function strike(sketch: Sketch, blow: Blow, tone: InsightTone, struck = true): void {
+export function strike(sketch: Sketch, blow: Blow, tone: InsightTone, struck = true): void {
     const { striker, targets, through, motif } = blow;
     const [first, second] = targets;
     if (struck || blow.next) {
@@ -204,39 +145,6 @@ function strike(sketch: Sketch, blow: Blow, tone: InsightTone, struck = true): v
         } else if (['fork', 'attack', 'chase', 'trap'].includes(motif)) for (const target of targets) sketch.line(striker.square, target.square, tone);
     }
     for (const square of blow.marks ?? targets.map((t) => t.square)) sketch.ring(square, tone);
-}
-
-/**
- * What the move to play does, once it is drawn: what it takes, guards or attacks.
- * @param done the move is on the board already: what it takes is no longer there
- */
-function purpose(sketch: Sketch, remedy: Remedy, done = false): void {
-    const { piece, blow, line } = remedy;
-    const played = play(line.fen, line.moves[0]!);
-    if (!played) return;
-    const board = Position.fromFen(played.after);
-    switch (remedy.does) {
-        case 'takes': case 'retakes': case 'removes':
-            if (!done) sketch.ring(piece?.square, 'idea');
-            break;
-        case 'queens':
-            if (!done) sketch.ring(played.to, 'idea');
-            break;
-        case 'guards': case 'covers':
-            if (piece && board.attacks(played.to).includes(piece.square)) sketch.line(played.to, piece.square, 'idea');
-            sketch.ring(piece?.square, 'idea');
-            break;
-        case 'strikes':
-            if (blow?.next) sketch.arrow(blow.next.uci, 'idea');
-            // « Qui cloue sa tour d7 »: the piece pinned, and not what it lets go.
-            if (blow) strike(sketch, blow.motif === 'pin' ? { ...blow, marks: undefined, targets: blow.targets.slice(0, 1) } : blow, 'idea');
-            break;
-        case 'mate': case 'check':
-            checks(sketch, board, 'idea');
-            break;
-        default:
-            break;
-    }
 }
 
 // —— What a move does ——

@@ -9,8 +9,8 @@ import goodMoves from './fixtures/good-moves.json';
 import moments from './fixtures/moments.json';
 
 /**
- * What Michel draws of a move (drawings.ts judges it), on the moments of the reference and for both players; a serious
- * mistake always has its drawing.
+ * What Michel draws of a move as one comes to it (drawings.ts judges it), on the moments of the reference and for both
+ * players. A serious mistake always has its drawing; what to play instead is not given away (« Que jouer ? » does).
  */
 const reference = { ...moments, ...goodMoves } as unknown as Record<string, Context>;
 const SERIOUS = ['mistake', 'miss', 'blunder'];
@@ -22,18 +22,19 @@ describe('what Michel draws', () => {
         const context = reference[id]!;
         const { ply } = context;
         const ideas = reason(context);
+        const move = play(ply.fen, ply.uci);
         const best = ply.evidence?.best?.moves[0];
-        const boards = { before: ply.fen, after: play(ply.fen, ply.uci).after };
+        const subtle = ideas.find((idea) => idea.kind === 'mistake')?.mistake?.cause === 'subtle';
         for (const viewer of ['white', 'black'] as const) {
-            const mine = (viewer === 'white') === (ply.fen.split(' ')[1] === 'w');
             const { scenes } = comment(context, { viewer, level: 'debutant' }, ideas);
-            const better = best ? { uci: best, san: frenchMove(play(ply.fen, best).san) } : null;
-            const shown = moveScenes(ply.class!, frenchMove(play(ply.fen, ply.uci).san), better, mine, ply.fen, scenes, () => 0);
-            for (const scene of shown) expect(faults(scene, boards[scene.on]), `${viewer}, ${scene.on} : ${scene.text}`).toEqual([]);
+            const shown = moveScenes(ply.class!, frenchMove(move.san), viewer[0] === move.color, scenes, () => 0);
+            for (const scene of shown) expect(faults(scene, move.after), `${viewer} : ${scene.text}`).toEqual([]);
             if (!SERIOUS.includes(ply.class!)) continue;
-            expect(shown.some((scene) => scene.shapes.length), `${viewer} : rien de dessiné`).toBe(true);
-            // One's own mistake: the move to play, in green.
-            if (mine && best !== ply.uci) expect(shown.some((scene) => scene.shapes.some((shape) => shape.kind === 'arrow' && shape.tone === 'best')), 'pas de coup à jouer').toBe(true);
+            // One he cannot explain, he says so: there is nothing to draw.
+            if (!subtle) expect(shown.some((scene) => scene.shapes.length), `${viewer} : rien de dessiné`).toBe(true);
+            if (!best || best === ply.uci) continue;
+            const better = frenchMove(play(ply.fen, best).san);
+            expect(shown.flatMap(({ text }) => [...text.matchAll(/<strong[^>]*>([^<]*)<\/strong>/g)].map(([, san]) => san)), `${viewer} : la réponse est donnée`).not.toContain(better);
         }
     });
 });

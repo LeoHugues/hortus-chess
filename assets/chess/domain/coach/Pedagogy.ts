@@ -23,8 +23,6 @@ export function levelOf(rating: number | null | undefined): Level {
 /** From which level to which level an idea is worth saying. */
 const SPAN: Record<IdeaKind, [Level, Level]> = {
     mistake: ['debutant', 'confirme'],
-    better: ['debutant', 'confirme'],
-    answer: ['debutant', 'confirme'],
     mate: ['debutant', 'confirme'],
     mates: ['debutant', 'confirme'],
     tactic: ['debutant', 'confirme'],
@@ -63,7 +61,7 @@ export function spans(kind: IdeaKind, level: Level): boolean {
  */
 export function select(ideas: Idea[], level: Level, recent: readonly IdeaKind[] = [], viewer: Side | null = null): Idea[] {
     const kept = ideas
-        .filter((idea) => spans(idea.kind, level) && concerns(idea, viewer))
+        .filter((idea) => spans(idea.kind, level))
         .map((idea) => {
             const routine = ROUTINE.has(idea.kind);
             // The opponent's routine moves interest the player less than their own.
@@ -82,9 +80,6 @@ export function select(ideas: Idea[], level: Level, recent: readonly IdeaKind[] 
     }
     return out;
 }
-
-/** The better move is for the one who made the mistake, the answer for the one who faces it. */
-const concerns = (idea: Idea, viewer: Side | null) => viewer === null || (idea.kind !== 'better' && idea.kind !== 'answer') || idea.by === viewer;
 
 /** An idea that says again what a stronger one already says. */
 function redundant(said: Idea[], idea: Idea): boolean {

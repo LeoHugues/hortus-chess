@@ -46,6 +46,8 @@ export function frenchMove(san: string): string {
 export const capital = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1);
 export const toneTag = (kind: InsightTone, text: string): string => `<b class="tone-${kind}">${text}</b>`;
 export const move = (san: string): string => `<strong>${frenchMove(san)}</strong>`;
+/** The words that matter, in the colour of the side that strikes. */
+export const key = (text: string, by: Side, voice: Voice): string => toneTag(toneFor(by, voice), text);
 export const list = (items: readonly string[]): string => (items.length <= 1 ? items.join('') : `${items.slice(0, -1).join(', ')} et ${items[items.length - 1]}`);
 
 const sideColor = (side: Side): Color => (side === 'w' ? 'white' : 'black');

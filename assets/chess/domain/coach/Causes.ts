@@ -46,7 +46,7 @@ const LESSONS: Readonly<Partial<Record<Cause, string>>> = {
     king: 'Un roi au centre ou sans pions devant lui, c’est la première cible.',
     time: 'Une pièce chassée, c’est un coup perdu.',
     endgame: 'En finale, le roi passe devant son pion.',
-    chance: 'À chaque coup, regarde d’abord les échecs, puis les prises.',
+    chance: 'À chaque coup, regarde les échecs, puis les prises, puis les attaques.',
 };
 
 /** The guard was not the piece that moved: it has been taken, lured or chased. */

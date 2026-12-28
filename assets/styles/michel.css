@@ -99,10 +99,10 @@
 .coach-bubble[data-tone="sun"] .coach-title { color: #7A5200; }
 .coach-text { display: block; flex: 1 0 auto; }
 /* The game in his words. A move (or a number): a little ink-bordered tile, its shadow set off, as the bubbles of a
-   comic. A word of the game (domain/coach/Terms.ts: fourchette, clouage, mat…): in clay, a highlighter stroke under
+   comic; a little taller than its line, which it does not push. A word of the game (domain/coach/Terms.ts: fourchette, clouage, mat…): in clay, a highlighter stroke under
    it. A word of a tone (the threat, the idea): its colour, the same stroke. */
 .coach-text strong { font-weight: 800; }
-.coach-text strong.move { color: var(--color-ink); padding: 0 4px; margin: 0 1px; border-radius: 5px; background: #FFFDF8; box-shadow: inset 0 0 0 1.25px #2E241C, 1.5px 1.5px 0 #2E241C; -webkit-box-decoration-break: clone; box-decoration-break: clone; white-space: nowrap; }
+.coach-text strong.move { color: var(--color-ink); padding: 0 4px; margin: -2px 1px; border-radius: 5px; background: #FFFDF8; box-shadow: inset 0 0 0 1.25px #2E241C, 1.5px 1.5px 0 #2E241C; -webkit-box-decoration-break: clone; box-decoration-break: clone; white-space: nowrap; }
 /* A move and the signs around it, on one line (domain/coach/Terms.ts, typeset). */
 .coach-keep { white-space: nowrap; }
 .coach-text :is(.term, b[class*="tone-"]) { font-weight: 800; background-image: linear-gradient(transparent 58%, var(--marker, rgba(232, 105, 44, .3)) 58%, var(--marker, rgba(232, 105, 44, .3)) 92%, transparent 92%); background-repeat: no-repeat; background-size: 100% 100%; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
@@ -124,9 +124,9 @@
 
 /* —— Fixed heights: a dock on the screens, the large coach (dialogs), the home page ——
    The bubble keeps room for its lines and its headline, never less than Michel's height; the text takes
-   what the headline leaves, and fits in it. */
+   what the headline leaves, and fits in it (3px more, for the shadow of a move on its last line). */
 .coach:is(.coach-dock, .coach-lg, .coach-home) { height: calc(max(var(--coach-box) + var(--coach-head) + 2 * var(--coach-pad), var(--bust-bubble)) + var(--coach-gap-y)); }
-.coach:is(.coach-dock, .coach-lg, .coach-home) .coach-text { flex: 1 1 0; min-height: 0; overflow: hidden; }
+.coach:is(.coach-dock, .coach-lg, .coach-home) .coach-text { flex: 1 1 0; min-height: 0; overflow: hidden; margin-bottom: -3px; padding-bottom: 3px; }
 .coach-bubble[data-fit="1"] .coach-text { font-size: 14px; }
 .coach-bubble[data-fit="2"] .coach-text { font-size: 13px; line-height: calc(var(--coach-box) / (var(--coach-lines) + 1)); }
 

@@ -1,0 +1,36 @@
+import { describe, expect, it } from 'vitest';
+import { demonstrate, type Question } from '../../assets/chess/domain/coach/Demonstration.ts';
+import { type Context, reason } from '../../assets/chess/domain/coach/Reasoning.ts';
+import { answersOf, written } from './answers.ts';
+import goodMoves from './fixtures/good-moves.json';
+
+/** « Pourquoi ? » and « Que jouer ? » about a good move: what it brings, and what to answer (see answers.test.ts). */
+describe('the answers about a good move', () => {
+    it.each(Object.entries(goodMoves as unknown as Record<string, Context>))('are right on their boards: %s', (_, context) => {
+        for (const { asked, wrong } of answersOf(context)) expect(wrong, asked).toEqual([]);
+    });
+});
+
+/** An exchange is counted to its end, and said in the pieces that change hands. */
+describe('what an exchange comes to', () => {
+    const said = (id: string, question: Question, reader: 'mine' | 'theirs' = 'mine') => {
+        const context = (goodMoves as unknown as Record<string, Context>)[id]!;
+        const viewer = (context.ply.fen.split(' ')[1] === 'w') === (reader === 'mine') ? 'white' : 'black';
+        return written(demonstrate(context, reason(context), question, { viewer, level: 'debutant' }));
+    };
+
+    it('taken back: as much for each', () => {
+        expect(said('basile-margaux/18.Fxa1', 'why')).toEqual(['[↩] Il vient de prendre ta tour en a1. {b2—a1 (a1)}', '[Fxa1] Ton fou reprend : un simple échange. {}']);
+        expect(said('gaspard-capucine/12.Dxf6', 'why')).toEqual(['[↩] Ta dame attaque sa dame. {f3—f6 (f6)}', '[Dxf6] Ta dame prend cette dame. {}', '[gxf6] Il reprend (gxf6) : un simple échange. {}']);
+        expect(said('gaspard-capucine/12.Dxf6', 'play', 'theirs')).toEqual(['[gxf6] gxf6 reprend : un simple échange. Bien vu, tu l’as joué ! {}']);
+    });
+
+    it('made up for elsewhere: before the move, or after it', () => {
+        expect(said('gaspard-basile/28.Fxd6', 'why')).toEqual(['[↩] Il vient de prendre ton cavalier en e6. {(e6)}', '[Fxd6] Ton fou prend son cavalier en échange : les comptes sont bons. {}']);
+        expect(said('basile-ines/23…dxc3', 'why')).toEqual(['[↩] Ton pion d4 attaque sa dame. {d4—c3 (c3)}', '[dxc3] Ton pion prend cette dame : il prendra ta dame en échange. {}']);
+    });
+
+    it('less than has just been lost', () => {
+        expect(said('gaspard-capucine/28.Fxd8', 'play', 'theirs')).toEqual(['[Rxd8] Rxd8 reprend : tu récupères un fou pour ta tour. {}']);
+    });
+});

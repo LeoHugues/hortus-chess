@@ -1,41 +1,38 @@
 import { describe, expect, it } from 'vitest';
 import type { InsightShape, InsightTone } from '../../assets/chess/domain/coach/Shapes.ts';
-import { type Panel, stage, tinted } from '../../assets/chess/domain/coach/Staging.ts';
+import { type Scene, stage, tinted } from '../../assets/chess/domain/coach/Staging.ts';
 
 /** How the ideas become scenes: one message for each, never two drawings on one board. */
 const arrow = (from: string, to: string, tone: InsightTone = 'best', san = to): InsightShape => ({ kind: 'arrow', from, to, tone, san });
 const ring = (square: string): InsightShape => ({ kind: 'ring', square, tone: 'idea' });
-const panel = (on: Panel['on'], said: string, ...shapes: InsightShape[]): Panel => ({ on, phrases: said ? [said] : [], shapes });
-const scenes = (...panels: Panel[]) => stage(panels).map(({ on, phrases, shapes }) => `${on} : ${phrases.join(' ')} [${shapes.length}]`);
+const scene = (said: string, ...shapes: InsightShape[]): Scene => ({ phrases: said ? [said] : [], shapes });
+const scenes = (...told: Scene[]) => stage(told).map(({ phrases, shapes }) => `${phrases.join(' ')} [${shapes.length}]`);
 
 describe('the scenes of a move', () => {
     it('are one for each drawing', () => {
-        expect(scenes(panel('after', 'Pourquoi.', ring('f4')), panel('after', 'Et aussi.', ring('g5')))).toEqual(['after : Pourquoi. [1]', 'after : Et aussi. [1]']);
-        expect(scenes(panel('after', 'Pourquoi.', ring('f4')), panel('before', 'Mieux.', arrow('f4', 'g5')))).toEqual(['after : Pourquoi. [1]', 'before : Mieux. [1]']);
+        expect(scenes(scene('Pourquoi.', ring('f4')), scene('Et aussi.', ring('g5')))).toEqual(['Pourquoi. [1]', 'Et aussi. [1]']);
     });
 
-    it('keep together what is said of the same board without a drawing of its own', () => {
-        expect(scenes(panel('after', 'Pourquoi.', ring('f4')), panel('after', 'Au passage.'))).toEqual(['after : Pourquoi. Au passage. [1]']);
-        // On the other board, it is another scene.
-        expect(scenes(panel('after', 'Pourquoi.', ring('f4')), panel('before', 'Mieux.'))).toEqual(['after : Pourquoi. [1]', 'before : Mieux. [0]']);
+    it('keep together what is said without a drawing of its own', () => {
+        expect(scenes(scene('Pourquoi.', ring('f4')), scene('Au passage.'))).toEqual(['Pourquoi. Au passage. [1]']);
+        // A drawing never comes with the words of the idea before it.
+        expect(scenes(scene('Au passage.'), scene('Pourquoi.', ring('f4')))).toEqual(['Au passage. [0]', 'Pourquoi. [1]']);
     });
 
     it('do not draw the same move twice', () => {
-        expect(scenes(panel('after', 'Bien vu.', arrow('f4', 'g5')), panel('after', 'Ce coup cloue.', arrow('f4', 'g5'), ring('d8')))).toEqual(['after : Bien vu. Ce coup cloue. [1]']);
+        expect(scenes(scene('Il menace.', arrow('f4', 'g5')), scene('Ce coup cloue.', arrow('f4', 'g5'), ring('d8')))).toEqual(['Il menace. Ce coup cloue. [1]']);
         // The same squares, another meaning.
-        expect(scenes(panel('after', 'Il menace.', arrow('f4', 'g5', 'threat')), panel('after', 'Joue.', arrow('f4', 'g5')))).toHaveLength(2);
+        expect(scenes(scene('Il menace.', arrow('f4', 'g5', 'threat')), scene('Joue.', arrow('f4', 'g5')))).toHaveLength(2);
     });
 
-    it('take in the words that have no board: with what was just said, or with what comes next', () => {
-        expect(scenes(panel('after', 'Pourquoi.', ring('f4')), panel(null, 'À retenir.'))).toEqual(['after : Pourquoi. À retenir. [1]']);
-        expect(scenes(panel(null, 'Rien de grave.'), panel('before', 'Un peu mieux.', arrow('f4', 'g5')))).toEqual(['before : Rien de grave. Un peu mieux. [1]']);
-        expect(scenes(panel(null, 'Rien à dire.'))).toEqual(['after : Rien à dire. [0]']);
-        expect(scenes(panel('after', ''))).toEqual([]);
+    it('are none when there is nothing to say', () => {
+        expect(scenes(scene(''))).toEqual([]);
+        expect(scenes(scene('Rien à dessiner.'))).toEqual(['Rien à dessiner. [0]']);
     });
 });
 
 describe('the colour of a move in its sentence', () => {
-    const colours = (phrase: string, ...shapes: InsightShape[]) => tinted({ on: 'after', phrases: [phrase], shapes }).phrases[0];
+    const colours = (phrase: string, ...shapes: InsightShape[]) => tinted({ phrases: [phrase], shapes }).phrases[0];
 
     it('is that of its arrow', () => {
         expect(colours('<strong>Fg5</strong>, pas <strong>dxe5</strong>', arrow('f4', 'g5', 'best', 'Fg5'))).toBe('<strong class="tone-best">Fg5</strong>, pas <strong>dxe5</strong>');

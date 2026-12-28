@@ -23,6 +23,10 @@ export interface Motif {
     shapes: InsightShape[];
 }
 
+/** What does no harm by itself: none of it tells why the move before was a mistake. */
+const HARMLESS: readonly MotifKind[] = ['center', 'develops', 'opens', 'castle', 'defends'];
+export const hurts = ({ kind }: Motif): boolean => !HARMLESS.includes(kind);
+
 export interface Insight {
     motifs: Motif[];
     scenes: Scene[];
@@ -344,7 +348,8 @@ export function explainMove(fen: string, uci: Uci, options: ExplainOptions = {})
     if (move.captured) {
         const taken: Piece = { role: move.captured as Role, side: enemy };
         const where = move.flags.includes('e') ? `${to[0]}${move.from[1]}` : to;
-        motifs.push({ kind: 'capture', priority: 40 + VALUE[taken.role], phrase: `${capital(me.replace(/ [a-h][1-8]$/, ''))} ${key('prend')} ${nameOf(taken, where, viewer)}.`, shapes: [] });
+        // A piece taken counts more than one attacked.
+        motifs.push({ kind: 'capture', priority: (taken.role === 'p' ? 40 : 60) + VALUE[taken.role], phrase: `${capital(me.replace(/ [a-h][1-8]$/, ''))} ${key('prend')} ${nameOf(taken, where, viewer)}.`, shapes: [] });
     }
     // A minor piece leaving its first rank, when nothing else is said.
     const home = side === 'w' ? 0 : 7;
@@ -356,7 +361,7 @@ export function explainMove(fen: string, uci: Uci, options: ExplainOptions = {})
     // Mate says it all.
     if (motifs[0]?.kind === 'mate') motifs.splice(1);
     const told = motifs.slice(0, 2);
-    return { motifs, scenes: stage(told.map((motif) => ({ on: 'after', phrases: [motif.phrase], shapes: motif.shapes }))), phrases: told.map((motif) => motif.phrase) };
+    return { motifs, scenes: stage(told.map((motif) => ({ phrases: [motif.phrase], shapes: motif.shapes }))), phrases: told.map((motif) => motif.phrase) };
 }
 
 /**
@@ -381,21 +386,22 @@ export function explainMistake(fen: string, played: Uci, reply: Uci | null, opti
     if (!after || !answer || !reply) return { motifs: [], scenes: [], phrases: [] };
     const viewer = options.viewer ?? null;
     const { motifs } = explainMove(after, reply, options);
-    const idea = motifs.find((m) => m.kind !== 'center' && m.kind !== 'develops' && m.kind !== 'opens');
+    const idea = motifs.find(hurts);
+    if (!idea) return { motifs, scenes: [], phrases: [] };
     const mine = viewer !== null && (answer.color === 'w') === (viewer === 'white');
     const sketch = new Sketch(after);
     sketch.arrow(reply, mine ? 'best' : 'threat');
     if (answer.captured) sketch.ring(answer.to, mine ? 'idea' : 'threat');
-    for (const shape of idea?.shapes ?? []) {
+    for (const shape of idea.shapes) {
         if (shape.kind === 'line') sketch.line(shape.from, shape.to, shape.tone);
         else if (shape.kind === 'ring') sketch.ring(shape.square, shape.tone);
     }
-    const phrase = `Après <strong>${frenchMove(answer.san)}</strong>${idea ? `, ${lowerFirst(idea.phrase)}` : '.'}`;
-    const scene = tinted({ on: 'after', phrases: [phrase], shapes: sketch.done() });
+    const phrase = `Après <strong>${frenchMove(answer.san)}</strong>, ${lowerFirst(idea.phrase)}`;
+    const scene = tinted({ phrases: [phrase], shapes: sketch.done() });
     return { motifs, scenes: [scene], phrases: scene.phrases };
 }
 
-function lowerFirst(phrase: string): string {
+export function lowerFirst(phrase: string): string {
     // « Ton fou… » → « ton fou… », but a tag first (« <b…>Fourchette</b> ») keeps its word in the tag.
     return phrase.replace(/^(<b[^>]*>)?([A-ZÉ])/, (_, tag: string | undefined, letter: string) => `${tag ?? ''}${letter.toLowerCase()}`);
 }
