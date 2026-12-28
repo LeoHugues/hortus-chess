@@ -416,7 +416,7 @@ class Unfolding {
 
     /** The answer takes back what the mistake has just taken with. */
     private takesBack(first: Move): boolean {
-        const { mistake, blow } = { ...this.tale };
+        const { mistake, blow } = this.tale;
         return !!mistake?.took && mistake.by !== blow.by && first.to === mistake.moved.square;
     }
 
