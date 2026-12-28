@@ -450,7 +450,13 @@ const CLAIMS: ReadonlyArray<readonly [string, Check]> = [
     })],
     [`(${SAN}) met la pression sur (${PIECE})`, ([san, name], stage) => by(san!, stage).some((move) => new Chess(move.after).attackers(stage.now.find(name!).squares[0]!, move.color).includes(move.to))],
     [`(${SAN}) contrôle ([de][45]), au centre`, ([san, square], stage) => by(san!, stage).some((move) => new Chess(move.after).attackers(square as Square, move.color).includes(move.to))],
-    [`(${SAN}) met (${PIECE}) sur une colonne ouverte`, ([san], stage) => by(san!, stage).some((move) => !new Chess(move.after).board().flat().some((piece) => piece?.type === 'p' && piece.square[0] === move.to[0]))],
+    [`(${SAN}) met (${PIECE}) sur une colonne ouverte`, ([san], stage) => by(san!, stage).some((move) => {
+        // No pawn on it, and nothing of its own before the rook but a piece that goes with it.
+        const file = new Chess(move.after).board().flat().filter((piece) => piece?.square[0] === move.to[0]);
+        const ahead = file.filter((piece) => (move.color === 'w' ? piece!.square > move.to : piece!.square < move.to));
+        const first = ahead.at(move.color === 'w' ? -1 : 0);
+        return !file.some((piece) => piece!.type === 'p') && (first?.color !== move.color || 'rq'.includes(first.type));
+    })],
     ['(?:la fourchette|l’attaque à la découverte|l’enfilade) ne marche plus', () => true],
     ['la (?:diagonale|colonne|rangée) reste fermée', () => true],
     [`garde toujours (${PIECE})`, ([name], { now }) => now.find(name!).squares.some((square) => now.attackers(square, now.find(name!).color).length > 0)],

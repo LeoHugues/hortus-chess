@@ -1,7 +1,7 @@
 import type { Move } from 'chess.js';
 import { captureGain, exposure, isFreeToTake, see } from '../board/Exchange.ts';
 import { legalMoves, mateIn } from '../board/Legal.ts';
-import { fileOf, other, Position, VALUE } from '../board/Position.ts';
+import { between, fileOf, other, Position, squareAt, VALUE } from '../board/Position.ts';
 import type { Square, Uci } from '../types.ts';
 import { nullMoveFen } from './Evidence.ts';
 import type { Idea } from './Reasoning.ts';
@@ -54,8 +54,8 @@ export type Service =
     | { does: 'prepares'; next: Move }
     /** A way out for a bishop that had none, and that comes out next. */
     | { does: 'frees'; bishop: Actor }
-    /** A rook on a file without pawns. */
-    | { does: 'file' }
+    /** A rook on a file without pawns, and how far it sees ahead of it. */
+    | { does: 'file'; end: Square }
     /** A pawn that comes to face another. */
     | { does: 'presses'; target: Actor }
     /** A pawn that bears on a square of the centre, before the endgame. */
@@ -79,12 +79,23 @@ export function serviceOf(move: Move, line: readonly Uci[], endgame = false): Se
     const home = (by === 'w' ? ['c1', 'f1'] : ['c8', 'f8']).find((square) => before.at(square)?.role === 'b' && before.at(square)!.side === by && shut(before, square) && !shut(after, square) && own.some(({ from }) => from === square));
     if (home) return { does: 'frees', bishop: actor(after, home)! };
     const pawns = (square: Square) => after.all().some(([at, { role }]) => role === 'p' && fileOf(at) === fileOf(square));
-    if (move.piece === 'r' && fileOf(move.from) !== fileOf(move.to) && !pawns(move.to)) return { does: 'file' };
+    const end = move.piece === 'r' && fileOf(move.from) !== fileOf(move.to) && !pawns(move.to) ? sightOf(after, move.to) : null;
+    if (end) return { does: 'file', end };
     if (move.piece !== 'p' || exposure(after, move.to, true) > 0) return null;
     const faced = after.attacks(move.to).find((square) => after.at(square)?.role === 'p' && after.at(square)!.side !== by);
     if (faced) return { does: 'presses', target: actor(after, faced)! };
     const square = endgame ? undefined : after.attacks(move.to).find((at) => CENTRE.includes(at));
     return square ? { does: 'centre', square } : null;
+}
+
+/** How far a rook sees ahead of it; nowhere if its own king, or a smaller piece of its own, stands in its way. */
+function sightOf(board: Position, rook: Square): Square | null {
+    const { side } = board.at(rook)!;
+    const edge = squareAt(fileOf(rook), side === 'w' ? 7 : 0)!;
+    if (edge === rook) return null;
+    const end = [...between(rook, edge), edge].find((square) => board.at(square)) ?? edge;
+    const met = board.at(end);
+    return met?.side === side && VALUE[met.role] < VALUE.r ? null : end;
 }
 
 /** The captures that win something for the side to move, the most first. */

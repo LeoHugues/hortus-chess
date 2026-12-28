@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { demonstrate, type Question } from '../../assets/chess/domain/coach/Demonstration.ts';
 import { contextAt } from '../../assets/chess/domain/coach/Commentary.ts';
+import { serviceOf } from '../../assets/chess/domain/coach/Glance.ts';
 import { type Context, type PlyInput, reason } from '../../assets/chess/domain/coach/Reasoning.ts';
 import { play } from '../../assets/chess/domain/coach/Scene.ts';
 import { answersOf, written } from './answers.ts';
@@ -27,6 +28,12 @@ describe('what is told is drawn', () => {
         expect(said('basile-margaux/6…Cf6', 'why').at(-1)).toBe('[Cf6] Ton cavalier lui barre la route. {b2—f6 (f6)}');
         expect(said('gaspard-margaux/25.Tc1', 'play', 'theirs')).toEqual(['[Da5] Da5 défend ton pion c7, et cloue son cavalier d2 sur son roi. {a5—c7 (c7) a5—e1 (d2)}']);
         expect(said('capucine-ines/23…Taf8', 'play', 'theirs')).toEqual(['[Tad1] Tad1 met ta tour sur une colonne ouverte. {d1—d5}']);
+    });
+
+    it('a file is open for a rook that sees along it, not behind its own king', () => {
+        const service = (fen: string, uci: string) => serviceOf(play(fen, uci)!, [uci]);
+        expect(service('6k1/5ppp/8/8/8/8/5PPP/R5K1 w - - 0 1', 'a1d1')).toEqual({ does: 'file', end: 'd8' });
+        expect(service('2k5/p4p1p/1p3p2/2p5/2P5/P2KP3/1P3PPP/7R w - - 0 21', 'h1d1')).toBeNull();
     });
 
     it('one thing at a time: what the move parries, then what it threatens', () => {

@@ -1,8 +1,8 @@
 import type { Move } from 'chess.js';
 import { exposure } from '../board/Exchange.ts';
-import { between, distance, fileOf, Position, rankOf } from '../board/Position.ts';
+import { between, fileOf, Position, rankOf } from '../board/Position.ts';
 import { isError } from '../Review.ts';
-import type { Square, Uci } from '../types.ts';
+import type { Uci } from '../types.ts';
 import { sentenceOf, Telling } from './BeatWords.ts';
 import { crowning, ending, leading } from './Ending.ts';
 import type { PlyEvidence, ProbeLine } from './Evidence.ts';
@@ -246,11 +246,8 @@ function drawService(sketch: Sketch, move: Move, service: Service): void {
     if (service.does === 'frees') sketch.ring(service.bishop.square, 'idea');
     if (service.does === 'presses') { sketch.line(move.to, service.target.square, 'idea'); sketch.ring(service.target.square, 'idea'); }
     if (service.does === 'centre') sketch.spot(service.square, 'idea');
-    // As far as the rook sees, up its file or down.
-    if (service.does === 'file') sketch.line(move.to, farthest(Position.fromFen(sketch.fen).attacks(move.to).filter((square) => fileOf(square) === fileOf(move.to)), move.to), 'idea');
+    if (service.does === 'file') sketch.line(move.to, service.end, 'idea');
 }
-
-const farthest = (squares: readonly Square[], from: Square): Square => squares.reduce((far, square) => (distance(square, from) > distance(far, from) ? square : far), from);
 
 /** « qui sort ton cavalier », « et ton roi est à l’abri »: what follows the name of the move. */
 const clauseOf = (clause: string): string => clause.replace(/^qui /, '').replace(/^et (.*) est à l’abri$/, 'met $1 à l’abri');
