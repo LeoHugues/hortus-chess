@@ -564,6 +564,12 @@ export function judge(answer: Demonstration, context: Context, reader: Color): V
     return verdict;
 }
 
+/**
+ * What one piece does to another, or to its way: told, it is drawn, by a line from the one to the other. Not a guard that is
+ * about to be taken: the arrows show how.
+ */
+const BONDS = /(?<!rien ne |limination du défenseur : [^.]*)\b(?:cloue|clouait|défend|défendait|protège|protégeait)\b|barre la route/;
+
 /** A line in pawns, for a side. */
 const pawns = ({ cp, mate }: ProbeLine, side: Color): number => (mate !== null ? Math.sign(mate) * 100 : (cp ?? 0) / 100) * (side === 'w' ? 1 : -1);
 
@@ -576,6 +582,8 @@ function read({ phrases, shapes }: Beat, stage: Stage, verdict: Verdict, wrong: 
         // The pawn that is about to promote: its move goes without saying.
         || [...text.matchAll(new RegExp(`(${PIECE}) (?:va|allait) devenir`, 'g'))].some(([, pawn]) => stage.now.find(pawn!).squares.includes(arrow.from));
     for (const fault of faults({ text: phrases.join(' '), shapes }, stage.now.fen, attacks)) wrong(fault);
+    const [bond] = text.match(BONDS) ?? [];
+    if (bond && !shapes.some(({ kind }) => kind === 'line')) wrong(`« ${bond} » n’est pas dessiné`);
     const threat = coming(text, stage);
     const claims = CLAIMS.flatMap(([wording, holds]) => [...text.matchAll(new RegExp(wording, 'g'))].map((match) => ({ start: match.index, end: match.index + match[0].length, whole: match[0], holds: holds(match.slice(1), threat && match.index >= threat.from ? threat.stage : stage) })));
     for (const claim of claims) if (!claim.holds) wrong(`« ${claim.whole} » ne se voit pas sur l’échiquier`);

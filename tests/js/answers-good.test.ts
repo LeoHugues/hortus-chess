@@ -13,14 +13,33 @@ describe('the answers about a good move', () => {
     });
 });
 
+/** An answer about one of them, as it is written and drawn, for the one who has played the move or for the other. */
+function said(id: string, question: Question, reader: 'mine' | 'theirs' = 'mine'): string[] {
+    const context = (goodMoves as unknown as Record<string, Context>)[id]!;
+    const viewer = (context.ply.fen.split(' ')[1] === 'w') === (reader === 'mine') ? 'white' : 'black';
+    return written(demonstrate(context, reason(context), question, { viewer, level: 'debutant' }));
+}
+
+/** What one piece does to another is seen as well as said. */
+describe('what is told is drawn', () => {
+    it('a guard, a way barred, a pin, an open file', () => {
+        expect(said('capucine-margaux/10…Ch6', 'why').at(-1)).toBe('[Ch6] Ton cavalier le défend. {h6—f7 (f7)}');
+        expect(said('basile-margaux/6…Cf6', 'why').at(-1)).toBe('[Cf6] Ton cavalier lui barre la route. {b2—f6 (f6)}');
+        expect(said('gaspard-margaux/25.Tc1', 'play', 'theirs')).toEqual(['[Da5] Da5 défend ton pion c7, et cloue son cavalier d2 sur son roi. {a5—c7 (c7) a5—e1 (d2)}']);
+        expect(said('capucine-ines/23…Taf8', 'play', 'theirs')).toEqual(['[Tad1] Tad1 met ta tour sur une colonne ouverte. {d1—d5}']);
+    });
+
+    it('one thing at a time: what the move parries, then what it threatens', () => {
+        expect(said('foie-frit/4…d5', 'why')).toEqual([
+            '[↩] Son cavalier g5 attaque ton pion f7. {g5→f7 (f7)}',
+            '[d5] Maintenant, sur Cxf7, Rxf7 reprend. {g5→f7 e8→f7}',
+            '[] Tu menaces de prendre son fou c4, qui n’est pas défendu (dxc4). {d5→c4 (c4)}',
+        ]);
+    });
+});
+
 /** An exchange is counted to its end, and said in the pieces that change hands. */
 describe('what an exchange comes to', () => {
-    const said = (id: string, question: Question, reader: 'mine' | 'theirs' = 'mine') => {
-        const context = (goodMoves as unknown as Record<string, Context>)[id]!;
-        const viewer = (context.ply.fen.split(' ')[1] === 'w') === (reader === 'mine') ? 'white' : 'black';
-        return written(demonstrate(context, reason(context), question, { viewer, level: 'debutant' }));
-    };
-
     it('taken back: as much for each', () => {
         expect(said('basile-margaux/18.Fxa1', 'why')).toEqual(['[↩] Il vient de prendre ta tour en a1. {b2—a1 (a1)}', '[Fxa1] Ton fou reprend : un simple échange. {}']);
         expect(said('gaspard-capucine/12.Dxf6', 'why')).toEqual(['[↩] Ta dame attaque sa dame. {f3—f6 (f6)}', '[Dxf6] Ta dame prend cette dame. {}', '[gxf6] Il reprend (gxf6) : un simple échange. {}']);

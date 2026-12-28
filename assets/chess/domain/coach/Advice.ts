@@ -1,18 +1,18 @@
 import type { Move } from 'chess.js';
 import { exposure } from '../board/Exchange.ts';
-import { between, fileOf, Position, rankOf } from '../board/Position.ts';
+import { between, distance, fileOf, Position, rankOf } from '../board/Position.ts';
 import { isError } from '../Review.ts';
 import type { Square, Uci } from '../types.ts';
 import { sentenceOf, Telling } from './BeatWords.ts';
 import { crowning, ending, leading } from './Ending.ts';
 import type { PlyEvidence, ProbeLine } from './Evidence.ts';
 import { glance, type Service, serviceOf } from './Glance.ts';
-import { drawParry, goingOn, taleFor } from './Merits.ts';
+import { drawGuard, drawParry, goingOn, taleFor } from './Merits.ts';
 import { playNodes } from './Line.ts';
 import { type Blow, blowIn, captureBy, type Mistake, readAnswer, readFeat, strikeIn, takesBack } from './Mistake.ts';
 import { remedyClause } from './MistakeWords.ts';
 import { menaceIn, parryOf } from './Parry.ts';
-import { type Actor, type Context, type Idea, nearlyBest, type PlyInput, reason, simplerMove } from './Reasoning.ts';
+import { type Context, type Idea, nearlyBest, type PlyInput, reason, simplerMove } from './Reasoning.ts';
 import { play, playAll, sideOfFen } from './Scene.ts';
 import type { Sketch } from './Sketch.ts';
 import { sceneOf } from './Staging.ts';
@@ -147,11 +147,21 @@ function purpose(reading: Reading, mistake: Partial<Mistake>, voice: Voice): Ste
         // A quiet move, and what comes two moves later: that says nothing of the move.
         return (steps[0]?.moves.length ?? 0) > 1 ? [] : steps;
     };
-    const parrying = (menace: readonly Move[], more: (clause: string) => string): Step[] => {
+    const pin = ideas.find(({ kind }) => kind === 'pins');
+    const nails = (sketch: Sketch) => pin && shown(sketch, pin, move, voice);
+    /** What it does besides: the pin it makes, or what it keeps. */
+    const more = (clause: string): string => {
+        const own = pin && !clause.startsWith('avec') ? nailing(pin, voice) : spares(mistake, reading, clause, voice);
+        return own && `, et ${own}`;
+    };
+    const parrying = (menace: readonly Move[], besides: (clause: string) => string): Step[] => {
         const parry = parryOf(move, menace);
         if (!parry) return [];
         const clause = tell.answersTo(move, menace, parry);
-        return one(`${clause}${more(clause)}`, (sketch) => drawParry(sketch, move, parry, voice));
+        return one(`${clause}${besides(clause)}`, (sketch) => {
+            drawParry(sketch, move, menace[0]!, parry, voice);
+            if (besides === more && !clause.startsWith('avec')) nails(sketch);
+        });
     };
     // A mate, on one side or the other, comes before anything else.
     if (reading.doomed) {
@@ -167,13 +177,6 @@ function purpose(reading: Reading, mistake: Partial<Mistake>, voice: Voice): Ste
     const stopping = coming && blow!.motif === 'promotion' ? parrying([coming], () => '') : [];
     if (stopping.length) return stopping;
 
-    const pin = ideas.find(({ kind }) => kind === 'pins');
-    const nails = (sketch: Sketch) => pin && shown(sketch, pin, move, voice);
-    /** What it does besides: the pin it makes, or what it keeps. */
-    const more = (clause: string): string => {
-        const own = pin && !clause.startsWith('avec') ? nailing(pin, voice) : spares(mistake, reading, clause, voice);
-        return own && `, et ${own}`;
-    };
     const taking = captureBy(context, line);
     if (remedy?.does === 'takes' && taking?.toll) return struck(taking);
     if (remedy?.does === 'retakes' && taking) return struck({ ...taking, motif: 'retake' });
@@ -183,7 +186,7 @@ function purpose(reading: Reading, mistake: Partial<Mistake>, voice: Voice): Ste
     const about = remedy && !['check', 'strikes'].includes(remedy.does) ? clauseOf(remedyClause(remedy, voice, cause)) : '';
     if (about) return one(`${named} ${about}${more(about)}`, (sketch) => {
         if (remedy!.does === 'covers') sketch.line(remedy!.against!.square, move.to, 'reply');
-        if (remedy!.does === 'guards' || remedy!.does === 'covers') drawGuard(sketch, move.to, remedy!.piece!);
+        if (remedy!.does === 'guards' || remedy!.does === 'covers') drawGuard(sketch, move.to, remedy!.piece!, 'idea');
         nails(sketch);
     });
 
@@ -200,7 +203,10 @@ function purpose(reading: Reading, mistake: Partial<Mistake>, voice: Voice): Ste
             case 'trade': {
                 const damage = ideas.find(({ kind }) => kind === 'structure');
                 const clause = clauseOf(simpleClause(idea, voice));
-                return one(`${named} ${clause}${damage ? '' : more(clause)}`, (sketch) => shown(sketch, damage ?? idea, move, voice), ...(damage ? [sentence(damage, voice)] : []));
+                return one(`${named} ${clause}${damage ? '' : more(clause)}`, (sketch) => {
+                    shown(sketch, damage ?? idea, move, voice);
+                    if (!damage) nails(sketch);
+                }, ...(damage ? [sentence(damage, voice)] : []));
             }
             case 'develops': case 'center': {
                 // A piece that comes out, and that attacks something there.
@@ -235,18 +241,16 @@ function purpose(reading: Reading, mistake: Partial<Mistake>, voice: Voice): Ste
 /** The drawing of an idea, on the board where its move has been played. */
 const shown = (sketch: Sketch, idea: Idea, move: Move, voice: Voice): void => sketch.again(sceneOf(idea, move.after, voice).shapes, move.lan);
 
-/** The piece that is now guarded, or sheltered. */
-function drawGuard(sketch: Sketch, from: Square, { square }: Actor): void {
-    if (Position.fromFen(sketch.fen).attacks(from).includes(square)) sketch.line(from, square, 'idea');
-    sketch.ring(square, 'idea');
-}
-
 function drawService(sketch: Sketch, move: Move, service: Service): void {
     if (service.does === 'prepares') sketch.line(move.to, service.next.to, 'idea');
     if (service.does === 'frees') sketch.ring(service.bishop.square, 'idea');
     if (service.does === 'presses') { sketch.line(move.to, service.target.square, 'idea'); sketch.ring(service.target.square, 'idea'); }
     if (service.does === 'centre') sketch.spot(service.square, 'idea');
+    // As far as the rook sees, up its file or down.
+    if (service.does === 'file') sketch.line(move.to, farthest(Position.fromFen(sketch.fen).attacks(move.to).filter((square) => fileOf(square) === fileOf(move.to)), move.to), 'idea');
 }
+
+const farthest = (squares: readonly Square[], from: Square): Square => squares.reduce((far, square) => (distance(square, from) > distance(far, from) ? square : far), from);
 
 /** « qui sort ton cavalier », « et ton roi est à l’abri »: what follows the name of the move. */
 const clauseOf = (clause: string): string => clause.replace(/^qui /, '').replace(/^et (.*) est à l’abri$/, 'met $1 à l’abri');

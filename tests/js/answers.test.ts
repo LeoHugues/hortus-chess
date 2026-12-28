@@ -99,7 +99,7 @@ describe('the reference game', () => {
 
     it('9.Dxd7+: nothing went wrong, there was only better to play', () => {
         expect(why('9.')).toEqual([]);
-        expect(play('9.')).toEqual(['[↩ Fg5] Fg5 met ton fou à l’abri, et cloue son cavalier f6 sur sa tour d8. {}']);
+        expect(play('9.')).toEqual(['[↩ Fg5] Fg5 met ton fou à l’abri, et cloue son cavalier f6 sur sa tour d8. {g5—d8 (f6)}']);
     });
 
     it('9…Txd7: attacked twice, defended once, and the exchange to its end', () => {

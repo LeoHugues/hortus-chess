@@ -1,13 +1,15 @@
 import type { Move } from 'chess.js';
 import { see } from '../board/Exchange.ts';
 import { other, Position } from '../board/Position.ts';
+import type { Square } from '../types.ts';
 import { comingTo, sentenceOf, Telling } from './BeatWords.ts';
 import { crowning } from './Ending.ts';
 import { type Blow, blowIn, captureBy, readFeat, strikeIn } from './Mistake.ts';
 import { menaceIn, type Parry, parryOf } from './Parry.ts';
 import type { Context, Idea } from './Reasoning.ts';
 import { type Actor, actor, lastMove, play, playAll } from './Scene.ts';
-import type { Sketch } from './Sketch.ts';
+import type { InsightTone } from './Shapes.ts';
+import { Sketch } from './Sketch.ts';
 import { sceneOf } from './Staging.ts';
 import { outcome, sacrifice, situation, type Step, type Tale, taleOf, unfold } from './Unfolding.ts';
 import { move as moveText, toneFor, type Voice } from './Voice.ts';
@@ -119,16 +121,40 @@ function parrying(move: Move, { line }: Idea, strikes: readonly Step[], punishes
     // The capture it answers with is what it threatens.
     const same = parry && 'by' in parry && more?.line?.moves[0] === parry.by.lan;
     const next = more && !same ? sceneOf(more, move.after, voice) : null;
-    return [seen, { moves: [move], phrases: [sentenceOf(comingTo(said, parry?.how !== 'takes' ? '' : comes || next ? comes : tell.vanishes())), ...(next?.phrases ?? [])], draw: (sketch) => (next ? sketch.again(next.shapes, move.lan) : drawParry(sketch, move, parry, voice)) }];
+    const answered: Step = { moves: [move], phrases: [sentenceOf(comingTo(said, parry?.how !== 'takes' ? '' : comes || next ? comes : tell.vanishes()))], draw: (sketch) => drawParry(sketch, move, passed, parry, voice) };
+    if (!next) return [seen, answered];
+    const goesOn = (sketch: Sketch) => sketch.again(next.shapes, move.lan);
+    // Two drawings never share a board.
+    return next.shapes.length && drawn(move, answered) ? [seen, answered, { moves: [], phrases: next.phrases, draw: goesOn }] : [seen, { ...answered, phrases: [...answered.phrases, ...next.phrases], draw: next.shapes.length ? goesOn : answered.draw }];
 }
 
-export function drawParry(sketch: Sketch, move: Move, parry: Parry | null, voice: Voice): void {
+/** Whether there is anything to draw for a step, on the board its move leaves. */
+function drawn({ after }: Move, { draw }: Step): boolean {
+    const sketch = new Sketch(after);
+    draw?.(sketch);
+    return sketch.done().length > 0;
+}
+
+/** How a threat is answered, on the board where it has been: the piece guarded, the way barred, or what comes of it if it is carried out. */
+export function drawParry(sketch: Sketch, move: Move, passed: Move, parry: Parry | null, voice: Voice): void {
     if (!parry) return;
     const tone = toneFor(move.color, voice);
+    if (parry.how === 'guards') drawGuard(sketch, move.to, parry.piece, tone);
+    if (parry.how === 'covers') {
+        // What it stops goes no further than the piece in the way.
+        sketch.line(passed.from, move.to, 'reply');
+        sketch.ring(move.to, tone);
+    }
     if (parry.how === 'checks') for (const from of Position.fromFen(move.after).checkers()) sketch.line(from, Position.fromFen(move.after).king(other(move.color))!, tone);
     if ('on' in parry) sketch.arrow(parry.on.lan, 'reply');
     if ('by' in parry) sketch.arrow(parry.by.lan, tone);
     if ('to' in parry) sketch.spot(parry.to, tone);
+}
+
+/** The piece that is now guarded, or sheltered. */
+export function drawGuard(sketch: Sketch, from: Square, { square }: Actor, tone: InsightTone): void {
+    if (Position.fromFen(sketch.fen).attacks(from).includes(square)) sketch.line(from, square, tone);
+    sketch.ring(square, tone);
 }
 
 /** « Ton fou lui barre la route, et attaque sa dame. » */
