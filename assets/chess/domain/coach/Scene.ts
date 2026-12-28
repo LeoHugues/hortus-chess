@@ -42,6 +42,8 @@ export interface Context {
     previous?: PlyInput | null;
     /** The move before that one (the scene of the opponent's move). */
     earlier?: PlyInput | null;
+    /** The position before the first of the captures that `previous` ends on one square, when `earlier` is not the first. */
+    exchange?: string | undefined;
     /** The answer played, if any: whether a mistake was punished. */
     next?: Uci | null;
 }

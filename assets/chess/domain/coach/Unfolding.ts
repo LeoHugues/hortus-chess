@@ -39,6 +39,8 @@ export interface Tale {
     recapture?: readonly Uci[] | undefined;
     /** The position the pieces are counted from. */
     since: string;
+    /** It is further back than the board shows: more has been taken there than one remembers. */
+    whole?: boolean;
     /** The bubble has said what it comes to: the same is said here. */
     told?: boolean;
     /** What the line comes to in the end, whether the bubble has said so or not. */
@@ -62,7 +64,7 @@ const SACRIFICE = 3;
 const LEAST = 1.5;
 
 /** A blow with the lines of the engine it was read in (Evidence.ts), and the position its pieces are counted from. */
-export function taleOf(blow: Blow, { ply, previous, earlier }: Context, ideas: readonly Idea[]): Tale {
+export function taleOf(blow: Blow, { ply, previous, earlier, exchange }: Context, ideas: readonly Idea[]): Tale {
     const { best, reply, recaptures = [] } = ply.evidence ?? {};
     const { fen, moves } = blow.line;
     const own = fen === ply.fen;
@@ -73,12 +75,14 @@ export function taleOf(blow: Blow, { ply, previous, earlier }: Context, ideas: r
     const first = playNodes(ply.fen, [own ? moves[0]! : ply.uci])[0];
     const last = first && previous && takesBack(first, previous) ? playNodes(previous.fen, [previous.uci])[0] : undefined;
     const score = own && moves[0] !== ply.uci ? best : reply;
+    const whole = last && blow.motif === 'retake' ? exchange : undefined;
     return {
         blow,
         mistake: mistakeOf(ideas),
         moves: lines.find(fits) ?? moves,
         recapture: probes.find((line) => line[0] === moves[0]),
-        since: uncrowns(own ? moves[0]! : ply.uci, previous) ? previous!.fen : !last ? ply.fen : blow.motif === 'retake' && earlier && takesBack(last, earlier) ? earlier.fen : previous!.fen,
+        since: uncrowns(own ? moves[0]! : ply.uci, previous) ? previous!.fen : !last ? ply.fen : whole ?? (blow.motif === 'retake' && earlier && takesBack(last, earlier) ? earlier.fen : previous!.fen),
+        whole: !!whole,
         score: score ? scoreFor(score, blow.by) / 100 : undefined,
     };
 }
@@ -524,7 +528,7 @@ class Unfolding {
         // A mistake is counted from what was there to have: got back or not, that is what it cost.
         if (later && (!mistake || blow.motif === 'retake' || !isLoss(toll))) return tell.willTake(later, ahead ? 'then' : isEven(this.tollOn(later)) ? 'even' : 'more');
         if (next?.promotion && next !== this.line[0] && !mistake) return tell.willQueen(next);
-        if (isLoss(toll)) return !shown || agrees(shown, toll) ? tell.tally(toll) : this.stays(shown, last) && net(shown) > net(toll) ? tell.tally(shown) : tell.inTheEnd(toll);
+        if (isLoss(toll)) return tale.whole ? tell.inTheEnd(toll) : !shown || agrees(shown, toll) ? tell.tally(toll) : this.stays(shown, last) && net(shown) > net(toll) ? tell.tally(shown) : tell.inTheEnd(toll);
         if (!shown) return '';
         // Won there, and given back: at once, or further on.
         if (net(shown) >= EVEN) {

@@ -118,18 +118,18 @@ const balance = (fen: string, side: Color): number => new Chess(fen).board().fla
 
 /** The pieces, from where they can be counted, and as the engine's lines go on. */
 class Count {
-    private readonly since: string[];
+    readonly since: string[];
     /** The engine's own, then those where one takes back all the same. */
     private readonly main: Move[][];
     private readonly lines: Move[][];
     /** What the pawns that promote in the answer bring each side: that is said by itself, not along with what is won. */
     private readonly crowns = { w: 0, b: 0 };
 
-    constructor({ ply, previous, earlier }: Context, shown: Move, answer: Demonstration, good: boolean) {
+    constructor({ ply, previous, earlier, exchange }: Context, shown: Move, answer: Demonstration, good: boolean) {
         const { best, reply, recaptures = [], threat } = ply.evidence ?? {};
         const [last, first] = [previous, earlier].map((one) => (one ? follow(one.fen, [one.uci])[0] : undefined));
         // What has just been taken counts too, up to the first of the captures that answer one another on a square.
-        const taken = last?.captured || last?.promotion ? [previous!.fen, ...(first?.captured && first.to === last.to ? [earlier!.fen] : [])] : [];
+        const taken = last?.captured || last?.promotion ? [previous!.fen, ...(first?.captured && first.to === last.to ? [earlier!.fen] : []), ...(exchange ? [exchange] : [])] : [];
         for (const { move } of answer.beats.flatMap(({ boards }) => boards)) if (move?.promotion) this.crowns[move.color] += PRICE[move.promotion] - 1;
         this.since = [ply.fen, ...taken, ...(good || answer.about === 'answer' || shown.promotion ? [shown.after] : [])];
         const passing = passed(shown.after);
@@ -446,6 +446,8 @@ const CLAIMS: ReadonlyArray<readonly [string, Check]> = [
         const free = (fen: string) => new Chess(fen).moves({ square: square! }).length;
         return free(move.before) === 0 && free(passed(move.after)!) > 0;
     })],
+    [`(${SAN}) met la pression sur (${PIECE})`, ([san, name], stage) => by(san!, stage).some((move) => new Chess(move.after).attackers(stage.now.find(name!).squares[0]!, move.color).includes(move.to))],
+    [`(${SAN}) contrôle ([de][45]), au centre`, ([san, square], stage) => by(san!, stage).some((move) => new Chess(move.after).attackers(square as Square, move.color).includes(move.to))],
     [`(${SAN}) met (${PIECE}) sur une colonne ouverte`, ([san], stage) => by(san!, stage).some((move) => !new Chess(move.after).board().flat().some((piece) => piece?.type === 'p' && piece.square[0] === move.to[0]))],
     ['(?:la fourchette|l’attaque à la découverte|l’enfilade) ne marche plus', () => true],
     ['la (?:diagonale|colonne|rangée) reste fermée', () => true],
@@ -576,10 +578,13 @@ function read({ phrases, shapes }: Beat, stage: Stage, verdict: Verdict, wrong: 
     const claims = CLAIMS.flatMap(([wording, holds]) => [...text.matchAll(new RegExp(wording, 'g'))].map((match) => ({ start: match.index, end: match.index + match[0].length, whole: match[0], holds: holds(match.slice(1), threat && match.index >= threat.from ? threat.stage : stage) })));
     for (const claim of claims) if (!claim.holds) wrong(`« ${claim.whole} » ne se voit pas sur l’échiquier`);
     verdict.read += claims.length;
-    // Each piece named with its square is there at some point of the beat; without it, it has been since the answer began.
+    // Each piece named with its square is there at some point of the beat; without it, it has been since the answer began, or
+    // since what is counted « au bout du compte » did.
     const boards = [stage.from, stage.now, ...stage.moves.map(({ after }) => board(after, stage.reader))];
     const gone = [...boards, ...stage.before.flatMap((move) => [move.before, move.after]).map((fen) => board(fen, stage.reader))];
-    for (const [name] of text.matchAll(new RegExp(PIECE, 'g'))) if (!(squareIn(name) ? boards : gone).some((one) => one.has(name))) wrong(`pas de « ${name} » sur l’échiquier`);
+    const whole = text.includes('au bout du compte') ? text.indexOf('au bout du compte') : text.length;
+    const counted = whole < text.length ? stage.count.since.map((fen) => board(fen, stage.reader)) : [];
+    for (const { 0: name, index } of text.matchAll(new RegExp(PIECE, 'g'))) if (!(squareIn(name) ? boards : index > whole ? [...gone, ...counted] : gone).some((one) => one.has(name))) wrong(`pas de « ${name} » sur l’échiquier`);
     let start = 0;
     for (const sentence of text.split(/(?<=[.!?]) (?=[^:])/)) {
         const [first, last] = [text.indexOf(sentence, start), text.indexOf(sentence, start) + sentence.length];

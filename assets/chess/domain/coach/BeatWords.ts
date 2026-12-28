@@ -392,13 +392,15 @@ export class Telling {
     /** « (le) mat est paré » */
     parried = (): string => this.key('mat est paré');
 
-    /** « Rb8 pare l’échec », « c3 prépare b4 », « e6 ouvre la route à ton fou f8 » */
+    /** « Rb8 pare l’échec », « c3 prépare b4 », « e6 ouvre la route à ton fou f8 », « c4 met la pression sur son pion d5 » */
     serves(played: Move, service: Service): string {
         const san = move(played.san);
         switch (service.does) {
             case 'evades': return `${san} ${this.key('pare')} l’échec`;
             case 'prepares': return this.prepares(played, service.next);
             case 'frees': return `${san} ${this.key('ouvre la route')} à ${this.name(service.bishop)}`;
+            case 'presses': return `${san} met ${this.key('la pression')} sur ${this.name(service.target)}`;
+            case 'centre': return `${san} ${this.key('contrôle')} ${service.square}, au centre`;
             default: return `${san} met ${this.name(mover(played), false)} sur une ${this.key('colonne ouverte')}`;
         }
     }

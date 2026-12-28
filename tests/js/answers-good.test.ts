@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { demonstrate, type Question } from '../../assets/chess/domain/coach/Demonstration.ts';
-import { type Context, reason } from '../../assets/chess/domain/coach/Reasoning.ts';
+import { contextAt } from '../../assets/chess/domain/coach/Commentary.ts';
+import { type Context, type PlyInput, reason } from '../../assets/chess/domain/coach/Reasoning.ts';
+import { play } from '../../assets/chess/domain/coach/Scene.ts';
 import { answersOf, written } from './answers.ts';
 import goodMoves from './fixtures/good-moves.json';
 
@@ -28,6 +30,17 @@ describe('what an exchange comes to', () => {
     it('made up for elsewhere: before the move, or after it', () => {
         expect(said('gaspard-basile/28.Fxd6', 'why')).toEqual(['[↩] Il vient de prendre ton cavalier en e6. {(e6)}', '[Fxd6] Ton fou prend son cavalier en échange : les comptes sont bons. {}']);
         expect(said('basile-ines/23…dxc3', 'why')).toEqual(['[↩] Ton pion d4 attaque sa dame. {d4—c3 (c3)}', '[dxc3] Ton pion prend cette dame : il prendra ta dame en échange. {}']);
+    });
+
+    it('from the first capture, however far back', () => {
+        // 1.Dxd5 exd5? 2.Txd5 Txd5 3.Txd5: the board after 2.Txd5 shows neither the queen nor the first pawn.
+        const fen = '3r2k1/1p1n1ppp/4p3/3n4/8/8/3Q1PPP/3R2K1 w - - 0 1';
+        const plies: PlyInput[] = [];
+        for (const uci of ['d2d5', 'e6d5', 'd1d5', 'd7f6', 'd5d8']) {
+            const before = plies.length ? play(plies.at(-1)!.fen, plies.at(-1)!.uci)!.after : fen;
+            plies.push({ fen: before, uci, class: 'good', phase: 'middlegame' });
+        }
+        expect(plies.map((_, i) => contextAt(plies, i).exchange)).toEqual([undefined, undefined, undefined, fen, undefined]);
     });
 
     it('less than has just been lost', () => {

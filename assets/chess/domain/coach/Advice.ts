@@ -8,7 +8,8 @@ import { crowning, ending, leading } from './Ending.ts';
 import type { PlyEvidence, ProbeLine } from './Evidence.ts';
 import { glance, type Service, serviceOf } from './Glance.ts';
 import { drawParry, goingOn, taleFor } from './Merits.ts';
-import { type Blow, blowIn, captureBy, type Mistake, readAnswer, readFeat, strikeIn } from './Mistake.ts';
+import { playNodes } from './Line.ts';
+import { type Blow, blowIn, captureBy, type Mistake, readAnswer, readFeat, strikeIn, takesBack } from './Mistake.ts';
 import { remedyClause } from './MistakeWords.ts';
 import { menaceIn, parryOf } from './Parry.ts';
 import { type Actor, type Context, type Idea, nearlyBest, type PlyInput, reason, simplerMove } from './Reasoning.ts';
@@ -38,13 +39,13 @@ interface Reading {
 }
 
 /** @param of the line it starts, in the evidence of the move shown */
-function readAs({ ply, previous = null, earlier = null }: Context, { moves, ...score }: ProbeLine, of: 'best' | 'reply', probes: PlyEvidence): Reading | null {
+function readAs({ ply, previous = null, earlier = null, exchange }: Context, { moves, ...score }: ProbeLine, of: 'best' | 'reply', probes: PlyEvidence): Reading | null {
     const move = moves[0] ? play(ply.fen, moves[0]) : null;
     if (!move) return null;
     const recaptures = probes.recaptures?.flatMap((probe) => (probe.of === of ? [{ ...probe, of: 'played' as const }] : [])) ?? [];
     // One move nearer to the mate, once it is played.
     const mate = score.mate && score.mate > 0 === (move.color === 'w') ? score.mate - Math.sign(score.mate) : score.mate;
-    const context: Context = { ply: { fen: ply.fen, uci: move.lan, class: 'good', phase: ply.phase, evidence: { reply: { ...score, mate, moves: moves.slice(1) }, recaptures } }, previous, earlier };
+    const context: Context = { ply: { fen: ply.fen, uci: move.lan, class: 'good', phase: ply.phase, evidence: { reply: { ...score, mate, moves: moves.slice(1) }, recaptures } }, previous, earlier, exchange };
     const told = reason(context);
     // Taking back is what one sees first, whatever the piece was going to do from there.
     const retakes = told.some((idea) => idea.kind === 'recapture' && idea.by === move.color);
@@ -113,13 +114,19 @@ export function answer(context: Context, ideas: readonly Idea[], voice: Voice): 
     const { ply, previous = null, next } = context;
     const after = play(ply.fen, ply.uci)?.after;
     const { reply } = ply.evidence ?? {};
-    const reading = after && reply ? readAs({ ply: { ...ply, fen: after }, previous: ply, earlier: previous }, reply, 'reply', ply.evidence!) : null;
+    const reading = after && reply ? readAs({ ply: { ...ply, fen: after }, previous: ply, earlier: previous, exchange: exchangeOf(context) }, reply, 'reply', ply.evidence!) : null;
     if (!reading) return [];
     const { move } = reading;
     const mistake = mistakeOf(ideas);
     const steps = mistake?.cause === 'endgame' && !mistake.blow ? ending(context, mistake, voice) : mistake?.blow?.line.moves[0] === move.lan ? headline(taleOf(mistake.blow, context, ideas), voice) : purpose(reading, { remedy: readAnswer(ply) ?? undefined }, voice);
     const told = steps.length ? steps : [{ moves: [move], phrases: [`${moveText(move.san)} est la meilleure réponse.`] }];
     return next === move.lan && isMine(move.color, voice) ? add(told, `${toneTag('best', 'Bien vu')}, tu l’as joué !`) : told;
+}
+
+/** The captures on one square that this move has gone on with (Scene.ts): the answer counts them all. */
+function exchangeOf({ ply, previous = null, earlier = null, exchange }: Context): string | undefined {
+    const goesOn = (then: PlyInput | null, before: PlyInput | null) => !!then && takesBack(playNodes(then.fen, [then.uci])[0]!, before);
+    return goesOn(ply, previous) && goesOn(previous, earlier) ? exchange ?? earlier!.fen : undefined;
 }
 
 /** A word more on the last board. */
@@ -131,7 +138,7 @@ const add = (steps: readonly Step[], phrase: string): Step[] => steps.map((step,
 function purpose(reading: Reading, mistake: Partial<Mistake>, voice: Voice): Step[] {
     const { move, line, context, ideas } = reading;
     const { fen } = context.ply;
-    const { remedy, cause, blow } = mistake;
+    const { remedy, cause, blow, fault } = mistake;
     const tell = new Telling(move.color, voice, false, true);
     const named = moveText(move.san);
     const one = (clause: string, draw: (sketch: Sketch) => void, ...phrases: string[]): Step[] => [{ moves: [move], phrases: [sentenceOf(clause), ...phrases], draw }];
@@ -216,7 +223,10 @@ function purpose(reading: Reading, mistake: Partial<Mistake>, voice: Voice): Ste
         if (steps.length) return steps;
     }
     if (taking?.toll) return struck(taking);
-    const service = serviceOf(move, line);
+    // The first move of what the mistake let in: a piece takes it, or stands in its way.
+    const entry = blow && blow.by !== move.color && sideOfFen(blow.line.fen) === blow.by && fault !== 'put' && fault !== 'took' ? play(blow.line.fen, blow.line.moves[0]!) : null;
+    if (entry && ['retakes', 'covers'].includes(parryOf(move, [entry])?.how ?? '')) return parrying([entry], () => '');
+    const service = serviceOf(move, line, context.ply.phase === 'endgame');
     if (service) return one(tell.serves(move, service), (sketch) => drawService(sketch, move, service));
     const spared = spares(mistake, reading, '', voice);
     return spared ? [{ moves: [move], phrases: [`Avec ${named}, ${spared}.`] }] : [];
@@ -234,6 +244,8 @@ function drawGuard(sketch: Sketch, from: Square, { square }: Actor): void {
 function drawService(sketch: Sketch, move: Move, service: Service): void {
     if (service.does === 'prepares') sketch.line(move.to, service.next.to, 'idea');
     if (service.does === 'frees') sketch.ring(service.bishop.square, 'idea');
+    if (service.does === 'presses') { sketch.line(move.to, service.target.square, 'idea'); sketch.ring(service.target.square, 'idea'); }
+    if (service.does === 'centre') sketch.spot(service.square, 'idea');
 }
 
 /** « qui sort ton cavalier », « et ton roi est à l’abri »: what follows the name of the move. */

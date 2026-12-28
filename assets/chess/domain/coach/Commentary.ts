@@ -69,5 +69,13 @@ export function commentGame(plies: readonly PlyInput[], options: Omit<CommentOpt
 
 /** A move of a game with the moves around it: the scene its ideas are read in. */
 export function contextAt(plies: readonly PlyInput[], index: number): Context {
-    return { ply: plies[index]!, previous: plies[index - 1] ?? null, earlier: plies[index - 2] ?? null, next: plies[index + 1]?.uci ?? null };
+    return { ply: plies[index]!, previous: plies[index - 1] ?? null, earlier: plies[index - 2] ?? null, exchange: exchangeTo(plies, index - 1), next: plies[index + 1]?.uci ?? null };
+}
+
+/** The position before the first of three captures or more on one square, up to this one. */
+function exchangeTo(plies: readonly PlyInput[], index: number): string | undefined {
+    const takesThere = ({ fen, uci }: PlyInput) => uci.slice(2, 4) === plies[index]!.uci.slice(2, 4) && !!play(fen, uci)?.captured;
+    let first = index + 1;
+    while (first > 0 && takesThere(plies[first - 1]!)) first--;
+    return index - first > 1 ? plies[first]!.fen : undefined;
 }

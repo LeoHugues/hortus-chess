@@ -72,8 +72,8 @@ export function parryOf(move: Move, threat: readonly Move[]): Parry | null {
     if (!first) return { how: 'stops' };
     if (mates && first.san.includes('#')) return null;
 
-    const back = on && left <= 0 && !retaking(last.after, last.to) ? retaking(on.after, on.to) : null;
-    if (back) return { how: 'retakes', on: on!, by: back.move };
+    const back = on && left <= 0 && !taking(last) ? taking(on) : null;
+    if (back) return { how: 'retakes', on: on!, by: back };
     // A queen that nothing takes is no threat parried.
     if (passed.promotion) return null;
     const reached = Position.fromFen(first.after);
@@ -86,6 +86,14 @@ export function parryOf(move: Move, threat: readonly Move[]): Parry | null {
     // A pawn more or less: beyond that, what it takes is another matter.
     const settled = move.captured ? VALUE[move.captured] - left : -1;
     return settled >= 0 && settled <= 1 ? { how: 'settles', on: first } : null;
+}
+
+/** What takes the piece that has just moved: for a gain, or for as much when it came to strike, since it does not any more. */
+function taking({ after, to, captured }: Move): Move | null {
+    const back = retaking(after, to)?.move;
+    if (back || captured) return back ?? null;
+    const board = Position.fromFen(after);
+    return legalMoves(after).find((move) => move.to === to && see(board, move.from, to, true) >= 0) ?? null;
 }
 
 /** Where it goes, nothing takes it for good; or what does is taken back, for as much. */

@@ -55,10 +55,16 @@ export type Service =
     /** A way out for a bishop that had none, and that comes out next. */
     | { does: 'frees'; bishop: Actor }
     /** A rook on a file without pawns. */
-    | { does: 'file' };
+    | { does: 'file' }
+    /** A pawn that comes to face another. */
+    | { does: 'presses'; target: Actor }
+    /** A pawn that bears on a square of the centre, before the endgame. */
+    | { does: 'centre'; square: Square };
+
+const CENTRE: readonly Square[] = ['d4', 'e4', 'd5', 'e5'];
 
 /** @param line the engine's, from this move on */
-export function serviceOf(move: Move, line: readonly Uci[]): Service | null {
+export function serviceOf(move: Move, line: readonly Uci[], endgame = false): Service | null {
     const by = move.color;
     const before = Position.fromFen(move.before);
     const after = Position.fromFen(move.after);
@@ -73,7 +79,12 @@ export function serviceOf(move: Move, line: readonly Uci[]): Service | null {
     const home = (by === 'w' ? ['c1', 'f1'] : ['c8', 'f8']).find((square) => before.at(square)?.role === 'b' && before.at(square)!.side === by && shut(before, square) && !shut(after, square) && own.some(({ from }) => from === square));
     if (home) return { does: 'frees', bishop: actor(after, home)! };
     const pawns = (square: Square) => after.all().some(([at, { role }]) => role === 'p' && fileOf(at) === fileOf(square));
-    return move.piece === 'r' && fileOf(move.from) !== fileOf(move.to) && !pawns(move.to) ? { does: 'file' } : null;
+    if (move.piece === 'r' && fileOf(move.from) !== fileOf(move.to) && !pawns(move.to)) return { does: 'file' };
+    if (move.piece !== 'p' || exposure(after, move.to, true) > 0) return null;
+    const faced = after.attacks(move.to).find((square) => after.at(square)?.role === 'p' && after.at(square)!.side !== by);
+    if (faced) return { does: 'presses', target: actor(after, faced)! };
+    const square = endgame ? undefined : after.attacks(move.to).find((at) => CENTRE.includes(at));
+    return square ? { does: 'centre', square } : null;
 }
 
 /** The captures that win something for the side to move, the most first. */
