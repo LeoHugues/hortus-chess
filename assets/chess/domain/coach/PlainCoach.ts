@@ -1,3 +1,4 @@
+import type { Move } from 'chess.js';
 import { explainMove, hurts, lowerFirst, type Motif } from '../Insight.ts';
 import type { ReportPly } from '../GameReport.ts';
 import { isError } from '../Review.ts';
@@ -24,12 +25,12 @@ export class PlainCoach {
         const best = this.plies[index + 1]?.best;
         const reply = best ? play(own.after, best) : null;
         if (question === 'why') {
-            const motif = reply && isError(ply.class) ? explainMove(own.after, reply.lan, { viewer: this.viewer }).motifs.find(hurts) : null;
+            const motif = reply && isError(ply.class) ? explainMove(own.after, reply.lan, { viewer: this.viewer, last: own }).motifs.find(hurts) : null;
             return motif ? { question, about: 'move', beats: new Tape(own.after).take({ moves: [reply!], phrases: [said(reply!.san, motif)], draw: (sketch) => sketch.again(motif.shapes) }).beats } : null;
         }
         if (this.viewer && own.color !== this.viewer[0]) {
             const found = this.moves[index + 1]?.lan === reply?.lan ? `${toneTag('best', 'Bien vu')}, tu l’as joué !` : '';
-            return reply ? { question, about: 'answer', beats: new Tape(own.after).take(this.step(own.after, reply.lan, 'est la meilleure réponse')).add([found]).beats } : null;
+            return reply ? { question, about: 'answer', beats: new Tape(own.after).take(this.step(own.after, reply.lan, own, 'est la meilleure réponse')).add([found]).beats } : null;
         }
         return ply.best && ply.best !== own.lan ? this.instead(index, ply.best) : null;
     }
@@ -43,18 +44,19 @@ export class PlainCoach {
     private instead(index: number, uci: Uci): Demonstration {
         const { before } = this.moves[index]!;
         const nearly = `${this.viewer ? 'ton coup' : 'le coup joué'} était presque aussi bon`;
-        const step = isError(this.plies[index]!.class) ? this.step(before, uci, 'était plus précis') : this.step(before, uci, `était un peu plus précis, mais ${nearly}`, `${capital(nearly)}.`);
+        const last = this.playedAt(index - 1);
+        const step = isError(this.plies[index]!.class) ? this.step(before, uci, last, 'était plus précis') : this.step(before, uci, last, `était un peu plus précis, mais ${nearly}`, `${capital(nearly)}.`);
         return { question: 'play', about: 'instead', beats: new Tape(before).back(before, this.moves[index - 1]?.lan ?? null).take(step).beats };
     }
 
-    /** @param otherwise what is said of the move when nothing is recognised in it; `more`: after what is */
-    private step(fen: string, uci: Uci, otherwise: string, more = ''): Step {
+    /** @param last the move before it; `otherwise`: what is said of the move when nothing is recognised in it; `more`: after what is */
+    private step(fen: string, uci: Uci, last: Move | null, otherwise: string, more = ''): Step {
         const move = play(fen, uci)!;
-        const [motif] = explainMove(fen, uci, { viewer: this.viewer }).motifs;
+        const [motif] = explainMove(fen, uci, { viewer: this.viewer, last }).motifs;
         return motif ? { moves: [move], phrases: [said(move.san, motif), more], draw: (sketch) => sketch.again(motif.shapes) } : { moves: [move], phrases: [`${moveText(move.san)} ${otherwise}.`] };
     }
 
-    private playedAt(index: number) {
+    private playedAt(index: number): Move | null {
         const played = this.moves[index];
         return played ? play(played.before, played.lan) : null;
     }

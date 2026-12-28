@@ -15,6 +15,8 @@ describe('an older review', () => {
     it('says why with the move it allowed, or that was there to play', () => {
         expect(written(coach().demonstrate(11, 'why'))).toEqual(['[d5] d5 : ton pion d5 attaque son cavalier c6. {d5—c6 (c6)}']);
         expect(written(coach('black').demonstrate(21, 'why'))).toEqual(['[Fxf6] Fxf6 : son fou prend ton cavalier f6. {}']);
+        // The queens are traded: his knight takes back.
+        expect(written(coach().demonstrate(16, 'why'))).toEqual(['[Cxd7] Cxd7 : son cavalier reprend. {}']);
         // Nothing went wrong: the review keeps nothing to say of it.
         expect(coach().demonstrate(18, 'why')).toBeNull();
     });

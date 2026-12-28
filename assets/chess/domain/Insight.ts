@@ -151,6 +151,8 @@ const list = (items: string[]) => (items.length <= 1 ? items.join('') : `${items
 export interface ExplainOptions {
     /** The player who reads (Michel says « ton fou », « son cavalier »), or null for « le fou ». */
     viewer?: Color | null;
+    /** The move before it, if known: a capture on the square where that one has just taken is a recapture. */
+    last?: { to: string; captured?: string | undefined } | null;
 }
 
 /**
@@ -349,7 +351,7 @@ export function explainMove(fen: string, uci: Uci, options: ExplainOptions = {})
         const taken: Piece = { role: move.captured as Role, side: enemy };
         const where = move.flags.includes('e') ? `${to[0]}${move.from[1]}` : to;
         // A piece taken counts more than one attacked.
-        motifs.push({ kind: 'capture', priority: (taken.role === 'p' ? 40 : 60) + VALUE[taken.role], phrase: `${capital(me.replace(/ [a-h][1-8]$/, ''))} ${key('prend')} ${nameOf(taken, where, viewer)}.`, shapes: [] });
+        motifs.push({ kind: 'capture', priority: (taken.role === 'p' ? 40 : 60) + VALUE[taken.role], phrase: `${capital(me.replace(/ [a-h][1-8]$/, ''))} ${isRecapture(options.last ?? null, move) ? key('reprend') : `${key('prend')} ${nameOf(taken, where, viewer)}`}.`, shapes: [] });
     }
     // A minor piece leaving its first rank, when nothing else is said.
     const home = side === 'w' ? 0 : 7;
@@ -380,12 +382,13 @@ export function explainMistake(fen: string, played: Uci, reply: Uci | null, opti
             return null;
         }
     };
-    const after = move(played)?.after;
+    const before = move(played);
+    const after = before?.after;
     const answer = after && reply ? move(reply) : null;
     // An answer that does not fit the position: nothing to show.
     if (!after || !answer || !reply) return { motifs: [], scenes: [], phrases: [] };
     const viewer = options.viewer ?? null;
-    const { motifs } = explainMove(after, reply, options);
+    const { motifs } = explainMove(after, reply, { ...options, last: before });
     const idea = motifs.find(hurts);
     if (!idea) return { motifs, scenes: [], phrases: [] };
     const mine = viewer !== null && (answer.color === 'w') === (viewer === 'white');

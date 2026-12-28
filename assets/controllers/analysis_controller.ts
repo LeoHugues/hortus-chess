@@ -1163,7 +1163,7 @@ export default class extends Controller<HTMLElement> {
         const ply = this.plyAt(at);
         const coach = ply && this.gameCoach();
         if (coach) return coach.commentAt(at - 1)?.scenes ?? [];
-        return (ply && isError(ply.class) ? explainMistake(move.before, move.lan, this.replyTo(at), { viewer }) : explainMove(move.before, move.lan, { viewer })).scenes;
+        return (ply && isError(ply.class) ? explainMistake(move.before, move.lan, this.replyTo(at), { viewer }) : explainMove(move.before, move.lan, { viewer, last: this.moves[at - 2] ?? null })).scenes;
     }
 
     /**
