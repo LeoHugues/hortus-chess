@@ -208,6 +208,8 @@ const CLAIMS: ReadonlyArray<readonly [string, Check]> = [
         && (noun ? move.captured === ROLES[noun] && prior(move, stage)?.to === move.to : takes(move, name!, stage.reader)))],
     [`([Tt]u|[Ii]l) récupér?(?:èr)?(?:es?|ais|ait) (${LOTS}) pour (${LOTS})`, ([side, got, given], { reader, count, now }) => count.lost(side!.toLowerCase() === 'tu' ? reader : other(reader), now.fen, worth(`${given} contre ${got}`))],
 
+    [`la menace disparaît`, (_, { moves }) => moves.some((move) => !!move.captured && legal(turned(move.before, other(move.color))).some(({ from, captured }) => from === move.to && !!captured))],
+
     // The answers.
     [`(${PIECE}) s’écart(?:e|ait) \\((${SAN})\\)`, ([name, san], stage) => by(san!, stage).some((move) => move.piece === roleOf(name!) && new Chess(move.before).isCheck())],
     [`([Tt]u|[Ii]l) par(?:es?|ais|ait) l’échec \\((${SAN})\\)`, ([side, san], stage) => by(san!, stage).some((move) => move.color === subject(side!, stage) && new Chess(move.before).isCheck())],

@@ -389,6 +389,8 @@ export class Telling {
             default: return `avec ${san}, ${move(parry.on.san)} ${passed.san.includes('#') ? this.key('ne fait plus mat') : `ne gagne ${this.key('plus rien')}`}`;
         }
     }
+    /** « la menace disparaît »: with the piece that made it, when what is taken comes to nothing that can be counted. */
+    vanishes = (): string => `la menace ${this.key('disparaît')}`;
     /** « (le) mat est paré » */
     parried = (): string => this.key('mat est paré');
 

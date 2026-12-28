@@ -112,13 +112,14 @@ function parrying(move: Move, { line }: Idea, strikes: readonly Step[], punishes
         if (passed.captured) sketch.ring(passed.to, theirs);
     } };
     const parry = parryOf(move, menace);
-    const said = new Telling(move.color, voice).parries(move, menace, parry);
+    const tell = new Telling(move.color, voice);
+    const said = tell.parries(move, menace, parry);
     const [strike, ...rest] = strikes;
     if (strike && punishes && (punishes.at > 0 || NAMED.includes(punishes.motif))) return [seen, { ...strike, phrases: punishes.at > 0 && move.captured ? [sentenceOf(said)] : joined(said, move, strike.phrases) }, ...rest];
     // The capture it answers with is what it threatens.
     const same = parry && 'by' in parry && more?.line?.moves[0] === parry.by.lan;
     const next = more && !same ? sceneOf(more, move.after, voice) : null;
-    return [seen, { moves: [move], phrases: [sentenceOf(comingTo(said, parry?.how === 'takes' ? comes : '')), ...(next?.phrases ?? [])], draw: (sketch) => (next ? sketch.again(next.shapes, move.lan) : drawParry(sketch, move, parry, voice)) }];
+    return [seen, { moves: [move], phrases: [sentenceOf(comingTo(said, parry?.how !== 'takes' ? '' : comes || next ? comes : tell.vanishes())), ...(next?.phrases ?? [])], draw: (sketch) => (next ? sketch.again(next.shapes, move.lan) : drawParry(sketch, move, parry, voice)) }];
 }
 
 export function drawParry(sketch: Sketch, move: Move, parry: Parry | null, voice: Voice): void {
