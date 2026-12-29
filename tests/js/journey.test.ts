@@ -1,8 +1,10 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import type { ProbeLine } from '../../assets/chess/domain/coach/Evidence.ts';
 import { keepers, type Moment, type Pick, STOPS } from '../../assets/chess/domain/coach/Journey.ts';
 import { lessonOf } from '../../assets/chess/domain/coach/Lessons.ts';
 import { LOAD, type Level } from '../../assets/chess/domain/coach/Pedagogy.ts';
+import { FINDS, SLIPS } from '../../assets/chess/domain/coach/Rules.ts';
 import { type Context, type PlyInput, reason } from '../../assets/chess/domain/coach/Reasoning.ts';
 import type { MoveClass } from '../../assets/chess/domain/Review.ts';
 import type { Color } from '../../assets/chess/domain/types.ts';
@@ -198,6 +200,20 @@ describe('what a stop teaches', () => {
         expect(card(stopOf(fixture(id), 'debutant')!.moment).join(' | ')).toBe(beginner);
         expect(card(stopOf(fixture(id), 'confirme')!.moment).join(' | ')).toBe(strong);
     });
+
+    it('the piece there was to take, rather than the pawn that goes instead', () => {
+        const instead = (pawn: string): Context => ({ ply: ply(`6k1/5ppp/8/3n4/${pawn}/8/5PBP/6K1 w - - 0 1`, 'h2h3', 'mistake', line('g2d5 g8f8 g1g2', 500), line('d5f4 g2e4 g7g6', 20)) });
+        expect(stopOf(instead('5P2'), 'debutant')!.moment).toMatchObject({ kind: 'chance', lesson: 'Un cavalier à prendre' });
+        // A rook that goes counts for more than a knight.
+        expect(stopOf(instead('5R2'), 'debutant')!.moment.kind).toBe('fault');
+    });
+
+    it('has a name in the list of « Mes erreurs », when a mistake can teach it', () => {
+        const names = [...readFileSync('src/Training/Lessons.php', 'utf8').matchAll(/^ {8}'([\w:]+)' => \[/gm)].map(([, key]) => key!);
+        // Those of a fine move; and what cannot be told.
+        const finds = Object.keys(FINDS.michel).filter((key) => key !== 'parry' && key !== 'castles').map((key) => `chance:${key}`);
+        expect(names.sort()).toEqual([...Object.keys(SLIPS.michel).filter((key) => key !== 'subtle'), ...finds].sort());
+    });
 });
 
 describe('a level that counts', () => {
@@ -211,7 +227,7 @@ describe('a level that counts', () => {
     it('its own words: a move won for a beginner, a tempo for the others', () => {
         // 7.d5 instead of 7.Cc3.
         const [first, last] = (['debutant', 'confirme'] as const).map((level) => written(coachOf('white', level).demonstrate(12, 'play')));
-        expect(first).toEqual(['[↩ d5] d5 attaque son cavalier c6. Il doit s’en occuper tout de suite : un coup de gagné pour toi. À retenir : à chaque coup, regarde les échecs, puis les prises, puis les attaques. {d5—c6 (c6)}']);
+        expect(first).toEqual(['[↩ d5] d5 attaque son cavalier c6. Il doit s’en occuper tout de suite : un coup de gagné pour toi. À retenir : un coup qui attaque te fait gagner du temps. {d5—c6 (c6)}']);
         expect(last).toEqual(['[↩ d5] d5 attaque son cavalier c6 : un temps de gagné. {d5—c6 (c6)}']);
     });
 });

@@ -42,7 +42,7 @@ export const other = (color: Color): Color => (color === 'w' ? 'b' : 'w');
 export const english = (san: string) => san.replace(/[CFTDR](?=[a-h1-8x])|(?<==)[CFTD]/g, (letter) => LETTERS[letter]!);
 
 /** The same boards come back from one claim to the next: what chess.js finds there is kept. */
-function kept<T>(find: (fen: string) => T): (fen: string) => T {
+export function kept<T>(find: (fen: string) => T): (fen: string) => T {
     const found = new Map<string, T>();
     return (fen) => {
         if (!found.has(fen)) found.set(fen, find(fen));
@@ -263,6 +263,15 @@ const CLAIMS: ReadonlyArray<readonly [string, Check]> = [
         if (!move) return false;
         const { squares, color } = new Board(move.after, reader).find(name!);
         return move.to === own.to && squares.some((s) => new Chess(move.after).attackers(s, other(color)).length > 0);
+    }],
+    // A pawn that goes to the last rank, whatever is answered to the check that comes first.
+    [`Plus rien n’arrête (${PIECE}) : (?:tu fais|il fait) une dame \\((${SAN})\\)`, ([name, san], { after }) => {
+        const queens = play(after.fen, [san!])?.[0];
+        return queens?.promotion === 'q' && after.find(name!).squares.includes(queens.from);
+    }],
+    [`(${SAN}) d’abord, puis (${SAN}) : (${PIECE}) devient une dame`, ([first, san, name], { after }) => {
+        const opens = play(after.fen, [first!])?.[0];
+        return !!opens && after.find(name!).squares.length > 0 && legal(opens.after).every((answer) => play(answer.after, [san!])?.[0]?.promotion === 'q');
     }],
     // The king, the pawns.
     [`(${PIECE}) est resté au centre`, ([king], { after }) => after.find(king!).squares.some((s) => /[de][18]/.test(s))],

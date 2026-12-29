@@ -54,7 +54,7 @@ describe('the reference game', () => {
         for (const question of QUESTIONS) {
             plies.forEach(({ san }, i) => {
                 const answer = coach.demonstrate(i, question);
-                if (answer) expect(wrongs(answer, contextAt(plies, i), viewer), `${san}, ${question} : ${written(answer).join(' ')}`).toEqual([]);
+                if (answer) expect(wrongs(answer, contextAt(plies, i), viewer, level), `${san}, ${question} : ${written(answer).join(' ')}`).toEqual([]);
             });
         }
     });
@@ -84,7 +84,7 @@ describe('the reference game', () => {
 
     it('7.Cc3: the chance missed is shown where it was, on the board before the move', () => {
         expect(why('7.')).toEqual(['[↩ d5] d5 attaquait son cavalier c6. {d5—c6 (c6)}', '[Ce5] Son cavalier devait fuir : un coup de gagné pour toi. {}']);
-        expect(play('7.')).toEqual(['[↩ d5] d5 attaque son cavalier c6. Il doit s’en occuper tout de suite : un coup de gagné pour toi. À retenir : à chaque coup, regarde les échecs, puis les prises, puis les attaques. {d5—c6 (c6)}']);
+        expect(play('7.')).toEqual(['[↩ d5] d5 attaque son cavalier c6. Il doit s’en occuper tout de suite : un coup de gagné pour toi. À retenir : un coup qui attaque te fait gagner du temps. {d5—c6 (c6)}']);
         expect(asked('7.', 'why')!.about).toBe('chance');
     });
 

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { demonstrate, type Question } from '../../assets/chess/domain/coach/Demonstration.ts';
 import type { ProbeLine } from '../../assets/chess/domain/coach/Evidence.ts';
+import { lessonOf, ruleOf } from '../../assets/chess/domain/coach/Lessons.ts';
 import { type Context, type PlyInput, reason } from '../../assets/chess/domain/coach/Reasoning.ts';
 import type { Color } from '../../assets/chess/domain/types.ts';
 import type { MoveClass } from '../../assets/chess/domain/Review.ts';
@@ -62,6 +63,10 @@ describe('a pawn that becomes a queen', () => {
         expect(asked(context, 'why', 'black')).toEqual(['[a8=D] a8=D : son pion devient une dame. {}']);
         expect(asked(context, 'play', 'black')).toEqual(['[↩ Ta2] Avec Ta2, s’il joue a8=D+, Txa8 prend cette dame. {a7→a8 a2→a8}']);
         expect(asked(context, 'play')).toEqual(['[a8=D] a8=D : ton pion devient une dame. {}']);
+        // The habit that was missing, each coach's way.
+        const mistake = reason(context).find(({ kind }) => kind === 'mistake')!.mistake!;
+        expect(lessonOf(mistake)).toBe('passer');
+        expect((['michel', 'vera'] as const).map((coach) => ruleOf(mistake, { viewer: 'black', level: 'debutant', coach }))).toEqual(['Un de ses pions file au bout ? Mets une pièce devant.', 'Un de ses pions peut-il aller au bout ? Mets-toi devant.']);
     });
 
     it('stopped: the threat there was, and how the move answers it', () => {

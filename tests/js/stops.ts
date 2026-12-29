@@ -1,6 +1,6 @@
 import { Chess, type Color, type Move, type PieceSymbol, type Square } from 'chess.js';
 import type { Moment, MomentKind } from '../../assets/chess/domain/coach/Journey.ts';
-import type { Quiz } from '../../assets/chess/domain/coach/Quiz.ts';
+import type { Hint, Quiz } from '../../assets/chess/domain/coach/Quiz.ts';
 import type { InsightShape } from '../../assets/chess/domain/coach/Shapes.ts';
 import type { StoryPly } from '../../assets/chess/domain/coach/Story.ts';
 import { atRisk, balance, colorOf, follow, LOTS, plain, PRICE, roleOf, SAN, squareIn, swap, turned, worth } from './beats.ts';
@@ -103,6 +103,33 @@ const pins = (move: Move): boolean => pieces(new Board(move.after, move.color), 
     const named = ({ square }: { square: Square }) => nameAt(move.after, square, move.color);
     return theirs.some((front) => theirs.some((behind) => (behind.type === 'k' || PRICE[behind.type] > PRICE[front.type]) && through(board, named(front), named(behind), from)));
 });
+/** A piece attacked, and another behind it worth no more: once it has stepped aside, that one falls. */
+const skewers = (move: Move): boolean => {
+    const board = new Board(move.after, move.color);
+    const theirs = pieces(board, other(move.color));
+    const named = ({ square }: { square: Square }) => nameAt(move.after, square, move.color);
+    return theirs.some((front) => strikes(move, front.square) && theirs.some((behind) => (front.type === 'k' || PRICE[front.type] >= PRICE[behind.type]) && pieces(board, move.color).some(({ square }) => through(board, named(front), named(behind), square))));
+};
+/** The move to find, and what follows. */
+const ahead = ({ best, line }: Stand): Move[] => (best ? [best, ...line] : []);
+/** Where a piece found on a square once some of the moves are played stands as they start. */
+const homeOf = (moves: readonly Move[], played: number, square: Square): Square => moves.slice(0, played).reduceRight((at, { from, to }) => (to === at ? from : at), square);
+/** What the player takes on the way, where it stands as it starts, and when. */
+const taken = (stand: Stand): Array<{ home: Square; role: PieceSymbol; at: number }> => ahead(stand).flatMap((move, at, moves) => (move.captured && move.color === stand.reader ? [{ home: homeOf(moves, at, takenOn(move)), role: move.captured, at }] : []));
+/** « Une de ses pièces », « un de ses pions »: a pawn is no piece. */
+const isOne = (kind: string, role: PieceSymbol): boolean => /pion/.test(kind) === (role === 'p');
+/** What one is after: it falls, it is attacked along with what does, or in place of anything that would; a pawn attacked on the way is not. */
+function isTarget(square: Square, stand: Stand): boolean {
+    const { best, now } = stand;
+    const falling = taken(stand);
+    const falls = (home: Square) => falling.some((one) => one.home === home);
+    const again = best && turned(best.after, best.color);
+    return falls(square) || ahead(stand).some((move, i, moves) => {
+        const struck = move.color === stand.reader ? targets(move).map((one) => homeOf(moves, i + 1, one)) : [];
+        return struck.includes(square) && (!falling.length || struck.some(falls) || (i === 0 && at(now, square)!.type !== 'p'));
+    // A fork still to come, on this one and on another.
+    }) || (!!again && legal(again).some((move) => targets(move).includes(square) && targets(move).length > 1));
+}
 /** The move, were it that side's turn on that board. */
 const played = (board: Board, san: string, by: Color): Move | null => (turned(board.fen, by) ? play(turned(board.fen, by)!, [san])?.[0] ?? null : null);
 /** « ton cavalier f6 »: the piece on a square, as the player would name it. */
@@ -213,13 +240,26 @@ const QUESTIONS: Wordings = [
     ['Il y a un clouage\\.|Une de ses pièces peut être clouée|Un de tes coups empêche une de ses pièces de bouger', (_, { best }) => pins(best!)],
     ['Un de tes coups menace une fourchette', (_, { best }) => legal(turned(best!.after, best!.color)!).some((move) => targets(move).length > 1)],
     ['Tu peux mater tout de suite', (_, { best }) => best!.san.endsWith('#')],
-    ['Tu peux mater en (deux|trois|quatre) coups', ([many], { line }) => line.length === { deux: 3, trois: 5, quatre: 7 }[many!] && line.at(-1)!.san.endsWith('#')],
+    ['Tu peux mater en (deux|trois|quatre) coups', ([many], stand) => ahead(stand).length === { deux: 3, trois: 5, quatre: 7 }[many!] && ahead(stand).at(-1)!.san.endsWith('#')],
     ['Trouve (?:le premier échec|l’échec qui fait mal)|Un échec d’abord|Commence par un échec|Regarde (?:d’abord|tous) tes échecs', (_, { best }) => /[+#]/.test(best!.san)],
     ['Une de ses pièces est en prise|Il y a quelque chose à prendre|Regarde d’abord tes prises', (_, { best }) => !!best!.captured],
-    ['Une de ses pièces est en prise', (_, { best }) => swap(best!) > 0.5],
+    ['(Une de ses pièces|Un de ses pions) est en prise', ([kind], { best }) => !!best!.captured && isOne(kind!, best!.captured) && swap(best!) > 0.5],
     ['Trouve la bonne reprise|: reprends|Reprends\\.', (_, { best, last }) => !!best!.captured && best!.to === last!.to],
-    ['Une de ses pièces tombe en deux coups|une pièce tombe ensuite', (_, { better }) => !!better[2]?.captured],
-    ['Une de ses pièces n’a qu’un défenseur', (_, { now, reader }) => pieces(now, other(reader)).some(({ square, type }) => type !== 'k' && now.attackers(square, reader).length > 0 && now.attackers(square, other(reader)).length === 1)],
+    ['(Une de ses pièces|Un de ses pions) tombe en (deux|trois|quatre) coups', ([kind, many], stand) => taken(stand).some(({ role, at }) => at === { deux: 2, trois: 4, quatre: 6 }[many!] && isOne(kind!, role))],
+    ['Un (échec|coup) d’abord, et (une (?:de ses )?pièces?|un (?:de ses )?pions?) tombe(?: ensuite)?', ([first, kind], stand) => (first !== 'échec' || stand.best!.san.includes('+')) && taken(stand).some(({ role, at }) => at > 0 && isOne(kind!, role))],
+    // Attacked already, or as soon as the move is played.
+    ['(Une de ses pièces|Un de ses pions) n’a qu’un défenseur', ([kind], { now, best, reader }) => pieces(now, other(reader)).some(({ square, type }) => type !== 'k' && isOne(kind!, type) && now.attackers(square, other(reader)).length === 1
+        && [now, ...(best ? [new Board(best.after, reader)] : [])].some((board) => board.attackers(square, reader).length > 0))],
+    ['Il y a (une fourchette|une découverte|une enfilade|un clouage) à jouer, en (deux|trois) coups', ([what, many], stand) => {
+        const move = ahead(stand)[{ deux: 2, trois: 4 }[many!]!];
+        return !!move && ({ 'une fourchette': targets(move).length > 1, 'une découverte': uncovers(move), 'une enfilade': skewers(move), 'un clouage': pins(move) })[what!]!;
+    }],
+    ['(?:Fais-le disparaître|Élimine-le)\\.', (_, stand) => taken(stand).some(({ at }) => at === 2)],
+    ['Il y a une enfilade\\.|Attaque celle de devant|Comment attaquer celle de devant', (_, { best }) => skewers(best!) || pins(best!)],
+    // The pawn goes by itself, or another piece has to help it.
+    ['Un de tes pions peut aller à dame', (_, stand) => ahead(stand).some(({ color, promotion }) => color === stand.reader && !!promotion)],
+    ['Un de tes pions a la voie libre|Pousse-le', (_, stand) => stand.best!.piece === 'p' && ahead(stand).some(({ color, promotion }) => color === stand.reader && !!promotion)],
+    ['Ouvre-lui la voie|Cherche ce qui arrête ton pion', (_, stand) => stand.best!.piece !== 'p' && ahead(stand).some(({ color, promotion }) => color === stand.reader && !!promotion)],
 
     // Where to look.
     [`C’est (${PIECE}) : (?:${HOW})`, ([name], { now, reader, answers }) => answers.some((square) => isNamed(now, square, name!, reader))],
@@ -234,7 +274,7 @@ const QUESTIONS: Wordings = [
     [`C’est (${PIECE})\\.`, ([name], { now, reader, answers }) => answers.some((square) => isNamed(now, square, name!, reader)) && now.find(name!).squares.length === 1],
     [`L’une des deux est (${PIECE})`, ([name], { now, reader, answers }) => answers.some((square) => isNamed(now, square, name!, reader))],
     [`C’est (${PIECE}) qui joue`, ([name], { best, reader }) => moved(best, name!, reader) && squareIn(name!) !== best!.to],
-    [`La cible est (${PIECE})`, ([name], { now, best, line, reader }) => colorOf(name!, reader) !== reader && now.find(name!).squares.some((square) => best!.to === square || strikes(best!, square) || line.some((move) => move.to === square || move.from === square))],
+    [`La cible est (${PIECE})`, ([name], stand) => colorOf(name!, stand.reader) !== stand.reader && stand.now.find(name!).squares.some((square) => isTarget(square as Square, stand))],
     [`Ce qu’il vise : (${PIECE})`, ([name], { now, best, line, reader }) => colorOf(name!, reader) === reader && (roleOf(name!) === 'k' ? hunts([best!, ...line], other(reader))
         : now.find(name!).squares.some((square) => best!.to === square || strikes(best!, square) || line.some((move) => move.color !== reader && (move.to === square || strikes(move, square))) || line[0]?.from === square
             // A fork still to come, on this one and on another.
@@ -254,15 +294,23 @@ const QUESTIONS: Wordings = [
     ['Une de ses lignes peut être fermée', (_, { best, reader }) => pieces(new Board(best!.after, reader), other(reader)).some(({ square, type }) => 'brq'.includes(type) && new Board(best!.after, reader).attackers(best!.to, other(reader)).includes(square))],
     ['Pense à ton roi', (_, { best }) => best!.san.startsWith('O-O')],
     ['Avec les dames en moins', (_, { best, line }) => best!.piece === 'q' && (best!.captured === 'q' || line.slice(0, 3).some((move) => move.captured === 'q'))],
+    ['Un de tes coups menace mat', (_, { best, reader }) => !!turned(best!.after, reader) && mates(turned(best!.after, reader)!).length > 0],
+    // The move played left him none, or left nothing to mate with; the better one does not.
+    ['Laisse-lui un coup à jouer', (_, { own, best }) => new Chess(own.after).isStalemate() && legal(best!.after).length > 0],
+    ['Garde de quoi faire mat', (_, { own, best }) => new Chess(own.after).isInsufficientMaterial() && !new Chess(best!.after).isInsufficientMaterial()],
     ['Le meilleur coup attaque quelque chose|Un de tes coups attaque à tour|Une de ses pièces peut être (?:attaquée|chassée)', (_, { best }) => targets(best!).length > 0],
     ['Un de tes pions peut occuper le centre', (_, { best }) => best!.piece === 'p' && /[de][45]/.test(best!.to)],
     ['Une de tes pièces attend encore de sortir', (_, { best }) => 'nb'.includes(best!.piece) && best!.from[1] === (best!.color === 'w' ? '1' : '8')],
     ['Un coup calme suffit', (_, { best }) => !best!.captured && !best!.san.includes('+')],
-    ['Une de ses pièces n’est pas défendue', (_, { now, reader }) => pieces(now, other(reader)).some(({ square, type }) => type !== 'k' && !now.attackers(square, other(reader)).length)],
+    ['(Une de ses pièces|Un de ses pions) n’est pas défendue?', ([kind], { now, reader }) => pieces(now, other(reader)).some(({ square, type }) => type !== 'k' && isOne(kind!, type) && !now.attackers(square, other(reader)).length)],
     ['Une de tes petites pièces en vise une grosse', (_, { best }) => !!best!.captured && PRICE[best!.piece] < PRICE[best!.captured]],
     ['Compte les attaquants et les défenseurs', (_, { best, now, reader }) => !!best!.captured && now.attackers(best!.to, reader).length > 1],
     ['Deux de ses pièces sont sur la même ligne', (_, { best, line }) => [best!, ...line].some((move) => move.color === best!.color && pins(move)) || targets(best!).length > 0],
     [`(${PIECE}) (?:manque|n’a plus) d’abri`, ([name], { now }) => roleOf(name!) === 'k' && now.has(name!)],
+    ['Son roi n’a presque plus de cases', (_, { now, reader }) => (turned(now.fen, other(reader)) ? legal(turned(now.fen, other(reader))!) : []).filter(({ piece }) => piece === 'k').length <= 2],
+    // Wherever it goes, it is taken; at once, or once the line has gone on.
+    [`(?:Une de ses pièces|((?!Son roi)${PIECE})) n’a presque plus de cases(?:\\. (?:Enferme-l[ae]\\.|Comment l’enfermer \\?))?`, ([name], { best, line, reader }) => [best!, ...line].some((move) => move.color === reader && pieces(new Board(move.after, reader), other(reader)).some(({ square, type }) => !'pk'.includes(type)
+        && (!name || roleOf(name) === type) && legal(move.after).filter(({ from }) => from === square).every(({ after: left, to }) => atRisk(left, to) > 0.5)))],
 
     // The rest of a combination.
     [`(${SAN}) est fort si tu as vu la suite`, ([san], { own }) => own.san === english(san!)],
@@ -316,6 +364,7 @@ const ANSWERS: Wordings = [
 const WRONGS: Wordings = [
     ['Touche une de (tes|ses) pièces', (_, { now, touched }) => !at(now, touched!)],
     ['Cette pièce est à (lui|toi)', ([whose], { now, touched, reader }) => (at(now, touched!)?.color === reader) === (whose === 'toi')],
+    [`(${PIECE}) est en échec, oui, mais une autre pièce est visée`, ([name], { now, touched, reader, answers }) => new Chess(now.fen).isCheck() && isNamed(now, touched, name!, reader) && roleOf(name!) === 'k' && answers.some((answer) => risk(now, answer) > 0)],
     [`(${PIECE}) est en danger aussi, mais tu as plus à perdre`, (_, { now, touched, answers }) => risk(now, touched!) > 0 && answers.some((answer) => at(now, answer)!.type !== 'k' && risk(now, touched!) < risk(now, answer))],
     [`(${PIECE}) est attaquée?, mais bien défendue?`, (_, { now, touched }) => risk(now, touched!) <= 0.5 && now.attackers(touched!, other(at(now, touched!)!.color)).length > 0 && now.attackers(touched!, at(now, touched!)!.color).length > 0],
     [`Rien n’attaque (${PIECE})`, (_, { now, touched }) => !now.attackers(touched!, other(at(now, touched!)!.color)).length],
@@ -480,6 +529,7 @@ const TITLES: Wordings = [
     [`^${SAN} (?:attaque|cloue|enferme) l[ea] (${NOUN})$`, ([noun], { best, line }) => [best!, ...line].some((move) => pieces(new Board(move.after, 'w'), other(best!.color)).some(({ type, square }) => type === ROLES[noun!] && strikes(move, square)))],
     [`^${SAN} découvre l[ea] (${NOUN})$`, ([noun], { best }) => targets(best!).some((square) => new Board(best!.after, 'w').attackers(square, best!.color).some((from) => from !== best!.to && new Chess(best!.after).get(from)?.type === ROLES[noun!]))],
     ['^Il mate en un coup$', (_, { now }) => mates(now.fen).length > 0],
+    ['^[Ss]on pion va à dame$', (_, { answer, reader }) => answer.some(({ color, promotion }) => color !== reader && !!promotion)],
     [`^Il menaçait (${PIECE})$`, ([name], { was }) => was.has(name!)],
     [`^Il (?:attaque|chasse) (${PIECE})$`, ([name], stand) => chased(name!, stand)],
 
@@ -508,11 +558,11 @@ const TITLES: Wordings = [
 
 /** Said for any board: what to do, not what is there. */
 const GENERAL = new RegExp(`^(?:${[
-    'Touche-l[ea]', 'Touche les deux', 'Laquelle \\?', 'Lequel \\?', 'Cherche encore', 'Trouve-l[ea]', 'Trouve l[ea] (?:parade|premier|percée)', 'Trouve comment', 'Joue ton coup sur l’échiquier', 'Prends-la', 'Élimine-le', 'Fais-le disparaître',
+    'Touche-l[ea]', 'Touche les deux', 'Laquelle \\?', 'Lequel \\?', 'Cherche encore', 'Trouve-l[ea]', 'Trouve l[ea] (?:parade|premier(?: coup)?|percée)', 'Trouve comment', 'Quel échec \\?', 'Joue ton coup sur l’échiquier', 'Prends-l[ea]', 'Élimine-le', 'Fais-le disparaître',
     'Mets-toi à sa place : joue son coup sur l’échiquier', 'Pousse-le', 'Attaque celle de devant', 'Casse son abri', 'Cherche le coup après lequel son idée ne marche plus', 'Regarde ses échecs, puis ses prises', 'C’est celui-ci',
     'En finale, il ne risque plus le mat : il devient une pièce forte', 'C’est ton roi', 'Regarde les cases autour de ton roi : qui peut y donner échec \\?', 'Il ouvre la route au pion et repousse le sien', 'Le pion suit', 'Bien vu !',
     'Cherche parmi l?es (?:tiennes|siennes)', 'Regarde plus loin sur la même ligne', 'Regarde autour de ton roi', 'Qui peut l’accompagner \\?', 'Avec laquelle de ses pièces \\?', 'Oui, (?:les deux|ce pion) !', 'C’était ce pion', 'Deux cibles à la fois',
-    'Un coup d’abord, et une pièce tombe ensuite', 'Il y a une enfilade à jouer, en deux coups', 'Quelle pièce doit avancer la première \\?',
+    'Quelle pièce doit avancer la première \\?',
 ].join('|')})\\.?$`);
 
 // —— The whole ——
@@ -555,16 +605,21 @@ function read(html: string, wordings: Wordings, stand: Stand, where: string, ver
     if (shapes.length) for (const fault of misdrawn({ text: html, shapes }, stand.now.fen, () => true)) wrong(fault);
 }
 
-/** A stop, watched by the player: the card and its titles, the question, all he may answer, what he is told. */
-export function judgeStop(moment: Moment, plies: readonly StoryPly[], reader: Color): Verdict {
-    const verdict: Verdict = { faults: [], read: 0, unread: [] };
-    const [ply, previous] = [plies[moment.index]!, plies[moment.index - 1]];
+/** Once the move is played, as the player has the board and the lines around it. */
+function standAt({ index, kind }: Pick<Moment, 'index' | 'kind'>, plies: readonly StoryPly[], reader: Color): Stand {
+    const [ply, previous] = [plies[index]!, plies[index - 1]];
     const own = follow(ply.fen, [ply.uci])[0]!;
     const last = previous ? follow(previous.fen, [previous.uci])[0] ?? null : null;
     const [better, answer] = [follow(ply.fen, ply.evidence?.best?.moves), follow(own.after, ply.evidence?.reply?.moves)];
-    const [before, after] = [new Board(ply.fen, reader), new Board(own.after, reader)];
-    const played: Stand = { kind: moment.kind, now: after, was: before, moves: [own], last, own, reader, answers: [], target: own.to, best: better[0] ?? null, line: answer, better, answer };
-    const missed: Stand = { ...played, now: before, moves: [], line: better.slice(1) };
+    return { kind, now: new Board(own.after, reader), was: new Board(ply.fen, reader), moves: [own], last, own, reader, answers: [], target: own.to, best: better[0] ?? null, line: answer, better, answer };
+}
+
+/** A stop, watched by the player: the card and its titles, the question, all he may answer, what he is told. */
+export function judgeStop(moment: Moment, plies: readonly StoryPly[], reader: Color): Verdict {
+    const verdict: Verdict = { faults: [], read: 0, unread: [] };
+    const played = standAt(moment, plies, reader);
+    const { own, better } = played;
+    const missed: Stand = { ...played, now: played.was, moves: [], line: better.slice(1) };
     if (own.color !== reader) verdict.faults.push('un coup de l’autre camp');
 
     const lesson = moment.kind === 'chance' ? missed : played;
@@ -576,9 +631,45 @@ export function judgeStop(moment: Moment, plies: readonly StoryPly[], reader: Co
     verdict.unread = verdict.unread.filter((sentence) => new RegExp(`${PIECE}|${SAN}`).test(sentence));
     if (/\b[a-h][1-8]\b/.test(moment.rule) || !/[.?]$/.test(moment.rule)) verdict.faults.push(`règle « ${moment.rule} » : pas pour toutes les parties`);
     if (moment.kind !== 'fine' && better[0] && names(moment.teaser, better[0])) verdict.faults.push(`« ${moment.teaser} » donne la réponse`);
-    if (moment.quiz) judgeQuiz(moment.quiz, { better, answer, played }, verdict);
+    if (moment.quiz) judgeQuiz(moment.quiz, played, 2, verdict);
     return verdict;
 }
+
+/** The same mistake asked again, in place of its stop's own question (Again.ts). @param hints how many there are to be */
+export function judgeQuestion(quiz: Quiz, at: Pick<Moment, 'index' | 'kind'>, plies: readonly StoryPly[], reader: Color, hints: number): Verdict {
+    const verdict: Verdict = { faults: [], read: 0, unread: [] };
+    judgeQuiz(quiz, standAt(at, plies, reader), hints, verdict);
+    return verdict;
+}
+
+/** Help with a move to find where nobody has played yet: a puzzle (PuzzleCoach.ts). @param moves the opponent's move, then the solution */
+export function judgeHints(hints: readonly Hint[], fen: string, moves: readonly string[], at: number): Verdict {
+    const verdict: Verdict = { faults: [], read: 0, unread: [] };
+    const line = follow(fen, moves);
+    const [last, best] = [line[at - 1]!, line[at]!];
+    const now = new Board(best.before, best.color);
+    const stand: Stand = { kind: 'chance', now, was: now, moves: [], last, own: best, reader: best.color, answers: [best.lan], target: best.to, best, line: line.slice(at + 1), better: line.slice(at), answer: [] };
+    judgeHelp(hints, stand, verdict);
+    return verdict;
+}
+
+/** Where to look, one step at a time: true, on a piece that is there, and never the answer. */
+function judgeHelp(hints: readonly Hint[], stand: Stand, verdict: Verdict, gives = stand.best): void {
+    for (const { text, marks } of hints) {
+        read(text, QUESTIONS, stand, 'indice', verdict);
+        if (marks.some((square) => !at(stand.now, square))) verdict.faults.push(`« ${text} » éclaire une case vide`);
+        if (gives && names(text, gives)) verdict.faults.push(`« ${text} » donne la réponse`);
+    }
+}
+
+/** What a move that is not the one has right all the same: the piece it takes, or that it is a check, a capture. */
+const HALVES: ReadonlyArray<readonly [string, (move: Move, best: Move) => boolean]> = [
+    ['La bonne cible, mais pas avec cette pièce.', (move, best) => sameTarget(move, best)],
+    ['Un échec, oui, mais pas celui-là.', (move, best) => !sameTarget(move, best) && isCheck(move) && isCheck(best)],
+    ['Une prise, oui, mais pas celle-là.', (move, best) => !sameTarget(move, best) && !!move.captured && !!best.captured],
+];
+const isCheck = ({ san }: Move): boolean => /[+#]/.test(san);
+const sameTarget = (move: Move, best: Move): boolean => !!move.captured && !!best.captured && move.to === best.to;
 
 const LETTER: Readonly<Record<string, string>> = { N: 'C', B: 'F', R: 'T', Q: 'D', K: 'R' };
 const frenchSan = ({ san }: Move): string => san.replace(/[NBRQK]/g, (letter) => LETTER[letter]!);
@@ -594,8 +685,8 @@ function readPraise(html: string, stand: Stand, verdict: Verdict, shapes: readon
     read(rest, PRAISES, { ...stand, now: new Board(next.after, stand.reader), was: stand.now, own: next, answer: [], better: [], line: [] }, 'éloge', verdict);
 }
 
-function judgeQuiz(quiz: Quiz, { better, answer, played }: { better: readonly Move[]; answer: readonly Move[]; played: Stand }, verdict: Verdict): void {
-    const { own, last, reader } = played;
+function judgeQuiz(quiz: Quiz, played: Stand, hints: number, verdict: Verdict): void {
+    const { own, last, reader, better, answer } = played;
     const wrong = (what: string) => verdict.faults.push(`« ${quiz.title} » : ${what}`);
     const moves = follow(own.before, quiz.after);
     if (moves.length !== quiz.after.length || (moves[0] && moves[0].lan !== own.lan) || (moves[1] && moves[1].lan !== answer[0]?.lan)) return void wrong('la question se pose sur un échiquier qui n’est pas celui de la partie');
@@ -614,12 +705,8 @@ function judgeQuiz(quiz: Quiz, { better, answer, played }: { better: readonly Mo
 
     read(quiz.title, QUESTIONS, stand, 'question', verdict);
     read(quiz.text, QUESTIONS, stand, 'question', verdict);
-    for (const { text, marks } of quiz.hints) {
-        read(text, QUESTIONS, stand, 'indice', verdict);
-        if (marks.some((square) => !at(now, square))) wrong(`« ${text} » éclaire une case vide`);
-        if (!touches && ahead[0] && names(text, ahead[0])) wrong(`« ${text} » donne la réponse`);
-    }
-    if (quiz.hints.length !== 2) wrong(`${quiz.hints.length} indices`);
+    judgeHelp(quiz.hints, stand, verdict, touches ? null : ahead[0] ?? null);
+    if (quiz.hints.length !== hints) wrong(`${quiz.hints.length} indices`);
 
     for (const found of [null, ...answers]) {
         const { title, text, shapes } = quiz.tell(found);
@@ -634,11 +721,17 @@ function judgeQuiz(quiz: Quiz, { better, answer, played }: { better: readonly Mo
             if (!answers.includes(square)) read(quiz.wrong(square), [...WRONGS, ...QUESTIONS], { ...stand, touched: square }, `${square} touchée`, verdict);
         }
     } else {
+        const elsewhere = new Set<string>();
         for (const move of legal(now.fen)) {
             if (answers.includes(move.lan)) continue;
-            const [, san, said] = plain(quiz.wrong(move.lan)).match(/^(\S+) \? (.+)$/) ?? [];
-            const same = !!move.captured && !!stand.best?.captured && move.to === stand.best.to;
-            if (san !== frenchSan(move) || /^La bonne cible, mais pas avec cette pièce\.$|^Bonne cible, mauvaise pièce\.$/.test(said ?? '') !== same || (!same && !/^(?:Il y a plus fort|Il y a mieux|Il a mieux)\. .+[.?]$/.test(said ?? ''))) wrong(`à ${move.san} joué, « ${plain(quiz.wrong(move.lan))} »`);
+            const [, san, said = ''] = plain(quiz.wrong(move.lan)).match(/^(\S+) \? (.+)$/) ?? [];
+            const [, look] = said.match(/^(?:Il y a plus fort|Il y a mieux|Il a mieux)\. (.+[.?])$/) ?? [];
+            const half = HALVES.find(([text]) => stated(said) === text);
+            // Sent to look at the checks when it is one, or at the captures: he has looked there.
+            const idle = !!look && ((isCheck(move) && stated(look) === 'Regarde d’abord tes échecs.') || (!!move.captured && stated(look) === 'Regarde d’abord tes prises.') || sameTarget(move, stand.best!));
+            if (san !== frenchSan(move) || idle || !(look || half?.[1](move, stand.best!))) wrong(`à ${move.san} joué, « ${plain(quiz.wrong(move.lan))} »`);
+            if (look) elsewhere.add(look);
         }
+        for (const look of elsewhere) read(look, QUESTIONS, stand, 'où regarder', verdict);
     }
 }

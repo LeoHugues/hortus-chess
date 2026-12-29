@@ -14,7 +14,7 @@ import moments from './fixtures/moments.json';
 import { REASONS } from './reasons.ts';
 
 /**
- * Why a move is a mistake: the answer of Michel and of Véra against a real coach's (reasons.ts), on eighty-four moments: the
+ * Why a move is a mistake: the answer of Michel and of Véra against a real coach's (reasons.ts), on eighty-seven moments: the
  * cause, the pieces, the moves; and what must hold for every sentence, whoever says it and whoever reads it.
  */
 const reference = moments as unknown as Record<string, Context>;

@@ -14,6 +14,7 @@ use App\Security\PlayerRemover;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
+use Symfony\Component\DomCrawler\Crawler;
 
 /** The review of a game, and what it knows of its reader: their level, and the mistakes that come back. */
 final class ReviewTest extends WebTestCase
@@ -58,6 +59,59 @@ final class ReviewTest extends WebTestCase
         // Reviewed again: what a mistake teaches may change; it is not lost when nothing can be said of it any more.
         $this->review($game, ['guard', null, null, 'king']);
         self::assertSame([1 => 'guard', 3 => 'chance:fork', 5 => null, 7 => 'king'], $this->lessons($game));
+    }
+
+    public function testTheListPutsTogetherTheMistakesThatTeachTheSame(): void
+    {
+        $this->review($this->game(), ['king', 'chance:loose', 'threat', 'chance:counted', 'subtle']);
+        $page = $this->client->request('GET', '/erreurs');
+        self::assertSame(['Prises manquées', 'Et aussi'], $page->filter('.section-title')->each(static fn (Crawler $title): string => $title->text()));
+        $rows = $page->filter('.sheet-list')->each(static fn (Crawler $sheet): array => $sheet->filter('a.row .meta.truncate')->each(static fn (Crawler $row): string => $row->text()));
+        // Said once, over them; the others say it themselves.
+        self::assertSame(['Contre adversaire', 'Contre adversaire'], $rows[0]);
+        self::assertEqualsCanonicalizing(['Roi à découvert · Contre adversaire', 'Menace pas vue · Contre adversaire', 'Contre adversaire'], $rows[1]);
+    }
+
+    public function testTheMistakesKeptBeforeWhatTheyTeachAreNamedOnce(): void
+    {
+        $game = $this->game();
+        $this->review($game, ['threat', null, null], lines: true);
+        // Its review kept no lines to read it with.
+        $older = $this->game('-1 day');
+        $this->review($older, [null]);
+        [1 => $named, 3 => $first, 5 => $second] = $ids = $this->ids($game);
+
+        self::assertCount(1, $this->client->request('GET', '/erreurs')->filter('[data-controller="mistake-lessons"]'));
+        $this->client->request('GET', '/erreurs/lecons');
+        $unnamed = json_decode((string) $this->client->getResponse()->getContent(), true)['mistakes'];
+        self::assertEqualsCanonicalizing([$first, $second], array_column($unnamed, 'id'));
+        // The opponent's move before it, the mistake, the answer: what the coach reads it with.
+        $sheet = array_column($unnamed, null, 'id')[$first];
+        self::assertSame([3, 2, ['e5', 'a3', 'e5']], [$sheet['ply'], $sheet['around']['from'], array_column($sheet['around']['plies'], 'san')]);
+
+        $this->client->loginUser($this->friend);
+        self::assertSame(['named' => 0], $this->postJson('/erreurs/lecons', ['lessons' => array_fill_keys($ids, 'king')]));
+        $this->client->loginUser($this->player);
+        self::assertSame(['named' => 0], $this->postJson('/erreurs/lecons', ['lessons' => [$first => '<script>', $this->ids($older)[1] => 'king']]));
+        self::assertSame(['named' => 0], $this->postJson('/erreurs/lecons', ['lessons' => 'king']));
+        self::assertSame(['named' => 2], $this->postJson('/erreurs/lecons', ['lessons' => [$named => 'king', $first => 'guard', $second => 'subtle']]));
+        self::assertSame([1 => 'threat', 3 => 'guard', 5 => 'subtle'], $this->lessons($game));
+        self::assertSame([1 => null], $this->lessons($older));
+        self::assertCount(0, $this->client->request('GET', '/erreurs')->filter('[data-controller="mistake-lessons"]'));
+
+        $this->client->request('POST', '/erreurs/lecons', server: ['CONTENT_TYPE' => 'application/json'], content: '{"lessons": {}}');
+        self::assertResponseStatusCodeSame(403);
+    }
+
+    public function testAnExerciseNamesItsMistakeWhenNobodyHas(): void
+    {
+        $game = $this->game();
+        $this->review($game, [null]);
+        $url = '/erreurs/'.$this->ids($game)[1].'/resultat';
+        foreach (['<script>' => null, 'guard' => 'guard', 'king' => 'guard'] as $said => $kept) {
+            $this->postJson($url, ['found' => false, 'lesson' => $said]);
+            self::assertSame([1 => $kept], $this->lessons($game));
+        }
     }
 
     public function testAMistakeThatComesBackIsCountedOverTheMonthBeforeTheGame(): void
@@ -129,12 +183,16 @@ final class ReviewTest extends WebTestCase
         ];
     }
 
-    /** @param list<string|null> $lessons what each of the player's moves, all of them mistakes, teaches */
-    private function review(Game $game, array $lessons): void
+    /**
+     * @param list<string|null> $lessons what each of the player's moves, all of them mistakes, teaches
+     * @param bool              $lines   the engine's lines that explain them are kept as well
+     */
+    private function review(Game $game, array $lessons, bool $lines = false): void
     {
+        $evidence = $lines ? ['evidence' => ['best' => ['moves' => ['e2e4', 'e7e5'], 'cp' => 30, 'mate' => null], 'reply' => ['moves' => ['e7e5'], 'cp' => -150, 'mate' => null]]] : [];
         $plies = [];
         foreach ($lessons as $lesson) {
-            $plies[] = ['fen' => self::FEN, 'san' => 'a3', 'uci' => 'a2a3', 'cp' => -150, 'best' => 'e2e4', 'bestSan' => 'e4', 'class' => 'mistake', 'loss' => 14.2, 'lesson' => $lesson];
+            $plies[] = ['fen' => self::FEN, 'san' => 'a3', 'uci' => 'a2a3', 'cp' => -150, 'best' => 'e2e4', 'bestSan' => 'e4', 'class' => 'mistake', 'loss' => 14.2, 'lesson' => $lesson] + $evidence;
             $plies[] = ['fen' => self::FEN, 'san' => 'e5', 'uci' => 'e7e5', 'cp' => -150, 'best' => 'e7e5', 'bestSan' => 'e5', 'class' => 'best', 'loss' => 0];
         }
         $this->postJson('/parties/'.$game->getId().'/analyse', ['plies' => $plies, 'accuracy' => ['white' => 50, 'black' => 90], 'feats' => []]);
@@ -143,11 +201,23 @@ final class ReviewTest extends WebTestCase
     /** @return array<int, string|null> ply => what its mistake teaches */
     private function lessons(Game $game): array
     {
+        return array_map(static fn (Mistake $mistake): ?string => $mistake->getLesson(), $this->mistakes($game));
+    }
+
+    /** @return array<int, int> ply => its mistake */
+    private function ids(Game $game): array
+    {
+        return array_map(static fn (Mistake $mistake): int => $mistake->getId(), $this->mistakes($game));
+    }
+
+    /** @return array<int, Mistake> by ply */
+    private function mistakes(Game $game): array
+    {
         $this->em()->clear();
         $kept = self::getContainer()->get(MistakeRepository::class)->ofGame($this->em()->find(Game::class, $game->getId()));
         ksort($kept);
 
-        return array_map(static fn (Mistake $mistake): ?string => $mistake->getLesson(), $kept);
+        return $kept;
     }
 
     private function game(string $when = 'now', GameSource $source = GameSource::Lichess, ?int $rating = 1240): Game
@@ -175,10 +245,12 @@ final class ReviewTest extends WebTestCase
     }
 
     /** @param array<string, mixed> $body */
-    private function postJson(string $url, array $body, int $status = 200): void
+    private function postJson(string $url, array $body, int $status = 200): mixed
     {
         $token = $this->client->request('GET', '/analyse')->filter('meta[name="csrf-token"]')->attr('content');
         $this->client->request('POST', $url, server: ['CONTENT_TYPE' => 'application/json', 'HTTP_X_CSRF_TOKEN' => $token], content: json_encode($body, \JSON_THROW_ON_ERROR));
         self::assertResponseStatusCodeSame($status);
+
+        return json_decode((string) $this->client->getResponse()->getContent(), true);
     }
 }

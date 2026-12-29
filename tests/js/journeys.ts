@@ -16,8 +16,8 @@ import fixture from './fixtures/partie-a45-differee.json';
 export const LEVELS: readonly Level[] = ['debutant', 'intermediaire', 'confirme'];
 
 export const plies = fixture.plies as unknown as Array<CoachedPly & StoryPly>;
-const moves = plies.map(({ fen, uci }) => ({ before: fen, lan: uci }));
-const phases = phaseStarts([plies[0]!.fen, ...plies.map(({ fen, san }) => new Chess(fen).move(san).after)]);
+export const moves = plies.map(({ fen, uci }) => ({ before: fen, lan: uci }));
+export const phases = phaseStarts([plies[0]!.fen, ...plies.map(({ fen, san }) => new Chess(fen).move(san).after)]);
 
 const coaches = new Map<string, GameCoach>();
 /** What there is to see in a move is the same for every reader, and for both coaches: it is worked out once. */

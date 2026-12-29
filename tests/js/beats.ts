@@ -5,7 +5,7 @@ import type { Context } from '../../assets/chess/domain/coach/Reasoning.ts';
 import type { InsightArrow } from '../../assets/chess/domain/coach/Shapes.ts';
 import { THEME_NAMES } from '../../assets/chess/domain/coach/Voice.ts';
 import { faults } from './drawings.ts';
-import { Board, COUNT, english, legal, nameAt, other, PAIR, passed, PIECE, play, ROLES, SAN as MOVE, seen, through, TIMES, uncovers } from './facts.ts';
+import { Board, COUNT, english, kept, legal, nameAt, other, PAIR, passed, PIECE, play, ROLES, SAN as MOVE, seen, through, TIMES, uncovers } from './facts.ts';
 import { shown as stated } from './vera.ts';
 
 /**
@@ -159,13 +159,22 @@ class Count {
     next = (fen: string): Move | undefined => this.nexts(fen)[0];
 }
 
-export function follow(fen: string, moves: readonly string[] = []): Move[] {
-    const chess = new Chess(fen);
-    const line: Move[] = [];
+const moved = kept((asked): Move | null => {
+    const [fen, uci] = asked.split('|') as [string, string];
     try {
-        for (const uci of moves) line.push(chess.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] }));
+        return new Chess(fen).move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] });
     } catch {
-        // As far as it goes.
+        return null;
+    }
+});
+
+/** The moves of a line, as far as it goes. */
+export function follow(fen: string, moves: readonly string[] = []): Move[] {
+    const line: Move[] = [];
+    for (const uci of moves) {
+        const move = moved(`${line.at(-1)?.after ?? fen}|${uci}`);
+        if (!move) break;
+        line.push(move);
     }
     return line;
 }
@@ -488,7 +497,13 @@ const CLAIMS: ReadonlyArray<readonly [string, Check]> = [
         const { color } = now.find(king!);
         return kept.every((square) => now.attackers(square, other(color)).some((from) => !guard || now.find(guard).squares.includes(from)));
     }],
-    [`toutes les cases autour de (${PIECE}) sont gardées`, (_, { now }) => new Chess(now.fen).isStalemate()],
+    [`[Tt]outes les cases autour de (${PIECE}) sont gardées`, (_, { now }) => new Chess(now.fen).isStalemate()],
+    // It would have somewhere to go, and leaves its king in check if it goes.
+    [`(${PIECE}) est clouée?\\.`, ([name], { now }) => now.find(name!).squares.some((square) => {
+        const open = new Chess(now.fen, { skipValidation: true });
+        open.remove(square);
+        return open.isCheck() && !new Chess(now.fen).isCheck() && !legal(now.fen).some(({ from }) => from === square) && open.moves().length === 0;
+    })],
     ['Il ne reste plus assez de pièces pour faire mat : partie nulle', (_, { now }) => new Chess(now.fen).isInsufficientMaterial()],
     ['La partie est nulle', () => true],
     [`(${SAN}) : (${PIECE}) (passe|se met) devant (${PIECE})`, ([san, king, , pawn], stage) => by(san!, stage).some((move) => move.piece === roleOf(king!) && stage.now.find(pawn!).squares.some((square) => (stage.now.find(pawn!).color === 'w' ? move.to[1]! > square[1]! : move.to[1]! < square[1]!)))],

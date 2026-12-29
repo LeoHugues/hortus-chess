@@ -8,7 +8,8 @@ import type { Square } from '../../assets/chess/domain/types.ts';
  * Judged by hand, one position at a time, with the engine's lines beside. Where two reasons are as good as each other, both
  * are listed; `subtle` is for the moves no one could explain to a club player in a sentence, and then Michel must say so.
  *
- * The games are between the app's bots, « a45 » a real one, « ecole » the classic mistakes of the beginner's books.
+ * The games are between the app's bots, « a45 » a real one, « ecole » the classic mistakes of the beginner's books, « lichess »
+ * a wrong move of a real puzzle (tagger.test.ts has them), as if it had been played in a game.
  */
 export interface Expected {
     /** The causes accepted for the first reason, the best one first. */
@@ -358,5 +359,19 @@ export const REASONS: Readonly<Record<string, Expected>> = {
     'ecole-pat/1.Dg6': {
         causes: ['wasted'], says: /pat/,
         coach: 'Son roi n’a plus un seul coup et n’est pas en échec : c’est pat, partie nulle.',
+    },
+
+    // —— Wrong moves of real puzzles ——
+    'lichess-DzdfL/a8=D': {
+        causes: ['wasted'], says: /cavalier c8.*cloué[\s\S]*pat/,
+        coach: 'Ta dame cloue son cavalier sur son roi, et son roi n’a plus de case : c’est pat. Une tour gagnait.',
+    },
+    'lichess-i6rNU/Rxh4': {
+        causes: ['endgame'], pieces: ['b7'], names: ['Th8+', 'b8=D'], says: /dame/,
+        coach: 'Sa tour donne échec et s’écarte : son pion b7 devient une dame.',
+    },
+    'lichess-KnAMG/Dxh6': {
+        causes: ['threat'], pieces: ['f5'], names: ['Txf5'], says: /tour/,
+        coach: 'Ta tour f5 était attaquée, et ta dame la défendait à peine : tu prends le cavalier, il prend la tour.',
     },
 };
