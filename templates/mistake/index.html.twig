@@ -14,16 +14,18 @@
             ? {mood: 'happy', tone: 'good', text: say('Rien à revoir aujourd’hui. Tes positions se reposent : c’est comme ça qu’on les retient.', 'Rien à revoir aujourd’hui. Pourquoi attendre ? C’est comme ça qu’on retient.')}
             : {mood: 'happy', text: say('Chaque partie analysée ajoute ici tes erreurs et tes gaffes, pour ne plus les refaire.', 'Où sont tes erreurs ? Chaque partie analysée les ajoute ici, pour ne plus les refaire.')})) }}
 
-    {% if due %}
+    {# The mistakes that teach the same thing together: what comes back the most first. #}
+    {% if unnamed %}<div data-controller="mistake-lessons" data-mistake-lessons-url-value="{{ path('mistake_lessons') }}" hidden></div>{% endif %}
+    {% for group in due %}
         <section class="flex flex-col gap-3">
-            <h2 class="section-title">À revoir</h2>
-            <div class="sheet sheet-list">{% for mistake in due %}{{ include('mistake/_row.html.twig') }}{% endfor %}</div>
+            <h2 class="section-title">{{ group.name ?? (loop.first ? 'À revoir' : 'Et aussi') }}</h2>
+            <div class="sheet sheet-list">{% for mistake in group.mistakes %}{{ include('mistake/_row.html.twig', {lesson: group.name ? null : lesson_name(mistake.lesson)}) }}{% endfor %}</div>
         </section>
-    {% endif %}
+    {% endfor %}
     {% if resting %}
         <section class="flex flex-col gap-3">
             <h2 class="section-title">Au repos</h2>
-            <div class="sheet sheet-list">{% for mistake in resting %}{{ include('mistake/_row.html.twig') }}{% endfor %}</div>
+            <div class="sheet sheet-list">{% for mistake in resting %}{{ include('mistake/_row.html.twig', {lesson: lesson_name(mistake.lesson)}) }}{% endfor %}</div>
         </section>
     {% endif %}
     {% if not due and not resting %}

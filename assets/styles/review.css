@@ -260,6 +260,8 @@
 .rule-card:has(.rule-lines) { gap: 4px; padding-block: 5px; }
 .rule-lines ~ .rule-text { font-size: 15px; line-height: 1.22; }
 .rule-tag { margin-right: 4px; font-size: 12px; letter-spacing: .1em; text-transform: uppercase; color: var(--color-sun); }
+/* « Mes erreurs »: when the position comes back. */
+.rule-note { font-size: 13px; font-weight: 700; line-height: 1.25; color: var(--color-muted); }
 .is-ruleless .rule-slot { display: none; }
 
 /* The options opened over the board, on any phone. */

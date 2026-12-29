@@ -10,11 +10,12 @@
 
 {% block main %}
     {% set friends = friends|default([]) %}
-    <main class="screen puzzle-screen"
+    <main class="screen mistake-screen"
           data-controller="mistake"
           data-state="playing"
           data-mistake-mistakes-value="{{ mistakes|json_encode }}"
           data-mistake-send-url-value="{{ path('position_send') }}"
+          data-mistake-end-value="{{ context.session is defined ? 'Suivant' : 'Terminer' }}"
           data-mistake-done-url-value="{{ done_url }}">
 
         <header class="screen-header">
@@ -32,36 +33,42 @@
             {% endif %}
         </header>
 
-        {{ include('_ui/coach.html.twig', {size: 'dock', attrs: 'data-mistake-target="coach"'}) }}
+        {# The coach asks, then tells as in the review: a title, and a page of the bubble for each board he shows. #}
+        {{ include('_ui/coach.html.twig', {size: 'dock', heading: '', class: 'coach-puzzle coach-paged', attrs: 'data-mistake-target="coach"'}) }}
 
         <div class="board-area">
             <div class="board-stage">
                 <div class="board-frame" data-mistake-target="frame">
                     <div class="board-wrap" data-mistake-target="board"></div>
-                    {# Michel's drawings: the answer to a wrong move, the right one (ui/BoardArrows.ts). #}
+                    {# The coach's drawings (ui/BoardArrows.ts). #}
                     <div class="insight-host" data-mistake-target="arrows"></div>
                 </div>
             </div>
-            <div class="board-rest puzzle-deck">
-                <div class="game-bar puzzle-actions" data-mistake-target="playing">
+            <div class="board-rest puzzle-deck" data-mistake-target="deck">
+                {# Once it is over, the two questions of the review: the coach answers on the board, and again. #}
+                <div class="review-questions" role="group" aria-label="Comprendre l’erreur">
+                    <button class="question" type="button" data-question="why" data-action="mistake#ask" data-mistake-target="question" aria-pressed="false" disabled>{{ icon('bulb', 22) }}{{ icon('refresh', 22) }}<span>Pourquoi ?</span></button>
+                    <button class="question" type="button" data-question="play" data-action="mistake#ask" data-mistake-target="question" aria-pressed="false" disabled>{{ icon('star', 22) }}{{ icon('refresh', 22) }}<span>Que jouer ?</span></button>
+                </div>
+                {# The move of the game, then the rule it leaves. #}
+                <div class="rule-slot"><div class="rule-host" data-mistake-target="rule" aria-live="polite"></div></div>
+                <div class="game-bar puzzle-actions" data-mistake-target="bar" data-for="asking playing checking">
                     {{ game.key('eye', 'Réponse', 'data-action="mistake#showAnswer"') }}
                     <button class="bar-main is-compact" type="button" data-tone="sun" data-action="mistake#hint" data-mistake-target="hint">{{ icon('bulb', 20) }}<span>Indice</span></button>
                 </div>
-                <div class="game-bar puzzle-actions" data-mistake-target="failed" hidden>
+                <div class="game-bar puzzle-actions" data-mistake-target="bar" data-for="seen" hidden>
+                    <button class="bar-main is-primary" type="button" data-action="mistake#go"><span data-mistake-target="go">À toi</span>{{ icon('next', 22) }}</button>
+                </div>
+                <div class="game-bar puzzle-actions" data-mistake-target="bar" data-for="failed" hidden>
                     {{ game.key('eye', 'Réponse', 'data-action="mistake#showAnswer"') }}
                     <button class="bar-main is-primary" type="button" data-action="mistake#retry">{{ icon('undo', 22) }}<span>Réessayer</span></button>
                 </div>
-                <div class="game-bar puzzle-actions" data-mistake-target="done" hidden>
-                    <button class="bar-key puzzle-explain" type="button" data-action="mistake#explain" data-mistake-target="explain">
-                        <span data-step="start"><span class="bar-key-icon">{{ icon('learn', 21) }}</span><span class="bar-key-label">Comprendre</span></span>
-                        <span data-step="next" hidden><span class="bar-key-icon">{{ icon('next', 21) }}</span><span class="bar-key-label">{{ mistakes[0].friend is defined ? 'Son coup' : 'Ton coup' }}</span></span>
-                        <span data-step="again" hidden><span class="bar-key-icon">{{ icon('undo', 21) }}</span><span class="bar-key-label">Revoir</span></span>
-                    </button>
+                <div class="game-bar puzzle-actions" data-mistake-target="bar" data-for="done" hidden>
                     {% if mistakes[0].gameUrl is defined %}
                         <a class="bar-key" href="{{ mistakes[0].gameUrl }}" data-mistake-target="game"><span class="bar-key-icon">{{ icon('search', 21) }}</span><span class="bar-key-label">La partie</span></a>
                     {% endif %}
                     {% if friends %}{{ game.key('swords', 'Défier', 'data-action="mistake#share" aria-haspopup="dialog"') }}{% endif %}
-                    <button class="bar-main is-primary" type="button" data-action="mistake#next"><span>{{ context.session is defined or mistakes|length > 1 ? 'Suivant' : 'Terminer' }}</span>{{ icon('next', 22) }}</button>
+                    <button class="bar-main is-primary" type="button" data-action="mistake#next"><span class="next-text"><span data-mistake-target="next"></span><small data-mistake-target="nextHint"></small></span>{{ icon('next', 22) }}</button>
                 </div>
             </div>
         </div>

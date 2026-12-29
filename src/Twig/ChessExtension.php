@@ -7,6 +7,7 @@ use App\Progress\Level;
 use App\Progress\StreakKeeper;
 use App\Puzzle\PuzzleThemes;
 use App\Settings\Settings;
+use App\Training\Lessons;
 use Twig\Extension\AbstractExtension;
 use Twig\TwigFilter;
 use Twig\TwigFunction;
@@ -30,6 +31,7 @@ final class ChessExtension extends AbstractExtension
             new TwigFunction('streak_lit', fn (User $user): bool => $this->streaks->isLitToday($user)),
             new TwigFunction('piece_class', self::pieceClass(...)),
             new TwigFunction('theme_name', PuzzleThemes::name(...)),
+            new TwigFunction('lesson_name', Lessons::name(...)),
             new TwigFunction('puzzle_motifs', PuzzleThemes::motifs(...)),
             new TwigFunction('player_settings', static fn (User $user): array => Settings::of($user)),
         ];
