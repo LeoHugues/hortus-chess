@@ -94,6 +94,10 @@ export const SLIPS: Each<Readonly<Record<Slip, { teaser: Told; rule: Told }>>> =
             rule: ['Une pièce chassée, c’est un coup perdu.', 'Pose tes pièces là où rien ne peut les chasser.', 'Développe-toi sans offrir de cible à ses pièces.'],
         },
         endgame: { teaser: ['Une finale à mener'], rule: ['En finale, le roi passe devant son pion.'] },
+        passer: {
+            teaser: ['Un pion à surveiller'],
+            rule: ['Un de ses pions file au bout ? Mets une pièce devant.', 'Un pion passé se bloque tôt : mets une pièce devant lui.'],
+        },
         subtle: { teaser: ['Un coup à revoir'], rule: ['À chaque coup, regarde les échecs, les prises, puis les attaques.'] },
     },
     vera: {
@@ -155,6 +159,10 @@ export const SLIPS: Each<Readonly<Record<Slip, { teaser: Told; rule: Told }>>> =
             rule: ['Avant de poser une pièce : qui pourra la chasser ?', 'Ta pièce sera-t-elle bien là ? Cherche qui peut la chasser.', 'Où te développer sans lui offrir de cible ?'],
         },
         endgame: { teaser: ['Qui passe devant ?'], rule: ['En finale, qui passe devant ? Le roi, puis son pion.'] },
+        passer: {
+            teaser: ['Jusqu’où va ce pion ?'],
+            rule: ['Un de ses pions peut-il aller au bout ? Mets-toi devant.', 'Qui arrête son pion passé ? Bloque-le avant qu’il ne file.'],
+        },
         subtle: { teaser: ['Y avait-il mieux ?'], rule: ['Échecs, prises, attaques : as-tu regardé les trois ?'] },
     },
 };

@@ -22,8 +22,11 @@ export function ending({ ply }: Context, mistake: Mistake | undefined, voice: Vo
         const guard = board.all(own.color).find(([from, { role }]) => role !== 'k' && free.every((square) => board.attacks(from).includes(square)))?.[0];
         const guards = guard ? free.filter((square) => !free.some((far) => between(guard, far).includes(square))).map((square) => [guard, square] as const)
             : free.flatMap((square) => board.attackers(own.color, square).slice(0, 1).map((from) => [from, square] as const));
-        return [{ moves: [], phrases: tell.stalemates(actor(board, king)!, free, guard ? actor(board, guard) : null), draw: (sketch) => {
-            if (free.length > 3) return sketch.ring(king, 'reply');
+        // A piece that could still play, if its king were not right behind it.
+        const pin = board.pinsOn(board.turn).find(({ pinned, absolute }) => absolute && board.pseudoTargets(pinned).length > 0);
+        return [{ moves: [], phrases: tell.stalemates(actor(board, king)!, free, guard ? actor(board, guard) : null, pin ? actor(board, pin.pinned) : null), draw: (sketch) => {
+            if (pin) sketch.line(pin.pinner, king, tone);
+            if (free.length > 3) return sketch.ring(king, tone);
             for (const square of free) sketch.spot(square, tone);
             for (const [from, square] of guards) sketch.line(from, square, tone);
         } }];

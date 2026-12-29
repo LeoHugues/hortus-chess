@@ -15,6 +15,11 @@ export const CLASSES: MoveClass[] = ['great', 'best', 'excellent', 'good', 'book
 const ERRORS: readonly MoveClass[] = ['inaccuracy', 'mistake', 'miss', 'blunder'];
 export const isError = (cls: MoveClass | null): boolean => cls !== null && ERRORS.includes(cls);
 
+/** Whether a move is the capture back of a piece just taken on that square (often the only move, never a feat). */
+export function isRecapture(previous: { to: string; captured?: string | undefined } | null, move: { to: string; captured?: string | undefined }): boolean {
+    return previous !== null && previous.captured !== undefined && move.captured !== undefined && previous.to === move.to;
+}
+
 export interface ReviewedPly {
     ply: number;
     color: Color;
@@ -66,6 +71,7 @@ export const LABELS: Record<MoveClass, string> = {
 
 /** The thresholds of « très bien » and of the missed chance, in winning-chance points. */
 export const GREAT_GAP = 15;
+export const MISS_GIFT = 10;
 export const MISS_KEEP = 5;
 
 /** Lichess's thresholds, in winning-chance points lost. */
@@ -77,6 +83,15 @@ export function classify(loss: number, playedBest: boolean, forced: boolean): Mo
     if (loss >= 5) return 'inaccuracy';
     if (loss < 2) return 'excellent';
     return 'good';
+}
+
+/**
+ * An error, once it is known what it answers: a missed chance when the opponent had just erred and the move gives back what
+ * they gave, without falling below where one stood before their mistake.
+ * @param given the winning chances before the opponent's move (the mover's point of view, as `before` and `after`)
+ */
+export function asAnswer(cls: MoveClass, { before, after, given }: { before: number; after: number; given: number }): MoveClass {
+    return isError(cls) && before - given >= MISS_GIFT && after >= given - MISS_KEEP ? 'miss' : cls;
 }
 
 /** The accuracy of one move, from the winning chances before and after (mover's point of view). */
@@ -109,13 +124,9 @@ export function review(plies: PlyInput[], evals: PositionEval[]): ReviewedPly[] 
             const winSecond = color === 'white' ? winPercent(before.second) : 100 - winPercent(before.second);
             if (winBefore - winSecond >= GREAT_GAP && winAfter >= 30) cls = 'great';
         }
-        // A missed chance: the opponent had just erred, and the move gives back what they gave, without
-        // falling below where one stood before their mistake.
-        if (i > 0 && ['inaccuracy', 'mistake', 'blunder'].includes(cls)) {
+        if (i > 0) {
             const gift = evals[i - 1]!;
-            const winBeforeGift = color === 'white' ? winPercent(gift) : 100 - winPercent(gift);
-            const gave = winBefore - winBeforeGift;
-            if (gave >= 10 && winAfter >= winBeforeGift - MISS_KEEP) cls = 'miss';
+            cls = asAnswer(cls, { before: winBefore, after: winAfter, given: color === 'white' ? winPercent(gift) : 100 - winPercent(gift) });
         }
         return {
             ply: i + 1,

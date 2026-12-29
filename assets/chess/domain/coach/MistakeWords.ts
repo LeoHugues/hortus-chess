@@ -5,7 +5,7 @@ import type { Blow, Mistake, Remedy } from './Mistake.ts';
 import type { Actor } from './Scene.ts';
 import type { Theme } from './Tagger.ts';
 import type { Toll } from './Toll.ts';
-import { capital, FEMININE, givenText, he, isMine, it, key, list, move, nameOf, NUMBER, oneMove, onto, piecesText, PLURAL, says, speaker, supposing, THEME_NAMES, times, type Voice } from './Voice.ts';
+import { capital, FEMININE, givenText, he, isMine, it, key, list, move, nameOf, NUMBER, oneMove, onto, own, piecesText, PLURAL, says, speaker, supposing, THEME_NAMES, times, type Voice } from './Voice.ts';
 
 /**
  * The coach's words for a mistake (Mistake.ts), as one comes to it: the reason, with the pieces and the moves that show it.
@@ -206,7 +206,17 @@ function falls(blow: Blow): string {
 // —— The move that lets the opponent strike ——
 
 const breaking = (blow: Blow, voice: Voice): string => `${capital(opening(blow, voice))}${move(blow.line.sans[blow.at]!)} casse les pions devant ${nameOf(blow.targets[0]!, voice)}.`;
-const running = (blow: Blow, voice: Voice): string => `${speaker(voice)(`Plus rien n’arrête ${nameOf(blow.striker, voice)}`, `Qui arrête ${nameOf(blow.striker, voice)} ? Personne`)} : ${says(blow.by, voice, { tu: 'fais', il: 'fait', ils: 'font' })} une dame (${move(blow.line.sans[blow.at]!)}).`;
+/** « Plus rien n’arrête son pion b7 : il fait une dame (b8=D). », « Th8+ d’abord, puis b8=D : son pion devient une dame. » */
+function running(blow: Blow, voice: Voice): string {
+    const say = speaker(voice);
+    const pawn = nameOf(blow.striker, voice);
+    const queens = move(blow.line.sans[blow.at]!);
+    if (blow.at > 0) {
+        const moves = `${move(blow.line.sans[0]!)} d’abord, puis ${queens}`;
+        return say(`${moves} : ${own(blow.striker, voice)} devient une dame.`, `Où va ${pawn} ? À dame : ${moves}.`);
+    }
+    return `${say(`Plus rien n’arrête ${pawn}`, `Qui arrête ${pawn} ? Personne`)} : ${says(blow.by, voice, { tu: 'fais', il: 'fait', ils: 'font' })} une dame (${queens}).`;
+}
 
 /** The blow the way Véra has it, when nothing comes before it: « Que vise Cd5 ? Ta dame et ton fou e7, en même temps. » */
 function asked(blow: Blow, voice: Voice): string {

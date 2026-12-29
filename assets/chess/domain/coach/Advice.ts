@@ -95,11 +95,14 @@ export function easier(context: Context, ideas: readonly Idea[], voice: Voice): 
     return simpler ? { moves: [simpler.move], phrases: [speaker(voice)(`Plus simple, et presque aussi bon : ${asked}.`, `Plus simple ? ${asked}. Presque aussi bon.`)], draw: (sketch) => { if (simpler.idea.kind !== 'develops') shown(sketch, simpler.idea, simpler.move, voice); } } : null;
 }
 
-/** A move found by the player that is not the one above: a mate, or the engine's second choice. What it is for, and the other one. */
-export function alsoGood(context: Context, ideas: readonly Idea[], uci: Uci, voice: Voice): Step[] {
+/**
+ * A move found by the player that is not the one above: a mate, or the engine's second choice. What it is for, and the other one.
+ * @param judged its line, when the engine has judged it good since
+ */
+export function alsoGood(context: Context, ideas: readonly Idea[], uci: Uci, voice: Voice, judged: ProbeLine | null = null): Step[] {
     const { ply } = context;
     const mates = !!play(ply.fen, uci)?.san.includes('#');
-    const line = mates ? { moves: [uci], cp: null, mate: 0 } : nearlyBest(ply);
+    const line = mates ? { moves: [uci], cp: null, mate: 0 } : judged ?? nearlyBest(ply);
     const reading = line?.moves[0] === uci ? readAs(context, line, 'best', {}) : null;
     if (!reading) return [];
     // What the other one did about the mistake is not what this one does.
@@ -125,7 +128,7 @@ export function answer(context: Context, ideas: readonly Idea[], voice: Voice): 
 }
 
 /** The answer the player has given in the game. */
-export const foundIt = (voice: Pick<Voice, 'coach'>): string => speaker(voice)(`${toneTag('best', 'Bien vu')}, tu l’as joué !`, `Tu l’as ${toneTag('best', 'vu')}, et joué.`);
+const foundIt = (voice: Pick<Voice, 'coach'>): string => speaker(voice)(`${toneTag('best', 'Bien vu')}, tu l’as joué !`, `Tu l’as ${toneTag('best', 'vu')}, et joué.`);
 
 /** The captures on one square that this move has gone on with (Scene.ts): the answer counts them all. */
 function exchangeOf({ ply, previous = null, earlier = null, exchange }: Context): string | undefined {

@@ -73,7 +73,7 @@ export interface MoveScene extends Line {
 }
 
 /**
- * What is said of a move as one comes to it, scene by scene: what it does, or why it is a mistake (coach/, Insight.ts).
+ * What is said of a move as one comes to it, scene by scene: what it does, or why it is a mistake (coach/).
  * What to play instead is not given away: « Que jouer ? ».
  * @param line the coach's own comment on the move: its face, and its words when there is no idea to tell
  */

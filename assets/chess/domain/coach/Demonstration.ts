@@ -3,6 +3,7 @@ import { isError } from '../Review.ts';
 import type { Uci } from '../types.ts';
 import { alsoGood, answer, better, easier } from './Advice.ts';
 import { ending } from './Ending.ts';
+import type { ProbeLine } from './Evidence.ts';
 import { merits } from './Merits.ts';
 import { type Blow, captureIn } from './Mistake.ts';
 import type { Context, Idea } from './Reasoning.ts';
@@ -54,6 +55,8 @@ export interface Known {
     punishes?: Blow | null;
     /** The rule to take away, when it has not been given yet. */
     lesson?: string;
+    /** Of a move tried, the engine's line, when it has just judged it good: the review has kept but its second choice. */
+    line?: ProbeLine | undefined;
 }
 
 /**
@@ -69,9 +72,9 @@ export function demonstrate(context: Context, ideas: readonly Idea[], question: 
 type Answer = Omit<Demonstration, 'question'>;
 
 /** « À toi »: what a move tried in place of the one shown is for, when it is the one to play, or nearly as good; else null. */
-export function tried(context: Context, ideas: readonly Idea[], uci: Uci, voice: Voice, { lesson = '' }: Known = {}): Demonstration | null {
+export function tried(context: Context, ideas: readonly Idea[], uci: Uci, voice: Voice, { lesson = '', line }: Known = {}): Demonstration | null {
     const { ply, previous } = context;
-    const steps = uci === ply.evidence?.best?.moves[0] ? better(context, ideas, voice) : alsoGood(context, ideas, uci, voice);
+    const steps = uci === ply.evidence?.best?.moves[0] ? better(context, ideas, voice) : alsoGood(context, ideas, uci, voice, line);
     return steps.length ? { question: 'play', about: 'instead', beats: new Tape(ply.fen).back(ply.fen, previous?.uci ?? null).play(steps).add([lesson]).beats } : null;
 }
 
@@ -120,7 +123,7 @@ function toPlay(context: Context, ideas: readonly Idea[], voice: Voice, lesson: 
 // —— The answer, as it is put together ——
 
 /** The moves played one after the other, and what is said and drawn on the boards they lead to. */
-export class Tape {
+class Tape {
     readonly beats: Beat[] = [];
     private boards: Board[] = [];
     private at: string;

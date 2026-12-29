@@ -331,15 +331,17 @@ export class Telling {
     /**
      * « Son roi ne peut aller nulle part : ta dame garde g7, g8 et h7. Il n’est pas en échec : c’est pat, partie nulle. »
      * @param guard the piece that keeps all of these squares by itself
+     * @param pinned a piece of its own that cannot move either
      */
-    stalemates(king: Actor, free: readonly Square[], guard: Actor | null): string[] {
+    stalemates(king: Actor, free: readonly Square[], guard: Actor | null, pinned: Actor | null = null): string[] {
         const where = free.length && free.length <= 3 ? `ne peut aller ${free.length === 1 ? 'qu’' : ''}${free.map((square) => `${free.length === 1 ? '' : 'ni '}en ${square}`).join(', ')}` : '';
         const shut = guard && free.length > 1 ? `${this.name(king)} ne peut aller ${this.key('nulle part')} : ${this.name(guard, false)} garde ${list([...free].sort())}`
             : !free.length ? `${this.name(king)} est enfermé par ses propres pièces` : free.length === 1 ? `${this.name(king)} n’aurait que la case ${free[0]}, et elle est ${this.key('gardée')}` : where ? `${this.name(king)} ${where} : ces cases sont ${this.key('gardées')}` : `toutes les cases autour de ${this.name(king)} sont ${this.key('gardées')}`;
         // The same squares, asked for.
         const none = guard && free.length > 1 ? `${this.name(guard, false)} garde ${list([...free].sort())}`
             : !free.length ? 'ses propres pièces l’enferment' : free.length === 1 ? `${free[0]} est gardée` : free.length <= 3 ? `${list([...free].sort())} sont gardées` : 'toutes les cases autour de lui sont gardées';
-        return this.say([sentenceOf(shut), `Il n’est pas en échec : c’est ${this.key('pat')}, partie nulle.`], [`Où peut aller ${this.name(king)} ? ${this.key('Nulle part')} : ${none}.`, `Est-il en échec ? Non : c’est ${this.key('pat')}, partie nulle.`]);
+        const nailed = pinned ? [this.say(`${capital(this.name(pinned))} est ${this.key(`cloué${e(pinned)}`)}.`, `${capital(this.name(pinned))} peut-${he(pinned)} jouer ? Non, ${he(pinned)} est ${this.key(`cloué${e(pinned)}`)}.`)] : [];
+        return [...nailed, ...this.say([sentenceOf(shut), `Il n’est pas en échec : c’est ${this.key('pat')}, partie nulle.`], [`Où peut aller ${this.name(king)} ? ${this.key('Nulle part')} : ${none}.`, `Est-il en échec ? Non : c’est ${this.key('pat')}, partie nulle.`])];
     }
     /** Not enough left to mate with. */
     runsOut = (): string => this.say(`Il ne reste plus assez de pièces pour faire ${this.key('mat')} : partie nulle.`, `Reste-t-il de quoi faire ${this.key('mat')} ? Non : partie nulle.`);

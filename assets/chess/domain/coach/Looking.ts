@@ -22,7 +22,7 @@ export function look(context: Context, mistake: Mistake, voice: Voice): Quiz | n
     const { blow, cause, fault, moved } = mistake;
     const { uci } = context.ply;
     const say = speaker(voice);
-    if (cause === 'endgame') return theKing(context, voice);
+    if (cause === 'endgame' && !blow) return theKing(context, voice);
     if (!blow || blow.next) return null;
     const first = blow.line.moves[0]!;
     const taken = blow.motif === 'take' || blow.motif === 'retake';
@@ -195,6 +195,8 @@ function danger(context: Context, blow: Blow, voice: Voice, { after, title, text
 /** Why a piece that is attacked is not the one to worry about; null when nothing attacks it. */
 function safeOne(board: Position, piece: Actor, voice: Voice): string | null {
     const name = capital(nameOf(piece, voice));
+    // In check: there is no denying it.
+    if (piece.role === 'k' && board.attackers(other(piece.side), piece.square).length) return speaker(voice)(`${name} est en échec, oui, mais une autre pièce est visée. Cherche encore.`, `${name} ? En échec, oui. Mais qui d’autre est visé ?`);
     if (exposure(board, piece.square) > 0) return speaker(voice)(`${name} est en danger aussi, mais tu as plus à perdre.`, `${name} ? En danger aussi, mais tu as plus à perdre.`) + ` ${again(voice)}`;
     return board.attackers(other(piece.side), piece.square).length ? isHeld(piece, voice) : null;
 }

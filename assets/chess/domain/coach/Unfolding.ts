@@ -8,7 +8,7 @@ import { crowning } from './Ending.ts';
 import { naturalRecapture, nullMoveFen, scoreFor } from './Evidence.ts';
 import { prizes } from './Glance.ts';
 import { playNodes } from './Line.ts';
-import { type Blow, type Mistake, retaking, strikeIn, takesBack, uncrowns } from './Mistake.ts';
+import { type Blow, type Mistake, oddsOn, retaking, strikeIn, takesBack, uncrowns } from './Mistake.ts';
 import { LOAD } from './Pedagogy.ts';
 import type { Idea } from './Reasoning.ts';
 import { type Actor, actor, type Context, ideaLine, play, playAll } from './Scene.ts';
@@ -143,9 +143,11 @@ class Unfolding {
 
     constructor(private readonly tale: Tale, private readonly voice: Voice) {
         const { blow, past, named } = tale;
-        // The moves are on the board: its pieces stand where they are said to.
-        this.blow = { ...blow, marks: undefined };
         this.line = playAll(blow.line.fen, tale.moves);
+        const [first] = this.line;
+        // The moves are on the board: its pieces stand where they are said to, and count for what they are worth there.
+        const odds = blow.odds && first?.captured && first.to === blow.targets[0]?.square ? oddsOn(Position.fromFen(first.before), first.to, first.from) : blow.odds;
+        this.blow = { ...blow, marks: undefined, ...(odds ? { odds } : {}) };
         this.tell = new Telling(blow.by, voice, past, named);
         this.tone = toneFor(blow.by, voice);
         // The threat itself has been shown first.
@@ -517,6 +519,11 @@ class Unfolding {
         const [first] = line as [Move];
         const last = line[at]!;
         if (!at) return crowning(line, tell, this.voice, this.tale.idle ? tell.unanswered : undefined);
+        // Another piece clears the way for it.
+        if (first.piece !== 'p') {
+            const { steps, from, lead } = this.before(at);
+            return [...steps, { moves: line.slice(from, at + 1), phrases: [sentenceOf(lead(tell.queens(last)))] }];
+        }
         const runs: Step = { moves: [first], phrases: [sentenceOf(tell.runs(first))], draw: (sketch) => { sketch.line(first.to, `${first.to[0]}${last.to[1]}`, tone); sketch.ring(first.to, tone); } };
         return at === 2 ? [runs, { moves: line.slice(1, at + 1), phrases: [sentenceOf(leadingTo(tell.answers(line[at - 1]!, line[at - 2]!), tell.queens(last), this.voice))] }] : [runs];
     }

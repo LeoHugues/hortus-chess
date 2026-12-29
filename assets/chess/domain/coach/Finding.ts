@@ -2,10 +2,10 @@ import type { Move } from 'chess.js';
 import { see } from '../board/Exchange.ts';
 import { legalMoves } from '../board/Legal.ts';
 import { Position, VALUE } from '../board/Position.ts';
-import type { Uci } from '../types.ts';
+import type { Square, Uci } from '../types.ts';
 import { type Find, findOf, preyOf } from './Lessons.ts';
 import type { Blow, Mistake, Remedy } from './Mistake.ts';
-import type { Hint, Quiz, Said } from './Quiz.ts';
+import type { Hint, Problem, Quiz, Said } from './Quiz.ts';
 import { actor, type Actor, type Context, lastMove, play, sideOfFen } from './Scene.ts';
 import { Sketch } from './Sketch.ts';
 import { aside, capital, type Each, frenchMove, it, move as moveText, nameOf, NUMBER, own, speaker, speaking, type Voice } from './Voice.ts';
@@ -53,14 +53,22 @@ function instead(context: Context, voice: Voice, { title, text, hint, marks = []
 /** The last hint: the piece that plays. */
 const whoPlays = (best: Move, voice: Voice): Hint => ({ text: speaker(voice)(`C’est ${nameOf(pieceOf(best), voice)} qui joue.`, `Qui joue ? ${capital(nameOf(pieceOf(best), voice))}.`), marks: [best.from] });
 
-/** « Fxd5 ? Il y a plus fort. … »; the right thing taken with the wrong piece is half the answer. */
-const notThat = (tried: Move | null, best: Move, more: string, hint: string, voice: Voice): string =>
-    `${moveText(tried?.san ?? '')} ? ${tried?.captured && best.captured && tried.to === best.to ? speaker(voice)('La bonne cible, mais pas avec cette pièce.', 'Bonne cible, mauvaise pièce.') : `${more} ${hint}`}`;
+/** Where to look, when the move says no more of itself. */
+const TAKES: Each<string> = { michel: 'Regarde d’abord tes prises.', vera: 'Quelles prises as-tu ?' };
+
+/** « Fxd5 ? Il y a plus fort. … »; the right thing taken with the wrong piece is half the answer, and so is a look in the right place. */
+function notThat(tried: Move | null, best: Move, more: string, hint: string, voice: Voice): string {
+    const say = speaker(voice);
+    const half = tried?.captured && best.captured && tried.to === best.to ? say('La bonne cible, mais pas avec cette pièce.', 'Bonne cible, mauvaise pièce.')
+        : hint === WAYS[speaking(voice)].check && /[+#]/.test(tried?.san ?? '') ? say('Un échec, oui, mais pas celui-là.', 'Un échec, oui. Mais est-ce le bon ?')
+        : hint === TAKES[speaking(voice)] && tried?.captured ? say('Une prise, oui, mais pas celle-là.', 'Une prise, oui. Mais est-ce la bonne ?') : null;
+    return `${moveText(tried?.san ?? '')} ? ${half ?? `${more} ${hint}`}`;
+}
 
 // —— For a strong player: the board, and nothing else ——
 
 /** « Trouve mieux que Cc3 » */
-export function better(context: Context, mistake: Mistake, voice: Voice): Quiz | null {
+export function better(context: Context, mistake: Problem, voice: Voice): Quiz | null {
     const { ply } = context;
     const last = lastMove(context);
     const strong = voice.level === 'confirme';
@@ -68,8 +76,8 @@ export function better(context: Context, mistake: Mistake, voice: Voice): Quiz |
     const played = frenchMove(play(ply.fen, ply.uci)?.san ?? '');
     return instead(context, voice, {
         title: say(`Trouve mieux que ${played}`, `Mieux que ${played} ?`),
-        text: `${last ? `Il ${say('vient de jouer', 'joue')} ${moveText(last.san)}. ` : ''}${say('Joue ton coup sur l’échiquier.', 'Que réponds-tu ? Joue ton coup sur l’échiquier.')}`,
-        hint: strong && mistake.cause === 'chance' && mistake.blow ? AIMS[speaking(voice)][findOf(mistake.blow)] : wayOf(context, mistake, voice),
+        text: `${last ? `Il ${say('vient de jouer', 'joue')} ${moveText(last.san)}. ${say('', 'Que réponds-tu ? ')}` : ''}Joue ton coup sur l’échiquier.`,
+        hint: strong && mistake.cause === 'chance' && mistake.blow ? aimOf(mistake.blow, voice) : wayOf(context, mistake, voice),
     });
 }
 
@@ -109,13 +117,17 @@ const WAYS: Each<Readonly<Record<Remedy['does'], string>>> = {
 const CENTRE: ReadonlySet<string> = new Set(['d4', 'e4', 'd5', 'e5']);
 
 /** The way, and where it has no name, what the move itself does. */
-function wayOf({ ply }: Context, { remedy, cause }: Mistake, voice: Voice): string {
+function wayOf({ ply }: Context, { remedy, cause, blow, drawn }: Problem, voice: Voice): string {
     const say = speaker(voice);
     const ways = WAYS[speaking(voice)];
-    const best = remedy && remedy.does !== 'plain' ? null : moveOf(ply.fen, ply.evidence?.best?.moves[0]);
+    const first = moveOf(ply.fen, ply.evidence?.best?.moves[0]);
+    if (drawn && first && !/[+#]/.test(first.san)) return drawn === 'stalemate' ? say('Laisse-lui un coup à jouer.', 'Après quel coup peut-il encore jouer ?') : say('Garde de quoi faire mat.', 'Avec quoi pourras-tu mater ?');
+    if (remedy?.does === 'strikes' && remedy.blow?.motif === 'mate') return say('Un de tes coups menace mat.', 'Quel coup menace mat ?');
+    const best = remedy && remedy.does !== 'plain' ? null : first;
     if (!best) return ways[remedy?.does ?? 'plain'];
-    if (best.san.includes('+')) return ways.check;
-    if (best.captured) return say('Regarde d’abord tes prises.', 'Quelles prises as-tu ?');
+    if (/[+#]/.test(best.san)) return ways.check;
+    if (best.captured) return TAKES[speaking(voice)];
+    if (cause === 'chance' && blow) return aimOf(blow, voice);
     if (cause === 'enPrise' || cause === 'exchange') {
         // Nothing to parry: any sound move would have done.
         if (best.piece === 'p' && CENTRE.has(best.to)) return say('Un de tes pions peut occuper le centre.', 'Lequel de tes pions peut occuper le centre ?');
@@ -175,15 +187,60 @@ const AIMS: Each<Readonly<Record<Find, string>>> = {
     },
 };
 
+/** What there is to look for, by its name alone. */
+export const lookFor = (key: Find, voice: Voice): string => AIMS[speaking(voice)][key];
+
+/** A mate that starts with a quiet move. */
+const NO_WAY_OUT: Each<string> = { michel: 'Son roi n’a presque plus de cases.', vera: 'Où son roi peut-il encore aller ?' };
+/** A pawn that another piece has to help through. */
+const HELD_UP: Each<string> = { michel: 'Cherche ce qui arrête ton pion.', vera: 'Qu’est-ce qui arrête ton pion ?' };
+const isHeldUp = ({ line }: Blow): boolean => !/^[a-h]/.test(line.sans[0] ?? '');
+
+/** « Un de ses pions est en prise. Prends-le. »: a pawn is no piece. */
+const ofPawn = (text: string): string => text
+    .replace('Une de ses pièces', 'Un de ses pions').replace('Laquelle de ses pièces', 'Lequel de ses pions').replace('une de ses pièces', 'un de ses pions').replace('une pièce', 'un pion')
+    .replace(/(défendu|attaqué|chassé|cloué)e\b/, '$1').replace('Prends-la', 'Prends-le').replace('Lequel ?', 'Quel échec ?').replace(/((?:Trouve|Quel est) le premier)(?=\.| \?)/, '$1 coup');
+/** The same words, whatever falls. */
+const fitting = (text: string, { falls, targets }: Blow): string => ((falls ?? targets[0])?.role === 'p' ? ofPawn(text) : text);
+
+function aimOf(blow: Blow, voice: Voice): string {
+    const key = findOf(blow);
+    if (key === 'mate' && !/[+#]/.test(blow.line.sans[0] ?? '')) return NO_WAY_OUT[speaking(voice)];
+    if (key === 'promotion' && isHeldUp(blow)) return HELD_UP[speaking(voice)];
+    // Nothing is hidden yet: the first move puts it there.
+    return fitting(lookFor(key === 'discovery' && blow.at >= 2 ? 'nextMove' : key, voice), blow);
+}
+
 // —— For a club player: the problem has a name ——
 
+/** The blows that are after the king himself. */
+const HUNTS: ReadonlySet<Blow['motif']> = new Set<Blow['motif']>(['mate', 'checks', 'shelter']);
+
+/**
+ * Where the piece a blow is after stands as its line starts: of a king and another piece attacked at once, it is the other that
+ * falls. What is attacked on the way, two moves ahead, is not what one is after.
+ */
+function aimedAt({ motif, at, targets, marks, falls }: Blow): Square | undefined {
+    if (HUNTS.has(motif)) return marks?.[0] ?? targets[0]?.square;
+    if (falls && at >= 2) return falls.square;
+    const i = Math.max(0, targets.findIndex(({ role }) => role !== 'k'));
+    return marks?.[i] ?? targets[i]?.square;
+}
+
+/** « La cible est sa tour b7. », when it is a piece of the side attacked, and not the king. */
+export function targetOf(context: Context, blow: Blow, voice: Voice): Hint | null {
+    const at = aimedAt(blow);
+    const target = at ? actor(Position.fromFen(context.ply.fen), at) : null;
+    return target && target.side !== blow.by && target.role !== 'k' ? { text: speaker(voice)(`La cible est ${nameOf(target, voice)}.`, `Ta cible ? ${capital(nameOf(target, voice))}.`), marks: [target.square] } : null;
+}
+
 /** « Il vient de jouer e5 et attaque ton fou f4. Trouve la parade. » */
-export function parry(context: Context, mistake: Mistake, voice: Voice): Quiz | null {
+export function parry(context: Context, mistake: Problem, voice: Voice): Quiz | null {
     const { blow, pressed } = mistake;
     if (!blow) return better(context, mistake, voice);
     const board = Position.fromFen(context.ply.fen);
     const last = lastMove(context);
-    const home = blow.marks?.[0] ?? blow.targets[0]?.square;
+    const home = aimedAt(blow);
     const target = home ? actor(board, home) : null;
     const say = speaker(voice);
     const me = sideOfFen(context.ply.fen);
@@ -212,7 +269,6 @@ const TASKS: Each<Readonly<Partial<Record<Find, readonly [beginner: string, club
         promotion: ['Un de tes pions peut aller à dame. Pousse-le.', 'Un de tes pions peut aller à dame. Pousse-le.'],
         checkFirst: ['Un échec d’abord, et une de ses pièces tombe. Lequel ?', 'Un échec d’abord, et une de ses pièces tombe. Lequel ?'],
         retake: ['Il vient de prendre. Reprends.', 'Il vient de prendre. Trouve la bonne reprise.'],
-        nextMove: ['Une de ses pièces tombe en deux coups. Trouve le premier.', 'Une de ses pièces tombe en deux coups. Trouve le premier.'],
     },
     vera: {
         defender: ['Laquelle de ses pièces n’a qu’un défenseur ? Fais-le disparaître.', 'Laquelle de ses pièces n’a qu’un défenseur ? Élimine-le.'],
@@ -225,7 +281,6 @@ const TASKS: Each<Readonly<Partial<Record<Find, readonly [beginner: string, club
         promotion: ['Lequel de tes pions peut aller à dame ? Pousse-le.', 'Lequel de tes pions peut aller à dame ? Pousse-le.'],
         checkFirst: ['Un échec d’abord, et une de ses pièces tombe. Lequel ?', 'Un échec d’abord, et une de ses pièces tombe. Lequel ?'],
         retake: ['Il vient de prendre. Avec quoi reprends-tu ?', 'Il vient de prendre. Quelle est la bonne reprise ?'],
-        nextMove: ['Une de ses pièces tombe en deux coups. Quel est le premier ?', 'Une de ses pièces tombe en deux coups. Quel est le premier ?'],
     },
 };
 
@@ -233,7 +288,7 @@ const TASKS: Each<Readonly<Partial<Record<Find, readonly [beginner: string, club
 const COMING: Readonly<Partial<Record<Blow['motif'], string>>> = { fork: 'une fourchette', discovery: 'une découverte', skewer: 'une enfilade', pin: 'un clouage', guard: 'son seul défenseur', trap: 'une pièce sans issue' };
 
 /** « Un de tes coups attaque sa dame. Trouve-le. » */
-export function seize(context: Context, mistake: Mistake, voice: Voice): Quiz | null {
+export function seize(context: Context, mistake: Problem, voice: Voice): Quiz | null {
     const { blow } = mistake;
     if (!blow) return better(context, mistake, voice);
     const plain = voice.level === 'debutant';
@@ -247,27 +302,26 @@ export function seize(context: Context, mistake: Mistake, voice: Voice): Quiz | 
     const coming = COMING[blow.motif];
     const say = speaker(voice);
     const first = say('Trouve le premier.', 'Quel est le premier ?');
-    const task = ahead && coming ? (blow.next ? say(`Un de tes coups menace ${coming}. Trouve-le.`, `Quel coup menace ${coming} ?`) : `Il y a ${coming} à jouer, en deux coups. ${first}`)
+    const inMoves = (at: number) => `en ${NUMBER[at / 2 + 1] ?? at / 2 + 1} coups`;
+    const task = key === 'mate' && blow.next ? say('Un de tes coups menace mat. Trouve-le.', 'Quel coup menace mat ?')
+        : key === 'nextMove' || (ahead && !blow.next && (key === 'defender' || key === 'trap')) ? `Une de ses pièces tombe ${inMoves(blow.takes ?? blow.at)}. ${first}`
+        : key === 'promotion' && isHeldUp(blow) ? `${say('Un de tes pions peut aller à dame.', 'Lequel de tes pions peut aller à dame ?')} Ouvre-lui la voie.`
+        : ahead && coming ? (blow.next ? say(`Un de tes coups menace ${coming}. Trouve-le.`, `Quel coup menace ${coming} ?`) : `Il y a ${coming} à jouer, ${inMoves(blow.at)}. ${first}`)
         : key === 'mate' ? (mates > 1 ? `Tu peux mater en ${NUMBER[mates] ?? mates} coups. ${first}` : `Tu peux mater tout de suite. ${say('Trouve comment.', 'Comment ?')}`)
         : key === 'attack' || (key === 'chase' && plain) ? say(`Un de tes coups attaque ${target}. Trouve-le.`, `Quel coup attaque ${target} ?`)
         : key === 'chase' ? say(`Un de tes coups gagne un temps sur ${target}. Trouve-le.`, `Quel coup gagne un temps sur ${target} ?`)
         : key === 'trap' ? `${capital(target)} n’a presque plus de cases. ${say(`Enferme-${it(prey)}.`, 'Comment l’enfermer ?')}`
         : TASKS[speaking(voice)][key]?.[plain ? 0 : 1] ?? say('Une de ses pièces est en prise. Prends-la.', 'Laquelle de ses pièces est en prise ? Prends-la.');
-    const seen = Position.fromFen(context.ply.fen);
-    const at = blow.marks?.[0] ?? prey.square;
-    const there = seen.at(at)?.side === prey.side && prey.role !== 'k' ? at : null;
+    const hint = targetOf(context, blow, voice) ?? { text: aimOf(blow, voice), marks: [] };
     return instead(context, voice, {
         title: key === 'retake' ? say('À toi de reprendre', 'Avec quoi reprendre ?') : say('À toi de trouver', 'Que joues-tu ?'),
-        text: task,
-        hint: there ? say(`La cible est ${nameOf(actor(seen, there)!, voice)}.`, `Ta cible ? ${capital(nameOf(actor(seen, there)!, voice))}.`) : AIMS[speaking(voice)][key],
-        marks: there ? [there] : [],
+        text: key === 'retake' ? task : fitting(task, blow),
+        hint: hint.text,
+        marks: hint.marks,
     });
 }
 
 const yes = ({ san }: Move, voice: Voice): string => speaker(voice)(`Oui, ${frenchMove(san)} !`, `Exact : ${frenchMove(san)}`);
-
-/** The blows that are after the king himself. */
-const HUNTS: ReadonlySet<Blow['motif']> = new Set<Blow['motif']>(['mate', 'checks', 'shelter']);
 
 /**
  * « Comment punit-il Cf4 ? »: the move the opponent has now, on his side of the board.
@@ -279,9 +333,7 @@ export function punish(context: Context, { blow }: Mistake, rival: Uci | null, v
     const best = played && moveOf(played.after, blow?.line.moves[0]);
     if (!played || !best || !blow || played.after !== blow.line.fen) return null;
     const board = Position.fromFen(played.after);
-    // Of a king and another piece attacked at once, it is the other that falls.
-    const aim = HUNTS.has(blow.motif) ? 0 : Math.max(0, blow.targets.findIndex(({ role }) => role !== 'k'));
-    const home = blow.marks?.[aim] ?? blow.targets[aim]?.square;
+    const home = aimedAt(blow);
     const target = home ? actor(board, home) : null;
     const say = speaker(voice);
     const hint = target?.side === played.color ? say(`Ce qu’il vise : ${nameOf(target, voice)}.`, `Que vise-t-il ? ${capital(nameOf(target, voice))}.`) : say('Regarde ses échecs, puis ses prises.', 'Quels échecs a-t-il ? Et quelles prises ?');

@@ -1,5 +1,5 @@
 import type { Color } from '../types.ts';
-import { lessonOf } from './Causes.ts';
+import { ruleOf } from './Lessons.ts';
 import { type Level, select } from './Pedagogy.ts';
 import { type Context, type Idea, type IdeaKind, type PlyInput, reason } from './Reasoning.ts';
 import { play, sideOfFen } from './Scene.ts';
@@ -48,8 +48,8 @@ export function comment(context: Context, options: CommentOptions, reasoned: Ide
 /** The rule to take away: from the player's own mistakes that cost something, until they know them all. */
 function lessonFor(ideas: readonly Idea[], ply: PlyInput, voice: Voice): string | undefined {
     const mistake = ideas.find((idea) => idea.kind === 'mistake')?.mistake;
-    if (!mistake || ply.class === 'inaccuracy' || voice.level === 'confirme' || !isMine(mistake.by, voice)) return undefined;
-    return lessonOf(mistake, voice);
+    if (!mistake || mistake.cause === 'subtle' || ply.class === 'inaccuracy' || voice.level === 'confirme' || !isMine(mistake.by, voice)) return undefined;
+    return ruleOf(mistake, voice);
 }
 
 /** How many of its own moves back an idea of a side counts as « just said ». */
