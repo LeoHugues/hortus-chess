@@ -386,7 +386,7 @@
 .summary-view { position: absolute; inset: 0; z-index: 20; display: flex; flex-direction: column; background: var(--room, var(--color-ground)); transition: opacity var(--dur-base, 240ms) var(--ease-out), transform var(--dur-base, 240ms) var(--ease-out), visibility 0s; }
 .analysis-screen[data-view="review"] .summary-view { opacity: 0; visibility: hidden; pointer-events: none; transform: translateX(-28px); transition: opacity var(--dur-fast, 160ms) ease, transform var(--dur-base, 240ms) var(--ease-out), visibility 0s var(--dur-base, 240ms); }
 .summary-scroll { flex: 1 1 auto; display: flex; flex-direction: column; gap: 16px; padding: 6px 16px 28px; }
-.summary-scroll > * { flex: none; }
+.summary-scroll > *, .report-results > *, .report-later > * { flex: none; }
 /* Its blocks follow each other as if they were all in the page: the moments first, then the figures; once the moments have been
    gone through, what to take away and what to do next come above everything. */
 .report-results, .report-later { display: contents; }
@@ -636,7 +636,7 @@
   .review-toolbar { height: 76px; padding: 0 6px; border-radius: var(--radius-sheet); grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr) repeat(2, minmax(0, 1fr)); }
   .tool-main { margin-top: 0; align-self: center; height: 62px; }
   /* The report: one centred column, from the header to the button. (A button is inline: only a flex dock centres it.) */
-  .summary-scroll > *, .summary-dock > * { width: 100%; max-width: 40rem; margin-inline: auto; }
+  .summary-scroll > *, .report-results > *, .report-later > *, .summary-dock > * { width: 100%; max-width: 40rem; margin-inline: auto; }
   .summary-dock { display: flex; flex-direction: column; align-items: center; }
   .analysis-screen[data-view="summary"] > :is(.analysis-header, .coach.coach-dock) { width: 100%; max-width: 43rem; margin-inline: auto; }
   .summary-scroll > .coach.coach-dock { margin-inline: auto; }
