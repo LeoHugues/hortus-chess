@@ -1,10 +1,10 @@
 import { fileOf, other, Position, rankOf, type Role, VALUE } from '../board/Position.ts';
 import type { Cause } from './Causes.ts';
 import type { Blow, Mistake, Remedy } from './Mistake.ts';
-import type { Level } from './Pedagogy.ts';
+import { FINDS, SLIPS, told } from './Rules.ts';
 import type { Actor } from './Scene.ts';
 import { net, type Toll } from './Toll.ts';
-import { capital, determiner, FEMININE, frenchMove, NOUN, NUMBER, piecesText, type Voice } from './Voice.ts';
+import { agreed, capital, frenchMove, he, it, NOUN, NUMBER, one, own, piecesText, speaker, speaking, that, type Voice } from './Voice.ts';
 
 /**
  * What a stop of the review teaches, in the words of each level: its title before the player has looked (it gives nothing
@@ -13,6 +13,8 @@ import { capital, determiner, FEMININE, frenchMove, NOUN, NUMBER, piecesText, ty
  * A beginner hears of pieces and of what they do; a club player gets the name of the idea; a strong one, the moves
  * themselves, compared. The lesson is read in the blow itself (Mistake.ts): a piece nobody guards, a piece attacked twice
  * and guarded once, a pawn that takes a queen are three lessons, not one.
+ *
+ * Each coach has a title for each of them, side by side here, and a rule (Rules.ts): Michel names what happened, Véra asks.
  */
 
 /** What a mistake teaches: the habit that was missing, or the name of the blow that was not seen coming. */
@@ -37,26 +39,6 @@ export type Find =
     /** A threat answered. */
     | 'parry'
     | 'castles';
-
-/** A text for each level; where a level has none, that of the level before it. */
-type Told = readonly [beginner: string, club?: string | undefined, strong?: string];
-const told = ([beginner, club, strong]: Told, level: Level): string => (level === 'debutant' ? beginner : (level === 'confirme' ? strong : undefined) ?? club ?? beginner);
-
-const isFeminine = ({ role }: Pick<Actor, 'role'>): boolean => FEMININE.has(role);
-/** « attaqué », « attaquée ». */
-export const agreed = (piece: Pick<Actor, 'role'>, word: string): string => (isFeminine(piece) ? `${word}e` : word);
-/** « un fou », « une tour ». */
-export const one = (piece: Pick<Actor, 'role'>): string => `${isFeminine(piece) ? 'une' : 'un'} ${NOUN[piece.role]}`;
-/** « le prend », « la prend »; « le fou », « la tour ». */
-export const it = (piece: Pick<Actor, 'role'>): string => (isFeminine(piece) ? 'la' : 'le');
-/** « il », « elle ». */
-export const he = (piece: Pick<Actor, 'role'>): string => (isFeminine(piece) ? 'elle' : 'il');
-/** « ton fou »: without its square. */
-export const own = (piece: Pick<Actor, 'role' | 'side'>, voice: Voice): string => `${determiner(piece, voice)} ${NOUN[piece.role]}`;
-
-const TIMES: readonly string[] = ['', 'une seule fois', 'deux fois', 'trois fois', 'quatre fois', 'cinq fois'];
-/** « attaqué deux fois et défendu une seule fois ». */
-export const times = (n: number): string => TIMES[n] ?? `${n} fois`;
 
 /** What a blow is after: the piece one hears of, the king only when there is nothing else. */
 export const preyOf = ({ targets, striker }: Pick<Blow, 'targets' | 'striker'>): Actor => targets.find(({ role }) => role !== 'k') ?? targets[0] ?? striker;
@@ -88,176 +70,26 @@ export function findOf({ motif, at, prelude, odds, striker, targets: [target] }:
 
 // —— The rules ——
 
-/** « Un échec, une prise, une attaque » : the order in which every coach has one look. */
-const LOOK: Told = ['Regarde tous tes échecs avant de jouer.', 'Échecs, prises, attaques : toujours dans cet ordre.'];
-
-/** The rule of a mistake: a sentence, two lines of its card at most, that says what to do rather than what went wrong. */
-const SLIPS: Readonly<Record<Slip, { teaser: Told; rule: Told }>> = {
-    mate: {
-        teaser: ['Un danger pour ton roi'],
-        rule: ['Avant de jouer, regarde tous les échecs qu’il peut donner.', 'Ton roi a-t-il une case de fuite ? Vérifie-le à chaque coup.', 'Quand ton roi manque de cases, calcule ses échecs d’abord.'],
-    },
-    wasted: {
-        teaser: ['Une victoire envolée'],
-        rule: ['Quand il n’a presque plus rien, laisse une case à son roi.', 'En gagnant, vérifie toujours qu’il lui reste un coup.'],
-    },
-    enPrise: {
-        teaser: ['Une case dangereuse'],
-        rule: ['Avant de poser une pièce, regarde qui peut la prendre.', 'Ton coup choisi, cherche sa meilleure prise avant de jouer.', 'Vérifie la case d’arrivée avant de calculer plus loin.'],
-    },
-    exchange: {
-        teaser: ['Un échange à compter'],
-        rule: ['Avant de prendre, compte qui peut reprendre.', 'Compte l’échange jusqu’au bout : qui reprend en dernier ?', 'Calcule chaque prise jusqu’à la position calme.'],
-    },
-    threat: {
-        teaser: ['Une menace oubliée'],
-        rule: ['Avant de jouer, demande-toi ce qu’il menace.', 'Il menace ? Pare, prends l’attaquant, ou menace plus fort.', 'Une menace se pare avant tout le reste.'],
-    },
-    guard: {
-        teaser: ['Un défenseur parti'],
-        rule: ['Avant de bouger une pièce, regarde ce qu’elle protège.', 'Une pièce qui défend n’est pas libre de partir.', 'Avant de bouger un défenseur, trouve-lui un remplaçant.'],
-    },
-    loneGuard: {
-        teaser: ['Un seul défenseur'],
-        rule: ['Une pièce qui n’a qu’un défenseur tombe avec lui.', 'Un seul défenseur ? Ajoutes-en un, ou déplace ta pièce.'],
-    },
-    pinned: {
-        teaser: ['Une pièce clouée'],
-        rule: ['Une pièce clouée ne protège plus rien.', 'Une pièce clouée ne défend plus : lève d’abord le clouage.'],
-    },
-    fork: {
-        teaser: ['Un double danger', 'Une fourchette à voir'],
-        rule: ['Un seul coup peut attaquer deux de tes pièces : guette-le.', 'Cherche ses fourchettes avant les tiennes.', 'Deux pièces sans défenseur finissent souvent en fourchette.'],
-    },
-    discovery: {
-        teaser: ['Un danger caché', 'Une découverte à voir'],
-        rule: ['Regarde aussi ce qui se cache derrière ses pièces.', 'Une pièce alignée sur les tiennes attend que la voie s’ouvre.'],
-    },
-    skewer: {
-        teaser: ['Un danger en ligne', 'Une enfilade à voir'],
-        rule: ['Deux de tes pièces sur une même ligne : c’est une cible.'],
-    },
-    attack: {
-        teaser: ['Un danger de plus'],
-        rule: ['Avant de jouer, cherche ce qu’il pourra attaquer.'],
-    },
-    trapped: {
-        teaser: ['Une pièce sans issue'],
-        rule: ['Garde toujours une case de repli à tes pièces.', 'Avant d’avancer une pièce, prévois son chemin de retour.'],
-    },
-    king: {
-        teaser: ['Ton roi au grand air'],
-        rule: ['Un roi sans pions devant lui, c’est la première cible.', 'Ton roi est exposé ? Échange les dames, ou ferme les lignes.'],
-    },
-    time: {
-        teaser: ['Un coup de perdu'],
-        rule: ['Une pièce chassée, c’est un coup perdu.', 'Pose tes pièces là où rien ne peut les chasser.', 'Développe-toi sans offrir de cible à ses pièces.'],
-    },
-    endgame: { teaser: ['Une finale à mener'], rule: ['En finale, le roi passe devant son pion.'] },
-    subtle: { teaser: ['Un coup à revoir'], rule: ['À chaque coup, regarde les échecs, les prises, puis les attaques.'] },
-};
-
-/** `done`: the title of a fine move; `missed`: what there was to find; « * »: the piece it is about. */
-const FINDS: Readonly<Record<Find, { done: Told; missed: Told; rule: Told }>> = {
-    loose: {
-        done: ['Rien ne * défendait'],
-        missed: ['* à prendre'],
-        rule: ['À chaque coup, cherche ce qui n’est pas défendu.', 'Une pièce sans défenseur est une cible : repère-les toutes.'],
-    },
-    counted: {
-        done: ['Un échange gagnant'],
-        missed: ['* à prendre'],
-        rule: ['Avant de prendre, compte les attaquants et les défenseurs.', 'Plus d’attaquants que de défenseurs : la prise gagne.'],
-    },
-    cheaper: {
-        done: ['Le petit prend le gros'],
-        missed: ['* à prendre'],
-        rule: ['Un petit prend un gros : même défendu, c’est gagné.'],
-    },
-    retake: {
-        done: ['Il avait mal compté'],
-        missed: ['* à reprendre'],
-        rule: ['Après une prise, regarde d’abord qui peut reprendre.'],
-    },
-    defender: {
-        done: ['Le défenseur d’abord'],
-        missed: ['Un défenseur à prendre'],
-        rule: ['Une pièce qui n’a qu’un défenseur tombe avec lui.', 'Repère l’unique défenseur, puis élimine-le.'],
-    },
-    fork: {
-        done: ['Deux cibles d’un coup', 'La fourchette'],
-        missed: ['Deux cibles d’un coup', 'Une fourchette à jouer'],
-        rule: ['Cherche le coup qui attaque deux pièces à la fois.', undefined, 'Deux cibles sans défenseur : cherche la case qui les relie.'],
-    },
-    discovery: {
-        done: ['L’attaque cachée', 'Attaque à la découverte'],
-        missed: ['Une attaque cachée', 'Une découverte à jouer'],
-        rule: ['Ta pièce de devant s’en va, celle de derrière attaque.'],
-    },
-    skewer: {
-        done: ['Deux pièces en ligne', 'L’enfilade'],
-        missed: ['Deux pièces en ligne', 'Une enfilade à jouer'],
-        rule: ['Deux pièces sur la même ligne ? Attaque celle de devant.'],
-    },
-    pin: {
-        done: ['Il ne peut plus bouger', 'Le clouage'],
-        missed: ['* à clouer', 'Un clouage à jouer'],
-        rule: ['Une pièce clouée ne peut plus fuir : attaque-la encore.'],
-    },
-    trap: {
-        done: ['Plus aucune case', 'Pièce piégée'],
-        missed: ['* à enfermer'],
-        rule: ['Une pièce sans case de repli est déjà à toi.', 'Compte ses cases de fuite avant d’attaquer une pièce.'],
-    },
-    attack: {
-        done: ['Un coup de gagné', 'Un temps de gagné'],
-        missed: ['* à attaquer'],
-        rule: ['Un coup qui attaque te fait gagner du temps.', undefined, 'Avant de développer, cherche le coup qui gagne un temps.'],
-    },
-    chase: {
-        done: ['Un coup de gagné', 'Un temps de gagné'],
-        missed: ['Un coup à gagner', 'Un temps à gagner'],
-        rule: ['Un coup qui attaque te fait gagner du temps.', undefined, 'Avant de développer, cherche le coup qui gagne un temps.'],
-    },
-    checks: {
-        done: ['Son roi sans abri'],
-        missed: ['Son roi sans abri'],
-        rule: ['Un roi sans abri ? Cherche les échecs d’abord.', 'Roi à découvert : calcule les échecs avant tout le reste.'],
-    },
-    shelter: {
-        done: ['Son abri est ouvert'],
-        missed: ['Un abri à ouvrir'],
-        rule: ['Un roi sans abri ? Cherche les échecs d’abord.', 'Casse les pions devant son roi, puis fais entrer tes pièces.'],
-    },
-    promotion: { done: ['Droit vers la dame'], missed: ['Un pion à pousser'], rule: ['Un pion que plus rien n’arrête vaut une dame.'] },
-    mate: { done: ['Échec et mat'], missed: ['Un mat à jouer'], rule: LOOK },
-    checkFirst: { done: ['Un échec d’abord'], missed: ['Un échec d’abord'], rule: LOOK },
-    nextMove: {
-        done: ['Un coup d’avance'],
-        missed: ['Un coup en deux temps'],
-        rule: ['Avant de jouer, cherche ce que tu pourras prendre ensuite.', 'Prépare la prise : un coup d’abord, le gain ensuite.'],
-    },
-    parry: { done: ['Bien défendu'], missed: ['Une menace à parer'], rule: SLIPS.threat.rule },
-    castles: { done: ['Le roi à l’abri'], missed: ['Le roi à l’abri'], rule: ['Roque tôt : ton roi à l’abri, ta tour en jeu.'] },
-};
-
 /** The capture that answers the move takes back on its square: the threat is still there. */
 const isTakenBack = ({ took, moved, blow }: Mistake): boolean => !!took && blow?.line.moves[0]?.slice(2, 4) === moved.square;
 
 /** Still in the middle, on its own side: it has not castled. */
 const isAtHome = ({ square, side }: Actor): boolean => rankOf(square) === (side === 'w' ? 0 : 7) && fileOf(square) >= 2 && fileOf(square) <= 5;
 
-export function slipRule(key: Slip, mistake: Mistake, { level }: Voice): string {
+export function slipRule(key: Slip, mistake: Mistake, voice: Voice): string {
+    const { level } = voice;
+    const say = speaker(voice);
     const { blow, uncastled, fault } = mistake;
     const king = blow?.targets.find(({ role }) => role === 'k');
-    if (key === 'threat' && level === 'confirme' && isTakenBack(mistake)) return 'Un échange ne répond pas à une menace.';
-    if (key === 'pinned' && fault === 'unpinned') return level === 'debutant' ? 'Avant de bouger une pièce, regarde ce qu’elle cache.' : 'Avant de bouger une pièce clouée, regarde ce qu’elle découvre.';
-    if (key === 'king' && level === 'debutant' && (uncastled || (king && isAtHome(king)))) return 'Un roi resté au centre est la première cible : roque tôt.';
-    if (key === 'time' && level === 'intermediaire' && blow?.striker.role === 'p') return 'Pose tes pièces là où un pion ne peut pas les chasser.';
-    return told(SLIPS[key].rule, level);
+    if (key === 'threat' && level === 'confirme' && isTakenBack(mistake)) return say('Un échange ne répond pas à une menace.', 'L’échange a-t-il réglé sa menace ? Vérifie avant.');
+    if (key === 'pinned' && fault === 'unpinned') return level === 'debutant' ? say('Avant de bouger une pièce, regarde ce qu’elle cache.', 'Avant de bouger une pièce : que cache-t-elle ?')
+        : say('Avant de bouger une pièce clouée, regarde ce qu’elle découvre.', 'Tu bouges une pièce clouée ? Regarde ce qu’elle découvre.');
+    if (key === 'king' && level === 'debutant' && (uncastled || (king && isAtHome(king)))) return say('Un roi resté au centre est la première cible : roque tôt.', 'Ton roi est encore au centre ? Roque avant d’attaquer.');
+    if (key === 'time' && level === 'intermediaire' && blow?.striker.role === 'p') return say('Pose tes pièces là où un pion ne peut pas les chasser.', 'Un pion peut-il chasser ta pièce ? Choisis une autre case.');
+    return told(SLIPS[speaking(voice)][key].rule, level);
 }
 
-export const findRule = (key: Find, { level }: Voice): string => told(FINDS[key].rule, level);
+export const findRule = (key: Find, voice: Voice): string => told(FINDS[speaking(voice)][key].rule, voice.level);
 
 // —— Training ——
 
@@ -282,9 +114,10 @@ export const trainingFor = (key: Slip | Find): Training | null => TRAINING[key] 
 
 /** Before the player has looked at a mistake, or a chance missed. */
 export function teaserOf(mistake: Mistake, san: string, voice: Voice): string {
-    if (voice.level === 'confirme') return `Trouve mieux que ${frenchMove(san)}`;
-    if (mistake.cause === 'chance') return voice.level === 'debutant' || !mistake.blow ? 'Une occasion manquée' : problem(mistake.blow);
-    return told(SLIPS[slipOf(mistake)].teaser, voice.level);
+    const say = speaker(voice);
+    if (voice.level === 'confirme') return say(`Trouve mieux que ${frenchMove(san)}`, `Mieux que ${frenchMove(san)} ?`);
+    if (mistake.cause === 'chance') return voice.level === 'debutant' || !mistake.blow ? say('Une occasion manquée', 'Qu’as-tu laissé passer ?') : problem(mistake.blow, voice);
+    return told(SLIPS[speaking(voice)][slipOf(mistake)].teaser, voice.level);
 }
 
 /** The lesson of a mistake: what happened, in a few words. */
@@ -293,26 +126,28 @@ export function slipTitle(mistake: Mistake, san: string, voice: Voice): string {
     const key = slipOf(mistake);
     const target = blow ? preyOf(blow) : moved;
     const [beginner, strong] = [voice.level === 'debutant', voice.level === 'confirme'];
-    if (strong && key === 'threat') return `${frenchMove(san)} ne pare rien`;
-    if (strong && key !== 'mate' && blow?.toll && isClear(blow.toll)) return `${frenchMove(san)} perd ${lossTitle(blow.toll.lost)}`;
+    const say = speaker(voice);
+    const named = (plain: string, name: string): string => (beginner ? plain : name);
+    if (strong && key === 'threat') return say(`${frenchMove(san)} ne pare rien`, `Que pare ${frenchMove(san)} ? Rien`);
+    if (strong && key !== 'mate' && blow?.toll && isClear(blow.toll)) return say(`${frenchMove(san)} perd ${lossTitle(blow.toll.lost)}`, `Que coûte ${frenchMove(san)} ?`);
     switch (key) {
-        case 'mate': return blow && blow.line.moves.length <= 1 ? 'Il mate en un coup' : 'Ton roi est perdu';
-        case 'wasted': return 'La victoire s’envole';
-        case 'enPrise': return `${capital(own(moved, voice))} est ${beginner ? 'à prendre' : 'en prise'}`;
-        case 'exchange': return 'Un échange perdant';
+        case 'mate': return blow && blow.line.moves.length <= 1 ? say('Il mate en un coup', 'Et ton roi ? Mat en un') : say('Ton roi est perdu', 'Où fuir ? Nulle part');
+        case 'wasted': return say('La victoire s’envole', 'Où est passé le gain ?');
+        case 'enPrise': return say(`${capital(own(moved, voice))} est ${beginner ? 'à prendre' : 'en prise'}`, `Qui vise ${own(moved, voice)} ?`);
+        case 'exchange': return say('Un échange perdant', 'Qui gagne l’échange ?');
         case 'threat': return menaced(mistake, target, voice);
-        case 'guard': return fault === 'opened' ? 'La voie est ouverte' : 'Un défenseur de moins';
-        case 'loneGuard': return beginner ? 'Un seul défenseur' : 'Élimination du défenseur';
-        case 'pinned': return beginner ? 'Une pièce clouée' : 'Le clouage oublié';
-        case 'fork': return beginner ? 'Deux cibles à la fois' : 'La fourchette';
-        case 'discovery': return beginner ? 'Une attaque cachée' : 'Attaque à la découverte';
-        case 'skewer': return beginner ? 'Deux pièces en ligne' : 'L’enfilade';
-        case 'attack': return `${capital(own(target, voice))} est ${agreed(target, 'attaqué')}`;
-        case 'trapped': return `${capital(own(target, voice))} est ${agreed(target, 'enfermé')}`;
-        case 'king': return 'Ton roi est à découvert';
-        case 'time': return `Il ${blow?.motif === 'attack' ? 'attaque' : 'chasse'} ${own(target, voice)}`;
-        case 'endgame': return 'Le roi d’abord';
-        case 'subtle': return 'Un coup à revoir';
+        case 'guard': return fault === 'opened' ? say('La voie est ouverte', 'Qu’as-tu ouvert ?') : say('Un défenseur de moins', `Qui défend ${own(target, voice)} ?`);
+        case 'loneGuard': return say(named('Un seul défenseur', 'Élimination du défenseur'), 'Et sans ton défenseur ?');
+        case 'pinned': return say(named('Une pièce clouée', 'Le clouage oublié'), named('Pouvait-elle bouger ?', 'Et le clouage ?'));
+        case 'fork': return say(named('Deux cibles à la fois', 'La fourchette'), named('Laquelle sauver ?', 'Et la fourchette ?'));
+        case 'discovery': return say(named('Une attaque cachée', 'Attaque à la découverte'), named('Qui était derrière ?', 'Et la découverte ?'));
+        case 'skewer': return say(named('Deux pièces en ligne', 'L’enfilade'), named('Et derrière ?', 'Et l’enfilade ?'));
+        case 'attack': return say(`${capital(own(target, voice))} est ${agreed(target, 'attaqué')}`, 'Que vise-t-il ?');
+        case 'trapped': return say(`${capital(own(target, voice))} est ${agreed(target, 'enfermé')}`, `Où va ${own(target, voice)} ?`);
+        case 'king': return say('Ton roi est à découvert', 'Qui garde ton roi ?');
+        case 'time': return say(`Il ${blow?.motif === 'attack' ? 'attaque' : 'chasse'} ${own(target, voice)}`, 'Un coup pour rien ?');
+        case 'endgame': return say('Le roi d’abord', 'Le roi, puis le pion');
+        case 'subtle': return say('Un coup à revoir', 'Y avait-il mieux ?');
     }
 }
 
@@ -329,104 +164,113 @@ const isClear = ({ lost, won }: Toll): boolean => (won.length ? lost.length === 
  * The opponent's mistake that a fine move answers, by the move that made it: « …Txd7 lâche e5 », « Dh5 perd la dame ».
  * Null when there is nothing to name.
  */
-export function allowedTitle(blow: Blow, { fault }: Mistake, san: string): string | null {
+export function allowedTitle(blow: Blow, { fault }: Mistake, san: string, voice: Voice): string | null {
+    const say = speaker(voice);
     const prey = preyOf(blow);
-    if (blow.motif === 'mate') return `${san} permet le mat`;
-    if (fault === 'put' || fault === 'took') return blow.toll?.lost.length ? `${san} perd ${lossTitle(blow.toll.lost)}` : null;
-    return `${san} lâche ${prey.role === 'p' ? prey.square : `${it(prey)} ${NOUN[prey.role]}`}`;
+    if (blow.motif === 'mate') return say(`${san} permet le mat`, `Que permet ${san} ?`);
+    if (fault === 'put' || fault === 'took') return blow.toll?.lost.length ? say(`${san} perd ${lossTitle(blow.toll.lost)}`, `Que coûte ${san} ?`) : null;
+    return say(`${san} lâche ${prey.role === 'p' ? prey.square : `${it(prey)} ${NOUN[prey.role]}`}`, `Que lâche ${san} ?`);
 }
 
 /** What he was threatening: a piece attacked already, or a blow still to come. */
 function menaced({ blow, pressed }: Mistake, target: Actor, voice: Voice): string {
+    const say = speaker(voice);
+    const plain = voice.level === 'debutant';
     switch (blow?.motif) {
-        case 'mate': return 'Il menaçait mat';
-        case 'fork': return voice.level === 'debutant' ? 'Il menaçait deux pièces' : 'Il menaçait la fourchette';
-        case 'guard': return 'Il visait ton défenseur';
-        case 'skewer': return voice.level === 'debutant' ? 'Deux pièces en ligne' : 'Il menaçait l’enfilade';
-        default: return pressed ? `${capital(own(target, voice))} reste ${agreed(target, 'attaqué')}` : `Il menaçait ${own(target, voice)}`;
+        case 'mate': return say('Il menaçait mat', 'Que voulait-il ? Mater');
+        case 'fork': return plain ? say('Il menaçait deux pièces', 'Combien de cibles ?') : say('Il menaçait la fourchette', 'Et sa fourchette ?');
+        case 'guard': return say('Il visait ton défenseur', 'Et ton défenseur ?');
+        case 'skewer': return plain ? say('Deux pièces en ligne', 'Et derrière ?') : say('Il menaçait l’enfilade', 'Et son enfilade ?');
+        default: return pressed ? say(`${capital(own(target, voice))} reste ${agreed(target, 'attaqué')}`, `Et ${own(target, voice)}, alors ?`) : say(`Il menaçait ${own(target, voice)}`, 'Que voulait-il ?');
     }
 }
 
 /** What there was to find. */
 export function missedTitle(blow: Blow, best: string, voice: Voice): string {
     const key = findOf(blow);
-    const target = preyOf(blow);
-    return voice.level === 'debutant' ? capital(FINDS[key].missed[0].replace('*', one(target))) : missedByMove(blow, key, target, frenchMove(best));
+    return voice.level === 'debutant' ? about(FINDS[speaking(voice)][key].missed[0], preyOf(blow), one, voice) : missedByMove(blow, key, preyOf(blow), frenchMove(best), voice);
 }
 /** The same for a club player before he has looked: the name of the problem. */
-const problem = (blow: Blow): string => capital(told(FINDS[findOf(blow)].missed, 'intermediaire').replace('*', one(preyOf(blow))));
+const problem = (blow: Blow, voice: Voice): string => about(told(FINDS[speaking(voice)][findOf(blow)].missed, 'intermediaire'), preyOf(blow), one, voice);
+
+/** A title with its piece: « un fou à prendre », « Rien ne le défendait »; « Qui défend ce fou ? », « Où peut-il aller ? ». */
+const about = (title: string, piece: Actor | null, his: (piece: Actor) => string, voice: Voice): string =>
+    capital(title.replace('*', speaker(voice)(piece ? his(piece) : 'le', piece ? that(piece) : 'cette pièce')).replace('°', piece ? he(piece) : 'il'));
 
 /** « d5 gagne un temps », « Cd5, la fourchette ». */
-function missedByMove(blow: Blow, key: Find, target: Actor, best: string): string {
+function missedByMove(blow: Blow, key: Find, target: Actor, best: string, voice: Voice): string {
+    const say = speaker(voice);
     const the = (piece: Pick<Actor, 'role'>) => `${it(piece)} ${NOUN[piece.role]}`;
     const strikes = frenchMove(blow.line.sans[blow.at] ?? best);
     switch (key) {
-        case 'chase': return `${best} gagne un temps`;
-        case 'attack': return `${best} attaque ${the(target)}`;
-        case 'loose': case 'counted': case 'cheaper': return blow.toll?.lost.length && !blow.toll.won.length ? `${best} gagne ${piecesText(blow.toll.lost)}` : `${best} gagne au change`;
-        case 'retake': return 'Il fallait reprendre';
-        case 'defender': return `${strikes}, et ${target.square} tombe`;
-        case 'fork': return blow.next ? `${strikes} menace la fourchette` : `${strikes}, la fourchette`;
-        case 'discovery': return `${strikes} découvre ${the(blow.striker)}`;
-        case 'skewer': return `${strikes}, l’enfilade`;
-        case 'pin': return `${strikes} cloue ${the(target)}`;
-        case 'trap': return `${strikes} enferme ${the(target)}`;
-        case 'checks': return `${best} ouvre l’attaque`;
-        case 'shelter': return `${best} casse l’abri`;
-        case 'promotion': return `${best}, et le pion passe`;
-        case 'mate': return `${best}, et mat`;
-        case 'checkFirst': case 'nextMove': return `${best} d’abord`;
-        default: return told(FINDS[key].missed, 'confirme');
+        case 'chase': return say(`${best} gagne un temps`, `Que gagne ${best} ? Un temps`);
+        case 'attack': return say(`${best} attaque ${the(target)}`, `Que vise ${best} ?`);
+        case 'loose': case 'counted': case 'cheaper': return say(blow.toll?.lost.length && !blow.toll.won.length ? `${best} gagne ${piecesText(blow.toll.lost)}` : `${best} gagne au change`, `Que gagne ${best} ?`);
+        case 'retake': return say('Il fallait reprendre', 'Qui devait reprendre ?');
+        case 'defender': return say(`${strikes}, et ${target.square} tombe`, `${strikes} : qui garde ${target.square} ?`);
+        case 'fork': return blow.next ? say(`${strikes} menace la fourchette`, `Que menace ${strikes} ?`) : say(`${strikes}, la fourchette`, `${strikes} ? La fourchette`);
+        case 'discovery': return say(`${strikes} découvre ${the(blow.striker)}`, `Que découvre ${strikes} ?`);
+        case 'skewer': return say(`${strikes}, l’enfilade`, `${strikes} ? L’enfilade`);
+        case 'pin': return say(`${strikes} cloue ${the(target)}`, `Que cloue ${strikes} ?`);
+        case 'trap': return say(`${strikes} enferme ${the(target)}`, `Où fuir après ${strikes} ?`);
+        case 'checks': return say(`${best} ouvre l’attaque`, `Que force ${best} ?`);
+        case 'shelter': return say(`${best} casse l’abri`, `Qu’ouvre ${best} ?`);
+        case 'promotion': return say(`${best}, et le pion passe`, `Qui arrête ${best} ?`);
+        case 'mate': return say(`${best}, et mat`, `Et ${best} ? Mat`);
+        case 'checkFirst': case 'nextMove': return say(`${best} d’abord`, `Et après ${best} ?`);
+        default: return told(FINDS[speaking(voice)][key].missed, 'confirme');
     }
 }
 
 /** The title of a fine move: what it saw. */
 export function doneTitle(key: Find, blow: Blow | null, voice: Voice): string {
+    const say = speaker(voice);
     const target = blow && preyOf(blow);
     if (key === 'counted' && blow?.odds && blow.odds.attackers > blow.odds.guards) {
         const { attackers, guards } = blow.odds;
-        return `${capital(NUMBER[attackers] ?? String(attackers))} contre ${guards === 1 ? 'un' : NUMBER[guards] ?? guards}`;
+        return say(`${capital(NUMBER[attackers] ?? String(attackers))} contre ${guards === 1 ? 'un' : NUMBER[guards] ?? guards}`, 'Tu avais compté ?');
     }
-    if (key === 'pin' && target && voice.level === 'debutant') return `${agreed(target, 'Cloué')} sur place`;
-    if (key === 'mate' && blow && blow.line.moves.length > 1) return 'Le mat arrive';
-    return told(FINDS[key].done, voice.level).replace('*', target ? it(target) : 'le');
+    if (key === 'pin' && target && voice.level === 'debutant') return say(`${agreed(target, 'Cloué')} sur place`, `Peut-${he(target)} bouger ?`);
+    if (key === 'mate' && blow && blow.line.moves.length > 1) return say('Le mat arrive', 'Peut-il l’éviter ?');
+    return about(told(FINDS[speaking(voice)][key].done, voice.level), target, it, voice);
 }
 
 /** Whether the piece that a better move saves is attacked where it stands; otherwise the danger is still to come. */
 const isAttacked = ({ by, line }: Remedy): boolean => Position.fromFen(line.fen).attackers(other(by), line.moves[0]!.slice(0, 2)).length > 0;
 
-/** What to do instead, as an order one can follow. */
+/** What to do instead, as an order one can follow; Véra would rather ask, when there is something to look for. */
 export function remedyTitle({ cause, blow, moved, from, took, remedy }: Mistake, best: string | null, voice: Voice): string {
-    if (voice.level === 'confirme' && best) return `${frenchMove(best)} d’abord`;
+    const say = speaker(voice);
+    if (voice.level === 'confirme' && best) return say(`${frenchMove(best)} d’abord`, `Et ${frenchMove(best)} ?`);
     if (cause === 'chance' && blow) return seized(blow, voice);
     const piece = remedy?.piece;
     switch (remedy?.does) {
-        case 'saves': return !piece ? 'Mets-la à l’abri' : isAttacked(remedy) ? `Sauve d’abord ${own(piece, voice)}` : `Mets ${own(piece, voice)} à l’abri`;
-        case 'guards': return piece ? `Défends ${own(piece, voice)}` : 'Défends d’abord';
-        case 'takes': return piece ? `Prends ${own(piece, voice)}` : 'Prends d’abord';
-        case 'retakes': return 'Reprends';
-        case 'retakesWith': return piece ? `Reprends avec ${own(piece, voice)}` : 'Reprends autrement';
-        case 'removes': return 'Prends l’attaquant';
-        case 'covers': return 'Barre-lui la route';
-        case 'castles': return 'Mets ton roi à l’abri';
-        case 'queens': return 'Échange les dames';
-        case 'check': return 'Un échec d’abord';
-        case 'mate': return 'Donne le mat';
-        case 'strikes': return remedy.blow ? strikesFirst(remedy.blow, voice) : 'Attaque d’abord';
+        case 'saves': return !piece ? say('Mets-la à l’abri', 'Où la mettre ?') : isAttacked(remedy) ? say(`Sauve d’abord ${own(piece, voice)}`, 'Réponds à la menace') : say(`Mets ${own(piece, voice)} à l’abri`, `Où mettre ${own(piece, voice)} ?`);
+        case 'guards': return say(piece ? `Défends ${own(piece, voice)}` : 'Défends d’abord', piece ? `Qui peut ${it(piece)} défendre ?` : 'Qui peut défendre ?');
+        case 'takes': return say(piece ? `Prends ${own(piece, voice)}` : 'Prends d’abord', 'Et si tu prenais ?');
+        case 'retakes': return say('Reprends', 'D’abord, reprends');
+        case 'retakesWith': return say(piece ? `Reprends avec ${own(piece, voice)}` : 'Reprends autrement', 'Avec quoi reprendre ?');
+        case 'removes': return say('Prends l’attaquant', 'L’attaquant ? Prends-le');
+        case 'covers': return say('Barre-lui la route', 'Qui peut s’interposer ?');
+        case 'castles': return say('Mets ton roi à l’abri', 'Et si tu roquais ?');
+        case 'queens': return say('Échange les dames', 'Et sans les dames ?');
+        case 'check': return say('Un échec d’abord', 'Quel échec d’abord ?');
+        case 'mate': return say('Donne le mat', 'Où est le mat ?');
+        case 'strikes': return remedy.blow ? strikesFirst(remedy.blow, voice) : say('Attaque d’abord', 'Attaque à ton tour');
     }
     switch (cause) {
-        case 'enPrise': return `Garde ${own(moved, voice)} à l’abri`;
-        case 'exchange': return took ? `Laisse ${isFeminine(took.piece) ? 'cette' : 'ce'} ${NOUN[took.piece.role]}` : 'Laisse cet échange';
-        case 'mate': return 'Pare le mat d’abord';
-        case 'wasted': return 'Laisse-lui une case';
-        case 'guard': return `Laisse ${own(moved, voice)} en ${from}`;
-        case 'time': return blow && preyOf(blow).square === moved.square ? 'Choisis une case sûre' : 'Ne lui offre pas ce coup';
-        case 'double': return AVOIDED[blow?.motif ?? 'attack'] ?? 'Un coup plus sûr';
-        case 'threat': return 'Occupe-toi de sa menace';
-        case 'king': return 'Protège ton roi';
-        case 'trapped': return `Garde une case à ${own(blow ? preyOf(blow) : moved, voice)}`;
-        case 'pinned': return 'Lève d’abord le clouage';
-        default: return 'Ce qu’il fallait jouer';
+        case 'enPrise': return say(`Garde ${own(moved, voice)} à l’abri`, `Laisse-${it(moved)} à l’abri`);
+        case 'exchange': return say(took ? `Laisse ${that(took.piece)}` : 'Laisse cet échange', 'Fallait-il prendre ?');
+        case 'mate': return say('Pare le mat d’abord', 'Comment parer le mat ?');
+        case 'wasted': return say('Laisse-lui une case', 'Laisse-lui un coup');
+        case 'guard': return say(`Laisse ${own(moved, voice)} en ${from}`, `${capital(own(moved, voice))} reste en ${from}`);
+        case 'time': return blow && preyOf(blow).square === moved.square ? say('Choisis une case sûre', 'Et une case plus sûre ?') : say('Ne lui offre pas ce coup', 'Prive-le de ce coup');
+        case 'double': return AVOIDED[blow?.motif ?? 'attack'] ? say(AVOIDED[blow?.motif ?? 'attack']!, 'Comment l’éviter ?') : say('Un coup plus sûr', 'Et un coup plus sûr ?');
+        case 'threat': return say('Occupe-toi de sa menace', 'Réponds à la menace');
+        case 'king': return say('Protège ton roi', 'Et ton roi d’abord ?');
+        case 'trapped': return say(`Garde une case à ${own(blow ? preyOf(blow) : moved, voice)}`, 'Garde-lui une case');
+        case 'pinned': return say('Lève d’abord le clouage', 'Comment se déclouer ?');
+        default: return say('Ce qu’il fallait jouer', 'Que fallait-il jouer ?');
     }
 }
 
@@ -435,34 +279,38 @@ const AVOIDED: Readonly<Partial<Record<Blow['motif'], string>>> = { fork: 'Évit
 
 /** What the better move goes after. */
 function strikesFirst(blow: Blow, voice: Voice): string {
-    const target = own(blow.targets[0] ?? blow.striker, voice);
+    const say = speaker(voice);
+    const prey = blow.targets[0] ?? blow.striker;
+    const target = own(prey, voice);
     switch (blow.motif) {
-        case 'mate': return 'Menace mat';
-        case 'trap': return `Enferme ${target}`;
-        case 'pin': return `Cloue ${target}`;
-        case 'fork': return 'Attaque deux pièces';
-        default: return `Attaque ${target}`;
+        case 'mate': return say('Menace mat', 'Et si tu menaçais mat ?');
+        case 'trap': return say(`Enferme ${target}`, 'Ferme-lui la sortie');
+        case 'pin': return say(`Cloue ${target}`, `Empêche-${it(prey)} de bouger`);
+        case 'fork': return say('Attaque deux pièces', 'Vise deux pièces');
+        default: return say(`Attaque ${target}`, 'Attaque à ton tour');
     }
 }
 
 /** The order for a chance: « Chasse sa dame ». */
 function seized(blow: Blow, voice: Voice): string {
-    const target = own(preyOf(blow), voice);
+    const say = speaker(voice);
+    const prey = preyOf(blow);
+    const target = own(prey, voice);
     switch (findOf(blow)) {
-        case 'loose': case 'counted': case 'cheaper': return `Prends ${target}`;
-        case 'retake': return `Reprends ${target}`;
-        case 'defender': return 'Prends son défenseur';
-        case 'fork': return blow.next ? 'Prépare la fourchette' : voice.level === 'debutant' ? 'Attaque deux pièces' : 'Joue la fourchette';
-        case 'discovery': return `Ouvre la voie à ${own(blow.striker, voice)}`;
-        case 'skewer': case 'attack': return `Attaque ${target}`;
-        case 'pin': return `Cloue ${target}`;
-        case 'trap': return `Enferme ${target}`;
-        case 'chase': return `Chasse ${target}`;
-        case 'checks': return 'Poursuis son roi';
-        case 'shelter': return 'Casse son abri';
-        case 'promotion': return 'Pousse ton pion';
-        case 'mate': return 'Donne le mat';
-        case 'nextMove': return blow.prelude?.piece ? `${blow.prelude.kind === 'chase' ? 'Chasse' : 'Sauve'} d’abord ${own(blow.prelude.piece, voice)}` : 'Prépare la prise';
-        default: return 'Un échec d’abord';
+        case 'loose': case 'counted': case 'cheaper': return say(`Prends ${target}`, 'Et si tu prenais ?');
+        case 'retake': return say(`Reprends ${target}`, 'Et si tu reprenais ?');
+        case 'defender': return say('Prends son défenseur', 'Le défenseur d’abord');
+        case 'fork': return blow.next ? say('Prépare la fourchette', 'Et au coup suivant ?') : voice.level === 'debutant' ? say('Attaque deux pièces', 'Vise deux pièces') : say('Joue la fourchette', 'La fourchette, la voici');
+        case 'discovery': return say(`Ouvre la voie à ${own(blow.striker, voice)}`, 'Qui peux-tu libérer ?');
+        case 'skewer': case 'attack': return say(`Attaque ${target}`, 'Attaque à ton tour');
+        case 'pin': return say(`Cloue ${target}`, `Empêche-${it(prey)} de bouger`);
+        case 'trap': return say(`Enferme ${target}`, 'Ferme-lui la sortie');
+        case 'chase': return say(`Chasse ${target}`, `Fais-${it(prey)} reculer`);
+        case 'checks': return say('Poursuis son roi', 'Où peut fuir son roi ?');
+        case 'shelter': return say('Casse son abri', 'Par où entrer ?');
+        case 'promotion': return say('Pousse ton pion', 'Qui peut l’arrêter ?');
+        case 'mate': return say('Donne le mat', 'Où est le mat ?');
+        case 'nextMove': return say(blow.prelude?.piece ? `${blow.prelude.kind === 'chase' ? 'Chasse' : 'Sauve'} d’abord ${own(blow.prelude.piece, voice)}` : 'Prépare la prise', 'Quel coup d’abord ?');
+        default: return say('Un échec d’abord', 'Quel échec d’abord ?');
     }
 }
