@@ -4,7 +4,8 @@
 #  - goal : mate (mater), promote (aller à dame en gardant le gain), capture (prendre toutes les pièces
 #           adverses sauf le roi, en gardant le gain) ou draw (tenir la nulle) ;
 #  - moves: pour draw, le nombre de coups à tenir (la nulle est acquise plus tôt si elle ne peut plus se perdre) ;
-#  - body, hint, success : ce que dit Michel au départ, sur l'indice et à la fin.
+#  - body, hint, success : ce que dit le coach au départ, sur l'indice et à la fin ;
+#  - vera : les mots de Véra, à la place de ces trois-là (LessonCatalog::toldBy).
 # Chaque chapitre propose ensuite les problèmes Lichess de son thème (theme).
 # tests/js/content.test.ts vérifie les positions, scripts/check-endgames.mjs leur verdict auprès de Lichess.
 - chapter: Finales de pions
@@ -21,6 +22,10 @@
       body: "Le pion blanc file vers h8. Trace son carré : de h4 à h8, puis jusqu’à d8 et d4. Si ton roi entre dans ce carré, il attrape le pion."
       hint: Un seul coup fait entrer ton roi dans le carré du pion.
       success: Ton roi est entré dans le carré, le pion ne pouvait plus lui échapper.
+      vera:
+        body: "Ton roi peut-il rattraper le pion ? Trace son carré : de h4 à h8, puis jusqu’à d8 et d4. S’il y entre, il l’attrape."
+        hint: "Combien de coups font entrer ton roi dans le carré du pion ? Un seul."
+        success: "Le pion pouvait-il encore t’échapper ? Non : ton roi était entré dans le carré."
     - slug: la-prise-d-opposition
       title: La prise d’opposition
       summary: Le roi passe devant son pion.
@@ -31,6 +36,10 @@
       body: "Pour gagner, ton roi doit passer devant ton pion. Prends l’opposition : les deux rois face à face, une case entre eux, et c’est à l’autre de jouer."
       hint: Place ton roi face au roi noir, une case entre eux.
       success: Opposition prise, roi devant le pion, et la promotion était inévitable.
+      vera:
+        body: "Qui doit passer devant ? Ton roi, avant ton pion. Prends l’opposition : les deux rois face à face, une case entre eux, et c’est à l’autre de jouer."
+        hint: "Où est le roi noir ? Place le tien en face, une case entre eux."
+        success: "Pourquoi ton pion passe-t-il ? Opposition prise, roi devant le pion."
     - slug: le-roi-en-sixieme
       title: Le roi en sixième
       summary: Devant son pion, et sans reculer.
@@ -41,6 +50,10 @@
       body: Ton roi est en sixième, devant son pion. C’est gagné quoi qu’il arrive… si tu ne recules pas.
       hint: Écarte ton roi sur le côté, en restant sur la sixième rangée.
       success: Un roi en sixième devant son pion gagne toujours. Retiens-le !
+      vera:
+        body: "Ton roi est en sixième, devant son pion. Est-ce gagné ? Oui, quoi qu’il arrive, si tu ne recules pas."
+        hint: "Où écarter ton roi ? Sur le côté, en restant sur la sixième rangée."
+        success: "Que vaut un roi en sixième devant son pion ? La victoire, toujours."
     - slug: defendre-par-l-opposition
       title: Défendre par l’opposition
       summary: Le roi blanc ne passera pas.
@@ -52,6 +65,10 @@
       body: Cette fois, tu défends. Le roi blanc veut passer devant son pion. Prends-lui l’opposition et il ne passera pas.
       hint: Place ton roi face au roi blanc, une case entre eux.
       success: Tant que tu gardes l’opposition, le pion ne passe pas. C’est nul !
+      vera:
+        body: "Cette fois, tu défends. Que veut le roi blanc ? Passer devant son pion. Prends-lui l’opposition, et il ne passera pas."
+        hint: "Où est le roi blanc ? Place le tien en face, une case entre eux."
+        success: "Le pion peut-il passer ? Non, tant que tu gardes l’opposition. Partie nulle."
     - slug: le-pion-tour
       title: Le pion tour
       summary: Le coin, le refuge du défenseur.
@@ -63,6 +80,10 @@
       body: Contre un pion tour, le coin est ton refuge. Si ton roi l’atteint, le pion ne passera jamais.
       hint: Rapproche ton roi du coin h8.
       success: Le roi dans le coin, le pion tour ne passe jamais. C’est nul !
+      vera:
+        body: "Contre un pion tour, où est ton refuge ? Dans le coin. Si ton roi l’atteint, le pion ne passera jamais."
+        hint: "Quel est ce coin ? h8. Rapproche ton roi."
+        success: "Le roi dans le coin, le pion tour passe-t-il ? Jamais. Partie nulle."
 
 - chapter: Finales de tours
   theme: rookEndgame
@@ -77,6 +98,10 @@
       body: "Ton pion est en septième, ton roi devant lui, coincé. L’idée : chasser le roi noir, puis faire le pont avec ta tour pour abriter ton roi des échecs."
       hint: Commence par un échec qui écarte le roi noir de ton pion.
       success: Le pont est fait, et ton pion va à dame. C’est la position de Lucena !
+      vera:
+        body: "Ton roi est coincé devant ton pion, en septième. Comment sortir ? Chasse le roi noir, puis fais le pont : ta tour abritera ton roi des échecs."
+        hint: "Quel échec écarte le roi noir de ton pion ?"
+        success: "Le pont est fait, et ton pion va à dame. Son nom ? La position de Lucena."
     - slug: la-defense-philidor
       title: La défense Philidor
       summary: La tour en sixième, puis par derrière.
@@ -88,6 +113,10 @@
       body: Ta tour garde la sixième rangée tant que le pion n’y est pas. Quand il y arrive, elle file donner les échecs par derrière.
       hint: Ta tour sur la sixième rangée barre la route au roi blanc.
       success: La défense Philidor tient. C’est nul !
+      vera:
+        body: "Que doit garder ta tour ? La sixième rangée, tant que le pion n’y est pas. Et quand il y arrive ? Elle file donner les échecs par derrière."
+        hint: "D’où ta tour barre-t-elle la route au roi blanc ? De la sixième rangée."
+        success: "La défense Philidor tient-elle ? Oui. Partie nulle."
 
 - chapter: Dame contre pion
   theme: queenEndgame
@@ -102,6 +131,10 @@
       body: Le pion noir est à un pas de la dame. Échec après échec, rapproche ta dame jusqu’à forcer le roi devant son pion, puis rapproche ton roi.
       hint: Donne un échec qui rapproche ta dame du pion.
       success: Le pion est tombé. Il ne reste plus qu’à mater !
+      vera:
+        body: "Le pion noir va à dame. Comment l’arrêter ? Échec après échec, jusqu’à forcer son roi devant lui. Puis rapproche ton roi."
+        hint: "Quel échec rapproche ta dame du pion ?"
+        success: "Le pion est tombé. Que reste-t-il à faire ? Mater."
     - slug: le-pion-fou-en-septieme
       title: Le pion fou en septième
       summary: Le pat sauve le défenseur.
@@ -113,6 +146,10 @@
       body: "Cette fois, c’est toi qui as le pion. Le roi blanc est loin : reste au contact de ton pion. Si la dame le prend quand ton roi est dans le coin, c’est pat."
       hint: Garde ton roi au contact de ton pion.
       success: Ton roi n’a pas lâché le pion. Le pion fou en septième, avec le roi adverse loin, c’est nul !
+      vera:
+        body: "Cette fois, le pion est à toi. Et le roi blanc ? Loin : reste au contact de ton pion. Si la dame le prend quand ton roi est dans le coin, c’est pat."
+        hint: "Que doit garder ton roi ? Le contact avec ton pion."
+        success: "Pourquoi est-ce nul ? Pion fou en septième, roi adverse loin, et ton roi n’a pas lâché."
 
 - chapter: Mater avec les pièces légères
   theme: mate
@@ -127,6 +164,10 @@
       body: Côte à côte, tes deux fous forment un mur. Repousse le roi noir vers un bord, puis dans un coin, avec l’aide de ton roi.
       hint: Avance ton roi, car les fous seuls ne suffisent pas.
       success: Mat avec les deux fous !
+      vera:
+        body: "Que forment tes deux fous, côte à côte ? Un mur. Repousse le roi noir vers un bord, puis dans un coin, avec l’aide de ton roi."
+        hint: "Les fous suffisent-ils seuls ? Non : avance ton roi."
+        success: "Mat avec les deux fous. Et sans ton roi ? Impossible."
     - slug: le-fou-et-le-cavalier
       title: Le fou et le cavalier
       summary: Le plus dur des mats de base.
@@ -137,3 +178,7 @@
       body: "Le plus dur des mats de base : chasse le roi noir vers un coin de la couleur de ton fou. Ton fou va sur les cases blanches, alors vise a8 ou h1."
       hint: Rapproche d’abord ton roi et ton cavalier du centre.
       success: Mat avec le fou et le cavalier ! Peu de joueurs savent le faire.
+      vera:
+        body: "Vers quel coin chasser le roi noir ? Un coin de la couleur de ton fou. Il va sur les cases blanches : vise a8 ou h1. C’est le plus dur des mats de base."
+        hint: "Par où commencer ? Rapproche ton roi et ton cavalier du centre."
+        success: "Mat avec le fou et le cavalier. Qui sait le faire ? Peu de joueurs."

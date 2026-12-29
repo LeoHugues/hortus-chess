@@ -31,6 +31,36 @@ final class LessonCatalogTest extends TestCase
         }
     }
 
+    public function testEachCoachTellsTheSameContentInTheirOwnWords(): void
+    {
+        $lesson = $this->catalog()->lesson('la-piece-en-prise');
+        $michel = LessonCatalog::toldBy('michel', $lesson);
+        $vera = LessonCatalog::toldBy('vera', $lesson);
+        self::assertSame($lesson['steps'][1]['body'], $michel['steps'][1]['body']);
+        self::assertSame($lesson['steps'][1]['vera'], array_intersect_key($vera['steps'][1], $lesson['steps'][1]['vera']));
+        foreach ($lesson['steps'] as $i => $step) {
+            // Neither page carries the words of the other.
+            self::assertArrayNotHasKey('vera', $michel['steps'][$i]);
+            self::assertArrayNotHasKey('vera', $vera['steps'][$i]);
+            foreach (array_diff(array_keys($step), ['body', 'hint', 'success', 'vera']) as $fact) {
+                self::assertSame($step[$fact], $vera['steps'][$i][$fact]);
+            }
+        }
+
+        $opening = $this->catalog()->opening('petrov');
+        $told = LessonCatalog::toldBy('vera', $opening);
+        self::assertSame($opening['vera']['summary'], $told['summary']);
+        // Still one reason for each move, in their order; what she has no words of her own for is said the same way.
+        self::assertSame(array_keys($opening['moves']), array_keys($told['reasons']));
+        self::assertSame($opening['vera']['reasons'][3], $told['reasons'][3]);
+        self::assertSame($opening['reasons'][0], $told['reasons'][0]);
+        self::assertSame(array_diff_key($opening, ['vera' => null]), LessonCatalog::toldBy('michel', $opening));
+
+        $endgame = $this->catalog()->endgame('le-carre-du-pion');
+        self::assertSame($endgame['vera']['hint'], LessonCatalog::toldBy('vera', $endgame)['hint']);
+        self::assertSame($endgame['hint'], LessonCatalog::toldBy('michel', $endgame)['hint']);
+    }
+
     private function catalog(): LessonCatalog
     {
         return new LessonCatalog(\dirname(__DIR__, 3).'/content');

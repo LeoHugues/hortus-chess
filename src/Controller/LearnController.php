@@ -8,6 +8,7 @@ use App\Progress\Reward;
 use App\Progress\Rewarder;
 use App\Repository\GameRepository;
 use App\Repository\LessonProgressRepository;
+use App\Settings\Settings;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\JsonResponse;
@@ -58,7 +59,7 @@ final class LearnController extends AbstractController
         $startAt = $progress && !$progress->isCompleted() && !$request->query->getBoolean('debut') ? $progress->getStep() : 0;
 
         return $this->render('learn/lesson.html.twig', [
-            'lesson' => $lesson,
+            'lesson' => LessonCatalog::toldBy(Settings::coachOf($user)['id'], $lesson),
             'start_at' => min($startAt, \count($lesson['steps']) - 1),
             'completed' => $progress?->isCompleted() ?? false,
             'next' => $this->nextLesson($slug),
@@ -93,7 +94,7 @@ final class LearnController extends AbstractController
         $opening = $this->catalog->opening($slug) ?? throw $this->createNotFoundException();
 
         return $this->render('learn/opening.html.twig', [
-            'opening' => $opening,
+            'opening' => LessonCatalog::toldBy(Settings::coachOf($user)['id'], $opening),
             'learnt' => ($this->progress->bySlug($user)['opening:'.$slug] ?? null)?->isCompleted() ?? false,
         ]);
     }
@@ -116,7 +117,7 @@ final class LearnController extends AbstractController
         $endgame = $this->catalog->endgame($slug) ?? throw $this->createNotFoundException();
 
         return $this->render('learn/endgame.html.twig', [
-            'endgame' => $endgame,
+            'endgame' => LessonCatalog::toldBy(Settings::coachOf($user)['id'], $endgame),
             'next' => $this->catalog->nextEndgame($slug),
             'completed' => ($this->progress->bySlug($user)['endgame:'.$slug] ?? null)?->isCompleted() ?? false,
         ]);

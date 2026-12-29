@@ -3,10 +3,14 @@
 namespace App\Learn;
 
 use App\Entity\LessonProgress;
+use App\Settings\Settings;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\Yaml\Yaml;
 
-/** The lessons, openings and endgames of the "Apprendre" tab, read from content/*.yaml. */
+/**
+ * The lessons, openings and endgames of the "Apprendre" tab, read from content/*.yaml. The words are Michel's; those of
+ * another coach are beside them, under their name (toldBy).
+ */
 final class LessonCatalog
 {
     /** @var list<array<string, mixed>>|null */
@@ -22,6 +26,24 @@ final class LessonCatalog
         #[Autowire('%kernel.project_dir%/content')]
         private readonly string $contentDir,
     ) {
+    }
+
+    /**
+     * A lesson, an opening or an endgame in the words of [$coach]: what the file says under their name takes the place
+     * of Michel's words, step by step in a lesson, move by move in an opening. The rest is the same for everyone.
+     *
+     * @param array<string, mixed> $content
+     *
+     * @return array<string, mixed>
+     */
+    public static function toldBy(string $coach, array $content): array
+    {
+        $told = array_diff_key(array_replace_recursive($content, $content[$coach] ?? []), Settings::COACHES);
+        if (isset($told['steps'])) {
+            $told['steps'] = array_map(static fn (array $step): array => self::toldBy($coach, $step), $told['steps']);
+        }
+
+        return $told;
     }
 
     /** @return list<array<string, mixed>> */
