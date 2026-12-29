@@ -13,7 +13,9 @@ en bas, cartes de raccourcis, échiquier pleine largeur) sans leur identité, et
   pièce autour), voir « Tables » plus bas. Par défaut, la table Hortus : nos pièces sur notre damier (lin
   `#F2E3CA`, terre `#B97B58`). Coordonnées dans la couleur de la case opposée, minuscules et discrètes (8 px).
 - **Des écrans de jeu fixes** : là où l’on joue, rien ne défile et l’échiquier ne bouge jamais (voir « Écrans »).
-- **Michel, le coach** : un vieil amateur moustachu en casquette de tweed qui parle au joueur (voir « Michel »).
+- **Un coach, au choix** : Michel, un vieil amateur moustachu en casquette de tweed, ou Véra, une entraîneuse au chignon
+  tenu par un crayon. Il parle au joueur sur tous les écrans (voir « Les coachs »). Ailleurs dans ce document, « Michel »
+  veut dire le coach choisi.
 - **Des arches** : chaque vignette (bots, leçons, badges, raccourcis) est une pièce dans une arche colorée,
   comme les cartes de tâches de Companero. Palette « potager d’automne », en aplats sans dégradé ni halo, une
   ombre douce au sol sous la pièce : terre cuite `#D97A4E`, moutarde `#D9A644`, sauge `#8DB07A`, ardoise
@@ -247,21 +249,39 @@ reste garde sa place dessous (lue une fois par mise en page : l’échiquier ne 
   durées de la famille choisie. Choisir une famille choisit déjà sa durée habituelle ; la dernière cadence jouée
   revient la fois suivante. Les familles servent aussi seules, pour choisir une cadence à regarder (profil, filtres).
 
-## Michel
+## Les coachs
 
-Le coach de l’application, dessiné en SVG (`templates/_ui/michel.html.twig`) en aplats à deux tons, sans
-contour sauf ses lunettes : casquette de tweed, moustache blanche en guidon, sourcils broussailleux, lunettes
-rondes, gilet sauge et nœud papillon terre cuite. Partout (l’accueil, les pages, le dock des écrans de jeu, les
-fins de partie), il apparaît de la même façon : son buste hors de toute vignette, sur un halo terre cuite, à la
-taille qu’il a dans le bilan (120 px), sa bulle montant de ses épaules à sa casquette. Sous lui, l’échiquier se
-tient toujours au même écart (20 px), au lieu de chercher le milieu de l’écran. Six humeurs (`data-mood`), chacune avec ses yeux, ses sourcils, sa bouche et la pose de sa
-tête : `neutral`, `happy` (yeux plissés), `think` (tête penchée, un sourcil levé, trois petites bulles), `wow`
+Le joueur choisit son coach à l’inscription, puis quand il veut dans *Réglages → Thème*
+(`App\Settings\Settings::COACHES`). Un visiteur (portail, invitation) voit Michel. Les deux disent la même chose, au même
+moment, avec les mêmes dessins sur l’échiquier et les mêmes leçons dans le même ordre : seuls les mots et le visage
+changent. **L’un des deux n’apparaît jamais chez un joueur qui a choisi l’autre**, sauf dans le choix lui-même et dans
+l’annonce de l’accueil, faite une fois à ceux qui étaient là avant Véra (`templates/home/_meet_vera.html.twig`).
+
+- **Michel** (`templates/_ui/michel.html.twig`) : casquette de tweed, moustache blanche en guidon, sourcils broussailleux,
+  lunettes rondes, gilet sauge et nœud papillon terre cuite.
+- **Véra** (`templates/_ui/vera.html.twig`) : chignon auburn tenu par un crayon, mèche argentée, deux pions terre cuite en
+  boucles d’oreilles, veste prune sur un chemisier crème.
+
+Ils sont dessinés en SVG, de la même main : des aplats à deux tons, sans contour (sauf les lunettes de Michel). Partout
+(l’accueil, les pages, le dock des écrans de jeu, les fins de partie), le coach apparaît de la même façon : son buste
+hors de toute vignette, sur un halo terre cuite, à la taille qu’il a dans le bilan (120 px), sa bulle montant de ses
+épaules au haut de sa tête. Sous lui, l’échiquier se tient toujours au même écart (20 px), au lieu de chercher le milieu
+de l’écran. Six humeurs (`data-mood`), chacune avec ses yeux, ses sourcils, sa bouche et la pose de sa tête : `neutral`, `happy` (yeux plissés), `think` (tête penchée, un sourcil levé, trois petites bulles), `wow`
 (yeux ronds, bouche en O, éclats soleil), `oops` (yeux en « > < », goutte de sueur), `cheer` (rire, étoiles).
 Il respire, cligne des yeux, sa moustache et sa bouche bougent quand il parle ; il hoche la tête à chaque
-humeur, sautille de joie (`cheer`) et secoue la tête quand ça rate (`oops`).
+humeur, sautille de joie (`cheer`) et secoue la tête quand ça rate (`oops`). Véra a les mêmes humeurs et les mêmes
+gestes, et ses boucles d’oreilles se balancent.
 
-- **Sa voix** : il tutoie, phrases courtes, chaleureux, jamais méchant, un peu vieille France (« disait mon vieux
-  maître »). Les coups sont en gras. Toutes ses répliques sont dans `assets/chess/domain/Michel.ts`, testées.
+- **La voix de Michel** : il rassure et raconte. Il tutoie, phrases courtes, chaleureux, jamais méchant, un peu vieille
+  France (« disait mon vieux maître »).
+- **La voix de Véra** : elle questionne et défie. La question d’abord, puis la réponse (« Qui défend ce fou ? Son cavalier
+  f6, et lui seul. ») ; sa question à elle : « Que veut-il ? ». Un compliment est sobre (« Tu as pris au bon moment »),
+  jamais de point d’exclamation, jamais de moquerie, et jamais une question sans que la réponse vienne, d’elle ou du joueur.
+- **Écrire une phrase**, c’est l’écrire dans les deux voix, côte à côte. Dans un gabarit ou un service :
+  `say('Michel', 'Véra')`. Dans le bilan (`assets/chess/domain/coach/`) : la même chose, ou une table `Each` qui ne
+  compile pas s’il en manque une. Tous les jours : `assets/chess/domain/Michel.ts` et `Vera.ts`, les mêmes fonctions. Dans
+  `content/` : le bloc `vera:`, à côté des mots de Michel. Les coups sont en gras. Des tests vérifient que chaque raison a
+  ses mots dans les deux voix, que ce qu’elles affirment est vrai sur l’échiquier, et qu’aucun écran ne montre l’autre.
 - **Où il parle** : consignes des problèmes, réactions dans le Rush, corrections dans « Mes erreurs » et les
   ouvertures, la leçon entière, le bilan et chaque coup de l’analyse. Sur l’accueil, il dit la chose la plus
   utile du moment, son bouton dessous (`src/Home/`), et donne un conseil quand on le touche.
@@ -291,7 +311,7 @@ seulement : le coup suivant n’attend jamais. Pas de traînée pour une pièce 
 coupée dans les réglages, ou si le téléphone demande moins de mouvement.
 
 **Tirer pour rafraîchir** (`assets/chess/ui/PullToRefresh.ts`) : un pion descend avec le doigt en se balançant ;
-assez bas, la casquette de Michel lui tombe sur la tête (on peut lâcher) et il oscille pendant que la page se met
+assez bas, la casquette de Michel (ou le chignon de Véra) lui tombe sur la tête (on peut lâcher) et il oscille pendant que la page se met
 à jour. Seulement en haut des pages qui peuvent être en retard (bloc Twig `fresh`), jamais sur un écran de jeu.
 Aucune **barre de défilement** nulle part (`theme.css`).
 
