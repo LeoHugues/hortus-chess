@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { demonstrate, type Question } from '../../assets/chess/domain/coach/Demonstration.ts';
 import { contextAt } from '../../assets/chess/domain/coach/Commentary.ts';
 import { serviceOf } from '../../assets/chess/domain/coach/Glance.ts';
+import type { Level } from '../../assets/chess/domain/coach/Pedagogy.ts';
 import { type Context, type PlyInput, reason } from '../../assets/chess/domain/coach/Reasoning.ts';
 import { play } from '../../assets/chess/domain/coach/Scene.ts';
 import { answersOf, written } from './answers.ts';
@@ -15,10 +16,10 @@ describe('the answers about a good move', () => {
 });
 
 /** An answer about one of them, as it is written and drawn, for the one who has played the move or for the other. */
-function said(id: string, question: Question, reader: 'mine' | 'theirs' = 'mine'): string[] {
+function said(id: string, question: Question, reader: 'mine' | 'theirs' = 'mine', level: Level = 'debutant'): string[] {
     const context = (goodMoves as unknown as Record<string, Context>)[id]!;
     const viewer = (context.ply.fen.split(' ')[1] === 'w') === (reader === 'mine') ? 'white' : 'black';
-    return written(demonstrate(context, reason(context), question, { viewer, level: 'debutant' }));
+    return written(demonstrate(context, reason(context), question, { viewer, level }));
 }
 
 /** What one piece does to another is seen as well as said. */
@@ -39,9 +40,11 @@ describe('what is told is drawn', () => {
     it('one thing at a time: what the move parries, then what it threatens', () => {
         expect(said('foie-frit/4…d5', 'why')).toEqual([
             '[↩] Son cavalier g5 attaque ton pion f7. {g5→f7 (f7)}',
-            '[d5] Maintenant, sur Cxf7, Rxf7 reprend. {g5→f7 e8→f7}',
+            '[d5] Maintenant, s’il joue Cxf7, Rxf7 reprend. {g5→f7 e8→f7}',
             '[] Tu menaces de prendre son fou c4, qui n’est pas défendu (dxc4). {d5→c4 (c4)}',
         ]);
+        // « Sur Cxf7 » sends a beginner looking for a square.
+        expect(said('foie-frit/4…d5', 'why', 'mine', 'intermediaire')[1]).toBe('[d5] Maintenant, sur Cxf7, Rxf7 reprend. {g5→f7 e8→f7}');
     });
 });
 

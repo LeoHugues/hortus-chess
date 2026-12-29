@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { markTerms, typeset } from '../../assets/chess/domain/coach/Terms.ts';
+import { markTerms, spaced, typeset } from '../../assets/chess/domain/coach/Terms.ts';
 
 describe('markTerms', () => {
     it('sets apart the words of the game, whole words only', () => {
@@ -37,5 +37,12 @@ describe('typeset', () => {
 
     it('keeps a French sign on the line of its word', () => {
         expect(laidOut('Bien vu ! Il dit « non » ; et toi ?')).toBe('Bien vu\u00a0! Il dit «\u00a0non\u00a0»\u00a0; et toi\u00a0?');
+        // The titles, that are no HTML.
+        expect(spaced('Que menace-t-il ?')).toBe('Que menace-t-il\u00a0?');
+    });
+
+    it('does not cut a word at its hyphen, nor touch the inside of a tag', () => {
+        expect(laidOut('Touche-la, puis demande-toi pourquoi.')).toBe('<span class="coach-keep">Touche-la</span>, puis <span class="coach-keep">demande-toi</span> pourquoi.');
+        expect(laidOut('<b class="tone-idea">ta dame</b> et <strong>O-O</strong>')).toBe('<b class="tone-idea">ta dame</b> et <strong class="move">O-O</strong>');
     });
 });

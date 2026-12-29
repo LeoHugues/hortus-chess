@@ -60,14 +60,14 @@ describe('a pawn that becomes a queen', () => {
     it('let through: what it does, and what stopped it', () => {
         const context: Context = { ply: ply('6k1/P7/8/8/8/8/1r3PPP/6K1 b - - 0 1', 'g8g7', 'blunder', line('b2a2', -500), line('a7a8q g7g6 a8d5', 900)) };
         expect(asked(context, 'why', 'black')).toEqual(['[a8=D] a8=D : son pion devient une dame. {}']);
-        expect(asked(context, 'play', 'black')).toEqual(['[↩ Ta2] Avec Ta2, sur a8=D+, Txa8 prend cette dame. {a7→a8 a2→a8}']);
+        expect(asked(context, 'play', 'black')).toEqual(['[↩ Ta2] Avec Ta2, s’il joue a8=D+, Txa8 prend cette dame. {a7→a8 a2→a8}']);
         expect(asked(context, 'play')).toEqual(['[a8=D] a8=D : ton pion devient une dame. {}']);
     });
 
     it('stopped: the threat there was, and how the move answers it', () => {
         const previous = ply('6k1/8/P7/8/8/8/1r3PPP/6K1 w - - 0 1', 'a6a7', 'good', line('a6a7', -500), line('b2a2 h2h3 a2a7', -500), line('a7a8q g8g7 a8d5', 900));
         const context: Context = { previous, ply: ply('6k1/P7/8/8/8/8/1r3PPP/6K1 b - - 0 1', 'b2a2', 'best', line('b2a2 h2h3 a2a7', -500), line('h2h3 a2a7', -500)) };
-        expect(asked(context, 'why', 'black')).toEqual(['[↩] Son pion a7 va devenir une dame. {a7→a8}', '[Ta2] Maintenant, sur a8=D+, Txa8 prend cette dame. {a7→a8 a2→a8}']);
+        expect(asked(context, 'why', 'black')).toEqual(['[↩] Son pion a7 va devenir une dame. {a7→a8}', '[Ta2] Maintenant, s’il joue a8=D+, Txa8 prend cette dame. {a7→a8 a2→a8}']);
     });
 
     it('by a capture: the piece it takes counts as well', () => {

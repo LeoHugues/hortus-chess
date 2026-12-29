@@ -44,25 +44,29 @@ interface Stage {
 
 type Check = (found: string[], stage: Stage) => boolean;
 
-const PRICE: Readonly<Record<PieceSymbol, number>> = { p: 1, n: 3.25, b: 3.25, r: 5, q: 9.75, k: 0 };
+export const PRICE: Readonly<Record<PieceSymbol, number>> = { p: 1, n: 3.25, b: 3.25, r: 5, q: 9.75, k: 0 };
 /** A move, and not the square of a piece (« ton pion e3 »), nor the end of another move. */
-const SAN = `(?<![\\wà-ÿ]|(?:pion|cavalier|fou|tour|dame|roi|en|case) )${MOVE}(?![\\w])`;
+export const SAN = `(?<![\\wà-ÿ]|(?:pion|cavalier|fou|tour|dame|roi|en|case) )${MOVE}(?![\\w])`;
 /** « ton pion » or « Txg5+ »: the one who plays. */
 const WHO = `(${PIECE}|${SAN})`;
+/** An answer supposed, that has just been played: « Sur g6, … »; to a beginner, « Si tu joues g6, … ». */
+const ON = '(?:[Ss]ur|[Ss]’il jou(?:e|ait)|[Ss]i tu jou(?:es|ais))';
+/** The same within a sentence: nothing of it is on the board. */
+const ASIDE = '(?:sur|s’il jou(?:e|ait)|si tu jou(?:es|ais))';
 const NOUN = '(?:pion|cavalier|fou|tour|dame)';
 const NOUNS = Object.fromEntries(Object.entries(ROLES).map(([word, role]) => [role, word])) as Readonly<Record<PieceSymbol, string>>;
 /** « une pièce », « ta dame contre un cavalier et un pion », « plus d’une tour ». */
 const LOT = '(?:(?:[a-zà-ÿ’]+ )?(?:pièces?|pions?|cavaliers?|fous?|tours?|dames?)|énormément de matériel)';
-const LOTS = `${LOT}(?:, ${LOT})*(?: et ${LOT})?`;
+export const LOTS = `${LOT}(?:, ${LOT})*(?: et ${LOT})?`;
 /** Its first move takes something, or takes back, on its way to the blow. */
 const TAKING = `(?: pren(?:d|ait) ${PIECE}(?: en passant)? et| repren(?:d|ait) et)?`;
 
 // —— Who plays, what is taken ——
 
 const isPiece = (who: string) => new RegExp(`^${PIECE}$`).test(who);
-const roleOf = (name: string): PieceSymbol => ROLES[Object.keys(ROLES).find((word) => name.includes(word))!]!;
-const colorOf = (name: string, reader: Color): Color => (/^t/i.test(name) ? reader : other(reader));
-const squareIn = (name: string) => name.match(/\b[a-h][1-8]\b/)?.[0];
+export const roleOf = (name: string): PieceSymbol => ROLES[Object.keys(ROLES).find((word) => name.includes(word))!]!;
+export const colorOf = (name: string, reader: Color): Color => (/^t/i.test(name) ? reader : other(reader));
+export const squareIn = (name: string) => name.match(/\b[a-h][1-8]\b/)?.[0];
 
 /** The moves a sentence may be about: by their name, or by the piece that plays them. */
 const by = (who: string, { moves, reader }: Stage): Move[] => (isPiece(who)
@@ -82,18 +86,18 @@ const takesBack = (move: Move, stage: Stage): boolean => !!move.captured && !!pr
 const landed = (move: Move): Square[] => (/[kq]/.test(move.flags) ? [move.to, `${move.flags.includes('q') ? 'd' : 'f'}${move.to[1]}` as Square] : [move.to]);
 
 /** What a capture brings its side once all have taken back what they should on that square, in pawns. */
-function swap(move: Move): number {
+export function swap(move: Move): number {
     const gain = PRICE[move.captured ?? 'p'] - (move.captured ? 0 : 1) + (move.promotion ? PRICE[move.promotion] - 1 : 0);
     const back = legal(move.after).filter(({ to, captured }) => captured && to === move.to).sort((a, b) => PRICE[a.piece] - PRICE[b.piece])[0];
     return gain - (back ? Math.max(0, swap(back)) : 0);
 }
 /** What a piece risks where it stands, its own side having just played. */
-const atRisk = (fen: string, square: Square): number => Math.max(0, ...legal(fen).filter(({ to, captured }) => captured && to === square).map(swap));
+export const atRisk = (fen: string, square: Square): number => Math.max(0, ...legal(fen).filter(({ to, captured }) => captured && to === square).map(swap));
 /** What a side takes at best if it is its turn: to the one who has just played, what he threatens. */
 const prize = (fen: string | null): number => (fen ? Math.max(0, ...legal(fen).map((move) => (move.san.includes('#') ? 100 : move.captured ? swap(move) : 0))) : 0);
 const mateIn = (fen: string | null): boolean => !!fen && legal(fen).some(({ san }) => san.includes('#'));
 /** The board with this side to play. */
-const turned = (fen: string, side: Color): string | null => (new Chess(fen).turn() === side ? fen : passed(fen));
+export const turned = (fen: string, side: Color): string | null => (new Chess(fen).turn() === side ? fen : passed(fen));
 /** The moves of a side, were it its turn. */
 const ifPlayed = (fen: string, side: Color, sans: readonly string[]): Move[] | null => (turned(fen, side) ? play(turned(fen, side)!, sans) : null);
 const kingOf = (fen: string, color: Color): Square => new Chess(fen).findPiece({ type: 'k', color })[0]!;
@@ -102,7 +106,7 @@ const steps = (a: Square, b: Square): number => Math.max(Math.abs(a.charCodeAt(0
 // —— What is won, counted ——
 
 /** « ta dame contre un cavalier », in pawns: the least and the most it can stand for. */
-function worth(text: string): readonly [number, number] {
+export function worth(text: string): readonly [number, number] {
     if (/énormément/.test(text)) return [8.4, 99];
     if (/plus d’une tour/.test(text)) return [5.4, 9];
     const [given = '', got = ''] = text.split(' contre ');
@@ -114,7 +118,7 @@ function worth(text: string): readonly [number, number] {
     return [value - 0.8, value + 0.8];
 }
 const within = (value: number, [least, most]: readonly [number, number]): boolean => value >= least && value <= most;
-const balance = (fen: string, side: Color): number => new Chess(fen).board().flat().reduce((sum, piece) => sum + (piece ? (piece.color === side ? 1 : -1) * PRICE[piece.type] : 0), 0);
+export const balance = (fen: string, side: Color): number => new Chess(fen).board().flat().reduce((sum, piece) => sum + (piece ? (piece.color === side ? 1 : -1) * PRICE[piece.type] : 0), 0);
 
 /** The pieces, from where they can be counted, and as the engine's lines go on. */
 class Count {
@@ -154,7 +158,7 @@ class Count {
     next = (fen: string): Move | undefined => this.nexts(fen)[0];
 }
 
-function follow(fen: string, moves: readonly string[] = []): Move[] {
+export function follow(fen: string, moves: readonly string[] = []): Move[] {
     const chess = new Chess(fen);
     const line: Move[] = [];
     try {
@@ -194,10 +198,10 @@ function settles(text: string, { count, now, moves, reader }: Stage): boolean {
 
 const CLAIMS: ReadonlyArray<readonly [string, Check]> = [
     // Taken.
-    [`(?<!(?:[Ss]ur|[Aa]près) ${SAN}, )${WHO} pren(?:d|ait) (${PIECE})(?! ${SAN})`, ([who, name], stage) => by(who!, stage).some((move) => takes(move, name!, stage.reader))],
+    [`(?<!(?:${ON}|[Aa]près) ${SAN}, )${WHO} pren(?:d|ait) (${PIECE})(?! ${SAN})`, ([who, name], stage) => by(who!, stage).some((move) => takes(move, name!, stage.reader))],
     [`${WHO} l([ea]) pren(?:d|ait)`, ([who, gender], stage) => by(who!, stage).some(({ captured }) => captured && /[rq]/.test(captured) === (gender === 'a'))],
-    [`(?<![Ss]ur ${SAN}, )${WHO} pren(?:d|ait) ce(?:tte)? (${NOUN})`, ([who, noun], stage) => by(who!, stage).some(({ captured }) => captured === ROLES[noun!])],
-    [`(?<!(?:[Ss]ur|[Aa]près) ${SAN}, )${WHO} repren(?:d|ait)(?! (?:ce|ton|ta|son|sa) )`, ([who], stage) => by(who!, stage).some((move) => takesBack(move, stage))],
+    [`(?<!${ON} ${SAN}, )${WHO} pren(?:d|ait) ce(?:tte)? (${NOUN})`, ([who, noun], stage) => by(who!, stage).some(({ captured }) => captured === ROLES[noun!])],
+    [`(?<!(?:${ON}|[Aa]près) ${SAN}, )${WHO} repren(?:d|ait)(?! (?:ce|ton|ta|son|sa) )`, ([who], stage) => by(who!, stage).some((move) => takesBack(move, stage))],
     [`en passant`, (_, { moves }) => moves.some(({ flags }) => flags.includes('e'))],
     [`(${PIECE}), attaquée? (${COUNT}) et défendue? (${COUNT})`, ([name, attacked, guarded], { moves, reader }) => moves.some((move) => takes(move, name!, reader)
         && new Chess(move.before).attackers(move.to, move.color).length >= Math.min(2, TIMES[attacked!]!) && new Chess(move.before).attackers(move.to, other(move.color)).length >= TIMES[guarded!]!)],
@@ -214,16 +218,16 @@ const CLAIMS: ReadonlyArray<readonly [string, Check]> = [
     [`(${PIECE}) s’écart(?:e|ait) \\((${SAN})\\)`, ([name, san], stage) => by(san!, stage).some((move) => move.piece === roleOf(name!) && new Chess(move.before).isCheck())],
     [`([Tt]u|[Ii]l) par(?:es?|ais|ait) l’échec \\((${SAN})\\)`, ([side, san], stage) => by(san!, stage).some((move) => move.color === subject(side!, stage) && new Chess(move.before).isCheck())],
     [`(${PIECE}) s’en (?:va|allait) \\((${SAN})\\)`, ([name, san], stage) => by(san!, stage).some((move) => move.piece === roleOf(name!) && move.color === colorOf(name!, stage.reader) && new Chess(move.before).isAttacked(move.from, other(move.color)))],
-    [`(?<![Aa]vec ${SAN}, |[Mm]aintenant, | : |, et )[Ss]ur (${SAN}),`, ([san], stage) => by(san!, stage).length > 0],
+    [`(?<![Aa]vec ${SAN}, |[Mm]aintenant, | : |, et )${ON} (${SAN}),`, ([san], stage) => by(san!, stage).length > 0],
     [`([Tt]u|[Ii]l) n’a(?:s|vais|vait)? qu’un coup : (${SAN})`, ([side, san], stage) => by(san!, stage).some((move) => move.color === subject(side!, stage) && legal(move.before).length === 1)],
-    [`([Tt]u|[Ii]l) jou(?:es?|ais|ait) (${SAN})`, ([side, san], stage) => by(san!, stage).some((move) => move.color === subject(side!, stage))],
+    [`(?<![Ss]i |[Ss]’)([Tt]u|[Ii]l) jou(?:es?|ais|ait) (${SAN})`, ([side, san], stage) => by(san!, stage).some((move) => move.color === subject(side!, stage))],
     [`[Ss](?:i tu|’il) ne f(?:ais|ait|aisais|aisait) rien, `, (_, { moves, before }) => moves[0]?.before !== before.at(-1)?.after],
     [`(${PIECE}) (?:doit|devait) fuir`, ([name], { from, moves, reader }) => {
         const { squares, color } = from.find(name!);
         return squares.some((square) => from.attackers(square, other(color)).length > 0) && moves.some((move) => move.color === colorOf(name!, reader) && squares.includes(move.from) && move.piece === roleOf(name!));
     }],
     [`fuir quand même : (ton|son) échange`, ([whose], { before, reader }) => !!before.find(({ color }) => color === (whose === 'ton' ? reader : other(reader)))?.captured],
-    [`un coup de (perdu|gagné) pour toi`, ([how], { now, reader, moves }) => {
+    [`[Uu]n (?:coup|temps) de (perdu|gagné)(?: pour toi)?`, ([how], { now, reader, moves }) => {
         // The one who has to answer is the one who loses it.
         const loser = how === 'perdu' ? reader : other(reader);
         return moves.some(({ color }) => color !== loser) || new Chess(now.fen).turn() !== loser;
@@ -354,7 +358,7 @@ const CLAIMS: ReadonlyArray<readonly [string, Check]> = [
         const ends = [now.fen, ...legal(now.fen).filter(({ to, captured }) => captured && to === last.to).map(({ after }) => after)];
         return ends.some((fen) => count.lost(reader, fen, [-0.8, 0.8]));
     }],
-    [`(?<!sur ${SAN}, )les comptes sont bons`, (_, { count, now, reader }) => count.lost(reader, now.fen, [-0.8, 0.8])],
+    [`(?<!${ASIDE} ${SAN}, )les comptes sont bons`, (_, { count, now, reader }) => count.lost(reader, now.fen, [-0.8, 0.8])],
 
     // What there is to see first.
     [`(${PIECE}) n’(?:est|était) pas défendue?`, ([name], { now }) => now.find(name!).squares.some((square) => !now.attackers(square, now.find(name!).color).length || !canTakeBack(now.fen, square))],
@@ -403,7 +407,7 @@ const CLAIMS: ReadonlyArray<readonly [string, Check]> = [
         const quiet = play(now.fen, [san!.replace(/[+#]$/, '')])?.[0];
         return !quiet || !new Chess(quiet.after).isCheck();
     }],
-    [`sur (${SAN}), (${SAN}) (?:reprend|prend (?:ce(?:tte)? (${NOUN})|(${PIECE})))`, ([on, back, noun, name], { now, reader }) => {
+    [`${ASIDE} (${SAN}), (${SAN}) (?:reprend|prend (?:ce(?:tte)? (${NOUN})|(${PIECE})))`, ([on, back, noun, name], { now, reader }) => {
         const line = play(now.fen, [on!, back!]);
         return !!line?.[1]!.captured && (name ? takes(line[1], name, reader) : line[1]!.to === line[0]!.to && (!noun || line[1]!.captured === ROLES[noun]));
     }],
@@ -413,15 +417,15 @@ const CLAIMS: ReadonlyArray<readonly [string, Check]> = [
         return !on || !on.captured || swap(on) <= 0.5 || prize(on.after) >= swap(on) - 0.5;
     }],
     [`(${SAN}) n’est plus possible`, ([san], { now }) => !play(now.fen, [san!])],
-    [`(${PIECE}) s’en va, et sur (${SAN}), (${SAN}) reprend`, ([who, on, back], stage) => by(who!, stage).some((move) => {
+    [`(${PIECE}) s’en va, et ${ASIDE} (${SAN}), (${SAN}) reprend`, ([who, on, back], stage) => by(who!, stage).some((move) => {
         const line = play(move.after, [on!, back!]);
         return line?.[0]!.to === move.to && line[1]!.to === move.to && atRisk(move.after, move.to) <= 1.5;
     })],
-    [`(${SAN}) sauve (${PIECE}) : sur (${SAN}), (${SAN}) reprend`, ([san, name, on, back], stage) => by(san!, stage).some((move) => {
+    [`(${SAN}) sauve (${PIECE}) : ${ASIDE} (${SAN}), (${SAN}) reprend`, ([san, name, on, back], stage) => by(san!, stage).some((move) => {
         const line = play(move.after, [on!, back!]);
         return move.piece === roleOf(name!) && line?.[0]!.to === move.to && line[1]!.to === move.to && atRisk(move.after, move.to) <= 1.5;
     })],
-    [`sur (${SAN}), les comptes sont bons`, ([san], { now, count, reader }) => !!play(now.fen, [san!]) && count.lost(reader, play(now.fen, [san!])![0]!.after, [-1.1, 1.1])],
+    [`${ASIDE} (${SAN}), les comptes sont bons`, ([san], { now, count, reader }) => !!play(now.fen, [san!]) && count.lost(reader, play(now.fen, [san!])![0]!.after, [-1.1, 1.1])],
     [`(${SAN}) ne fait plus mat`, ([san], { now }) => !play(now.fen, [san!])?.[0]?.san.includes('#')],
 
     // What the move to play is for.
@@ -510,7 +514,7 @@ function coming(text: string, stage: Stage): { from: number; stage: Stage } | nu
 
 // —— The whole ——
 
-const plain = (html: string) => html.replace(/<[^>]+>/g, '');
+export const plain = (html: string) => html.replace(/<[^>]+>/g, '');
 const same = (a: string, b: string) => a.split(' ').slice(0, 2).join() === b.split(' ').slice(0, 2).join();
 
 /** An answer, watched from the board the move shown leaves. */

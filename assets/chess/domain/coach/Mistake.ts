@@ -285,7 +285,7 @@ function guardsOf(position: Position, side: Side, square: Square): Square[] {
 }
 
 /** How many times a piece is attacked, and guarded, by pieces free to take. @param taker the piece that takes it: a guard it pinned is free again */
-function oddsOn(position: Position, square: Square, taker?: Square): Odds {
+export function oddsOn(position: Position, square: Square, taker?: Square): Odds {
     const side = position.at(square)!.side;
     const taken = taker ? position.with({ [taker]: null, [square]: position.at(taker)! }) : position;
     return { attackers: guardsOf(position, other(side), square).length, guards: Math.max(guardsOf(position, side, square).length, guardsOf(taken, side, square).length) };

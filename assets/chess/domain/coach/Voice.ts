@@ -43,6 +43,9 @@ export function frenchMove(san: string): string {
     return san.replace(/[KQRBN]/g, (letter) => FRENCH[letter] ?? letter);
 }
 
+/** A move out of its place on the score sheet: « …Txd7 » for one of Black's. */
+export const aside = (san: string, side: Side): string => `${side === 'b' ? '…' : ''}${frenchMove(san)}`;
+
 export const capital = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1);
 export const toneTag = (kind: InsightTone, text: string): string => `<b class="tone-${kind}">${text}</b>`;
 export const move = (san: string): string => `<strong>${frenchMove(san)}</strong>`;
@@ -51,6 +54,9 @@ export const key = (text: string, by: Side, voice: Voice): string => toneTag(ton
 export const list = (items: readonly string[]): string => (items.length <= 1 ? items.join('') : `${items.slice(0, -1).join(', ')} et ${items[items.length - 1]}`);
 
 const sideColor = (side: Side): Color => (side === 'w' ? 'white' : 'black');
+
+/** A move won, or lost: a beginner counts moves; beyond, one speaks of time. */
+export const oneMove = ({ level }: Voice): string => (level === 'debutant' ? 'un coup' : 'un temps');
 
 export const isMine = (side: Side, voice: Voice): boolean => voice.viewer !== null && sideColor(side) === voice.viewer;
 
@@ -77,6 +83,15 @@ export function nameOf(piece: Actor, voice: Voice, withSquare = true): string {
 export function says(side: Side, voice: Voice, verbs: { tu: string; il: string; ils: string }): string {
     if (voice.viewer === null) return `${side === 'w' ? 'les Blancs' : 'les Noirs'} ${verbs.ils}`;
     return isMine(side, voice) ? `tu ${verbs.tu}` : `il ${verbs.il}`;
+}
+
+/** A clause supposed: « si tu reprends », « s’il reprend », « si les Blancs reprennent ». */
+export const supposing = (clause: string): string => (clause.startsWith('il ') ? `s’${clause}` : `si ${clause}`);
+
+/** What a side may answer: « sur g6 »; a beginner would look for the square: « si tu joues g6 ». */
+export function onto(san: string, side: Side, voice: Voice, past = false): string {
+    if (voice.level !== 'debutant') return `sur ${move(san)}`;
+    return `${supposing(says(side, voice, past ? { tu: 'jouais', il: 'jouait', ils: 'jouaient' } : { tu: 'joues', il: 'joue', ils: 'jouent' }))} ${move(san)}`;
 }
 
 /** « un pion », « une pièce »: what a gain of material amounts to, when the pieces do not tell it. */

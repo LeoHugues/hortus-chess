@@ -46,8 +46,15 @@ const SPAN: Record<IdeaKind, [Level, Level]> = {
 /** The ideas that come back move after move: said once, then left out for a while. */
 export const ROUTINE: ReadonlySet<IdeaKind> = new Set<IdeaKind>(['develops', 'center', 'castles', 'kingActivity', 'recapture', 'check', 'passedPawn']);
 
-/** How many ideas Michel gives for a move: more, and nobody reads them. */
-export const MAX_IDEAS = 2;
+/**
+ * What a player takes in at once: how many ideas on a move (more than two, and nobody reads them), how many half-moves of a
+ * line, unless it mates. A beginner follows one idea, over a move and its answer; a strong one reads the line to its end.
+ */
+export const LOAD: Readonly<Record<Level, { ideas: number; moves: number }>> = {
+    debutant: { ideas: 1, moves: 3 },
+    intermediaire: { ideas: 2, moves: 4 },
+    confirme: { ideas: 2, moves: 5 },
+};
 
 export function spans(kind: IdeaKind, level: Level): boolean {
     const [from, until] = SPAN[kind];
@@ -56,7 +63,7 @@ export function spans(kind: IdeaKind, level: Level): boolean {
 }
 
 /**
- * The ideas to say for a move, at most two, the strongest first.
+ * The ideas to say for a move, as many as this level takes in, the strongest first.
  * @param recent the kinds of ideas said on the last moves (the routine ones are not said again so soon)
  */
 export function select(ideas: Idea[], level: Level, recent: readonly IdeaKind[] = [], viewer: Side | null = null): Idea[] {
@@ -73,7 +80,7 @@ export function select(ideas: Idea[], level: Level, recent: readonly IdeaKind[] 
         .map(({ idea }) => idea);
     const out: Idea[] = [];
     for (const idea of kept) {
-        if (out.length >= MAX_IDEAS) break;
+        if (out.length >= LOAD[level].ideas) break;
         if (out.length && redundant(out, idea)) continue;
         if (out.length && idea.salience < 30) continue;
         out.push(idea);

@@ -8,7 +8,7 @@ import { exposed, mateName, strike } from './MistakeWords.ts';
 import type { Parry } from './Parry.ts';
 import { type Actor, actor } from './Scene.ts';
 import { net, type Toll, WORTH } from './Toll.ts';
-import { capital, FEMININE, givenText, isMine, key, list, lossText, move, nameOf, NOUN, NUMBER, piecesText, says, type Voice, winText } from './Voice.ts';
+import { capital, FEMININE, givenText, isMine, key, list, lossText, move, nameOf, NOUN, NUMBER, oneMove, onto, piecesText, says, supposing, type Voice, winText } from './Voice.ts';
 
 /**
  * Michel's words while he plays an answer out (Demonstration.ts): each sentence is about the board it is said on, the move
@@ -166,25 +166,28 @@ export class Telling {
     // —— The one who is struck ——
 
     /**
-     * What he answers, before what comes of it: « tu reprends (gxf6) », « ta dame s’en va (Dc7) », « sur Fc5 ».
+     * What he answers, before what comes of it: « tu reprends (gxf6) », « ta dame s’en va (Dc7) », « sur Fc5 » or, to a
+     * beginner, « si tu joues Fc5 ».
      * @param supposed he need not take: « si tu reprends (gxf6) »
      */
     answers(reply: Move, last: Move, supposed = false): string {
         const san = `(${move(reply.san)})`;
         const { color } = reply;
-        const said = (clause: string) => `${supposed ? (clause.startsWith('il ') ? `s’${clause}` : `si ${clause}`) : clause} ${san}`;
+        const said = (clause: string) => `${supposed ? supposing(clause) : clause} ${san}`;
         if (reply.captured && reply.to === last.to) return said(last.captured ? this.does(color, RETAKES) : `${this.does(color, TAKES)} ${that({ role: last.promotion ?? last.piece })}`);
         if (reply.captured) return said(`${this.does(color, TAKES)} ${this.name(victimOf(reply), false)}`);
         if (gives(last)) return `${reply.piece === 'k' ? `${this.name(mover(reply), false)} ${this.when('s’écarte', 's’écartait')}` : `${this.does(color, PARRIES)} l’échec`} ${san}`;
         const chased = reply.piece !== 'k' && reply.piece !== 'p' && Position.fromFen(last.after).attackers(this.by, reply.from).length > 0;
-        return chased ? `${this.name(mover(reply), false)} ${this.when('s’en va', 's’en allait')} ${san}` : `sur ${move(reply.san)}`;
+        return chased ? `${this.name(mover(reply), false)} ${this.when('s’en va', 's’en allait')} ${san}` : this.on(reply);
     }
+
+    private on = (reply: Move): string => onto(reply.san, reply.color, this.voice, this.past);
 
     /** « il n’a qu’un coup : Re7 », « ton roi s’écarte (Re7) » */
     isForced(reply: Move, last: Move): string {
         if (legalMoves(last.after).length === 1) return `${this.does(this.loser, HAS)} ${this.key('qu’un coup')} : ${move(reply.san)}`;
         const answer = this.answers(reply, last);
-        return answer.startsWith('sur ') ? `${this.does(this.loser, PLAYS)} ${move(reply.san)}` : answer;
+        return answer === this.on(reply) ? `${this.does(this.loser, PLAYS)} ${move(reply.san)}` : answer;
     }
 
     /**
@@ -200,14 +203,13 @@ export class Telling {
 
     /** « si tu ne fais rien »: the threat is played as if it were not answered. */
     idle(): string {
-        const clause = `${this.does(this.loser, DOES)} rien`;
-        return clause.startsWith('il ') ? `s’${clause}` : `si ${clause}`;
+        return supposing(`${this.does(this.loser, DOES)} rien`);
     }
 
     /** « tu ne peux pas reprendre » */
     cannotRetake = (): string => `${this.does(this.loser, CANNOT)} reprendre`;
-    /** Two targets. */
-    mustChoose = (): string => `Deux menaces à la fois, et ${this.key('un seul coup')} pour y répondre.`;
+    /** Two targets; a strong player knows what that means. */
+    mustChoose = (): string => (this.voice.level === 'confirme' ? '' : `Deux menaces à la fois, et ${this.key('un seul coup')} pour y répondre.`);
     /** « il ne peut plus bouger »: pinned to its king; or to something worth more, « si son cavalier s’en va, sa dame tombe » */
     isNailed = (pinned: Actor, behind: Actor): string => (behind.role === 'k' ? `${feminine(pinned) ? 'elle' : 'il'} ${this.when('ne peut', 'ne pouvait')} ${this.key('plus bouger')}` : this.uncovers(pinned, behind));
     /** « et il reprendra »: what falls next on that square is not shown. */
@@ -238,8 +240,8 @@ export class Telling {
     mustFlee = (piece: Actor): string => `${this.name(piece, false)} ${this.when('doit', 'devait')} fuir : ${this.tempo()}`;
     /** « ton fou doit fuir quand même : ton échange n’a rien réglé » */
     mustFleeStill = (piece: Actor): string => `${this.name(piece, false)} ${this.when('doit', 'devait')} fuir quand même : ${isMine(this.loser, this.voice) ? 'ton ' : this.voice.viewer === null ? 'l’' : 'son '}échange ${this.when('n’a', 'n’avait')} ${this.key('rien réglé')}`;
-    /** « un coup de perdu pour toi », « un coup de gagné pour toi » */
-    tempo = (): string => this.key(this.voice.viewer === null ? 'un coup de perdu' : `un coup de ${isMine(this.by, this.voice) ? 'gagné' : 'perdu'} pour toi`);
+    /** « un coup de perdu pour toi », « un temps de gagné » */
+    tempo = (): string => this.key(`${oneMove(this.voice)} de ${isMine(this.by, this.voice) ? 'gagné' : 'perdu'}${this.voice.viewer === null || this.voice.level === 'confirme' ? '' : ' pour toi'}`);
 
     /** « si ta dame s’en va, ta tour b8 tombe » */
     uncovers = (front: Actor, behind: Actor): string => `si ${this.name(front, false)} ${this.when('s’en va', 's’en allait')}, ${this.name(behind)} ${this.key(this.when('tombe', 'tombait'))}`;
@@ -259,7 +261,8 @@ export class Telling {
         const [only] = lost;
         const single = lost.length === 1 && !won.length;
         const minor = single && (only === 'n' || only === 'b');
-        if (single && !verb && !this.past && this.voice.viewer !== null) return this.key(`${minor ? 'une pièce' : `un${e({ role: only! })} ${NOUN[only!]}`} de ${mine ? 'gagné' : 'perdu'}${minor ? 'e' : e({ role: only! })}`);
+        // There is only one queen: « tu perds ta dame », and not « une dame de perdue ».
+        if (single && only !== 'q' && !verb && !this.past && this.voice.viewer !== null) return this.key(`${minor ? 'une pièce' : `un${e({ role: only! })} ${NOUN[only!]}`} de ${mine ? 'gagné' : 'perdu'}${minor ? 'e' : e({ role: only! })}`);
         const gain = Math.max(1, Math.round(net({ lost, won })));
         const what = minor ? 'une pièce' : mine || this.voice.viewer === null ? winText({ won: lost, lost: won }, gain) : lossText({ lost, won }, gain, this.loser, this.voice);
         return this.key(`${mine ? this.does(this.by, WINS) : this.does(this.loser, LOSES)} ${what}`);
@@ -350,14 +353,14 @@ export class Telling {
             case 'leaves': return parry.traded ? (WORTH[played.piece] - WORTH[played.captured!] < 1 ? `${who} s’échange contre ${prize()}` : `${who} prend ${prize()} ${this.key('avant de tomber')}`) : `${who} se met ${this.key('à l’abri')}${played.captured ? ` en prenant ${prize()}` : gives(played) ? ` avec ${this.key('échec')}` : ''}`;
             case 'castles': return `${move(played.san)} met ${this.name(victimOf(passed), false)} ${this.key('à l’abri')}`;
             case 'covers': return `${who} lui ${this.key('barre la route')}`;
-            case 'offers': return `${who} s’en va, et sur ${move(parry.on.san)}, ${move(parry.by.san)} ${this.key('reprend')}`;
+            case 'offers': return `${who} s’en va, et ${this.on(parry.on)}, ${move(parry.by.san)} ${this.key('reprend')}`;
             case 'guards': return menace.length > 1 ? `${who} ${this.key('défend')} ${this.name(parry.piece)}` : `${who} ${le(parry.piece)} ${this.key('défend')}`;
             case 'checks': return `${this.checks(played)} : ${this.does(this.loser, MUST)} ${this.key('d’abord')} y répondre`;
             case 'flight': return `maintenant, après ${move(parry.on.san)}, ${this.name({ square: parry.to, role: 'k', side: this.by }, false)} peut ${this.key('fuir')} en ${parry.to}`;
             case 'quiet': return `maintenant, ${move(parry.on.san)} ${this.key('ne donne plus échec')}`;
-            case 'retakes': return `maintenant, sur ${move(parry.on.san)}, ${move(parry.by.san)} ${parry.on.captured ? this.key('reprend') : `${this.key('prend')} ${that({ role: parry.on.promotion ?? parry.on.piece })}`}`;
-            case 'counters': return `maintenant, sur ${move(parry.on.san)}, ${move(parry.by.san)} ${this.key('prend')} ${this.name(victimOf(parry.by), false)}`;
-            case 'settles': return `${this.takes(played)} : sur ${move(parry.on.san)}, ${this.settles()}`;
+            case 'retakes': return `maintenant, ${this.on(parry.on)}, ${move(parry.by.san)} ${parry.on.captured ? this.key('reprend') : `${this.key('prend')} ${that({ role: parry.on.promotion ?? parry.on.piece })}`}`;
+            case 'counters': return `maintenant, ${this.on(parry.on)}, ${move(parry.by.san)} ${this.key('prend')} ${this.name(victimOf(parry.by), false)}`;
+            case 'settles': return `${this.takes(played)} : ${this.on(parry.on)}, ${this.settles()}`;
             case 'stops': return `${played.captured ? `${this.takes(played)}, et ` : ''}maintenant, ${move(passed.san)} n’est ${this.key('plus possible')}`;
             default: return `${played.captured ? `${this.takes(played)}, et ` : ''}maintenant, ${move(passed.san)} ne gagne ${this.key('plus rien')}`;
         }
@@ -377,14 +380,14 @@ export class Telling {
             case 'leaves': return parry.traded ? `${san} prend ${prize()} en échange` : `${san} met ${own()} ${this.key('à l’abri')}${played.captured ? ` en prenant ${prize()}` : gives(played) ? ' avec échec' : ''}`;
             case 'castles': return `${san} met ${this.name(victimOf(passed), false)} ${this.key('à l’abri')}`;
             case 'covers': return `${san} barre la route à ${this.name(mover(passed))}`;
-            case 'offers': return `${san} ${this.key('sauve')} ${own()} : sur ${move(parry.on.san)}, ${move(parry.by.san)} reprend`;
+            case 'offers': return `${san} ${this.key('sauve')} ${own()} : ${this.on(parry.on)}, ${move(parry.by.san)} reprend`;
             case 'guards': return `${san} ${this.key('défend')} ${this.name(parry.piece)}`;
             case 'checks': return this.checks(played);
             case 'flight': return `${san} donne une ${this.key('fuite')} à ${this.name({ square: parry.to, role: 'k', side: this.by }, false)} (${parry.to})`;
             case 'quiet': return `avec ${san}, ${move(parry.on.san)} ${this.key('ne donne plus échec')}`;
-            case 'retakes': return `avec ${san}, sur ${move(parry.on.san)}, ${move(parry.by.san)} ${parry.on.captured ? this.key('reprend') : `${this.key('prend')} ${that({ role: parry.on.promotion ?? parry.on.piece })}`}`;
-            case 'counters': return `avec ${san}, sur ${move(parry.on.san)}, ${move(parry.by.san)} ${this.key('prend')} ${this.name(victimOf(parry.by), false)}`;
-            case 'settles': return `${san} prend ${prize()} : sur ${move(parry.on.san)}, ${this.settles()}`;
+            case 'retakes': return `avec ${san}, ${this.on(parry.on)}, ${move(parry.by.san)} ${parry.on.captured ? this.key('reprend') : `${this.key('prend')} ${that({ role: parry.on.promotion ?? parry.on.piece })}`}`;
+            case 'counters': return `avec ${san}, ${this.on(parry.on)}, ${move(parry.by.san)} ${this.key('prend')} ${this.name(victimOf(parry.by), false)}`;
+            case 'settles': return `${san} prend ${prize()} : ${this.on(parry.on)}, ${this.settles()}`;
             case 'stops': return `avec ${san}, ${move(passed.san)} n’est ${this.key('plus possible')}`;
             default: return `avec ${san}, ${move(parry.on.san)} ${passed.san.includes('#') ? this.key('ne fait plus mat') : `ne gagne ${this.key('plus rien')}`}`;
         }
@@ -456,6 +459,6 @@ export function hinted(blow: Blow, voice: Voice): string {
         case 'guard': return `${capital(nameOf(blow.through!, voice))} était ${word('le seul défenseur')} de ${target(0)}.`;
         case 'checks': case 'shelter': return `${capital(nameOf(blow.targets[0]!, voice))} n’avait plus ${word('d’abri')}.`;
         case 'promotion': return `${capital(nameOf(blow.striker, voice))} pouvait aller ${word('à dame')}.`;
-        default: return exposed(blow) ? loose() : `${could} ${word('gagner un coup')} en attaquant ${target(0)}.`;
+        default: return exposed(blow) ? loose() : `${could} ${word(`gagner ${oneMove(voice)}`)} en attaquant ${target(0)}.`;
     }
 }

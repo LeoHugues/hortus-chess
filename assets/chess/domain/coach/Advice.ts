@@ -17,7 +17,7 @@ import { play, playAll, sideOfFen } from './Scene.ts';
 import type { Sketch } from './Sketch.ts';
 import { sceneOf } from './Staging.ts';
 import { headline, mistakeOf, type Step, taleOf } from './Unfolding.ts';
-import { capital, isMine, list, move as moveText, nameOf, toneFor, toneTag, type Voice } from './Voice.ts';
+import { capital, FEMININE, isMine, list, move as moveText, nameOf, NOUN, toneFor, toneTag, type Voice } from './Voice.ts';
 import { sentence, simpleClause } from './Words.ts';
 
 /**
@@ -78,7 +78,7 @@ export function better(context: Context, ideas: readonly Idea[], voice: Voice): 
         return steps.length ? add(steps, `${capital(nearly)}.`) : [{ moves: [reading.move], phrases: [`${named} était un peu plus précis, mais ${nearly}.`] }];
     }
     const far = !mistake || mistake.cause === 'subtle';
-    return steps.length ? steps : [{ moves: [reading.move], phrases: [`${named} était plus précis${far ? ', mais l’avantage ne se voit que bien plus loin' : ''}.`] }];
+    return steps.length ? steps : [{ moves: [reading.move], phrases: [`${named} était plus précis${far ? ', mais l’avantage ne se voit que bien plus loin' : ''}.`], bare: true }];
 }
 
 /** Whether the move leads to a mate against its own side. */
@@ -278,9 +278,14 @@ function spares({ cause, fault, moved, from, blow }: Partial<Mistake>, { move, l
     }
     const name = nameOf({ ...moved, square: at }, voice, false);
     if (fault === 'opened' && target && between(blow.striker.square, target.square).includes(from) && move.from !== from) return `${lineOf(blow.striker.square, target.square)} reste fermée`;
-    if ((fault === 'left' || blow.motif === 'guard') && target && stays && after.at(target.square)?.role === target.role && after.attackers(moved.side, target.square).includes(at)) return `${own ? '' : `${name} `}garde toujours ${nameOf(target, voice)}`;
+    if ((fault === 'left' || blow.motif === 'guard') && target && stays && after.at(target.square)?.role === target.role && after.attackers(moved.side, target.square).includes(at)) return said.includes(nameOf(target, voice)) ? `${own ? '' : `${name} `}${FEMININE.has(target.role) ? 'la' : 'le'} garde toujours` : `${own ? '' : `${name} `}garde toujours ${nameOf(target, voice)}`;
     if (!stays || !(fault === 'put' || fault === 'took') || exposure(after, at, true) > 0) return '';
-    if (cause !== 'time') return own || (said && moved.role === 'p') ? '' : `${name} reste à l’abri`;
+    if (cause !== 'time') {
+        if (own || (said && moved.role === 'p')) return '';
+        // Its like has just been named, or put out of danger.
+        if (said.includes(name)) return `l’autre ${NOUN[moved.role]} ne risque rien`;
+        return said.includes('à l’abri') ? `${name} ne risque rien` : `${name} reste à l’abri`;
+    }
     const chased = play(move.after, blow.line.moves[0]!);
     return line[1] !== blow.line.moves[0] && !(chased && Position.fromFen(chased.after).attacks(chased.to).includes(at)) ? 'tu ne perds pas de temps' : '';
 }

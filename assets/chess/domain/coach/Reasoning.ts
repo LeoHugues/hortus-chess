@@ -6,7 +6,7 @@ import { pawnStructure } from '../board/Structure.ts';
 import { isError } from '../Review.ts';
 import type { Square, Uci } from '../types.ts';
 import { type Cast, castOf, falling } from './Cast.ts';
-import { nullMoveFen, type ProbeLine, scoreFor, THREAT_GAIN } from './Evidence.ts';
+import { AS_GOOD, nullMoveFen, type ProbeLine, scoreFor, THREAT_GAIN } from './Evidence.ts';
 import { TacticalLine } from './Line.ts';
 import { winsSomething } from './LineReading.ts';
 import { type Mistake, readMistake, uncrowns } from './Mistake.ts';
@@ -270,7 +270,9 @@ export function reason(context: Context): Idea[] {
     const theirs = previous ? standingThreat(previous) : null;
     // As the board shows it: it fails, or there is another to answer first.
     if (theirs?.line && reply[0] !== theirs.line.moves[0] && !ideas.some((i) => i.kind === 'tactic') && (threat || parryOf(move, menaceIn(theirs.line)))) {
-        ideas.push({ ...theirs, kind: 'parries', by: mover, salience: 60 });
+        // A mate answered comes before anything else the move does.
+        const mated = play(theirs.line.fen, theirs.line.moves[0]!)?.san.includes('#');
+        ideas.push({ ...theirs, kind: 'parries', by: mover, salience: mated ? 90 : 60 });
     }
 
     // Pins: one on its own pieces undone, one on the opponent's made.
@@ -332,15 +334,12 @@ function piecesOf(mistake: Mistake): Actor[] {
     return blow ? [...blow.targets, blow.striker, ...(blow.through ? [blow.through] : [])] : [mistake.moved];
 }
 
-/** How much worse the engine's second choice may be, in winning chances, to be « nearly as good ». */
-const SIMPLER_GAP = 4;
-
 /** The engine's second choice, when it is nearly as good as the first and is not the move played. */
 export function nearlyBest({ fen, uci, evidence }: PlyInput): ProbeLine | null {
     const { best, second } = evidence ?? {};
     if (!best?.moves.length || !second?.moves.length || second.moves[0] === uci || second.moves[0] === best.moves[0]) return null;
     const mover = sideOfFen(fen);
-    return winFor(best, mover) - winFor(second, mover) > SIMPLER_GAP ? null : second;
+    return winFor(best, mover) - winFor(second, mover) > AS_GOOD ? null : second;
 }
 
 /** What makes a move simple to find: a principle, or a plain gain. */
