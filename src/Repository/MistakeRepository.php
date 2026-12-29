@@ -66,6 +66,24 @@ class MistakeRepository extends ServiceEntityRepository
         return array_map('intval', array_column($rows, 'nb', 'motif'));
     }
 
+    /**
+     * What the player's mistakes had to teach over the month before a game, that game left out: a lesson that comes back
+     * is a habit (assets/chess/domain/coach/Journey.ts).
+     *
+     * @return array<string, int> lesson => mistakes
+     */
+    public function lessonsBefore(Game $game): array
+    {
+        $rows = $this->createQueryBuilder('m')->select('m.lesson AS lesson, COUNT(m.id) AS nb')->join('m.game', 'g')
+            ->where('m.player = :player')->andWhere('m.lesson IS NOT NULL')->andWhere('g.id <> :game')
+            ->andWhere('g.playedAt BETWEEN :from AND :to')
+            ->setParameter('player', $game->getPlayer())->setParameter('game', $game->getId())
+            ->setParameter('from', $game->getPlayedAt()->modify('-30 days'))->setParameter('to', $game->getPlayedAt())
+            ->groupBy('m.lesson')->getQuery()->getArrayResult();
+
+        return array_map('intval', array_column($rows, 'nb', 'lesson'));
+    }
+
     private function due(User $player): QueryBuilder
     {
         return $this->createQueryBuilder('m')

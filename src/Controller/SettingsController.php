@@ -5,10 +5,12 @@ namespace App\Controller;
 use App\Entity\User;
 use App\Enum\GameSource;
 use App\Notification\NotificationTopic;
+use App\Review\CoachLevel;
 use App\Settings\Habits;
 use App\Settings\Settings;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
+use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\RedirectResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -18,6 +20,8 @@ use Symfony\Component\Security\Http\Attribute\CurrentUser;
 /** The settings (the display, the play aids, the sounds, the notifications) and, apart, the theme (the board, the pieces). Each choice saves at once. */
 final class SettingsController extends AbstractController
 {
+    use JsonApi;
+
     #[Route('/reglages', name: 'settings_index', methods: ['GET', 'POST'])]
     public function index(#[CurrentUser] User $user, Request $request, EntityManagerInterface $em): Response
     {
@@ -69,6 +73,21 @@ final class SettingsController extends AbstractController
 
         // Back to the very address (with its query, ?voir=notifications): Turbo keeps the scroll of the page.
         return $this->redirectToRoute($back, array_filter($request->query->all(), 'is_string'), Response::HTTP_SEE_OTHER);
+    }
+
+    /** The level the player gives themselves, from the review of a game (assets/controllers/analysis_controller.ts). */
+    #[Route('/reglages/niveau', name: 'settings_level', methods: ['POST'])]
+    public function level(#[CurrentUser] User $user, Request $request, EntityManagerInterface $em): JsonResponse
+    {
+        $level = $this->readJson($request)['level'] ?? null;
+        $level = \is_string($level) ? CoachLevel::tryFrom($level) : null;
+        if (null === $level) {
+            return $this->jsonError('Niveau inconnu.');
+        }
+        Habits::keep($user, Habits::COACH_LEVEL, $level->value);
+        $em->flush();
+
+        return new JsonResponse(['level' => $level->value]);
     }
 
     /** The site whose figures to show (templates/_ui/platform_picker.html.twig): kept, then back to the page. */

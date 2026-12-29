@@ -14,6 +14,7 @@ use App\Repository\FriendshipRepository;
 use App\Repository\GameCursor;
 use App\Repository\GameHistoryRepository;
 use App\Repository\GameRepository;
+use App\Review\ReviewReader;
 use App\Review\ReviewRecorder;
 use App\Settings\Habits;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
@@ -111,7 +112,7 @@ final class GamesController extends AbstractController
     }
 
     #[Route('/{id}', name: 'games_show', requirements: ['id' => '\d+'], methods: ['GET'])]
-    public function show(#[CurrentUser] User $user, Game $game, Request $request): Response
+    public function show(#[CurrentUser] User $user, Game $game, Request $request, ReviewReader $reader): Response
     {
         $this->denyUnlessVisible($user, $game);
         $mine = $game->getPlayer() === $user;
@@ -121,6 +122,7 @@ final class GamesController extends AbstractController
             'mine' => $mine,
             'bot' => null !== $game->getBot() ? BotRoster::find($game->getBot()) : null,
             'auto_review' => $mine && !$game->isReviewed() && $request->query->getBoolean('revoir'),
+            'reader' => $reader->of($user, $game),
             'include_lichess_token' => true,
             // The move to open it at: the one of a mistake gone over (mistake/train.html.twig).
             'ply' => $request->query->getInt('coup', -1),
