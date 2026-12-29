@@ -49,7 +49,7 @@
              data-michel-name-value="{{ app.user.username }}" data-michel-text-value="{{ advice.text }}" data-michel-mood-value="{{ advice.mood }}"
              data-michel-label-value="{{ advice.action }}" data-michel-url-value="{{ advice.url }}">
         <button class="coach coach-home" type="button" data-keep data-michel-target="coach" data-action="michel#next" aria-label="Un conseil de Michel">
-            <span class="coach-face">{{ include('_ui/michel.html.twig', {mood: advice.mood}) }}</span>
+            <span class="coach-face">{{ include('_ui/' ~ coach_of(app.user).id ~ '.html.twig', {mood: advice.mood}) }}</span>
             <span class="coach-bubble" aria-live="polite"><span class="coach-name">Michel · ton coach</span><span class="coach-text">{{ advice.text }}</span></span>
         </button>
         <a class="btn btn-primary w-full" href="{{ advice.url }}" data-michel-target="action"><span>{{ advice.action }}</span>{{ icon('next', 18) }}</a>

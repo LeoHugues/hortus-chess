@@ -11,9 +11,9 @@
 {% set titled = (heading is defined and heading is not null) or heading_html is defined %}
 <div class="coach coach-{{ size }} {{ class|default('') }}"
      {%- if size == 'dock' %} style="--coach-lines: {{ lines|default(3) }}"{% endif %} {{ attrs|default('')|raw }}>
-    <div class="coach-face">{{ include('_ui/michel.html.twig', {mood: mood|default('neutral')}) }}</div>
+    <div class="coach-face">{{ include('_ui/' ~ coach_of(app.user).id ~ '.html.twig', {mood: mood|default('neutral')}) }}</div>
     <p class="coach-bubble{{ titled ? ' is-titled' }}" {% if tone|default(false) %}data-tone="{{ tone }}"{% endif %} aria-live="polite">
-        <span class="coach-name">Michel</span>
+        <span class="coach-name">{{ coach_of(app.user).label }}</span>
         {%- if heading_html is defined %}<span class="coach-title">{{ heading_html|raw }}</span>{% elseif titled %}<span class="coach-title">{{ heading }}</span>{% endif -%}
         <span class="coach-text">{{ text|default('') }}</span>
     </p>

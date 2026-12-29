@@ -102,7 +102,7 @@
                  data-native-tabs-turns-value="{{ dock_signals().turns }}" data-native-tabs-unread-value="{{ unread_notifications() }}"
                  {%- if app.user %} data-unread="{{ unread_notifications() }}"{% endif %} hidden></div>
         {% endif %}
-        <template id="michel-template">{{ include('_ui/michel.html.twig') }}</template>
+        <template id="michel-template">{{ include('_ui/' ~ coach_of(app.user).id ~ '.html.twig') }}</template>
         {% block main %}
             {# The messages after a form float over the top of the page: they never push it. #}
             {% set flashes = app.flashes(['success', 'error'])|filter(messages => messages|length > 0) %}

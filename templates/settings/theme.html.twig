@@ -4,15 +4,34 @@
 {% block title %}Thème · Hortus Chess{% endblock %}
 
 {#
- # The look of the app, apart from the settings: a ready-made table, or a board and pieces of one's own, and what
- # a move leaves on the board.
+ # The look of the app, apart from the settings: the coach, a ready-made table, or a board and pieces of one's own, and
+ # what a move leaves on the board.
  # Each choice is saved at once (SettingsController::theme); the board above shows it.
  #}
 {% block body %}
-    {{ include('_ui/header.html.twig', {title: 'Thème', back: path('profile_me'), subtitle: 'L’échiquier et les pièces à ton goût'}) }}
+    {{ include('_ui/header.html.twig', {title: 'Thème', back: path('profile_me'), subtitle: 'Ton coach et ton échiquier, à ton goût'}) }}
 
     <form method="post" class="flex flex-col gap-5" data-controller="autosubmit" data-action="change->autosubmit#submit">
         <input type="hidden" name="_token" value="{{ csrf_token('settings') }}">
+
+        {# —— The coach: a face, a line in their own voice; the one chosen smiles (michel.css) —— #}
+        <section class="flex flex-col gap-3">
+            <h2 class="section-title">{{ icon('chat', 22) }} Ton coach</h2>
+            <div class="grid grid-cols-2 gap-2.5">
+                {% for id, coach in coaches %}
+                    <label class="table-card coach-card">
+                        <input type="radio" name="settings[coach]" value="{{ id }}" {{ settings.coach == id ? 'checked' }}>
+                        <span class="coach-face">{{ include('_ui/' ~ id ~ '.html.twig') }}</span>
+                        <span class="coach-card-line">{{ coach.line }}</span>
+                        <span class="flex flex-col px-0.5">
+                            <span class="font-bold text-[17px] leading-tight">{{ coach.label }}</span>
+                            <span class="text-[12px] text-[var(--color-muted)] leading-tight">{{ coach.text }}</span>
+                        </span>
+                        <span class="table-check">{{ icon('check', 14) }}</span>
+                    </label>
+                {% endfor %}
+            </div>
+        </section>
 
         {# —— The table: a ready-made ambiance, or a board and pieces of one's own —— #}
         <section class="flex flex-col gap-3">

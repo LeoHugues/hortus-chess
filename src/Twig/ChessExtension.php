@@ -32,6 +32,7 @@ final class ChessExtension extends AbstractExtension
             new TwigFunction('theme_name', PuzzleThemes::name(...)),
             new TwigFunction('puzzle_motifs', PuzzleThemes::motifs(...)),
             new TwigFunction('player_settings', static fn (User $user): array => Settings::of($user)),
+            new TwigFunction('coach_of', Settings::coachOf(...)),
         ];
     }
 
