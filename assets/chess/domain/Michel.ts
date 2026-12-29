@@ -235,10 +235,10 @@ export function analysing(progress: number, random: Random = Math.random): Line 
 export function reviewSummary(accuracy: number | null, blunders: number, mistakes: number, result: 'win' | 'loss' | 'draw' | null, random: Random = Math.random): Line {
     if (accuracy === null) return { text: 'Voici le bilan de la partie. Parcours-la avec moi !', mood: 'neutral' };
     if (accuracy >= 90) return { text: pick([`${frenchPercent(accuracy)} de précision ! On dirait du Capablanca.`, `Quelle partie ! ${frenchPercent(accuracy)} de précision, c’est du grand art.`], random), mood: 'cheer', tone: 'good' };
-    if (accuracy >= 75) return { text: `Une partie solide, ${frenchPercent(accuracy)} de précision.${blunders ? ` Mais ${blunders === 1 ? 'une gaffe' : `${blunders} gaffes`} : on les regarde ?` : ' Pas une seule gaffe, bravo !'}`, mood: 'happy', tone: 'good' };
+    if (accuracy >= 75) return { text: `Une partie solide, ${frenchPercent(accuracy)} de précision${blunders ? `, malgré ${blunders === 1 ? 'une gaffe' : `${blunders} gaffes`}.` : '. Pas une seule gaffe, bravo !'}`, mood: 'happy', tone: 'good' };
     const turns = mistakes + blunders;
-    if (accuracy >= 55) return { text: `${frenchPercent(accuracy)} de précision. ${turns > 1 ? `Il y a ${turns} moments où tout a basculé : regardons-les.` : turns === 1 ? 'Il y a un moment où tout a basculé : regardons-le.' : 'On peut faire mieux, je te montre.'}`, mood: 'think' };
-    return { text: result === 'win' ? `Gagné, mais à ${frenchPercent(accuracy)} de précision… La chance sourit aux audacieux ! Regardons tes erreurs.` : `Une partie difficile : ${frenchPercent(accuracy)} de précision. Pas de panique, on va comprendre ensemble.`, mood: result === 'win' ? 'wow' : 'oops' };
+    if (accuracy >= 55) return { text: `${frenchPercent(accuracy)} de précision. ${turns > 1 ? `La partie a basculé ${turns} fois.` : turns === 1 ? 'La partie a basculé une fois.' : 'On peut faire mieux !'}`, mood: 'think' };
+    return { text: result === 'win' ? `Gagné, mais à ${frenchPercent(accuracy)} de précision… La chance sourit aux audacieux !` : `Une partie difficile : ${frenchPercent(accuracy)} de précision. Pas de panique, on va comprendre ensemble.`, mood: result === 'win' ? 'wow' : 'oops' };
 }
 
 /**
@@ -297,8 +297,20 @@ export function moveScenes(cls: MoveClass, san: string, mine: boolean, scenes: r
     return scenes.map(({ phrases, shapes }) => ({ ...line, text: phrases.join(' '), shapes }));
 }
 
-export function reviewStart(): Line {
-    return { text: 'La position de départ. « Suivant » déroule la partie jusqu’au premier moment à voir, et je commente !', mood: 'neutral' };
+/** @param stops whether there are moments to go through */
+export function reviewStart(stops: boolean): Line {
+    return { text: stops ? '« Suivant » déroule la partie jusqu’au premier moment à voir.' : 'Avance avec « Suivant » : je commente chaque coup.', mood: 'neutral' };
+}
+
+/** The way left before its end: the report again, with the moments still to see. */
+export function journeyLeft(count: number): Line {
+    return { text: `Il te reste ${count > 1 ? `${['', '', 'deux', 'trois', 'quatre', 'cinq'][count] ?? count} moments` : 'un moment'} à voir. Au bout, ce qu’il faut retenir de cette partie.`, mood: 'happy' };
+}
+
+/** Every moment has been seen. @param rules how many there are to take away @param before in another visit */
+export function journeyOver(rules: number, before: boolean): Line {
+    const kept = rules > 1 ? 'les deux choses à retenir' : 'ce qu’il faut retenir';
+    return { text: before ? `On l’a déjà revue ensemble. Voici ${kept}.` : `Tu as tout revu, bravo. Voici ${kept} de cette partie.`, mood: before ? 'happy' : 'cheer', tone: 'good' };
 }
 
 /** Before the review: Michel offers to look at the game (seconds: about how long it takes). */

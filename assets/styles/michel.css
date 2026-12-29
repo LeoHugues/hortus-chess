@@ -138,7 +138,7 @@
 /* The large coach (the end of a game, of a lesson, of a rush): his name over the text. */
 .coach.coach-lg { --coach-head: 15px; }
 /* The home page: Michel greets, and gives a tip at each tap. */
-.coach.coach-home { --coach-head: 15px; --coach-pad: 9px; width: 100%; text-align: left; padding: 0; background: none; border: 0; color: inherit; cursor: pointer; transition: var(--press); }
+.coach.coach-home { --coach-lines: 4; --coach-head: 15px; --coach-pad: 9px; width: 100%; text-align: left; padding: 0; background: none; border: 0; color: inherit; cursor: pointer; transition: var(--press); }
 .coach-home:active { transform: scale(.98); }
 
 /* A paged bubble (Coach.ts): a line in pieces, each its whole room; a tap on the bubble shows the next one. In its

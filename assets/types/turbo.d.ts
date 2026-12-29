@@ -2,6 +2,9 @@
 declare module '@hotwired/turbo' {
     export function visit(location: string, options?: { action?: 'advance' | 'replace' }): void;
 
+    /** The pages kept for « Retour ». */
+    export const cache: { clear(): void };
+
     interface Snapshot {
         readonly element: Element;
     }

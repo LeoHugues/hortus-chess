@@ -37,6 +37,8 @@ export interface BoardOptions {
     onMove?: (uci: Uci, move: Move) => void;
     /** A move made while it is not the player's turn (chessground's premove): given to the page as it is set. */
     onPremove?: (uci: Uci) => void;
+    /** A square touched, whoever may move (Michel asks for a piece). */
+    onTouch?: (square: string) => void;
 }
 
 /** What the player draws with the right button (Chessground's own arrows), in the colours of the app's. */
@@ -76,13 +78,21 @@ export class BoardView {
             premovable: { enabled: this.settings.premove || Boolean(options.onPremove), events: { set: (orig, dest) => options.onPremove?.(`${orig}${dest}` as Uci) } },
             drawable: { enabled: true, visible: true, brushes: BRUSHES },
             draggable: { showGhost: true },
+            events: { select: (key) => options.onTouch?.(key) },
             movable: { free: false, showDests: this.settings.legalMoves, events: { after: (orig, dest) => void this.userMove(orig, dest) } },
         } satisfies Config);
+        element.addEventListener('pointerdown', this.findBoard, { capture: true, passive: true });
         this.feel = new DragFeel(element, this.ground);
         this.illegal = new IllegalFeedback(element, this.ground, () => this.chess.fen());
         this.effects = this.settings.animation ? new MoveEffects(this.ground, this.settings.effects) : null;
         this.sync();
     }
+
+    /**
+     * Chessground keeps the place of its board, and the board may have moved since (another view of the page, BoardCentring.ts):
+     * without this, a tap falls beside its square. Each touch reads the place again, before anything else.
+     */
+    private readonly findBoard = (): void => this.ground.state.dom.bounds.clear();
 
     /** Shows a new position (a move of the opponent, of the solution, or the history browsed). */
     setPosition(fen: string, lastMove?: Uci | null): void {
@@ -143,7 +153,7 @@ export class BoardView {
 
     /** The move just played is not the one: its squares turn red, until the next drawing. */
     markWrong(uci: Uci): void {
-        this.light([uci.slice(0, 2), uci.slice(2, 4)], 'is-wrong');
+        this.light([...new Set([uci.slice(0, 2), uci.slice(2, 4)])], 'is-wrong');
     }
 
     arrow(uci: Uci, tone: InsightTone = 'best'): InsightArrow {
@@ -166,6 +176,7 @@ export class BoardView {
     }
 
     destroy(): void {
+        this.element.removeEventListener('pointerdown', this.findBoard, { capture: true });
         this.feel.destroy();
         this.illegal.destroy();
         this.effects?.destroy();
