@@ -21,12 +21,21 @@ final readonly class ReviewReader
     /** @return array{level: string|null, rating: int|null, habits: array<string, int>} */
     public function of(User $reader, Game $game): array
     {
+        // Nobody reads the habits of a friend.
+        return $this->levelOf($reader, $game) + ['habits' => $game->getPlayer() === $reader ? $this->mistakes->lessonsBefore($game) : []];
+    }
+
+    /**
+     * The level the coach speaks at: of a game, the same wherever it is told again (« Mes erreurs »).
+     *
+     * @return array{level: string|null, rating: int|null}
+     */
+    public function levelOf(User $reader, ?Game $game = null): array
+    {
         return [
             // What they said of themselves; else the page goes by the rating.
             'level' => CoachLevel::tryFrom(Habits::get($reader, Habits::COACH_LEVEL) ?? '')?->value,
-            'rating' => $game->getPlayerRating() ?? $this->ratingOf($game->getPlayer()),
-            // Nobody reads the habits of a friend.
-            'habits' => $game->getPlayer() === $reader ? $this->mistakes->lessonsBefore($game) : [],
+            'rating' => $game?->getPlayerRating() ?? $this->ratingOf($game?->getPlayer() ?? $reader),
         ];
     }
 
