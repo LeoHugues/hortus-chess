@@ -68,7 +68,7 @@ export function better(context: Context, mistake: Mistake, voice: Voice): Quiz |
     const played = frenchMove(play(ply.fen, ply.uci)?.san ?? '');
     return instead(context, voice, {
         title: say(`Trouve mieux que ${played}`, `Mieux que ${played} ?`),
-        text: `${last ? `Il ${say('vient de jouer', 'joue')} ${moveText(last.san)}. ` : ''}${say('Joue ton coup sur l’échiquier.', 'Que réponds-tu ? Joue-le sur l’échiquier.')}`,
+        text: `${last ? `Il ${say('vient de jouer', 'joue')} ${moveText(last.san)}. ` : ''}${say('Joue ton coup sur l’échiquier.', 'Que réponds-tu ? Joue ton coup sur l’échiquier.')}`,
         hint: strong && mistake.cause === 'chance' && mistake.blow ? AIMS[speaking(voice)][findOf(mistake.blow)] : wayOf(context, mistake, voice),
     });
 }

@@ -99,6 +99,13 @@ function opening(blow: Blow, voice: Voice): string {
 /** The piece chased by the first move has just been named. */
 const chasedAgain = (blow: Blow) => blow.prelude?.kind === 'chase' && blow.marks?.[0] === blow.prelude.piece!.square;
 
+/** What becomes of the guard: taken, lured by a bait it takes, or driven away. @returns now, then */
+function rid({ line: { moves }, at, through }: Blow): readonly [string, string] {
+    const to = moves[at]!.slice(2, 4);
+    if (to === through!.square) return ['prend', 'prenait'];
+    return moves[at + 1]?.slice(2, 4) === to ? ['attire', 'attirait'] : ['chasse', 'chassait'];
+}
+
 /**
  * The move that strikes and what it does: « Cd5 attaque ta dame et ton fou e7 en même temps ».
  * @param again its first target has just been named: « Fg3 l’attaque »
@@ -133,15 +140,10 @@ export function strike(blow: Blow, voice: Voice, past: boolean, again = chasedAg
         case 'trap':
             // Attacked already by another piece.
             if (blow.striker.square !== blow.line.moves[blow.at]!.slice(2, 4)) return `${san} : ${aimed(blow, 0, voice)} ${say('n’a', 'n’avait')} ${key('aucune fuite', blow.by, voice)}`;
-            return `${attacks}, qui ${say('n’a', 'n’avait')} ${key('aucune fuite', blow.by, voice)}`;
+            return `${attacks}, ${again ? `et ${he(a!)}` : 'qui'} ${say('n’a', 'n’avait')} ${key('aucune fuite', blow.by, voice)}`;
         case 'guard': {
-            const guard = blow.through!;
-            const { moves, sans } = blow.line;
-            const to = moves[blow.at]!.slice(2, 4);
-            // The guard taken, lured by a bait it takes, or driven away.
-            const does = to === guard.square ? say('prend', 'prenait') : moves[blow.at + 1]?.slice(2, 4) === to ? say('attire', 'attirait') : say('chasse', 'chassait');
-            const falls = blow.takes !== undefined && blow.takes > blow.at ? ` : ${move(sans[blow.takes]!)} ${it(a!)} ${say('prend', 'prenait')} ensuite` : '';
-            return `${san} ${does} ${nameOf(guard, voice)}, qui ${say('défend', 'défendait')} ${aimed(blow, 0, voice)}${falls}`;
+            const falls = blow.takes !== undefined && blow.takes > blow.at ? ` : ${move(blow.line.sans[blow.takes]!)} ${it(a!)} ${say('prend', 'prenait')} ensuite` : '';
+            return `${san} ${say(...rid(blow))} ${nameOf(blow.through!, voice)}, qui ${say('défend', 'défendait')} ${aimed(blow, 0, voice)}${falls}`;
         }
         case 'chase':
         case 'attack':
@@ -223,8 +225,7 @@ function asked(blow: Blow, voice: Voice): string {
         }
         case 'guard': {
             const falls = blow.takes !== undefined && blow.takes > blow.at ? ` : ${move(blow.line.sans[blow.takes]!)} ${it(a)} prend ensuite` : '';
-            const told = strike(blow, voice, false).slice(san.length + 1).split(' ')[0]!;
-            return `Qui défend ${aimed(blow, 0, voice)} ? ${named(blow.through!, voice)}, que ${san} ${told}${falls}.`;
+            return `Qui défend ${aimed(blow, 0, voice)} ? ${named(blow.through!, voice)}, que ${san} ${rid(blow)[0]}${falls}.`;
         }
         case 'chase':
         case 'attack': return `Que vise ${san} ? ${target(0)}${exposed(blow) ? ', que rien ne défend' : ''}.`;

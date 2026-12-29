@@ -543,7 +543,7 @@ function hintedByVera(blow: Blow, voice: Voice): string {
         case 'skewer': return toSee(`Une ${word('enfilade')}`);
         case 'pin': return `${could(word('clouer'))} ${capital(target(0))}, sur ${nameOf(blow.through!, voice, false)}.`;
         case 'trap': return `Où pouvait fuir ${target(0)} ? ${word('Nulle part')}.`;
-        case 'guard': return `Qui défendait ${target(0)} ? ${capital(nameOf(blow.through!, voice))}, ${word('et lui seul')}.`;
+        case 'guard': return `Qui défendait ${target(0)} ? ${capital(nameOf(blow.through!, voice))}, ${word(`et ${he(blow.through!) === 'elle' ? 'elle seule' : 'lui seul'}`)}.`;
         case 'checks': case 'shelter': return `${capital(nameOf(blow.targets[0]!, voice))} avait-il un abri ? ${word('Plus aucun')}.`;
         case 'promotion': return `Où pouvait aller ${nameOf(blow.striker, voice)} ? ${word('À dame')}.`;
         default: return exposed(blow) ? loose() : `${could('gagner')} ${word(capital(oneMove(voice)))}, en attaquant ${target(0)}.`;

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { Moment } from '../../assets/chess/domain/coach/Journey.ts';
 import type { Level } from '../../assets/chess/domain/coach/Pedagogy.ts';
 import type { Context } from '../../assets/chess/domain/coach/Reasoning.ts';
+import { COACHES } from '../../assets/chess/domain/coach/Voice.ts';
 import { VIEWERS } from './answers.ts';
 import goodMoves from './fixtures/good-moves.json';
 import moments from './fixtures/moments.json';
@@ -20,18 +21,21 @@ const tooLong = ({ teaser, lesson, remedy, rule, quiz }: Moment, level: Level): 
 ] as string[];
 
 describe('the stops of the reference game', () => {
-    it.each(LEVELS.flatMap((level) => VIEWERS.map((viewer) => [level, viewer] as const)))('are right on their boards: %s, read by %s', (level, viewer) => {
-        for (const moment of coachOf(viewer, level).moments) expect(wrongsOf(judgeStop(moment, plies, viewer === 'white' ? 'w' : 'b')), moment.lesson).toEqual([]);
+    it.each(COACHES.flatMap((coach) => LEVELS.flatMap((level) => VIEWERS.map((viewer) => [coach, level, viewer] as const))))('are right on their boards: %s, %s, read by %s', (coach, level, viewer) => {
+        for (const moment of coachOf(viewer, level, { coach }).moments) expect(wrongsOf(judgeStop(moment, plies, viewer === 'white' ? 'w' : 'b')), moment.lesson).toEqual([]);
     });
 });
 
-describe.each([['a mistake', moments, 225, 5000], ['a good move', goodMoves, 135, 430]] as const)('the stop on %s', (_, fixtures, least, claims) => {
+/** Véra's titles and hints ask more than they state. */
+const READ = { michel: [5000, 430], vera: [4800, 370] } as const;
+
+describe.each(COACHES.flatMap((coach) => [[coach, 'a mistake', moments, 225, READ[coach][0]], [coach, 'a good move', goodMoves, 135, READ[coach][1]]] as const))('the stop of %s on %s', (coach, _, fixtures, least, claims) => {
     const all = fixtures as unknown as Record<string, Context>;
     let [stops, read] = [0, 0];
 
     it.each(Object.keys(all))('is right on its board, at every level: %s', (id) => {
         for (const level of LEVELS) {
-            const stop = stopOf(all[id]!, level);
+            const stop = stopOf(all[id]!, level, coach);
             if (!stop) continue;
             const verdict = judgeStop(stop.moment, stop.plies, stop.reader === 'white' ? 'w' : 'b');
             expect(wrongsOf(verdict), `${level} : ${stop.moment.lesson}`).toEqual([]);
@@ -41,7 +45,7 @@ describe.each([['a mistake', moments, 225, 5000], ['a good move', goodMoves, 135
         }
     });
 
-    it('is there for most of them, and read: a new wording has to be added to stops.ts', () => {
+    it('is there for most of them, and read: a new wording has to be added to stops.ts, or to vera.ts', () => {
         expect(stops).toBeGreaterThanOrEqual(least);
         expect(read).toBeGreaterThanOrEqual(claims);
     });

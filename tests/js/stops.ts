@@ -5,7 +5,8 @@ import type { InsightShape } from '../../assets/chess/domain/coach/Shapes.ts';
 import type { StoryPly } from '../../assets/chess/domain/coach/Story.ts';
 import { atRisk, balance, colorOf, follow, LOTS, plain, PRICE, roleOf, SAN, squareIn, swap, turned, worth } from './beats.ts';
 import { faults as misdrawn } from './drawings.ts';
-import { Board, claimsOf, COUNT, english, legal, nameAt, other, PIECE, play, ROLES, through, TIMES } from './facts.ts';
+import { Board, COUNT, english, legal, nameAt, other, PIECE, play, ROLES, seen, through, TIMES } from './facts.ts';
+import { stated } from './vera.ts';
 
 /**
  * The stops of the review (Journey.ts) judged as beats.ts judges the answers: by one who has the board in front of him, with
@@ -59,13 +60,13 @@ const HOW = Object.values(HOWS).join('|');
 
 // —— The board ——
 
-const at = (board: Board, square: string) => new Chess(board.fen).get(square as Square);
-const pieces = (board: Board, color: Color) => new Chess(board.fen).board().flat().flatMap((piece) => (piece?.color === color ? [piece] : []));
+const at = (board: Board, square: string) => seen(board.fen).get(square as Square);
+const pieces = (board: Board, color: Color) => seen(board.fen).board().flat().flatMap((piece) => (piece?.color === color ? [piece] : []));
 /** What a piece risks where it stands, if the other side were to play. */
 function risk(board: Board, square: string): number {
     const { color } = at(board, square)!;
     const fen = turned(board.fen, other(color));
-    if (fen && (fen === board.fen || !new Chess(board.fen).inCheck())) return atRisk(fen, square as Square);
+    if (fen && (fen === board.fen || !seen(board.fen).inCheck())) return atRisk(fen, square as Square);
     // The turn cannot be passed on a king in check: what stands there with nobody guarding it, or under a cheaper piece.
     const [hunters, price] = [board.attackers(square as Square, other(color)).map((from) => PRICE[at(board, from)!.type]), PRICE[at(board, square)!.type]];
     return !hunters.length ? 0 : board.attackers(square as Square, color).length ? Math.max(0, price - Math.min(...hunters)) : price;
@@ -162,16 +163,19 @@ const mates = (fen: string | null): Move[] => (fen ? legal(fen).filter(({ san })
 /** What is asked, and what to look at. */
 const QUESTIONS: Wordings = [
     ['^À toi de (?:trouver|parer)$|^Que menace-t-il \\?$|^Une pièce à prendre$|^Qui passe devant \\?$', (_, { moves }) => moves.length === 0],
+    // Of the board as it stands, or once he has answered.
+    ['^Que veut-il \\?$', (_, { moves }) => moves.length !== 1],
+    ['Que peux-tu prendre \\?', (_, { now, moves }) => moves.length === 0 && legal(now.fen).some((move) => !!move.captured && swap(move) > 0)],
     [`^Un danger pour (${PIECE})$`, ([king], { now, answers }) => roleOf(king!) === 'k' && answers.length > 0 && mates(now.fen).length > 0],
     ['^À toi de reprendre$', (_, { moves, last }) => moves.length === 0 && !!last?.captured],
     ['^Une case sûre \\?$|^Qui est en danger \\?$', (_, { moves }) => moves.length === 1],
     ['^Qui peut reprendre \\?$', (_, { moves, own }) => moves.length === 1 && !!own.captured],
     ['^Que vise-t-il \\?$|^Que défendait-(?:il|elle) \\?$|^Et derrière \\?$', (_, { moves }) => moves.length === 2],
     [`Il vient de jouer (${SAN})`, ([san], { last }) => last?.san === english(san!)],
-    [`Il vient de jouer (?:${SAN}) et attaque (${PIECE})`, ([name], { last, now }) => now.struck(name!, last!.to)],
+    [`Il (?:vient de jouer|joue) (?:${SAN}) et attaque (${PIECE})`, ([name], { last, moves, now }) => now.struck(name!, (moves[1] ?? last)!.to)],
     [`(${PIECE}) attaque (${PIECE})\\. Trouve`, ([who, name], { now }) => now.struck(name!, spot(now, who!)!)],
     [`(${PIECE}) a quitté ([a-h][1-8])`, ([name, from], { own, reader }) => own.from === from && moved(own, name!, reader)],
-    [`Il joue (${SAN})`, ([san], { moves }) => moves[1]?.san === english(san!)],
+    [`Il joue (${SAN})`, ([san], { moves, last }) => (moves.length ? moves[1] : last)?.san === english(san!)],
     [`Tu viens de prendre en ([a-h][1-8])`, ([square], { own }) => !!own.captured && own.to === square],
     [`Il vient de prendre(?: en ([a-h][1-8]))?`, ([square], { last }) => !!last?.captured && (!square || last.to === square)],
     [`(${PIECE}) est en ([a-h][1-8])`, ([name, square], { now, reader }) => isNamed(now, square, name!, reader)],
@@ -220,7 +224,7 @@ const QUESTIONS: Wordings = [
     // Where to look.
     [`C’est (${PIECE}) : (?:${HOW})`, ([name], { now, reader, answers }) => answers.some((square) => isNamed(now, square, name!, reader))],
     [`(?:Regarde|C’est) (${PIECE})(?: et (${PIECE}))? : (${HOW})`, ([name, second, how], { now, reader }) => HOWS[roleOf(name!)] === how && [name, second].every((one) => !one || now.has(one)) && (!!squareIn(name!) || now.find(name!).squares.length === 1) && colorOf(name!, reader) !== undefined],
-    [`Regarde (${PIECE}) :`, ([name], { now, answers }) => now.find(name!).squares.some((from) => answers.some((square) => now.attackers(square as Square, at(now, from)!.color).includes(from)))],
+    [`(?:Regarde (?=[^.?]+ :)|Que vise(?:nt)? )(${PIECE})`, ([name], { now, answers }) => now.find(name!).squares.some((from) => answers.some((square) => now.attackers(square as Square, at(now, from)!.color).includes(from)))],
     [`C’est une? de (tes|ses) (${NOUN})s`, ([whose, noun], { now, reader, answers }) => {
         const color = whose === 'tes' ? reader : other(reader);
         const role = ROLES[noun!]!;
@@ -263,6 +267,7 @@ const QUESTIONS: Wordings = [
     // The rest of a combination.
     [`(${SAN}) est fort si tu as vu la suite`, ([san], { own }) => own.san === english(san!)],
     [`Et sur …?(${SAN})`, ([san], { moves }) => moves[1]?.san === english(san!)],
+    [`^Et après …?(${SAN}) \\?$`, ([san], { moves }) => moves.at(-1)?.san === english(san!)],
     ['Avant de reprendre, cherche une prise qui attaque', (_, { best, moves }) => !!best!.captured && best!.to !== moves[1]!.to && targets(best!).length > 0],
 ];
 
@@ -271,6 +276,7 @@ const ANSWERS: Wordings = [
     [`^(?:Oui, |C’était )(${PIECE})(?: !)?$`, ([name], { now, reader, answers, touched }) => (touched ? [touched] : answers).some((square) => isNamed(now, square, name!, reader))],
     [`^(?:Oui, |C’était )(${SAN})(?: !)?$`, ([san], { now }) => !!play(now.fen, [san!])],
     [`(${PIECE}) l’attaque`, ([who], { now, answers: [answer] }) => captures(now, answer!, at(now, spot(now, who!)!)!.color).some(({ from }) => now.find(who!).squares.includes(from))],
+    [`^Une? (${NOUN}) l’attaque`, ([noun], { now, answers: [answer] }) => captures(now, answer!, other(at(now, answer!)!.color)).some(({ piece }) => piece === ROLES[noun!])],
     ['Rien ne l([ea]) défend\\.', ([gender], { now, target }) => !now.attackers(target, at(now, target)!.color).length && fits(now, target, gender === 'a')],
     [`(Il|Elle) est défendue?, mais une? (${NOUN}) vaut plus qu’une? (${NOUN})`, ([it, dear, cheap], { now, target }) => at(now, target)?.type === ROLES[dear!] && PRICE[ROLES[cheap!]!] < PRICE[ROLES[dear!]!] && fits(now, target, it === 'Elle')
         && now.attackers(target, at(now, target)!.color).length > 0 && captures(now, target, other(at(now, target)!.color)).some(({ piece }) => piece === ROLES[cheap!])],
@@ -285,6 +291,7 @@ const ANSWERS: Wordings = [
         const guards = was.attackers(answer as Square, reader);
         return guards.length === 1 && isNamed(was, guards[0], guard!, reader) && now.find(who!).squares.some((from) => now.attackers(answer as Square, moves[1]!.color).includes(from));
     }],
+    [`Qui d’autre l[ea] défendait \\? Personne : (${PIECE}) peut maintenant l[ea] prendre`, ([who], { was, now, moves, reader, answers: [answer] }) => was.attackers(answer as Square, reader).length === 1 && now.find(who!).squares.some((from) => now.attackers(answer as Square, moves[1]!.color).includes(from))],
     [`Quand (${PIECE}) s’en va, il prend (${PIECE})`, ([front, behind], { now, reader }) => pieces(now, other(reader)).some(({ square }) => through(now, front!, behind!, square))],
     ['Deux menaces, et un seul coup pour y répondre', (_, { now, answers }) => answers.every((square) => risk(now, square) > 0)],
     [`Tu dois répondre à l’échec, et (${PIECE}) tombe`, ([name], { now, reader, answers }) => new Chess(now.fen).isCheck() && isNamed(now, answers[1], name!, reader)],
@@ -344,6 +351,8 @@ const PRAISES: Wordings = [
     [`(${PIECE}) n’avait aucun défenseur`, ([name], { was, own, reader }) => captured(own, name!, reader) && !was.attackers(takenOn(own), other(own.color)).length],
     [`(${PIECE}) était attaquée? (${COUNT}) et défendue? (${COUNT})`, ([name, attacked, guarded], { was, own, reader }) => captured(own, name!, reader) && counts(was, own.to, attacked!, guarded!)],
     ['Tu l’as prise? : ', (_, { own }) => !!own.captured],
+    [`(Deux|Trois|Quatre) attaquants sur ([a-h][1-8]), (un seul|deux|trois) défenseurs?`, ([many, square, few], { was, own }) => own.to === square && !!own.captured && was.attackers(own.to, own.color).length >= { Deux: 2, Trois: 3, Quatre: 4 }[many!]! && was.attackers(own.to, other(own.color)).length === { 'un seul': 1, deux: 2, trois: 3 }[few!]],
+    [`^Deux : (${PIECE}) et (${PIECE})\\. Il n’a qu’un coup`, (names, { now, own }) => names.every((name) => now.struck(name, own.to))],
     [`(${PIECE}) (attaquait|protégeait) (${PIECE})`, ([who, does, name], { was, reader }) => (colorOf(who!, reader) === colorOf(name!, reader)) === (does === 'protégeait') && was.find(who!).squares.some((from) => was.find(name!).squares.some((square) => was.attackers(square, at(was, from)!.color).includes(from)))],
     [`Même défendue?, une? (${NOUN}) vaut plus qu’une? (${NOUN})`, ([dear, cheap], { own }) => own.captured === ROLES[dear!] && own.piece === ROLES[cheap!] && PRICE[own.piece] < PRICE[own.captured!]],
     [`Il a pris (${PIECE}) avec (${PIECE})\\. Tu reprends`, ([name, who], { last, own, reader }) => captured(last, name!, reader) && moved(last, who!, reader) && !!own.captured && own.to === last!.to],
@@ -434,6 +443,12 @@ const hunted = (name: string, stand: Stand): boolean => {
 const TITLES: Wordings = [
     [`^Trouve mieux que (${SAN})$`, ([san], { own }) => own.san === english(san!)],
     [`^…?(${SAN}) lâche (?:l[ea] (${NOUN})|([a-h][1-8]))$`, ([san, noun, square], stand) => stand.last?.san === english(san!) && after(stand).some((move) => move.color === stand.own.color && !!move.captured && (square ? move.to === square : move.captured === ROLES[noun!]))],
+    // Véra asks what a move cost, and gives nothing away.
+    [`^Que (?:coûte|lâche) …?(${SAN}) \\?$`, ([san], stand) => (stand.kind === 'fine' ? stand.last : stand.own)?.san === english(san!) && (stand.kind === 'fine' ? after(stand) : stand.answer).some((move) => !!move.captured && move.color === (stand.kind === 'fine' ? stand.reader : other(stand.reader)))],
+    [`^Et après (${SAN}) \\?$`, ([san], { best, own, kind }) => (kind === 'fine' ? own : best)?.san === english(san!)],
+    [`^Où est (${PIECE}) \\?$`, ([king], stand) => stand.own.san.startsWith('O-O') || hunted(king!, stand)],
+    [`^Qui défend (${PIECE}) \\?$`, ([name], stand) => ours(name!, stand) && hit(name!, [stand.own, ...stand.answer], stand.reader)],
+    [`^Qui défend ce(?:tte)? (${NOUN}) \\?$`, ([noun], stand) => strikers(stand).some(({ captured: taken }) => taken === ROLES[noun!])],
     [`^…?(${SAN}) permet le mat$`, ([san], stand) => stand.last?.san === english(san!) && after(stand).some((move) => move.san.endsWith('#'))],
     [`^(Deux|Trois|Quatre) contre (un|deux|trois)$`, ([many, few], { was, own }) => was.attackers(own.to, own.color).length >= { Deux: 2, Trois: 3, Quatre: 4 }[many!]! && was.attackers(own.to, other(own.color)).length === { un: 1, deux: 2, trois: 3 }[few!]],
     ['^Rien ne l([ea]) défendait$', ([gender], { was, own }) => !!own.captured && !was.attackers(takenOn(own), other(own.color)).length && (gender === 'a') === 'rq'.includes(own.captured)],
@@ -504,12 +519,19 @@ const GENERAL = new RegExp(`^(?:${[
 
 const sentences = (text: string): string[] => text.split(/(?<=[.!?]) (?=[^:!?])/);
 
+/** The wordings, compiled once. */
+const compiled = new Map<string, RegExp>();
+function matches(text: string, wording: string): IterableIterator<RegExpExecArray> {
+    if (!compiled.has(wording)) compiled.set(wording, new RegExp(wording, 'g'));
+    return text.matchAll(compiled.get(wording)!);
+}
+
 /** Reads a text on its board: what it claims, what it names, what it draws. */
 function read(html: string, wordings: Wordings, stand: Stand, where: string, verdict: Verdict, shapes: readonly InsightShape[] = []): void {
     const wrong = (what: string) => verdict.faults.push(`${where} « ${text} » : ${what}`);
     // « à son tour » is no rook.
-    const text = plain(html).replace(/[\u00a0\u202f]/g, ' ').replace(/ à (?:son|ton) tour\b/g, ' à tour');
-    const claims = wordings.flatMap(([wording, holds]) => [...text.matchAll(new RegExp(wording, 'g'))].map((match) => {
+    const text = stated(plain(html).replace(/[\u00a0\u202f]/g, ' ')).replace(/ à (?:son|ton) tour\b/g, ' à tour');
+    const claims = wordings.flatMap(([wording, holds]) => [...matches(text, wording)].map((match) => {
         let right = false;
         try {
             right = holds(match.slice(1), stand);
@@ -565,7 +587,7 @@ const names = (text: string, move: Move): boolean => [...plain(text).matchAll(ne
 
 /** What it says of a threat is read on the board the threat would leave. */
 function readPraise(html: string, stand: Stand, verdict: Verdict, shapes: readonly InsightShape[]): void {
-    const [, said, threat, rest] = plain(html).match(new RegExp(`^(.*[Tt]u menaces (?:mat )?\\(?(${SAN})\\)?\\.) (.+)$`)) ?? [];
+    const [, said, threat, rest] = stated(plain(html)).match(new RegExp(`^(.*[Tt]u menaces (?:mat )?\\(?(${SAN})\\)?\\.) (.+)$`)) ?? [];
     const next = threat && played(stand.now, threat, stand.reader);
     if (!said || !next || !rest) return read(html, PRAISES, stand, 'éloge', verdict, shapes);
     read(said, PRAISES, stand, 'éloge', verdict);
@@ -616,7 +638,7 @@ function judgeQuiz(quiz: Quiz, { better, answer, played }: { better: readonly Mo
             if (answers.includes(move.lan)) continue;
             const [, san, said] = plain(quiz.wrong(move.lan)).match(/^(\S+) \? (.+)$/) ?? [];
             const same = !!move.captured && !!stand.best?.captured && move.to === stand.best.to;
-            if (san !== frenchSan(move) || (said === 'La bonne cible, mais pas avec cette pièce.') !== same || (!same && !/^(?:Il y a plus fort|Il a mieux)\. .+[.?]$/.test(said ?? ''))) wrong(`à ${move.san} joué, « ${plain(quiz.wrong(move.lan))} »`);
+            if (san !== frenchSan(move) || /^La bonne cible, mais pas avec cette pièce\.$|^Bonne cible, mauvaise pièce\.$/.test(said ?? '') !== same || (!same && !/^(?:Il y a plus fort|Il y a mieux|Il a mieux)\. .+[.?]$/.test(said ?? ''))) wrong(`à ${move.san} joué, « ${plain(quiz.wrong(move.lan))} »`);
         }
     }
 }
