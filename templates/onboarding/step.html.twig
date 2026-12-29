@@ -116,7 +116,7 @@
     {% elseif step == 'table' %}
         <section class="flex flex-col items-center gap-2 text-center">
             <h1 class="page-title">Choisis ta table</h1>
-            <p class="welcome-lead">Un damier, des pièces, une ambiance : tu en changeras quand tu veux.</p>
+            <p class="welcome-lead">Un damier, des pièces, une ambiance. Tu en changeras quand tu veux.</p>
         </section>
         <form method="post" action="{{ path('onboarding_finish') }}" class="flex flex-col gap-4">
             <input type="hidden" name="_token" value="{{ csrf_token('onboarding') }}">
