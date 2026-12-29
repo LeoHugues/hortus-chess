@@ -147,9 +147,10 @@
 .coach-card:has(input:checked) .michel .tilt { transform: rotate(3deg); }
 .coach-card:has(input:checked) .michel .head { animation: michel-hop .62s var(--ease-out); }
 .coach-card:has(input:checked) .vera .earring { transform: rotate(-3deg); }
-/* The button under the cards names the one chosen (templates/onboarding/step.html.twig). */
-form:has([name="settings[coach]"][value="michel"]:checked) .coach-chosen > :not([data-coach="michel"]),
-form:has([name="settings[coach]"][value="vera"]:checked) .coach-chosen > :not([data-coach="vera"]) { display: none; }
+/* The button under the cards names the one chosen (templates/onboarding/step.html.twig). The one to hide is named: with « :not() »
+   alone, the whole page was styled again at each word shown anywhere in the app (tests/js/styles.test.ts). */
+form:has([name="settings[coach]"][value="michel"]:checked) .coach-chosen [data-coach="vera"],
+form:has([name="settings[coach]"][value="vera"]:checked) .coach-chosen [data-coach="michel"] { display: none; }
 .coach-card:has(input:focus-visible) { outline: 2px solid var(--color-text); outline-offset: 4px; }
 
 /* —— Fixed heights: a dock on the screens, the large coach (dialogs), the home page ——
