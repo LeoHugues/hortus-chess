@@ -8,30 +8,32 @@ import { renderMoveTable } from '../chess/ui/MoveTable.ts';
 import { toWhitePov } from '../chess/ui/EvalBar.ts';
 import { StockfishEngine } from '../chess/infrastructure/StockfishEngine.ts';
 import { LichessData, pieceCount, type ExplorerResult } from '../chess/infrastructure/LichessData.ts';
-import { gameAccuracy, isError, LABELS, review, type MoveClass, type PositionEval, type ReviewedPly } from '../chess/domain/Review.ts';
+import { gameAccuracy, isError, isRecapture, LABELS, review, type MoveClass, type PositionEval, type ReviewedPly } from '../chess/domain/Review.ts';
 import { classBadge, frenchEval } from '../chess/ui/ClassBadge.ts';
 import { MomentCards, noMoment, progress, ruleCard, type Stop as MomentStop } from '../chess/ui/Moments.ts';
 import { keepSeenStops, seenStops } from '../chess/ui/seenStops.ts';
 import { keepers, type Moment } from '../chess/domain/coach/Journey.ts';
 import { trainingFor } from '../chess/domain/coach/Lessons.ts';
-import type { Quiz, Said } from '../chess/domain/coach/Quiz.ts';
-import { explainMistake, explainMove, isRecapture } from '../chess/domain/Insight.ts';
+import type { Quiz } from '../chess/domain/coach/Quiz.ts';
+import { explainMove } from '../chess/domain/Insight.ts';
+import { Again, type Tried } from '../chess/domain/coach/Again.ts';
 import { gameIdea } from '../chess/domain/coach/PuzzleCoach.ts';
 import type { Demonstration, Question } from '../chess/domain/coach/Demonstration.ts';
 import { investigate, keepSeconds, type LineSearch, type PlyEvidence, type ProbeLine } from '../chess/domain/coach/Evidence.ts';
 import { type CoachedPly, type CoachOptions, GameCoach } from '../chess/domain/coach/GameCoach.ts';
 import { type Level, LEVELS, levelOf } from '../chess/domain/coach/Pedagogy.ts';
-import { PlainCoach } from '../chess/domain/coach/PlainCoach.ts';
 import type { Scene } from '../chess/domain/coach/Staging.ts';
 import { freeCorner } from '../chess/ui/arrowGeometry.ts';
 import { BoardArrows } from '../chess/ui/BoardArrows.ts';
+import { QuizBoard } from '../chess/ui/QuizBoard.ts';
 import { SceneBoard, type Shown } from '../chess/ui/SceneBoard.ts';
+import { headline, judged, manner, notThatOne, pagesOf, placeOn, playedOn, probing, refutation, staged, TAKEN_BACK } from '../chess/ui/Telling.ts';
 import {
     classCount, colorOfPly, estimateSeconds, formatDuration, phaseReport, phaseStarts, SHOWN_CLASSES, suggestedTheme,
     type PhaseStarts, type ReportPly,
 } from '../chess/domain/GameReport.ts';
 import { formatEvaluation, winPercent } from '../chess/domain/WinningChances.ts';
-import type { Color, Evaluation, Uci } from '../chess/domain/types.ts';
+import { type Color, type Evaluation, turnOf, type Uci } from '../chess/domain/types.ts';
 import { feedback, moveCue, playerSettings } from '../chess/ui/page.ts';
 import { postJson } from '../chess/ui/http.ts';
 import { celebrate, confetti, type Reward } from '../chess/ui/Celebration.ts';
@@ -70,6 +72,20 @@ const SEARCH_SHARE = 80;
 const TIMING = { coach: REACTION_DELAY, ring: 900, ringLight: 600, ringGap: 120, later: 450, celebrate: 2400, holdDelay: 380, holdRepeat: 110, playStep: 700 };
 
 type Accuracy = { white?: number | null; black?: number | null };
+
+/** « À toi »: a move of the player's own to find again, by its ply. */
+interface Attempt {
+    ply: number;
+    /** Who judges the moves tried, and the engine as long as the try lasts. */
+    again: Again;
+    search: LineSearch;
+    /** Waiting for a move, looking at one, showing what a wrong one allows. */
+    state: 'open' | 'checking' | 'refuted';
+    /** That move, until it is taken back, and the evaluation it leads to. */
+    tried: Move | null;
+    worth?: Tried['worth'];
+}
+
 type View = 'summary' | 'review';
 type State = 'offer' | 'progress' | 'done' | 'error';
 
@@ -191,8 +207,8 @@ export default class extends Controller<HTMLElement> {
     private lineId = 0;
     /** The stop shown (its place on the way, domain/coach/Journey.ts), or null between two of them. */
     private stopAt: number | null = null;
-    /** The question asked at that stop, the hints given, and how it ended. */
-    private quiz: { quiz: Quiz; hints: number; done: 'found' | 'given' | null; found: string[] } | null = null;
+    /** The question asked at that stop. */
+    private quiz: QuizBoard | null = null;
     /** What has been shown of the stop. */
     private readonly shownThere = new Set<Question>();
     /** The stops gone through to their rule. */
@@ -237,8 +253,8 @@ export default class extends Controller<HTMLElement> {
     private playTimer = 0;
     /** The engine's best move from the position on the board. */
     private engineMove: Uci | null = null;
-    /** « À toi »: the player's move to find again (its ply, and the move to find). */
-    private retrying: { ply: number; played: string } | null = null;
+    /** « À toi »: the player's move to find again. */
+    private retrying: Attempt | null = null;
     private held = false;
     private selected: number | null = null;
     private timers: number[] = [];
@@ -402,8 +418,10 @@ export default class extends Controller<HTMLElement> {
         if (view === 'review') {
             this.closePanel();
             this.element.focus({ preventScroll: true });
-            if (speak) this.renderComment(0);
+            if (speak && (this.asking || this.retrying)) this.askOn();
+            else if (speak) this.renderComment(0);
         } else {
+            this.takeBack();
             window.clearTimeout(this.commentTimer);
             this.coach?.silence();
             if (speak) this.sayVerdict(false);
@@ -443,11 +461,14 @@ export default class extends Controller<HTMLElement> {
             else this.show(target);
             return;
         }
-        if (this.quiz && !this.quiz.done) {
+        if (this.goesOn) {
+            if (!this.stage.finish()) this.coach?.next();
+            return;
+        }
+        if (this.asking) {
             this.giveUp();
             return;
         }
-        if ((this.answer || this.stopAt !== null) && (this.stage.finish() || this.coach?.next())) return;
         const step = this.nextStep();
         if (step) {
             this.showAnswer(this.answerTo(step)!);
@@ -481,6 +502,17 @@ export default class extends Controller<HTMLElement> {
             this.playTimer = window.setTimeout(run, TIMING.playStep);
         };
         run();
+    }
+
+    /** Whether the coach has not finished what he is showing: a stop, an answer, or what a wrong move allows. */
+    private get goesOn(): boolean {
+        const told = this.retrying?.state === 'refuted' || (!this.asking && (!!this.answer || this.stopAt !== null));
+        return told && (this.stage.walking || !!this.coach?.more);
+    }
+
+    /** Whether a question waits for its answer. */
+    private get asking(): boolean {
+        return !!this.quiz && !this.quiz.over;
     }
 
     private stopPlayback(): void {
@@ -550,46 +582,38 @@ export default class extends Controller<HTMLElement> {
     }
 
     private askQuiz({ index }: Moment, quiz: Quiz): void {
-        this.quiz = { quiz, hints: 0, done: null, found: [] };
-        this.element.classList.add('is-asking');
-        window.clearTimeout(this.commentTimer);
         if (!quiz.after.length) {
-            this.retrying = { ply: index + 1, played: this.gameMoves[index]!.san };
-            this.stage.close();
-        } else {
-            // The answer of the opponent's one has to see, played on the board.
-            const way: Shown[] = [this.shown(this.current)];
-            for (const uci of quiz.after.slice(1)) {
-                const move = new Chess(way.at(-1)!.fen).move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] });
-                way.push({ fen: move.after, last: move.lan, move });
-            }
-            this.stage.open(way, [{ at: way.length - 1, shapes: [] }]);
+            this.startTry(index + 1, quiz);
+            return;
         }
+        window.clearTimeout(this.commentTimer);
+        // The answer of the opponent's one has to see, played on the board.
+        const way = playedOn(this.shown(this.current), quiz.after.slice(1));
+        this.stage.open(way, [{ at: way.length - 1, shapes: [] }]);
+        this.pose(quiz);
+        this.askOn();
+    }
+
+    private pose(quiz: Quiz): void {
+        this.quiz = new QuizBoard(quiz, this.board, (line, title) => this.speak(line, headline(title)));
+        this.element.classList.add('is-asking');
         this.badgesTarget.replaceChildren();
         this.board.setMovable(quiz.does === 'touch' ? 'none' : quiz.side === 'w' ? 'white' : 'black');
-        this.speak({ text: quiz.text, mood: 'think', tone: 'sun' }, this.plainTitle(quiz.title));
+    }
+
+    /** What is asked, on its board: the first time, after a wrong move, or back from the report. */
+    private askOn(): void {
+        this.takeBack();
+        if (this.asking) this.quiz!.ask();
+        else this.speak(lines().retryStart(escapeHtml(frenchSan(this.gameMoves[this.current]!.san))), headline('À toi'));
+        this.renderActions();
     }
 
     /** A square touched while the coach asks for a piece. */
     private touched(square: string): void {
         const { quiz } = this;
-        if (!quiz || quiz.done || quiz.quiz.does !== 'touch' || !new Chess(this.shownFen).get(square as ChessSquare)) return;
-        const { answers, all } = quiz.quiz;
-        if (!answers.includes(square)) {
-            feedback().play('error');
-            this.board.markWrong(`${square}${square}` as Uci);
-            this.speak({ text: quiz.quiz.wrong(square), mood: 'think', tone: 'sun' }, this.plainTitle('Pas celle-là'));
-            return;
-        }
-        if (!quiz.found.includes(square)) quiz.found.push(square);
-        if (all && quiz.found.length < answers.length) {
-            feedback().play('select');
-            this.board.mark(quiz.found);
-            this.speak({ text: 'En voilà une. Et l’autre ? Touche-la.', mood: 'happy', tone: 'sun' }, this.plainTitle(lines().ONE_OF_TWO));
-            return;
-        }
-        feedback().play('success');
-        this.settle(square);
+        if (!quiz || quiz.over || quiz.quiz.does !== 'touch' || !new Chess(this.shownFen).get(square as ChessSquare)) return;
+        if (quiz.touch(square)) this.settle(square);
     }
 
     /** A move played on a board that is not the player's own turn: the opponent's answer, or the rest of a combination. */
@@ -597,29 +621,14 @@ export default class extends Controller<HTMLElement> {
         const { quiz } = this;
         if (!quiz) return;
         const { answers, after, shown } = quiz.quiz;
-        if (answers.includes(move.lan)) {
-            feedback().play('success');
-            // The coach goes on from the move just found, when it is the one shown.
-            const answer = shown && move.lan === answers[0] ? this.answerTo(shown) : null;
-            if (answer) this.showAnswer(answer, move);
-            else this.settle(move.lan);
+        if (!quiz.play(move.lan)) {
+            this.later(() => this.quiz === quiz && !quiz.over && this.board.setPosition(this.shownFen, after.at(-1) ?? null), TAKEN_BACK);
             return;
         }
-        feedback().play('error');
-        this.speak({ text: quiz.quiz.wrong(move.lan), mood: 'think', tone: 'sun' }, this.plainTitle('Cherche encore'));
-        window.setTimeout(() => this.board.setPosition(this.shownFen, after.at(-1) ?? null), 450);
-    }
-
-    /** « Indice »: where to look. */
-    private giveHint(): void {
-        const { quiz } = this;
-        if (!quiz || quiz.done) return;
-        const hint = quiz.quiz.hints[quiz.hints++];
-        if (!hint) return;
-        feedback().play('select');
-        this.board.mark(hint.marks);
-        this.speak({ text: hint.text, mood: 'think', tone: 'sun' }, this.plainTitle('Un indice'));
-        this.renderActions();
+        // The coach goes on from the move just found, when it is the one shown.
+        const answer = shown && move.lan === answers[0] ? this.answerTo(shown) : null;
+        if (answer) this.showAnswer(answer, move);
+        else this.settle(move.lan);
     }
 
     private giveUp(): void {
@@ -633,25 +642,20 @@ export default class extends Controller<HTMLElement> {
     private settle(found: string | null): void {
         const { quiz } = this;
         if (!quiz) return;
+        this.takeBack();
+        const { way, stops, page } = quiz.answer(this.shown(this.current), quiz.quiz.after.slice(1), found);
+        const here = placeOn(way, this.board.chess.fen());
         this.board.setShapes([]);
-        const { after, answers, does } = quiz.quiz;
-        const { title, text, shapes }: Said = quiz.quiz.tell(found);
-        const way: Shown[] = [this.shown(this.current)];
-        for (const uci of [...after.slice(1), ...(does === 'play' ? [found ?? answers[0]!] : [])]) {
-            const move = new Chess(way.at(-1)!.fen).move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] });
-            way.push({ fen: move.after, last: move.lan, move });
-        }
-        this.endQuiz(found ? 'found' : 'given');
-        this.stage.open(way, [{ at: way.length - 1, shapes }], found || does === 'touch' ? way.length - 1 : way.length - 2);
-        const said: CoachPart = { line: { text, mood: found ? 'cheer' : 'happy', tone: found ? 'good' : null }, titleHtml: this.plainTitle(title), colour: shapes[0]?.tone ?? 'reply' };
-        this.sayWithRule([said]);
+        this.endQuiz();
+        this.stage.open(way, stops, here);
+        this.sayWithRule([page]);
         this.renderStop();
         this.renderActions();
     }
 
-    private endQuiz(done: 'found' | 'given'): void {
+    private endQuiz(): void {
         if (!this.quiz) return;
-        this.quiz.done = done;
+        this.quiz.over = true;
         this.element.classList.remove('is-asking');
         this.board.setMovable('both');
     }
@@ -700,6 +704,7 @@ export default class extends Controller<HTMLElement> {
         this.coachCache = null;
         this.verdictSaid = false;
         this.forgetStops();
+        this.show(this.current, true, false);
         this.stopAt = null;
         this.renderMoments();
         this.sayVerdict(false);
@@ -717,16 +722,12 @@ export default class extends Controller<HTMLElement> {
         else if (question === 'play') await this.playEngineMove();
     }
 
-    /** The answer kept with the review: the same reasons as in the bubble, at once. */
+    /** The answer kept with the review: the same reasons as in the bubble, at once. An older one kept none: during a try, they have been read since. */
     private answerTo(question: Question): Demonstration | null {
-        const at = this.retrying?.ply ?? this.current;
+        const { retrying } = this;
+        const at = retrying?.ply ?? this.current;
         if (this.reviewing || !this.isGame || !this.plyAt(at)) return null;
-        return this.answers.demonstrate(at - 1, question);
-    }
-
-    /** Who answers: the coach with the engine's lines, or, for a review older than them, with the board alone. */
-    private get answers(): Pick<GameCoach, 'demonstrate' | 'tried'> {
-        return this.gameCoach() ?? new PlainCoach(this.reviewed!, this.gameMoves, this.player, playerSettings().coach);
+        return this.gameCoach()?.demonstrate(at - 1, question) ?? retrying?.again.demonstrate(question) ?? null;
     }
 
     /** @param found the move just found by the player: it is on the board already */
@@ -734,13 +735,12 @@ export default class extends Controller<HTMLElement> {
         this.stopPlayback();
         window.clearTimeout(this.commentTimer);
         const at = this.retrying?.ply ?? this.current;
-        const way: Shown[] = [this.shown(at), ...answer.beats.flatMap((beat) => beat.boards)];
-        let place = 0;
-        const stops = answer.beats.map(({ boards, shapes }) => ({ at: (place += boards.length), shapes }));
+        const { way, stops } = staged(this.shown(at), answer);
+        if (!found) this.takeBack();
         // During a try, the board is back before the move: it is played again, unless the answer starts from there.
         const here = found ? way.findIndex(({ move }) => move?.lan === found.lan) : this.retrying ? way.findIndex(({ fen }, i) => i < stops[0]!.at && fen === this.fenAt(at - 1)) : undefined;
         this.endTry();
-        this.endQuiz(found ? 'found' : 'given');
+        this.endQuiz();
         this.shownThere.add(answer.question);
         this.answer = { ...answer, found };
         if (this.current !== at) {
@@ -759,22 +759,15 @@ export default class extends Controller<HTMLElement> {
 
     /** The answer in the bubble, a page for each of its steps: turned, it goes on on the board. */
     private sayAnswer(animate = false): void {
-        const { answer } = this;
+        const { answer, moment } = this;
         const ply = this.plyAt(this.current);
         if (!answer || !ply) return;
-        const title = this.answerTitle(answer, ply);
-        const mood = answer.found && answer.question === 'play' ? 'cheer' : answer.found || answer.question === 'play' ? 'happy' : 'think';
-        const tone = answer.found || answer.question === 'play' ? 'good' : null;
+        const { question, found } = answer;
+        // Off the way, a mistake has the title of its verdict.
+        const told = manner(moment ?? { lesson: '', remedy: null }, question, found && frenchSan(found.san));
         // Straight from the question: the move played comes first.
-        const own = answer.question === 'why' && this.quiz && !this.quiz.quiz.after.length ? `Tu as joué <strong>${escapeHtml(frenchSan(ply.san))}</strong>. ` : '';
-        const first = answer.found && answer.question === 'play' ? `${lines().FOUND} ` : own;
-        const parts = answer.beats.map(({ phrases, shapes }, i): CoachPart => ({
-            line: { text: `${i === 0 ? first : ''}${phrases.join(' ')}`, mood, tone },
-            titleHtml: title,
-            // A step of its own, even with nothing drawn.
-            colour: shapes[0]?.tone ?? 'reply',
-        }));
-        this.sayWithRule(parts, { animate });
+        const own = question === 'why' && this.quiz && !this.quiz.quiz.after.length ? `Tu as joué <strong>${escapeHtml(frenchSan(ply.san))}</strong>.` : '';
+        this.sayWithRule(pagesOf(answer, this.answerTitle(answer, ply, told.title), told, told.first || own), { animate });
     }
 
     private sayWithRule(parts: CoachPart[], options: Pick<PartsOptions, 'animate'> = {}): void {
@@ -790,22 +783,21 @@ export default class extends Controller<HTMLElement> {
     }
 
     /** Above an answer: the verdict on the move, or whose move is shown instead; and the evaluation it leads to. */
-    private answerTitle({ about, found }: Demonstration & { found: Move | null }, ply: ReportPly): string {
+    private answerTitle({ about, found, question }: Demonstration & { found: Move | null }, ply: ReportPly, title: string): string {
         const san = frenchSan(ply.san);
         const { moment } = this;
         if (moment) {
             const at = about === 'move' || about === 'answer' ? this.current : this.current - 1;
             // Nearly as good is not as good: the evaluation is that of the best move.
             const other = !!found && about === 'instead' && found.lan !== ply.best;
-            const lesson = found ? lines().foundTitle(frenchSan(found.san)) : this.answer?.question === 'play' ? moment.remedy ?? moment.lesson : moment.lesson;
             // The sign of the move beside what it costs; not where the lines compared say it already.
-            const sign = this.answer?.question === 'why' ? classBadge(ply.class, false).outerHTML : '';
-            return `${this.plainTitle(lesson)}${other ? '' : moment.compared.length && this.level === 'confirme' ? sign : this.shownEval(at) || sign}`;
+            const sign = question === 'why' ? classBadge(ply.class, false).outerHTML : '';
+            return `${headline(title)}${other ? '' : moment.compared.length && this.level === 'confirme' ? sign : this.shownEval(at) || sign}`;
         }
         const heads = { move: this.verdictHead(ply), instead: this.plainTitle(`À la place de ${san}`), answer: this.plainTitle('Ta réponse'), chance: this.plainTitle('L’occasion') };
         const from = about === 'instead' || about === 'chance' ? this.current - 1 : this.current;
         const evaluation = found && found.lan !== ply.best ? '' : frenchEval(this.evalAfter(from));
-        return `${found ? this.plainTitle(lines().foundTitle()) : heads[about]}<span class="coach-head-eval">${evaluation}</span>`;
+        return `${found ? this.plainTitle(title) : heads[about]}<span class="coach-head-eval">${evaluation}</span>`;
     }
 
     /** Off the review (a variation, a game not analysed yet), the engine answers « Que jouer ? »: its move, played on. */
@@ -827,57 +819,111 @@ export default class extends Controller<HTMLElement> {
         if (uci && id === this.lineId && this.element.isConnected && fen === this.shownFen) this.playUci(uci);
     }
 
-    /** The best reply to a move, from the review. */
-    private replyTo(at: number): Uci | null {
-        return (this.plyAt(at) && this.reviewed?.[at]?.best) || null;
-    }
-
-    /** « À toi »: back before one's own mistake, to find a better move. One that is not good enough is taken back. */
+    /**
+     * « À toi »: back before one's own mistake, to find a better move, as in « Mes erreurs ». While the coach asks, the key
+     * gives a hint; after a wrong move, it takes it back.
+     */
     retry(): void {
-        if (this.quiz && !this.quiz.done) {
-            this.giveHint();
+        if (this.asking && this.retrying?.state !== 'refuted') {
+            this.quiz!.hint();
+            this.renderActions();
             return;
         }
-        const ply = this.plyAt(this.current);
-        if (!this.retryable() || !ply) return;
-        this.stopPlayback();
-        const target = this.current;
-        const { stopAt } = this;
-        this.show(target - 1, true, false);
+        if (this.retrying) {
+            feedback().play('select');
+            this.askOn();
+            return;
+        }
+        if (!this.retryable()) return;
+        feedback().play('select');
+        const { current, stopAt } = this;
+        this.show(current - 1, true, false);
         this.stopAt = stopAt;
         this.renderStop();
-        this.retrying = { ply: target, played: ply.san };
-        this.element.classList.add('is-retrying');
-        // The player's turn to look: nothing is shown on the board.
-        this.stage.close();
-        feedback().play('select');
+        this.startTry(current);
+    }
+
+    /** The player's turn to look: nothing is shown on the board. @param quiz what the coach asks at a stop; else there is only the board */
+    private startTry(ply: number, quiz?: Quiz): void {
+        const again = Again.at(ply - 1, this.reviewed!, this.gameMoves, this.phases, this.coachOptions());
+        const attempt: Attempt = { ply, again, state: 'open', tried: null, search: probing(() => (this.engine ??= new StockfishEngine()), () => this.retrying === attempt) };
+        this.retrying = attempt;
         window.clearTimeout(this.commentTimer);
-        this.speak(lines().retryStart(escapeHtml(frenchSan(ply.san))), this.plainTitle('À toi'));
+        this.stage.close();
+        this.badgesTarget.replaceChildren();
+        const asked = quiz ?? again.ask(false);
+        if (asked) this.pose(asked);
+        else {
+            // A review older than the engine's lines has not kept them: they are asked for meanwhile, and the hints come with them.
+            void again.prepare(attempt.search).then(() => {
+                const later = this.retrying === attempt ? again.ask(false) : null;
+                if (!later) return;
+                this.pose(later);
+                if (attempt.state !== 'open') this.board.setMovable('none');
+                this.renderActions();
+            }, () => undefined);
+        }
+        this.askOn();
+    }
+
+    /** A move played during a try: a good one, and what it is for; or another, and what it allows, unless that gives the move to find away. */
+    private async tried(move: Move): Promise<void> {
+        const attempt = this.retrying!;
+        const { again } = attempt;
+        attempt.state = 'checking';
+        attempt.tried = move;
+        this.board.setMovable('none');
+        this.renderActions();
+        const { holds, shown, moment, worth } = await judged(again, move.lan, attempt.search, () => attempt.tried === move && this.speak(lines().mistakeChecking(), headline(frenchSan(move.san))));
+        // Left meanwhile.
+        if (this.retrying !== attempt || attempt.tried !== move || !this.element.isConnected) return;
+        feedback().play(holds ? 'success' : 'error');
+        if (holds) {
+            if (shown) this.showAnswer(shown, move);
+            else {
+                this.endTry();
+                this.endQuiz();
+                this.speak(lines().mistakeFound(), headline(lines().foundTitle(frenchSan(move.san))));
+                this.renderActions();
+            }
+            return;
+        }
+        this.board.markWrong(move.lan);
+        if (shown && moment) {
+            const { way, stops, pages } = refutation(move, shown, moment);
+            attempt.state = 'refuted';
+            attempt.worth = worth;
+            this.stage.open([this.shown(this.current), ...way], stops.map(({ at, shapes }) => ({ at: at + 1, shapes })), 1);
+            this.sayParts(pages, { animate: true });
+        } else {
+            this.speak(notThatOne(move, again, this.asking ? this.quiz!.quiz : null), headline('Cherche encore'));
+            this.later(() => {
+                if (this.retrying !== attempt || attempt.tried !== move) return;
+                this.takeBack();
+                this.renderActions();
+            }, TAKEN_BACK);
+        }
         this.renderActions();
     }
 
-    /** A move played during a try: the right one, or one nearly as good, and what it is for; or another, taken back. */
-    private tried(move: Move): void {
-        const { ply, played } = this.retrying!;
-        const answer = this.answers.tried(ply - 1, move.lan);
-        if (answer) {
-            feedback().play('success');
-            this.showAnswer(answer, move);
-            return;
-        }
-        if (move.lan === this.gameMoves[ply - 1]?.lan) {
-            this.speak(lines().retrySame(escapeHtml(frenchSan(played))), this.plainTitle('À toi'));
-        } else {
-            const said = lines().retryWrong(escapeHtml(frenchSan(move.san)));
-            this.speak({ ...said, text: this.quiz?.quiz.wrong(move.lan) ?? said.text }, this.plainTitle(this.quiz ? 'Cherche encore' : 'À toi'));
-        }
-        feedback().play('error');
-        window.setTimeout(() => this.board.setPosition(...this.position(this.current)), 450);
+    /** The board of a move tried, and of what it allows, is left. */
+    private takeBack(): void {
+        const { retrying } = this;
+        if (!retrying || retrying.state === 'open') return;
+        const { fen, last } = this.shown(this.current);
+        retrying.state = 'open';
+        retrying.tried = null;
+        this.stage.close();
+        this.board.setShapes([]);
+        this.board.setPosition(fen, last);
+        this.board.setMovable(turnOf(fen));
+        this.analyse();
     }
 
     private endTry(): void {
+        if (!this.retrying) return;
         this.retrying = null;
-        this.element.classList.remove('is-retrying');
+        this.board.setMovable('both');
     }
 
     private retryable(): boolean {
@@ -947,25 +993,24 @@ export default class extends Controller<HTMLElement> {
         }
         this.renderQuestions();
         this.learn();
-        if (this.quiz && !this.quiz.done) {
-            this.sayNext('la réponse', 'Suivant : la réponse');
+        if (this.goesOn) {
+            this.sayNext('la suite', 'Suivant : la suite de l’explication');
             return;
         }
-        if ((this.answer || this.stopAt !== null) && (this.stage.walking || this.coach?.more)) {
-            this.nextButtonTarget.disabled = false;
-            this.nextHintTarget.textContent = 'la suite';
-            this.nextButtonTarget.setAttribute('aria-label', 'Suivant : la suite de l’explication');
+        if (this.asking) {
+            this.sayNext('la réponse', 'Suivant : la réponse');
             return;
         }
         if (this.playTarget !== null) {
             this.nextButtonTarget.disabled = false;
-            this.nextHintTarget.textContent = `Passer → ${this.moveName(this.playTarget - 1)}`;
+            this.nextHintTarget.textContent = 'passer';
             this.nextButtonTarget.setAttribute('aria-label', `Aller directement à ${this.moveName(this.playTarget - 1)}`);
             return;
         }
         const step = this.nextStep();
         if (step) {
-            const text = step === 'play' ? 'que jouer ?' : this.quiz ? 'ce que tu as joué' : 'pourquoi ?';
+            // The move to find has been seen: the one played, now.
+            const text = step === 'play' ? 'que jouer ?' : this.quiz ? `et ${frenchSan(this.gameMoves[this.moment!.index]!.san)} ?` : 'pourquoi ?';
             this.sayNext(text, `Suivant : ${text}`);
             return;
         }
@@ -989,7 +1034,7 @@ export default class extends Controller<HTMLElement> {
     /** A stop shown to its end: its rule appears under the board. */
     private learn(): void {
         const { stopAt } = this;
-        if (stopAt === null || this.ruled || (this.quiz && !this.quiz.done) || this.stage.walking || this.coach?.more || this.nextStep()) return;
+        if (stopAt === null || this.ruled || this.asking || this.stage.walking || this.coach?.more || this.nextStep()) return;
         this.passed.add(stopAt);
         keepSeenStops(this.path, this.moments.flatMap(({ index }, i) => (this.passed.has(i) ? [index] : [])));
         this.ruled = true;
@@ -1015,10 +1060,11 @@ export default class extends Controller<HTMLElement> {
             button.classList.toggle('is-read', asked && over);
             button.disabled = !asked && !this.answerTo(question) && !(question === 'play' && this.engineAnswers());
         }
-        const asking = !!this.quiz && !this.quiz.done;
+        const { state } = this.retrying ?? {};
+        const asking = this.asking && state !== 'refuted';
         // The hints given, there is the answer left: « Suivant ».
-        this.retryButtonTarget.disabled = asking ? this.quiz!.hints >= this.quiz!.quiz.hints.length : !this.retryable() && !this.retrying;
-        this.retryButtonTarget.setAttribute('aria-pressed', String(this.element.classList.contains('is-retrying')));
+        this.retryButtonTarget.disabled = state === 'checking' || (asking ? !this.quiz!.hasHint : !this.retryable() && !this.retrying);
+        this.retryButtonTarget.setAttribute('aria-pressed', String(!asking && state === 'open'));
         this.retryButtonTarget.classList.toggle('is-hint', asking);
         this.tryLabelTarget.textContent = asking ? 'Indice' : 'À toi';
     }
@@ -1134,6 +1180,7 @@ export default class extends Controller<HTMLElement> {
     async runReview(): Promise<void> {
         if (!this.gameMoves.length || this.reviewing) return;
         this.leaveVariation();
+        this.endTry();
         this.reviewing = true;
         this.engine ??= new StockfishEngine();
         this.engine.stop();
@@ -1239,15 +1286,10 @@ export default class extends Controller<HTMLElement> {
 
     /**
      * After the evaluations, the lines that explain the moves (domain/coach/Evidence.ts): the threat each
-     * move makes, the recaptures that lose. Without them, the moves are commented the old way.
+     * move makes, the recaptures that lose. Without them, the moves have their verdicts alone.
      */
     private async investigate(plies: ReviewedPly[], probes: Array<ProbeLine | null>): Promise<Array<PlyEvidence | undefined>> {
-        const engine = this.engine;
-        if (!engine) return [];
-        const search: LineSearch = async (fen, options) => {
-            const line = (await engine.search(fen, options)).lines[0];
-            return line ? { cp: line.cp, mate: line.mate, pv: line.pv } : null;
-        };
+        const search = probing(() => (this.engine ??= new StockfishEngine()), () => this.element.isConnected);
         try {
             return await investigate(plies.map((p) => ({ fen: p.fen, uci: p.uci, class: p.class })), probes, search, (done, total) => {
                 if (!this.element.isConnected) throw new Error('gone');
@@ -1310,15 +1352,16 @@ export default class extends Controller<HTMLElement> {
     }
 
     private onMove(move: Move): void {
-        if (this.quiz && !this.quiz.done && this.quiz.quiz.after.length) {
+        if (this.asking && this.quiz!.quiz.after.length) {
             this.combined(move);
             return;
         }
-        if (this.retrying && this.current === this.retrying.ply - 1) {
-            this.tried(move);
+        if (this.retrying?.state === 'checking') return;
+        feedback().play(moveCue(move));
+        if (this.retrying?.state === 'open') {
+            void this.tried(move);
             return;
         }
-        feedback().play(moveCue(move));
         if (this.stage.here > 0) {
             // On from a position the coach was showing: a variation, by the moves that led there.
             const { ply, since } = this.standing;
@@ -1360,7 +1403,7 @@ export default class extends Controller<HTMLElement> {
     /** Shows a ply. `passing`: a move « Suivant » plays on its way to a moment (no word, no drawing). */
     private show(ply: number, setBoard = true, sound = true, passing = false): void {
         if (!passing) this.stopPlayback();
-        if (this.retrying && ply !== this.retrying.ply - 1) this.endTry();
+        this.endTry();
         const ahead = ply > this.shownPly;
         if (setBoard) {
             const [fen, last] = this.position(ply);
@@ -1371,7 +1414,7 @@ export default class extends Controller<HTMLElement> {
         }
         this.stage.close();
         this.answer = null;
-        this.endQuiz('given');
+        this.endQuiz();
         this.quiz = null;
         this.current = ply;
         const stop = passing || this.variationFrom !== null ? -1 : this.moments.findIndex(({ index }) => index + 1 === ply);
@@ -1495,17 +1538,14 @@ export default class extends Controller<HTMLElement> {
     }
 
     /**
-     * What is said of a move of the review as one comes to it: its scenes (domain/coach), when the review kept the engine's
-     * lines; else what the position alone tells (domain/Insight.ts), and, after a mistake, the answer that punishes it.
+     * What is said of a move as one comes to it. In the review, its scenes (domain/coach), read in the engine's lines: a review
+     * made before they were kept has its verdicts alone. Off it, what the move does, as the position shows it (domain/Insight.ts).
      */
     private reading(at: number): Scene[] {
         const move = this.moves[at - 1];
         if (!move) return [];
-        const options = { viewer: this.isGame ? this.player : null, coach: playerSettings().coach };
-        const ply = this.plyAt(at);
-        const coach = ply && this.gameCoach();
-        if (coach) return coach.commentAt(at - 1)?.scenes ?? [];
-        return (ply && isError(ply.class) ? explainMistake(move.before, move.lan, this.replyTo(at), options) : explainMove(move.before, move.lan, { ...options, last: this.moves[at - 2] ?? null })).scenes;
+        if (this.plyAt(at)) return this.gameCoach()?.commentAt(at - 1)?.scenes ?? [];
+        return explainMove(move.before, move.lan, { viewer: this.isGame ? this.player : null, coach: playerSettings().coach, last: this.moves[at - 2] ?? null }).scenes;
     }
 
     /**
@@ -1685,7 +1725,7 @@ export default class extends Controller<HTMLElement> {
             this.linesTarget.replaceChildren();
             this.renderTopLinesOff();
             this.engineStatusTarget.textContent = 'Stockfish 19, dans ton téléphone';
-            const stored = this.plyAt(at);
+            const stored = (this.retrying?.state === 'refuted' && this.retrying.worth) || this.plyAt(at);
             this.renderEval(stored ? { cp: stored.cp, mate: stored.mate } : at === 0 && this.reviewed ? START_EVAL : null);
             return;
         }
