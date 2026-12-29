@@ -96,7 +96,7 @@ const WAYS: Each<Readonly<Record<Remedy['does'], string>>> = {
         check: 'Regarde d’abord tes échecs.',
         mate: 'Regarde d’abord tes échecs.',
         strikes: 'Le meilleur coup attaque quelque chose.',
-        plain: 'Cherche le coup après lequel son idée ne marche plus.',
+        plain: 'Cherche le coup qui déjoue son idée.',
     },
     vera: {
         takes: 'Que peux-tu prendre ?',

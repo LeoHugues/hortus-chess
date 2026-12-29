@@ -559,7 +559,7 @@ const TITLES: Wordings = [
 /** Said for any board: what to do, not what is there. */
 const GENERAL = new RegExp(`^(?:${[
     'Touche-l[ea]', 'Touche les deux', 'Laquelle \\?', 'Lequel \\?', 'Cherche encore', 'Trouve-l[ea]', 'Trouve l[ea] (?:parade|premier(?: coup)?|percée)', 'Trouve comment', 'Quel échec \\?', 'Joue ton coup sur l’échiquier', 'Prends-l[ea]', 'Élimine-le', 'Fais-le disparaître',
-    'Mets-toi à sa place : joue son coup sur l’échiquier', 'Pousse-le', 'Attaque celle de devant', 'Casse son abri', 'Cherche le coup après lequel son idée ne marche plus', 'Regarde ses échecs, puis ses prises', 'C’est celui-ci',
+    'Mets-toi à sa place : joue son coup sur l’échiquier', 'Pousse-le', 'Attaque celle de devant', 'Casse son abri', 'Cherche le coup qui déjoue son idée', 'Regarde ses échecs, puis ses prises', 'C’est celui-ci',
     'En finale, il ne risque plus le mat : il devient une pièce forte', 'C’est ton roi', 'Regarde les cases autour de ton roi : qui peut y donner échec \\?', 'Il ouvre la route au pion et repousse le sien', 'Le pion suit', 'Bien vu !',
     'Cherche parmi l?es (?:tiennes|siennes)', 'Regarde plus loin sur la même ligne', 'Regarde autour de ton roi', 'Qui peut l’accompagner \\?', 'Avec laquelle de ses pièces \\?', 'Oui, (?:les deux|ce pion) !', 'C’était ce pion', 'Deux cibles à la fois',
     'Quelle pièce doit avancer la première \\?',

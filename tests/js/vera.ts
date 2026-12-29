@@ -240,7 +240,7 @@ const ASKED: readonly Turn[] = [
     ['Et si tu commençais par un échec \\?', 'Commence par un échec.'],
     ['Peux-tu prendre la pièce qui attaque \\?', 'La pièce qui attaque peut être prise.'],
     ['Y avait-il urgence \\? Non, un', 'Un'],
-    ['Après quel coup son idée ne marche-t-elle plus \\?', 'Cherche le coup après lequel son idée ne marche plus.'],
+    ['Après quel coup son idée ne marche-t-elle plus \\?', 'Cherche le coup qui déjoue son idée.'],
     ['Et ton roi, est-il à l’abri \\?', 'Pense à ton roi.'],
     ['Où son roi peut-il encore aller \\?', 'Son roi n’a presque plus de cases.'],
     ['Que vaut son attaque sans les dames \\?', 'Avec les dames en moins, son attaque s’éteint.'],
