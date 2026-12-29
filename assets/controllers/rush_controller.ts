@@ -5,16 +5,15 @@ import { formatClock } from '../chess/domain/Clock.ts';
 import { postJson } from '../chess/ui/http.ts';
 import { celebrate, confetti, type Reward } from '../chess/ui/Celebration.ts';
 import { feedback } from '../chess/ui/page.ts';
-import { Coach, REACTION_DELAY } from '../chess/ui/Coach.ts';
+import { Coach, lines, REACTION_DELAY } from '../chess/ui/Coach.ts';
 import { boardPill } from '../chess/ui/BoardPill.ts';
-import { rushEnd, rushSolved, rushStart, rushWrong } from '../chess/domain/Michel.ts';
 import { puzzleStart, type LichessPuzzleData } from '../chess/domain/LichessPuzzle.ts';
 import { openSheet } from '../chess/ui/sheets.ts';
 
 /**
  * The puzzle rush: as many puzzles as possible before the time or the third mistake, Lichess's puzzles
- * from the easiest to the hardest. The run takes the whole screen (no page scroll, no tab bar), Michel
- * counts the points.
+ * from the easiest to the hardest. The run takes the whole screen (no page scroll, no tab bar), the
+ * coach counts the points.
  */
 /* stimulusFetch: 'lazy' */
 export default class extends Controller<HTMLElement> {
@@ -65,7 +64,7 @@ export default class extends Controller<HTMLElement> {
         this.gameTarget.hidden = false;
         document.body.classList.add('is-screen');
         this.coach = new Coach(this.coachTarget);
-        this.coach.say(rushStart(this.minutesValue));
+        this.coach.say(lines().rushStart(this.minutesValue));
         this.rush = new RushSession(this.minutesValue * 60_000);
         this.ticker = window.setInterval(() => this.tick(), 100);
         this.load();
@@ -103,7 +102,7 @@ export default class extends Controller<HTMLElement> {
         if (!this.rush) return;
         this.rush.record(id, solved);
         this.streak = solved ? this.streak + 1 : 0;
-        this.coach.say(solved ? rushSolved(this.rush.score, this.streak) : rushWrong(this.rush.strikes, STRIKES), { delay: REACTION_DELAY });
+        this.coach.say(solved ? lines().rushSolved(this.rush.score, this.streak) : lines().rushWrong(this.rush.strikes, STRIKES), { delay: REACTION_DELAY });
         if (solved) {
             boardPill(this.frameTarget, `+1`, 'good', 600);
             this.scoreTarget.classList.remove('is-bumped');
@@ -163,12 +162,12 @@ export default class extends Controller<HTMLElement> {
         await new Promise((resolve) => setTimeout(resolve, 500));
         openSheet(this.endTarget);
         const endCoach = new Coach(this.endCoachTarget);
-        endCoach.say(rushEnd(this.rush.score, false));
+        endCoach.say(lines().rushEnd(this.rush.score, false));
         try {
             const answer = await postJson<{ record: boolean; best: number; reward: Reward }>(this.resultUrlValue, { minutes: this.minutesValue, results: this.rush.all() });
             this.endRecordTarget.textContent = answer.record ? 'Nouveau record !' : `Record : ${answer.best}`;
             if (answer.record && this.rush.score > 0) {
-                endCoach.say(rushEnd(this.rush.score, true));
+                endCoach.say(lines().rushEnd(this.rush.score, true));
                 confetti();
                 feedback().play('success');
             }

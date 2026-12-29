@@ -8,14 +8,14 @@ import { frenchSan } from '../chess/ui/MoveList.ts';
 import { postJson } from '../chess/ui/http.ts';
 import { celebrate, type Reward } from '../chess/ui/Celebration.ts';
 import type { Color, Uci } from '../chess/domain/types.ts';
-import { Coach, REACTION_DELAY } from '../chess/ui/Coach.ts';
+import { Coach, lines, REACTION_DELAY } from '../chess/ui/Coach.ts';
 import { boardPill } from '../chess/ui/BoardPill.ts';
 import { confetti } from '../chess/ui/Celebration.ts';
-import { escapeHtml, type Mood, type Tone } from '../chess/domain/Michel.ts';
+import { escapeHtml, type Mood, type Tone } from '../chess/domain/Speech.ts';
 
 /**
- * Learning an opening: first the line, a move at each tap, Michel saying what each is for; then the player plays
- * their side's moves until they know it by heart (a run without a mistake). Another good move is no mistake: he says
+ * Learning an opening: first the line, a move at each tap, the coach saying what each is for; then the player plays
+ * their side's moves until they know it by heart (a run without a mistake). Another good move is no mistake: one is told
  * what it is, and the line goes on.
  */
 /* stimulusFetch: 'lazy' */
@@ -102,7 +102,7 @@ export default class extends Controller<HTMLElement> {
         const expected = this.trainer?.expected();
         if (expected && this.board) this.board.setShapes([this.board.arrow(expected, 'hint')]);
         if (this.trainer) this.trainer.mistakes++;
-        this.say('Un coup de pouce', 'Suis la flèche. Mais pour valider la ligne, il faudra la rejouer sans aide !', 'think', true, 'sun');
+        this.coach.say(lines().openingHint(), { title: 'Un coup de pouce' });
     }
 
     private async onMove(uci: Uci): Promise<void> {
@@ -117,7 +117,7 @@ export default class extends Controller<HTMLElement> {
             const expected = `<strong>${frenchSan(verdict.expectedSan)}</strong>`;
             if (verdict.kind === 'other') {
                 feedback().play('notify');
-                this.say('Bon coup aussi !', `<strong>${frenchSan(verdict.san)}</strong>, c’est ${escapeHtml(verdict.what)}. Dans cette ligne, on joue ${expected}.`, 'happy', true, 'sun', true);
+                this.say(lines().STEP.otherGood, `<strong>${frenchSan(verdict.san)}</strong>, c’est ${escapeHtml(verdict.what)}. Dans cette ligne, on joue ${expected}.`, 'happy', true, 'sun', true);
             } else {
                 feedback().play('error');
                 this.say('Pas dans la ligne', `Ici, on joue ${expected}. ${reason}`, 'oops', true, 'bad', true);
@@ -151,13 +151,13 @@ export default class extends Controller<HTMLElement> {
         this.restartTarget.hidden = false;
         if (trainer.mistakes > 0) {
             feedback().play('notify');
-            this.say('Presque !', `${trainer.mistakes} erreur${trainer.mistakes > 1 ? 's' : ''}. Rejoue la ligne sans faute pour la valider.`, 'think', true, 'sun', true);
+            this.say(lines().STEP.nearly, `${trainer.mistakes} erreur${trainer.mistakes > 1 ? 's' : ''}. Rejoue la ligne sans faute pour la valider.`, 'think', true, 'sun', true);
             return;
         }
         feedback().play('success');
-        boardPill(this.frameTarget, 'Ligne apprise !', 'good', 1400);
+        boardPill(this.frameTarget, lines().STEP.learned, 'good', 1400);
         confetti();
-        this.say('Ligne apprise !', 'Sans une erreur, bravo ! Elle rejoint ton répertoire.', 'cheer', true, 'good', true);
+        this.coach.say(lines().openingLearned(), { title: lines().STEP.learned, delay: REACTION_DELAY });
         const answer = await postJson<{ reward: Reward | null }>(this.doneUrlValue, {}).catch(() => null);
         celebrate(answer?.reward);
     }
@@ -177,7 +177,7 @@ export default class extends Controller<HTMLElement> {
     }
 
     /**
-     * Michel speaks: a short title on the bubble's first line, then the line (moves in bold are the
+     * The coach speaks: a short title on the bubble's first line, then the line (moves in bold are the
      * app's own HTML; the opening's summary comes from the content, it is escaped).
      */
     private say(title: string, html: string, mood: Mood, animate = true, tone: Tone = null, react = false): void {

@@ -7,9 +7,9 @@ import { opposite, turnOf, type Color, type Uci } from '../chess/domain/types.ts
 import { feedback, moveCue, playerSettings } from '../chess/ui/page.ts';
 import { postJson } from '../chess/ui/http.ts';
 import { celebrate, confetti, type Reward } from '../chess/ui/Celebration.ts';
-import { Coach, REACTION_DELAY } from '../chess/ui/Coach.ts';
+import { Coach, lines, REACTION_DELAY } from '../chess/ui/Coach.ts';
 import { boardPill } from '../chess/ui/BoardPill.ts';
-import { escapeHtml, type Mood, type Tone } from '../chess/domain/Michel.ts';
+import { escapeHtml, type Mood, type Tone } from '../chess/domain/Speech.ts';
 import { openSheet } from '../chess/ui/sheets.ts';
 
 /** How long the opponent "thinks" before its reply, for the player to see their own move land (ms). */
@@ -17,7 +17,7 @@ const REPLY_DELAY = 450;
 
 /**
  * A theoretical endgame against Lichess's tablebase. Each move of the player is judged by its verdict: one
- * that lets the win (or the draw) slip is taken back, with Michel saying why; the others get the tablebase's
+ * that lets the win (or the draw) slip is taken back, the coach saying why; the others get the tablebase's
  * best reply, the longest defence when lost. The goal reached, the endgame is saved as done.
  */
 /* stimulusFetch: 'lazy' */
@@ -185,8 +185,8 @@ export default class extends Controller<HTMLElement> {
         this.board?.setShapes([]);
         this.verdictTarget.textContent = '';
         feedback().play('success');
-        boardPill(this.frameTarget, 'Bravo !', 'good', 900);
-        this.say('Bravo !', this.successValue, 'cheer', 'good');
+        boardPill(this.frameTarget, lines().STEP.solved, 'good', 900);
+        this.say(lines().STEP.solved, this.successValue, 'cheer', 'good');
         this.hintTarget.hidden = true;
         this.finishButtonTarget.hidden = false;
         void postJson<{ reward: Reward | null }>(this.doneUrlValue, {}).then((answer) => celebrate(answer?.reward)).catch(() => null);

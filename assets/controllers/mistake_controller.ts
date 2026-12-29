@@ -10,10 +10,9 @@ import { feedback, moveCue, playerSettings } from '../chess/ui/page.ts';
 import { frenchSan } from '../chess/ui/MoveList.ts';
 import { postJson } from '../chess/ui/http.ts';
 import { celebrate, confetti, type Reward } from '../chess/ui/Celebration.ts';
-import { Coach, REACTION_DELAY } from '../chess/ui/Coach.ts';
+import { Coach, lines, REACTION_DELAY } from '../chess/ui/Coach.ts';
 import { openSheet } from '../chess/ui/sheets.ts';
 import { toast } from '../chess/ui/Toast.ts';
-import { mistakeAnswer, mistakeChecking, mistakeFound, mistakeStart, puzzleHint, puzzleRetry } from '../chess/domain/Michel.ts';
 import { hintOf, gameIdea } from '../chess/domain/coach/PuzzleCoach.ts';
 import { explainBest, explainWrong } from '../chess/domain/coach/Refutation.ts';
 
@@ -121,7 +120,7 @@ export default class extends Controller<HTMLElement> {
     hint(): void {
         const mistake = this.current();
         if (!mistake || !this.board) return;
-        const idea = hintOf(this.motif(mistake));
+        const idea = hintOf(this.motif(mistake), playerSettings().coach);
         const steps = idea ? 3 : 2;
         if (this.hints >= steps) return;
         this.hints++;
@@ -133,7 +132,7 @@ export default class extends Controller<HTMLElement> {
         const level = (idea ? this.hints - 1 : this.hints) as 1 | 2;
         if (level === 1) this.board.mark([mistake.best.slice(0, 2)]);
         else this.board.setShapes([this.board.arrow(mistake.best, 'hint')]);
-        this.coach.say(puzzleHint(level));
+        this.coach.say(lines().puzzleHint(level));
     }
 
     retry(): void {
@@ -144,7 +143,7 @@ export default class extends Controller<HTMLElement> {
         this.board.setPosition(mistake.fen);
         this.board.setMovable(turnOf(mistake.fen));
         this.show('playing');
-        this.coach.say(puzzleRetry());
+        this.coach.say(lines().puzzleRetry());
     }
 
     showAnswer(): void {
@@ -154,7 +153,7 @@ export default class extends Controller<HTMLElement> {
         this.board.setPosition(mistake.fen);
         this.board.setShapes([this.board.arrow(mistake.best)]);
         this.board.setMovable('none');
-        this.coach.say(mistakeAnswer(this.bestSan(mistake)));
+        this.coach.say(lines().mistakeAnswer(this.bestSan(mistake)));
         this.show('done');
         void this.record(false);
     }
@@ -168,16 +167,17 @@ export default class extends Controller<HTMLElement> {
         const page = this.page;
         this.board.setShapes([]);
         this.arrows.clear();
+        const { coach } = playerSettings();
         let said;
         if (page === 'best') {
             this.board.setPosition(mistake.fen);
-            said = explainBest(mistake.fen, await this.line(mistake), this.before(mistake));
+            said = explainBest(mistake.fen, await this.line(mistake), this.before(mistake), coach);
         } else {
             const game = new Chess(mistake.fen);
             const played = game.move(mistake.played.replace(/^\d+[.…]+\s*/, ''));
             this.board.setPosition(game.fen(), played.lan);
             const answer = mistake.reply ? { pv: mistake.reply, cp: null, mate: null } : await this.search(game.fen());
-            said = explainWrong(mistake.fen, played.lan, answer ?? { pv: [], cp: null, mate: null });
+            said = explainWrong(mistake.fen, played.lan, answer ?? { pv: [], cp: null, mate: null }, coach);
         }
         // Another tap, or another position, meanwhile.
         if (this.page !== page || this.current() !== mistake || !this.board) return;
@@ -230,10 +230,10 @@ export default class extends Controller<HTMLElement> {
             link.hidden = !mistake.gameUrl;
             if (mistake.gameUrl) link.href = `${mistake.gameUrl}?coup=${mistake.ply}`;
         });
-        this.coach.say(mistakeStart(mistake.opponent, `<strong>${frenchSan(mistake.moveLabel)}</strong>`, Math.random, mistake.friend));
+        this.coach.say(lines().mistakeStart(mistake.opponent, `<strong>${frenchSan(mistake.moveLabel)}</strong>`, Math.random, mistake.friend));
         this.renderExplain();
         this.show('playing');
-        // Ready by the time a move is played: Michel then answers sooner.
+        // Ready by the time a move is played: the answer then comes sooner.
         void this.evaluate(mistake).catch(() => null);
     }
 
@@ -249,7 +249,7 @@ export default class extends Controller<HTMLElement> {
             return;
         }
         this.show('checking');
-        this.coach.say(mistakeChecking(), { animate: false });
+        this.coach.say(lines().mistakeChecking(), { animate: false });
         const best = await this.evaluate(mistake);
         const reply = this.board.chess.isGameOver() ? null : await this.search(this.board.chess.fen());
         if (this.current() !== mistake || !this.board) return;
@@ -259,7 +259,7 @@ export default class extends Controller<HTMLElement> {
             return;
         }
         feedback().play('error');
-        const said = explainWrong(mistake.fen, uci, reply ?? { pv: [], cp: null, mate: null });
+        const said = explainWrong(mistake.fen, uci, reply ?? { pv: [], cp: null, mate: null }, playerSettings().coach);
         this.coach.say(said, { delay: REACTION_DELAY });
         this.board.markWrong(uci);
         this.arrows.draw(said.shapes, this.board.orientation, { delay: 200 });
@@ -273,7 +273,7 @@ export default class extends Controller<HTMLElement> {
     private succeed(exact: boolean): void {
         feedback().play('success');
         this.show('done');
-        this.coach.say(mistakeFound(exact, false), { delay: REACTION_DELAY });
+        this.coach.say(lines().mistakeFound(exact, false), { delay: REACTION_DELAY });
         void this.record(true, exact);
     }
 
@@ -288,7 +288,7 @@ export default class extends Controller<HTMLElement> {
             return;
         }
         if (found && this.current() === mistake && this.page === null && (answer.mastered || answer.rest)) {
-            this.coach.say(mistakeFound(exact, answer.mastered, answer.rest), { animate: false });
+            this.coach.say(lines().mistakeFound(exact, answer.mastered, answer.rest), { animate: false });
             if (answer.mastered) window.setTimeout(() => confetti(), 300);
         }
         celebrate(answer.reward, { later: true });
@@ -344,7 +344,7 @@ export default class extends Controller<HTMLElement> {
         return (await this.engine.search(fen, SEARCH)).lines[0] ?? null;
     }
 
-    /** The engine's move, as a French move ("Cf3"), in the colour of its arrow for Michel's bubble. */
+    /** The engine's move, as a French move ("Cf3"), in the colour of its arrow. */
     private bestSan(mistake: Mistake): string {
         try {
             return `<strong class="tone-best">${frenchSan(new Chess(mistake.fen).move(parseUci(mistake.best)).san)}</strong>`;

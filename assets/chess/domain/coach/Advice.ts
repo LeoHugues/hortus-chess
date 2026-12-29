@@ -17,7 +17,7 @@ import { play, playAll, sideOfFen } from './Scene.ts';
 import type { Sketch } from './Sketch.ts';
 import { sceneOf } from './Staging.ts';
 import { headline, mistakeOf, type Step, taleOf } from './Unfolding.ts';
-import { capital, FEMININE, isMine, list, move as moveText, nameOf, NOUN, toneFor, toneTag, type Voice } from './Voice.ts';
+import { capital, FEMININE, isMine, list, move as moveText, nameOf, NOUN, speaker, toneFor, toneTag, type Voice } from './Voice.ts';
 import { sentence, simpleClause } from './Words.ts';
 
 /**
@@ -91,7 +91,8 @@ const isMated = ({ fen, evidence }: PlyInput): boolean => {
 export function easier(context: Context, ideas: readonly Idea[], voice: Voice): Step | null {
     const mistake = voice.level === 'confirme' ? undefined : mistakeOf(ideas);
     const simpler = mistake ? simplerMove(mistake, context) : null;
-    return simpler ? { moves: [simpler.move], phrases: [`Plus simple, et presque aussi bon : ${moveText(simpler.move.san)}, ${simpleClause(simpler.idea, voice)}.`], draw: (sketch) => { if (simpler.idea.kind !== 'develops') shown(sketch, simpler.idea, simpler.move, voice); } } : null;
+    const asked = simpler ? `${moveText(simpler.move.san)}, ${simpleClause(simpler.idea, voice)}` : '';
+    return simpler ? { moves: [simpler.move], phrases: [speaker(voice)(`Plus simple, et presque aussi bon : ${asked}.`, `Plus simple ? ${asked}. Presque aussi bon.`)], draw: (sketch) => { if (simpler.idea.kind !== 'develops') shown(sketch, simpler.idea, simpler.move, voice); } } : null;
 }
 
 /** A move found by the player that is not the one above: a mate, or the engine's second choice. What it is for, and the other one. */
@@ -119,9 +120,12 @@ export function answer(context: Context, ideas: readonly Idea[], voice: Voice): 
     const { move } = reading;
     const mistake = mistakeOf(ideas);
     const steps = mistake?.cause === 'endgame' && !mistake.blow ? ending(context, mistake, voice) : mistake?.blow?.line.moves[0] === move.lan ? headline(taleOf(mistake.blow, context, ideas), voice) : purpose(reading, { remedy: readAnswer(ply) ?? undefined }, voice);
-    const told = steps.length ? steps : [{ moves: [move], phrases: [`${moveText(move.san)} est la meilleure réponse.`] }];
-    return next === move.lan && isMine(move.color, voice) ? add(told, `${toneTag('best', 'Bien vu')}, tu l’as joué !`) : told;
+    const told = steps.length ? steps : [{ moves: [move], phrases: [speaker(voice)(`${moveText(move.san)} est la meilleure réponse.`, `Que répondre ? ${moveText(move.san)}.`)] }];
+    return next === move.lan && isMine(move.color, voice) ? add(told, foundIt(voice)) : told;
 }
+
+/** The answer the player has given in the game. */
+export const foundIt = (voice: Pick<Voice, 'coach'>): string => speaker(voice)(`${toneTag('best', 'Bien vu')}, tu l’as joué !`, `Tu l’as ${toneTag('best', 'vu')}, et joué.`);
 
 /** The captures on one square that this move has gone on with (Scene.ts): the answer counts them all. */
 function exchangeOf({ ply, previous = null, earlier = null, exchange }: Context): string | undefined {
@@ -151,8 +155,9 @@ function purpose(reading: Reading, mistake: Partial<Mistake>, voice: Voice): Ste
     const nails = (sketch: Sketch) => pin && shown(sketch, pin, move, voice);
     /** What it does besides: the pin it makes, or what it keeps. */
     const more = (clause: string): string => {
-        const own = pin && !clause.startsWith('avec') ? nailing(pin, voice) : spares(mistake, reading, clause, voice);
-        return own && `, et ${own}`;
+        if (pin && !isAside(clause)) return `, et ${nailing(pin, voice)}${speaker(voice)('', '. Un coup, deux buts')}`;
+        const kept = spares(mistake, reading, clause, voice);
+        return kept && `, et ${kept}`;
     };
     const parrying = (menace: readonly Move[], besides: (clause: string) => string): Step[] => {
         const parry = parryOf(move, menace);
@@ -160,7 +165,7 @@ function purpose(reading: Reading, mistake: Partial<Mistake>, voice: Voice): Ste
         const clause = tell.answersTo(move, menace, parry);
         return one(`${clause}${besides(clause)}`, (sketch) => {
             drawParry(sketch, move, menace[0]!, parry, voice);
-            if (besides === more && !clause.startsWith('avec')) nails(sketch);
+            if (besides === more && !isAside(clause)) nails(sketch);
         });
     };
     // A mate, on one side or the other, comes before anything else.
@@ -171,9 +176,9 @@ function purpose(reading: Reading, mistake: Partial<Mistake>, voice: Voice): Ste
     if (ideas.some(({ kind }) => kind === 'mate' || kind === 'mates')) return struck(readFeat(context));
     // The one there was to see.
     const coming = blow?.at === 0 && blow.by !== move.color ? play(blow.line.fen, blow.line.moves[0]!) : null;
-    if (coming && blow!.motif === 'mate' && !play(move.after, coming.lan)?.san.includes('#')) return parrying([coming], (clause) => (clause.includes('mat') ? '' : `${clause.startsWith('avec') ? ' :' : ', et'} le ${tell.parried()}`));
+    if (coming && blow!.motif === 'mate' && !play(move.after, coming.lan)?.san.includes('#')) return parrying([coming], (clause) => (clause.includes('mat') ? '' : `${isAside(clause) ? ' :' : ', et'} le ${tell.parried()}`));
     // A pawn that becomes a queen, on one side or the other.
-    if (move.promotion && !move.captured) return crowning(playAll(fen, line.slice(0, 3)), tell);
+    if (move.promotion && !move.captured) return crowning(playAll(fen, line.slice(0, 3)), tell, voice);
     const stopping = coming && blow!.motif === 'promotion' ? parrying([coming], () => '') : [];
     if (stopping.length) return stopping;
 
@@ -249,6 +254,9 @@ function drawService(sketch: Sketch, move: Move, service: Service): void {
     if (service.does === 'file') sketch.line(move.to, service.end, 'idea');
 }
 
+/** « avec Fg2, axb4 ne gagne plus rien », « après Fg2, axb4 ? … »: what becomes of his move, and not what this one does. */
+const isAside = (clause: string): boolean => /^(avec|après) /.test(clause);
+
 /** « qui sort ton cavalier », « et ton roi est à l’abri »: what follows the name of the move. */
 const clauseOf = (clause: string): string => clause.replace(/^qui /, '').replace(/^et (.*) est à l’abri$/, 'met $1 à l’abri');
 
@@ -265,7 +273,7 @@ function spares({ cause, fault, moved, from, blow }: Partial<Mistake>, { move, l
     const after = Position.fromFen(move.after);
     const [target] = blow.targets;
     const at = move.from === from ? move.to : from;
-    const own = !!said && !said.startsWith('avec') && at === move.to;
+    const own = !!said && !isAside(said) && at === move.to;
     const stays = after.at(at)?.role === moved.role && after.at(at)?.side === moved.side;
     // The same blow, tried all the same.
     const again = strikeIn(move.after, blow.line.moves.slice(0, blow.at + 1), blow.at);

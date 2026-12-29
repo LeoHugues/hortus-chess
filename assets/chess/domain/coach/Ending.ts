@@ -41,11 +41,11 @@ export function leading(move: Move, voice: Voice): Step[] {
     return pawn ? [{ moves: [move], phrases: [new Telling(move.color, voice).leads(move, { square: pawn[0], ...pawn[1] })], draw: (sketch) => sketch.ring(pawn[0], 'idea') }] : [];
 }
 
-/** A pawn that promotes, and what becomes of its queen: she is there to stay, or she has cost what took her. @param idle « si tu ne fais rien, » */
-export function crowning([move, reply, back]: readonly Move[], tell: Telling, idle = ''): Step[] {
+/** A pawn that promotes, and what becomes of its queen: she is there to stay, or she has cost what took her. @param lead « si tu ne fais rien, … » */
+export function crowning([move, reply, back]: readonly Move[], tell: Telling, voice: Voice, lead = (clause: string): string => clause): Step[] {
     const taken = reply?.to === move!.to;
-    const crowned: Step = { moves: [move!], phrases: [sentenceOf(`${idle}${taken && back?.to !== move!.to ? tell.losesQueen(move!, reply!) : tell.queens(move!)}`)] };
-    return taken && back?.to === move!.to ? [crowned, { moves: [reply!, back], phrases: [sentenceOf(comingTo(leadingTo(tell.answers(reply!, move!), tell.takesBack(back)), tell.tally({ lost: [reply!.piece], won: ['p'] })))] }] : [crowned];
+    const crowned: Step = { moves: [move!], phrases: [sentenceOf(lead(taken && back?.to !== move!.to ? tell.losesQueen(move!, reply!) : tell.queens(move!)))] };
+    return taken && back?.to === move!.to ? [crowned, { moves: [reply!, back], phrases: [sentenceOf(comingTo(leadingTo(tell.answers(reply!, move!), tell.takesBack(back), voice), tell.tally({ lost: [reply!.piece], won: ['p'] })))] }] : [crowned];
 }
 
 /** The pawn a king has just come in front of, on its file. */

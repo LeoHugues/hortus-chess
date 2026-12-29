@@ -9,6 +9,7 @@ import type { MoveClass } from '../domain/Review.ts';
 import type { Color, Uci } from '../domain/types.ts';
 import { BoardArrows } from './BoardArrows.ts';
 import { classBadge, frenchEval } from './ClassBadge.ts';
+import { lines } from './Coach.ts';
 
 /**
  * The way through a reviewed game, as it is shown (domain/coach/Journey.ts): its stops in the report, each with its board
@@ -72,7 +73,7 @@ export class MomentCards {
         if (strong) head.append(el('span', 'stop-swing', `${frenchEval(stop.before)} → ${frenchEval(stop.after)}`));
         else if (moment.turning) head.append(el('span', 'stop-turn', 'Le tournant'));
         const title = el('span', 'stop-title', stop.seen ? moment.lesson : moment.teaser);
-        const line = stop.seen ? moment.rule : moment.quiz ? moment.quiz.title : moment.kind === 'fine' ? 'Bien vu !' : 'À comprendre ensemble';
+        const line = stop.seen ? moment.rule : moment.quiz ? moment.quiz.title : moment.kind === 'fine' ? lines().FINE_MOVE : 'À comprendre ensemble';
         // The title of a strong player's stop is the question already.
         body.append(head, title);
         if (stop.seen || line !== moment.teaser) body.append(el('span', 'stop-line', line));
@@ -128,9 +129,9 @@ export class MomentCards {
 /** Why there is nothing to go through: an old review, mistakes too fine for a rule, or a clean game. */
 export function noMoment(why: 'old' | 'subtle' | 'clean'): HTMLElement {
     const [title, text] = {
-        old: ['Ce bilan est ancien.', 'Relance l’analyse : Michel choisira les moments à revoir avec toi.'],
+        old: ['Ce bilan est ancien.', `Relance l’analyse : ${lines().NAME} choisira les moments à revoir avec toi.`],
         subtle: ['Pas d’arrêt cette fois.', 'Tes erreurs étaient trop fines pour en tirer une règle. Elles restent dans la revue, coup par coup.'],
-        clean: ['Aucune erreur grave.', 'Pas une gaffe, pas une erreur : une partie propre de bout en bout. Chapeau !'],
+        clean: ['Aucune erreur grave.', lines().CLEAN_GAME],
     }[why] as [string, string];
     const card = el('div', 'sheet moment-none');
     const icon = el('span', `next-icon ${why === 'clean' ? 'tone-sage' : 'tone-sun'}`, why === 'clean' ? '★' : '?');

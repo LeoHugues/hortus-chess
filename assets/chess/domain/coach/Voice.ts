@@ -54,9 +54,8 @@ export const he = (piece: Pick<Actor, 'role'>): string => (isFeminine(piece) ? '
 /** « ton fou »: without its square. */
 export const own = (piece: Pick<Actor, 'role' | 'side'>, voice: Voice): string => `${determiner(piece, voice)} ${NOUN[piece.role]}`;
 
-const TIMES: readonly string[] = ['', 'une seule fois', 'deux fois', 'trois fois', 'quatre fois', 'cinq fois'];
 /** « attaqué deux fois et défendu une seule fois ». */
-export const times = (n: number): string => TIMES[n] ?? `${n} fois`;
+export const times = (n: number): string => (n === 1 ? 'une seule fois' : `${NUMBER[n] ?? n} fois`);
 
 /** The names Lichess gives its themes in French. */
 export const THEME_NAMES: Record<Theme, string> = {
@@ -82,6 +81,8 @@ export function frenchMove(san: string): string {
 export const aside = (san: string, side: Side): string => `${side === 'b' ? '…' : ''}${frenchMove(san)}`;
 
 export const capital = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1);
+/** A clause that starts a sentence. Its first letter may come after the tag of a word in colour; a move keeps its own (« c5 attaque… »). */
+export const starting = (clause: string): string => clause.replace(/^(<b [^>]+>)?(\p{L})/u, (_, tag: string | undefined, first: string) => (tag ?? '') + first.toUpperCase());
 export const toneTag = (kind: InsightTone, text: string): string => `<b class="tone-${kind}">${text}</b>`;
 export const move = (san: string): string => `<strong>${frenchMove(san)}</strong>`;
 /** The words that matter, in the colour of the side that strikes. */
@@ -120,8 +121,21 @@ export function says(side: Side, voice: Voice, verbs: { tu: string; il: string; 
     return isMine(side, voice) ? `tu ${verbs.tu}` : `il ${verbs.il}`;
 }
 
+/** The same, asked: « peux-tu », « peut-il », « les Blancs peuvent-ils ». */
+export function asks(side: Side, voice: Voice, verbs: { tu: string; il: string; ils: string }): string {
+    if (voice.viewer === null) return `${side === 'w' ? 'les Blancs' : 'les Noirs'} ${verbs.ils}`;
+    return isMine(side, voice) ? verbs.tu : verbs.il;
+}
+
+/** « que veut-il ? »: what Véra asks of every move of his; of one's own threats, « quelle est ta menace ? ». */
+export const wants = (side: Side, voice: Voice): string =>
+    (voice.viewer === null ? `que veulent ${side === 'w' ? 'les Blancs' : 'les Noirs'} ?` : isMine(side, voice) ? 'quelle est ta menace ?' : 'que veut-il ?');
+
 /** A clause supposed: « si tu reprends », « s’il reprend », « si les Blancs reprennent ». */
 export const supposing = (clause: string): string => (clause.startsWith('il ') ? `s’${clause}` : `si ${clause}`);
+/** What comes of it: « s’il reprend (gxf6), Fxg4 prend son fou ». Véra asks: « il reprend (gxf6) ? Fxg4 prend son fou ». */
+export const given = (condition: string, next: string, voice: Voice): string =>
+    speaker(voice)(`${condition}, ${next}`, `${condition.replace(/^(?:si |s’)/, '').replace(/^même (?=s)/, 'et ')} ? ${starting(next)}`);
 
 /** What a side may answer: « sur g6 »; a beginner would look for the square: « si tu joues g6 ». */
 export function onto(san: string, side: Side, voice: Voice, past = false): string {

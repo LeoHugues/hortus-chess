@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { comment } from '../../assets/chess/domain/coach/Commentary.ts';
 import { type Context, reason } from '../../assets/chess/domain/coach/Reasoning.ts';
 import { frenchMove } from '../../assets/chess/domain/coach/Voice.ts';
-import { moveScenes } from '../../assets/chess/domain/Michel.ts';
+import { commentMove } from '../../assets/chess/domain/Michel.ts';
+import { moveScenes } from '../../assets/chess/domain/Speech.ts';
 import { Chess } from 'chess.js';
 import { claimsOf } from './facts.ts';
 import goodMoves from './fixtures/good-moves.json';
@@ -26,7 +27,7 @@ describe.each([['a mistake', reference, 450], ['a good move', good, 700]] as con
         const ideas = reason(context);
         for (const reader of ['w', 'b'] as const) for (const level of LEVELS) {
             const { scenes } = comment(context, { viewer: reader === 'w' ? 'white' : 'black', level }, ideas);
-            const said = moveScenes(context.ply.class!, san, reader === mover, scenes, () => 0).map((scene) => scene.text).join(' ').replace(/<[^>]+>/g, '');
+            const said = moveScenes(commentMove(context.ply.class!, san, reader === mover, () => 0), scenes).map((scene) => scene.text).join(' ').replace(/<[^>]+>/g, '');
             const claims = claimsOf(said, sceneOf(context, reader));
             read += claims.length;
             expect(claims.filter((claim) => !claim.holds).map((claim) => claim.text), said).toEqual([]);

@@ -16,7 +16,7 @@ import type { InsightTone } from './Shapes.ts';
 import type { Sketch } from './Sketch.ts';
 import { strike } from './Staging.ts';
 import { EVEN, givenBack, net, type Toll, tollBetween } from './Toll.ts';
-import { toneFor, type Voice } from './Voice.ts';
+import { given, toneFor, type Voice } from './Voice.ts';
 
 /**
  * A blow (Mistake.ts) played out on the board, one beat after the other: what there is to see before it, the moves that
@@ -213,7 +213,7 @@ class Unfolding {
         const told = pin ? tell.attacksPinned(next, actor(board, back.to)!, actor(board, pin.behind)!) : tell.follows(next, mate?.san);
         const taking: Step = { moves: [first], phrases: [sentenceOf(tell.takes(first))] };
         if (!told) return [{ ...taking, phrases: [...taking.phrases, tell.sacrifices(given)] }];
-        const [clause, won] = [leadingTo(tell.answers(back, first, true), told), this.tollOn(next)];
+        const [clause, won] = [leadingTo(tell.answers(back, first, true), told, this.voice), this.tollOn(next)];
         const draw = (sketch: Sketch) => {
             if (pin) { sketch.line(next.to, back.to, tone); sketch.line(pin.pinner, pin.behind, tone); sketch.ring(back.to, tone); }
             else if (gives(next)) this.checked(sketch);
@@ -228,10 +228,10 @@ class Unfolding {
         const [target] = blow.targets;
         if (!first || !target) return null;
         const seen = (text: string, from: Square, square: Square): Step => ({ moves: [], phrases: [sentenceOf(text)], draw: (sketch) => { sketch.line(from, square, tone); sketch.ring(square, tone); } });
-        if (blow.motif === 'retake' && last?.captured) return seen(tell.hasTaken(last), first.from, target.square);
+        if (blow.motif === 'retake' && last?.captured) return seen(tell.canBeRetaken(last), first.from, target.square);
         if (last?.promotion && last.to === first.to) return seen(tell.hasCrowned(last), first.from, target.square);
         if (blow.motif === 'take' && blow.at === 0) return seen(tell.exposes(target, blow.striker, blow.odds), first.from, target.square);
-        if (blow.motif === 'guard' && first.to === blow.through?.square) return seen(tell.guards(blow.through, target), first.to, target.square);
+        if (blow.motif === 'guard' && first.to === blow.through?.square) return seen(tell.guards(blow.through, target, first.before), first.to, target.square);
         return null;
     }
 
@@ -316,23 +316,23 @@ class Unfolding {
 
     /** « Tu reprends (Cxf4+), et il reprend aussi (Dxf4) : une pièce de perdue. », « Même si tu reprends (bxc3), tu perds ta dame contre un pion. » */
     private goesOn({ moves, supposed, comes }: Sequel, take: Move): Step {
-        const { tell, blow, line, tale: { recapture } } = this;
+        const { tell, blow, line, voice, tale: { recapture } } = this;
         const [back, again, more] = moves as [Move, Move?, Move?];
         const answer = tell.answers(back, take, supposed);
         if (!again) {
             // What taking back runs into.
             const [caught, then] = comes && recapture ? [strikeIn(blow.line.fen, recapture, 2), playAll(blow.line.fen, recapture)[2]] : [];
             const ended = then && this.settled(playAll(blow.line.fen, recapture!));
-            if (caught && then && isLoss(ended)) return { moves: [back, then], phrases: [sentenceOf(leadingTo(answer, tell.strikes(caught, then))), sentenceOf(tell.inTheEnd(ended))], draw: (sketch) => strike(sketch, caught, this.tone) };
+            if (caught && then && isLoss(ended)) return { moves: [back, then], phrases: [sentenceOf(leadingTo(answer, tell.strikes(caught, then), voice)), sentenceOf(tell.inTheEnd(ended))], draw: (sketch) => strike(sketch, caught, this.tone) };
             const toll = supposed ? this.tollOn(back) : this.lossAt(back);
-            if (supposed) return { moves, phrases: [sentenceOf(comes ? `même ${answer}, ${tell.inTheEnd(comes)}` : isLoss(toll) ? `même ${answer}, ${tell.tally(toll, true)}` : `${answer}, ${tell.comes()} ${tell.evens(false)}`)] };
+            if (supposed) return { moves, phrases: [sentenceOf(comes ? given(`même ${answer}`, tell.inTheEnd(comes), voice) : isLoss(toll) ? given(`même ${answer}`, tell.tally(toll, true), voice) : given(answer, `${tell.comes()} ${tell.evens(false)}`, voice))] };
             // Nothing won there: what the trade was for.
             const fork = toll ? null : strikeIn(blow.line.fen, line.map((m) => m.lan), blow.takes! + 2);
             const next = line[blow.takes! + 2];
-            if (fork && next && fork.targets.length > 1) return { moves: [back, next], phrases: [sentenceOf(leadingTo(answer, tell.strikes(fork, next))), tell.mustChoose()], draw: (sketch) => strike(sketch, fork, this.tone) };
+            if (fork && next && fork.targets.length > 1) return { moves: [back, next], phrases: [sentenceOf(leadingTo(answer, tell.strikes(fork, next), voice)), tell.mustChoose()], draw: (sketch) => strike(sketch, fork, this.tone) };
             return { moves, phrases: [this.closed(answer, this.closing(back))] };
         }
-        const told = leadingTo(answer, again.to === back.to ? tell.retakesToo(again) : tell.follows(again));
+        const told = leadingTo(answer, again.to === back.to ? tell.retakesToo(again) : tell.follows(again), voice);
         return { moves, phrases: more ? [sentenceOf(told), this.closed(tell.answers(more, again), this.closing(more))] : [this.closed(told, this.closing(again, supposed))] };
     }
 
@@ -365,7 +365,7 @@ class Unfolding {
         if (takes !== at + 2 || takes >= this.most) return null;
         const [strikes, reply, take] = line.slice(at, at + 3) as [Move, Move, Move?];
         if (!take) return null;
-        const told = leadingTo(tell.answers(reply, strikes, branch), tell.follows(take));
+        const told = leadingTo(tell.answers(reply, strikes, branch), tell.follows(take), this.voice);
         const all: Move[] = [];
         const first = back ? play(take.after, back) : (ends ?? takes) > takes || this.tale.told ? retaking(take.after, take.to)?.move : null;
         for (let next = first; next; next = retaking(next.after, take.to)?.move) all.push(next);
@@ -374,7 +374,7 @@ class Unfolding {
         if (!this.lossAt(last)) return null;
         if (!taken) return { moves: [reply, take], phrases: [this.closed(told, this.closing(take))] };
         const answer = tell.answers(taken, take);
-        return { moves: [reply, take, taken, ...(again ? [again] : [])], phrases: [sentenceOf(told), this.closed(again ? leadingTo(answer, tell.retakesToo(again)) : answer, this.closing(last))] };
+        return { moves: [reply, take, taken, ...(again ? [again] : [])], phrases: [sentenceOf(told), this.closed(again ? leadingTo(answer, tell.retakesToo(again), this.voice) : answer, this.closing(last))] };
     }
 
     /** The bait taken, or a piece that takes something as it gets away: what comes next. */
@@ -387,10 +387,10 @@ class Unfolding {
         const [target] = blow.targets;
         if (then && then.targets.length > 1) {
             const toll = this.lossAt(next);
-            return { moves: [reply, next], phrases: [sentenceOf(leadingTo(answer, tell.strikes(then, next))), toll ? this.due(toll, then.targets) : tell.mustChoose()], draw: (sketch) => strike(sketch, then, tone) };
+            return { moves: [reply, next], phrases: [sentenceOf(leadingTo(answer, tell.strikes(then, next), this.voice)), toll ? this.due(toll, then.targets) : tell.mustChoose()], draw: (sketch) => strike(sketch, then, tone) };
         }
         if (reply.from !== target?.square || then?.targets[0]?.square !== reply.to) return null;
-        return { moves: [reply, next], phrases: [sentenceOf(`${leadingTo(answer, tell.chasesOn(next, target!))} : ${tell.tempo()}`)], draw: (sketch) => strike(sketch, then, tone) };
+        return { moves: [reply, next], phrases: [sentenceOf(`${leadingTo(answer, tell.chasesOn(next, target!), this.voice)} : ${tell.tempo()}`)], draw: (sketch) => strike(sketch, then, tone) };
     }
 
     /** A check answered, and what the line goes on to take or to threaten, when the bubble has said what it wins. */
@@ -402,7 +402,7 @@ class Unfolding {
         const told = tell.follows(next, mate?.san);
         const toll = this.lossAt(next);
         if (!told || !toll) return null;
-        return { moves: [reply, next], phrases: [this.closed(leadingTo(tell.answers(reply, strikes), told), this.closing(next))], draw: (sketch) => { if (!next.captured) sketch.arrow(mate?.lan, tone); } };
+        return { moves: [reply, next], phrases: [this.closed(leadingTo(tell.answers(reply, strikes), told, this.voice), this.closing(next))], draw: (sketch) => { if (!next.captured) sketch.arrow(mate?.lan, tone); } };
     }
 
     /** With nothing won at once, the piece that gets away. */
@@ -480,7 +480,7 @@ class Unfolding {
         // What it wins is further on, when the bubble has said so.
         const comes = tale.told && isLoss(toll) ? [sentenceOf(tell.inTheEnd(toll))] : [];
         if (comes.length || !reply || !second || !gives(second) || at + 2 >= this.most) return [...steps, { ...struck, phrases: [...struck.phrases, sentenceOf(tell.bare(king!)), ...comes] }];
-        const told = leadingTo(tell.answers(reply, first), tell.checks(second, true));
+        const told = leadingTo(tell.answers(reply, first), tell.checks(second, true), this.voice);
         return [...steps, struck, { moves: [reply, second], phrases: reply.piece === 'k' && !second.captured ? [sentenceOf(`${told} : ${tell.bare(king!, true)}`)] : [sentenceOf(told), sentenceOf(tell.bare(king!))], draw }];
     }
 
@@ -496,7 +496,7 @@ class Unfolding {
             steps.push({ moves: reply && k ? [reply, move] : [move], phrases: [...forced, ...told], draw: (sketch) => { this.checked(sketch); sketch.arrow(mate?.lan, tone); } });
         }
         const [first] = steps;
-        if (this.tale.idle && first) first.phrases[0] = sentenceOf(`${tell.idle()}, ${first.phrases[0]!.replace(/\.$/, '')}`);
+        if (this.tale.idle && first) first.phrases[0] = sentenceOf(tell.unanswered(first.phrases[0]!.replace(/\.$/, '')));
         return steps;
     }
 
@@ -507,7 +507,7 @@ class Unfolding {
         const taken: Step = { moves: line.slice(from, at + 1), phrases: [sentenceOf(lead(tell.takes(taking)))] };
         const bare = tell.unshelters(king!);
         const draw = (sketch: Sketch) => sketch.ring(king!.square, this.tone);
-        return back ? [...steps, taken, { moves: [back], phrases: [sentenceOf(leadingTo(tell.answers(back, taking), bare))], draw }] : [...steps, { ...taken, phrases: [...taken.phrases, sentenceOf(bare)], draw }];
+        return back ? [...steps, taken, { moves: [back], phrases: [sentenceOf(leadingTo(tell.answers(back, taking), bare, this.voice))], draw }] : [...steps, { ...taken, phrases: [...taken.phrases, sentenceOf(bare)], draw }];
     }
 
     // —— A pawn on its way ——
@@ -516,9 +516,9 @@ class Unfolding {
         const { blow: { at }, line, tell, tone } = this;
         const [first] = line as [Move];
         const last = line[at]!;
-        if (!at) return crowning(line, tell, this.tale.idle ? `${tell.idle()}, ` : '');
+        if (!at) return crowning(line, tell, this.voice, this.tale.idle ? tell.unanswered : undefined);
         const runs: Step = { moves: [first], phrases: [sentenceOf(tell.runs(first))], draw: (sketch) => { sketch.line(first.to, `${first.to[0]}${last.to[1]}`, tone); sketch.ring(first.to, tone); } };
-        return at === 2 ? [runs, { moves: line.slice(1, at + 1), phrases: [sentenceOf(leadingTo(tell.answers(line[at - 1]!, line[at - 2]!), tell.queens(last)))] }] : [runs];
+        return at === 2 ? [runs, { moves: line.slice(1, at + 1), phrases: [sentenceOf(leadingTo(tell.answers(line[at - 1]!, line[at - 2]!), tell.queens(last), this.voice))] }] : [runs];
     }
 
     // —— What they share ——
@@ -526,7 +526,7 @@ class Unfolding {
     /** The moves before the one that tells: the first on a board of its own, when there is something to say of it. */
     private before(at: number): Opening {
         const { line, tell, blow, tone, tale } = this;
-        const idle = (clause: string) => (tale.idle ? `${tell.idle()}, ${clause}` : clause);
+        const idle = (clause: string) => (tale.idle ? tell.unanswered(clause) : clause);
         if (at < 2) return { steps: [], from: 0, lead: idle };
         const [set, reply, then] = line.slice(at - 2, at + 1) as [Move, Move, Move];
         const said = tell.sets(set, reply, then, blow);
@@ -537,7 +537,7 @@ class Unfolding {
             else if (reply.to === set.to) { sketch.line(then.from, set.to, tone); sketch.ring(set.to, tone); } else if (!set.captured && blow.prelude?.kind !== 'saves') { sketch.line(set.to, piece, tone); sketch.ring(piece, tone); }
         };
         const supposed = blow.branch || (reply.captured && !set.captured && !gives(set));
-        return { steps: [{ moves: line.slice(0, at - 1), phrases: [sentenceOf(idle(said))], draw }], from: at - 1, lead: (next) => leadingTo(tell.answers(reply, set, !!supposed), next) };
+        return { steps: [{ moves: line.slice(0, at - 1), phrases: [sentenceOf(idle(said))], draw }], from: at - 1, lead: (next) => leadingTo(tell.answers(reply, set, !!supposed), next, this.voice) };
     }
 
     /** « … : une pièce de perdue. » */

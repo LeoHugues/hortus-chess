@@ -11,7 +11,7 @@ import type { Level } from './Pedagogy.ts';
 import { type Idea, type PlyInput, reason } from './Reasoning.ts';
 import { sideOfFen } from './Scene.ts';
 import { type Story, storyOf, type StoryPly } from './Story.ts';
-import type { Voice } from './Voice.ts';
+import type { CoachName, Voice } from './Voice.ts';
 import { lessonText } from './Words.ts';
 
 /** A move of a reviewed game, with the engine's lines that explain it. */
@@ -29,6 +29,8 @@ export interface CoachOptions {
     /** The reader (the side the report is for), or null in a free analysis. */
     viewer: Color | null;
     level: Level;
+    /** Who speaks: Michel, unless told otherwise. */
+    coach?: CoachName | undefined;
     /** The mistakes this player keeps making. */
     habits?: Habits;
     /** How the game ended for him, and who moved first: what it is told by (Story.ts). */
@@ -37,7 +39,7 @@ export interface CoachOptions {
 }
 
 /**
- * Michel's reading of a reviewed game: the comment of each move, the word of the game, the player's
+ * The coach's reading of a reviewed game: the comment of each move, the word of the game, the player's
  * fine moves. Computed once, when the review is shown; only for a review that kept the engine's lines
  * (the older ones are commented the old way, domain/Insight.ts).
  */
@@ -81,7 +83,7 @@ export class GameCoach {
         return new GameCoach(inputs, options);
     }
 
-    /** What Michel says of a move of the game as one comes to it (its index from 0). */
+    /** What the coach says of a move of the game as one comes to it (its index from 0). */
     commentAt(index: number): Commentary | null {
         this.comments ??= commentGame(this.inputs, this.options, this.ideasAt);
         return this.comments[index] ?? null;
@@ -104,7 +106,7 @@ export class GameCoach {
         return { ...this.options, stands: sideOfFen(this.inputs[index]!.fen) };
     }
 
-    /** Michel's answer to « Pourquoi ? » or « Que jouer ? » about a move of the game (its index from 0), or null if he has none. */
+    /** The answer to « Pourquoi ? » or « Que jouer ? » about a move of the game (its index from 0), or null if there is none. */
     demonstrate(index: number, question: Question): Demonstration | null {
         const ply = this.inputs[index];
         if (!ply) return null;
@@ -124,7 +126,7 @@ export class GameCoach {
     private lessonAt(index: number): string {
         if (this.moments.some((moment) => moment.index === index)) return '';
         const rule = this.commentAt(index)?.taught;
-        return rule ? lessonText(rule) : '';
+        return rule ? lessonText(rule, this.options) : '';
     }
 
     private mistakeAt(index: number): Mistake | undefined {
@@ -144,7 +146,7 @@ export class GameCoach {
     }
 
     story(player: Color, result: 'win' | 'loss' | 'draw' | null, first: Color = 'white'): Story | null {
-        return storyOf(this.inputs, player, result, first, this.ideasAt);
+        return storyOf(this.inputs, player, result, first, this.ideasAt, this.options.coach);
     }
 
     feats(player: Color): Feat[] {

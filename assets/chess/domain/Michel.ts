@@ -1,36 +1,14 @@
-import type { InsightShape } from './coach/Shapes.ts';
-import type { Scene } from './coach/Staging.ts';
 import type { MoveClass } from './Review.ts';
-import type { Color } from './types.ts';
+import { escapeHtml, frenchPercent, type Line, momentsText, type Mood, pick, type PuzzleStreak, type Random, type StepTitles } from './Speech.ts';
 
 /**
- * What Michel says. Michel is the coach of the app: an old moustached enthusiast who has seen every
+ * What Michel says. Michel is the first coach of the app: an old moustached enthusiast who has seen every
  * opening at the Café de la Régence and still gets excited by a good fork. He speaks to the player
  * familiarly (« tu »), short sentences, warm, never mean, a little old-fashioned.
  *
- * Every function returns a line and a mood (the face he makes). No browser here: Coach.ts shows them.
+ * Every function returns a line and a mood (the face he makes). Véra has her own words for each of them (Vera.ts).
  */
-export type Mood = 'neutral' | 'happy' | 'think' | 'wow' | 'oops' | 'cheer';
-export type Tone = 'good' | 'bad' | 'sun' | null;
-
-export interface Line {
-    text: string;
-    mood: Mood;
-    tone?: Tone;
-}
-
-type Random = () => number;
-
-function pick<T>(list: readonly T[], random: Random = Math.random): T {
-    return list[Math.floor(random() * list.length) % list.length]!;
-}
-
-/** Names come from the players (usernames): they are escaped, the lines being shown as HTML. */
-export function escapeHtml(text: string): string {
-    return text.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
-}
-
-const side = (color: Color) => (color === 'white' ? 'les Blancs' : 'les Noirs');
+export const NAME: string = 'Michel';
 
 // —— Everyday ——
 
@@ -62,11 +40,6 @@ export function tip(random: Random = Math.random): Line {
 }
 
 // —— Puzzles ——
-
-/** Who has the move, said first at the top of his bubble: the line under it need not say it again. */
-export function puzzleTrait(color: Color): string {
-    return color === 'white' ? 'Trait aux Blancs' : 'Trait aux Noirs';
-}
 
 export function puzzleStart(random: Random = Math.random): Line {
     return {
@@ -100,20 +73,8 @@ export function puzzleWrong(random: Random = Math.random): Line {
 
 export function puzzleSolved(clean: boolean, random: Random = Math.random): Line {
     return clean
-        ? { text: pick(['Magnifique ! Du premier coup !', 'Formidable ! Tu as l’œil d’un vieux renard.', 'Bravo ! Ça, c’est du travail propre.', 'Champion ! Je n’aurais pas fait mieux.'], random), mood: 'cheer', tone: 'good' }
-        : { text: pick(['Résolu ! Avec un coup de pouce, mais résolu.', 'Voilà ! La prochaine fois, tu le trouveras seul.'], random), mood: 'happy', tone: 'good' };
-}
-
-/** The puzzles solved in a row, as the server counts them after a result. */
-export interface PuzzleStreak {
-    current: number;
-    best: number;
-    record: boolean;
-    milestone: boolean;
-    /** The streak a miss has just ended (0 when it goes on). */
-    broken: number;
-    /** Whether this puzzle counted in it (one seen before does not). */
-    counted: boolean;
+        ? { text: pick(['Magnifique ! Du premier coup !', 'Formidable ! Tu as l’œil d’un vieux renard.', 'Bravo ! Ça, c’est du travail propre.', 'Chapeau ! Je n’aurais pas fait mieux.'], random), mood: 'cheer', tone: 'good' }
+        : { text: pick(['Résolu ! Avec un coup de pouce, mais résolu.', 'Voilà ! La prochaine fois, tu le trouveras sans moi.'], random), mood: 'happy', tone: 'good' };
 }
 
 /** After the result, a word on the streak when there is one to say; else null. */
@@ -141,7 +102,7 @@ export function puzzleSolution(): Line {
 export function puzzleAgain(clean: boolean, random: Random = Math.random): Line {
     return clean
         ? { text: pick(['Cette fois, c’est propre ! L’idée est à toi maintenant.', 'Voilà, du premier coup. Tu ne l’oublieras plus.'], random), mood: 'happy', tone: 'good' }
-        : { text: 'Tu y es arrivé. Refais-le encore une fois, sans aide ?', mood: 'neutral' };
+        : { text: 'Ça y est ! Refais-le encore une fois, sans aide ?', mood: 'neutral' };
 }
 
 export function puzzleRetry(): Line {
@@ -209,19 +170,37 @@ export function rushEnd(score: number, record: boolean): Line {
 
 // —— Games ——
 
-export function gameStart(rawOpponent: string, random: Random = Math.random): Line {
-    const opponent = escapeHtml(rawOpponent);
-    return { text: pick([`Contre ${opponent} ? Bonne partie, et regarde ses menaces !`, `${opponent} t’attend. Développe tes pièces et roque !`, `Allez, montre à ${opponent} ce que tu sais faire.`], random), mood: 'happy' };
-}
-
-export function gameHint(): Line {
-    return { text: 'Regarde la flèche : c’est ce que je jouerais à ta place.', mood: 'think', tone: 'sun' };
-}
-
 export function gameOver(result: 'win' | 'loss' | 'draw', random: Random = Math.random): Line {
     if (result === 'win') return { text: pick(['Victoire ! Ah, je suis fier de toi !', 'Gagné ! On regarde ensemble ce qui a marché ?', 'Bravo ! Une belle partie, ça se savoure.'], random), mood: 'cheer', tone: 'good' };
     if (result === 'loss') return { text: pick(['Perdu, mais chaque défaite t’apprend quelque chose. On regarde ?', 'Ce n’est pas grave ! Analysons ta partie, tu verras vite où ça a coincé.', 'Aïe. Allez, on comprend l’erreur et on y retourne !'], random), mood: 'oops', tone: 'bad' };
     return { text: pick(['Nulle ! Une partie bien disputée.', 'Partage des points. Pas mal du tout !'], random), mood: 'neutral' };
+}
+
+export function gameAborted(): Line {
+    return { text: 'Partie annulée. Pas de souci, on en relance une ?', mood: 'neutral' };
+}
+
+// —— Lessons, openings, endgames: the text of each step is the content's own ——
+
+export const STEP: StepTitles = {
+    goOn: 'Bien vu, continue !',
+    wrong: 'Pas tout à fait. Réessaie !',
+    solved: 'Bravo !',
+    otherGood: 'Bon coup aussi !',
+    nearly: 'Presque !',
+    learned: 'Ligne apprise !',
+};
+
+export function lessonOver(): Line {
+    return { text: 'Bravo ! Tu as tout compris. Maintenant, à toi de le placer dans tes parties !', mood: 'cheer' };
+}
+
+export function openingLearned(): Line {
+    return { text: 'Sans une erreur, bravo ! Elle rejoint ton répertoire.', mood: 'cheer', tone: 'good' };
+}
+
+export function openingHint(): Line {
+    return { text: 'Suis la flèche. Mais pour valider la ligne, il faudra la rejouer sans aide !', mood: 'think', tone: 'sun' };
 }
 
 // —— The review of a game ——
@@ -271,32 +250,6 @@ export function commentMove(cls: MoveClass, san: string, mine: boolean, random: 
     }
 }
 
-/** The headline of a move in the review's bubble: « e6 est le meilleur », « Df6 est une erreur ». */
-const VERDICTS: Record<Exclude<MoveClass, 'miss'>, string> = {
-    great: 'est très bien', best: 'est le meilleur', excellent: 'est excellent', good: 'est un bon coup', book: 'est théorique',
-    inaccuracy: 'est imprécis', mistake: 'est une erreur', blunder: 'est une gaffe', forced: 'est forcé',
-};
-
-export function moveHeadline(cls: MoveClass, san: string): string {
-    // The move itself is no error: the chance it lets go is what counts.
-    return cls === 'miss' ? 'Occasion manquée' : `${san} ${VERDICTS[cls]}`;
-}
-
-/** A scene of the review: Michel's words with the face he makes, and what he draws on the board the move leaves. */
-export interface MoveScene extends Line {
-    shapes: InsightShape[];
-}
-
-/**
- * What Michel says of a move as one comes to it, scene by scene: what it does, or why it is a mistake (domain/coach,
- * domain/Insight.ts). Without ideas, his own comment on the move. What to play instead is not given away: « Que jouer ? ».
- */
-export function moveScenes(cls: MoveClass, san: string, mine: boolean, scenes: readonly Scene[], random: Random = Math.random): MoveScene[] {
-    const line = commentMove(cls, san, mine, random);
-    if (!scenes.length) return [{ ...line, shapes: [] }];
-    return scenes.map(({ phrases, shapes }) => ({ ...line, text: phrases.join(' '), shapes }));
-}
-
 /** @param stops whether there are moments to go through */
 export function reviewStart(stops: boolean): Line {
     return { text: stops ? '« Suivant » déroule la partie jusqu’au premier moment à voir.' : 'Avance avec « Suivant » : je commente chaque coup.', mood: 'neutral' };
@@ -304,7 +257,7 @@ export function reviewStart(stops: boolean): Line {
 
 /** The way left before its end: the report again, with the moments still to see. */
 export function journeyLeft(count: number): Line {
-    return { text: `Il te reste ${count > 1 ? `${['', '', 'deux', 'trois', 'quatre', 'cinq'][count] ?? count} moments` : 'un moment'} à voir. Au bout, ce qu’il faut retenir de cette partie.`, mood: 'happy' };
+    return { text: `Il te reste ${momentsText(count)} à voir. Au bout, ce qu’il faut retenir de cette partie.`, mood: 'happy' };
 }
 
 /** Every moment has been seen. @param rules how many there are to take away @param before in another visit */
@@ -312,6 +265,38 @@ export function journeyOver(rules: number, before: boolean): Line {
     const kept = rules > 1 ? 'les deux choses à retenir' : 'ce qu’il faut retenir';
     return { text: before ? `On l’a déjà revue ensemble. Voici ${kept}.` : `Tu as tout revu, bravo. Voici ${kept} de cette partie.`, mood: before ? 'happy' : 'cheer', tone: 'good' };
 }
+
+/** Above it. */
+export const journeyOverTitle = (before: boolean): string => (before ? 'À retenir' : 'C’est fini !');
+
+/** A stop there is no question about, before « Pourquoi ? ». @param chance there was better, and nothing was lost */
+export function stopIntro(san: string, chance: boolean): Line {
+    return { text: `Tu as joué <strong>${san}</strong>. ${chance ? 'Tu avais mieux : regarde.' : 'Regarde la suite.'}`, mood: 'think', tone: 'sun' };
+}
+
+/** The first of the two pieces asked for. */
+export const ONE_OF_TWO: string = 'Oui !';
+
+/** The move the player has just found: before the reason, and above it. */
+export const FOUND: string = 'Bravo !';
+export const foundTitle = (san = ''): string => (san ? `Oui, ${san} !` : 'Trouvé !');
+
+/** « À toi »: a better move to find than the one of the game; that one again; another that is not good enough. */
+export function retryStart(san: string): Line {
+    return { text: `Trouve mieux que <strong>${san}</strong> : joue ton coup sur l’échiquier.`, mood: 'think', tone: 'sun' };
+}
+
+export function retrySame(san: string): Line {
+    return { text: `C’est le coup de la partie, <strong>${san}</strong> : cherche autre chose !`, mood: 'think', tone: 'sun' };
+}
+
+export function retryWrong(san: string): Line {
+    return { text: `<strong>${san}</strong> ? Il y a mieux… Essaie encore.`, mood: 'oops', tone: 'sun' };
+}
+
+/** On the card of a fine move, in the report; and in place of the moments, when there was no mistake. */
+export const FINE_MOVE: string = 'Bien vu !';
+export const CLEAN_GAME: string = 'Pas une gaffe, pas une erreur : une partie propre de bout en bout. Chapeau !';
 
 /** Before the review: Michel offers to look at the game (seconds: about how long it takes). */
 export function reviewOffer(seconds: string): Line {
@@ -331,8 +316,4 @@ export function reviewUnanalysed(): Line {
 /** A move of the player's own, off the game: a variation, which the engine judges. `said`: what the move does, drawn on the board. */
 export function reviewVariation(san: string, said = ''): Line {
     return { text: `Et avec <strong>${san}</strong> ? ${said || 'Voyons la suite :'} ${said ? 'Le' : 'le'} moteur juge, et « Partie » te ramène au jeu.`, mood: 'think' };
-}
-
-function frenchPercent(value: number): string {
-    return value >= 99.95 ? '100 %' : `${value.toFixed(1).replace('.', ',')} %`;
 }

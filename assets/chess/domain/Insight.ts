@@ -2,7 +2,7 @@ import { Chess } from 'chess.js';
 import type { InsightShape, InsightTone } from './coach/Shapes.ts';
 import { Sketch } from './coach/Sketch.ts';
 import { type Scene, stage, tinted } from './coach/Staging.ts';
-import { frenchMove } from './coach/Voice.ts';
+import { type CoachName, frenchMove, speaker } from './coach/Voice.ts';
 import type { Color, Square, Uci } from './types.ts';
 
 /**
@@ -149,8 +149,10 @@ const list = (items: string[]) => (items.length <= 1 ? items.join('') : `${items
 // —— Reading a move ——
 
 export interface ExplainOptions {
-    /** The player who reads (Michel says « ton fou », « son cavalier »), or null for « le fou ». */
+    /** The player who reads (« ton fou », « son cavalier »), or null for « le fou ». */
     viewer?: Color | null;
+    /** Who speaks: Véra never raises her voice. */
+    coach?: CoachName | undefined;
     /** The move before it, if known: a capture on the square where that one has just taken is a recapture. */
     last?: { to: string; captured?: string | undefined } | null;
 }
@@ -161,6 +163,7 @@ export interface ExplainOptions {
  */
 export function explainMove(fen: string, uci: Uci, options: ExplainOptions = {}): Insight {
     const viewer = options.viewer ?? null;
+    const bang = speaker(options)(' !', '.');
     const before = new Chess(fen);
     let move;
     try {
@@ -188,14 +191,14 @@ export function explainMove(fen: string, uci: Uci, options: ExplainOptions = {})
 
     // Mate and check.
     if (after.isCheckmate()) {
-        motifs.push({ kind: 'mate', priority: 100, phrase: `${key('Échec et mat')} !`, shapes: kingSquare ? [...attackersOf(b1, kingSquare, side).slice(0, 2).map((s) => line(s, kingSquare)), ring(kingSquare)] : [] });
+        motifs.push({ kind: 'mate', priority: 100, phrase: `${key('Échec et mat')}${bang}`, shapes: kingSquare ? [...attackersOf(b1, kingSquare, side).slice(0, 2).map((s) => line(s, kingSquare)), ring(kingSquare)] : [] });
     } else if (after.inCheck() && kingSquare) {
         const checkers = attackersOf(b1, kingSquare, side);
         const discovered = !checkers.includes(to);
         motifs.push({
             kind: 'check',
             priority: 90,
-            phrase: discovered ? `${key('Échec à la découverte')} !` : checkers.length > 1 ? `${key('Échec double')} !` : `${capital(me)} donne ${key('échec')}.`,
+            phrase: discovered ? `${key('Échec à la découverte')}${bang}` : checkers.length > 1 ? `${key('Échec double')}${bang}` : `${capital(me)} donne ${key('échec')}.`,
             shapes: [...checkers.map((s) => line(s, kingSquare)), ring(kingSquare)],
         });
     }
@@ -345,7 +348,7 @@ export function explainMove(fen: string, uci: Uci, options: ExplainOptions = {})
         motifs.push({ kind: 'castle', priority: 20, phrase: `Le roi ${key('se met à l’abri')} et la tour entre en jeu.`, shapes: [] });
     }
     if (move.promotion) {
-        motifs.push({ kind: 'promotes', priority: 88, phrase: `Le pion ${key('devient une dame')} !`, shapes: [] });
+        motifs.push({ kind: 'promotes', priority: 88, phrase: `Le pion ${key('devient une dame')}${bang}`, shapes: [] });
     }
     if (move.captured) {
         const taken: Piece = { role: move.captured as Role, side: enemy };
@@ -368,7 +371,7 @@ export function explainMove(fen: string, uci: Uci, options: ExplainOptions = {})
 
 /**
  * Why a move was a mistake: the answer that punishes it, and what that answer attacks. What should have been played is
- * a scene of its own (Michel.ts).
+ * a scene of its own (coach/PlainCoach.ts).
  * @param fen the position before the mistake
  * @param played the mistake
  * @param reply the best answer to the mistake, if known

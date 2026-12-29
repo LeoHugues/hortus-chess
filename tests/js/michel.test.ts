@@ -2,16 +2,13 @@ import { describe, expect, it } from 'vitest';
 import { material } from '../../assets/chess/domain/Material.ts';
 import {
     puzzleStreakLine,
-    escapeHtml,
     gameOver,
     advice,
+    commentMove,
     journeyLeft,
     journeyOver,
     mistakeStart,
-    moveHeadline,
-    moveScenes,
     puzzleCorrect,
-    puzzleTrait,
     reviewStart,
     reviewSummary,
     rushEnd,
@@ -20,6 +17,7 @@ import {
     tip,
     TIPS,
 } from '../../assets/chess/domain/Michel.ts';
+import { escapeHtml, moveHeadline, moveScenes, puzzleTrait } from '../../assets/chess/domain/Speech.ts';
 
 const first = () => 0;
 
@@ -96,16 +94,16 @@ describe('Michel', () => {
     });
 
     it('has a word of his own for a move he finds nothing to say about', () => {
-        const [alone, ...others] = moveScenes('blunder', 'Dh5', true, [], first);
+        const [alone, ...others] = moveScenes(commentMove('blunder', 'Dh5', true, first), []);
         expect(others).toEqual([]);
         expect(alone).toMatchObject({ mood: 'oops', shapes: [] });
         expect(alone!.text).toContain('<strong>Dh5</strong>');
-        expect(moveScenes('blunder', 'Dh5', false, [], first)).toHaveLength(1);
+        expect(moveScenes(commentMove('blunder', 'Dh5', false, first), [])).toHaveLength(1);
     });
 
     it('keeps the same face from one scene of a move to the next', () => {
         const ring = { kind: 'ring', square: 'f4', tone: 'threat' } as const;
-        const shown = moveScenes('blunder', 'Dh5', true, [{ phrases: ['Il reprend.', 'Ton fou est attaqué.'], shapes: [ring] }, { phrases: ['Et ta tour aussi.'], shapes: [] }], first);
+        const shown = moveScenes(commentMove('blunder', 'Dh5', true, first), [{ phrases: ['Il reprend.', 'Ton fou est attaqué.'], shapes: [ring] }, { phrases: ['Et ta tour aussi.'], shapes: [] }]);
         expect(shown.map(({ text, mood, shapes }) => [text, mood, shapes.length])).toEqual([['Il reprend. Ton fou est attaqué.', 'oops', 1], ['Et ta tour aussi.', 'oops', 0]]);
     });
 

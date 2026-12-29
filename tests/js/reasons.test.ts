@@ -6,7 +6,8 @@ import { readMistake } from '../../assets/chess/domain/coach/Mistake.ts';
 import { type Level, LEVELS } from '../../assets/chess/domain/coach/Pedagogy.ts';
 import { type Context, type Idea, reason } from '../../assets/chess/domain/coach/Reasoning.ts';
 import { frenchMove } from '../../assets/chess/domain/coach/Voice.ts';
-import { moveScenes } from '../../assets/chess/domain/Michel.ts';
+import { commentMove } from '../../assets/chess/domain/Michel.ts';
+import { moveScenes } from '../../assets/chess/domain/Speech.ts';
 import type { Color } from '../../assets/chess/domain/types.ts';
 import { plain, played, QUESTIONS, sentencesOf } from './answers.ts';
 import moments from './fixtures/moments.json';
@@ -26,7 +27,7 @@ const against = (color: Color): Color => (color === 'white' ? 'black' : 'white')
 function bubble(context: Context, ideas: Idea[], viewer: Color, level: Level = 'debutant'): string {
     const { scenes } = comment(context, { viewer, level }, ideas);
     const san = frenchMove(playNodes(context.ply.fen, [context.ply.uci])[0]!.move.san);
-    return plain(moveScenes(context.ply.class!, san, viewer === mover(context), scenes, () => 0).map((scene) => scene.text).join(' '));
+    return plain(moveScenes(commentMove(context.ply.class!, san, viewer === mover(context), () => 0), scenes).map((scene) => scene.text).join(' '));
 }
 
 const answer = (context: Context, ideas: Idea[], question: Question, viewer: Color, level: Level = 'debutant'): Demonstration | null => demonstrate(context, ideas, question, { viewer, level });

@@ -18,8 +18,7 @@ import { face, whoIs, type Person } from '../chess/ui/whoIs.ts';
 import { renderCaptured } from '../chess/ui/Captured.ts';
 import { boardPill } from '../chess/ui/BoardPill.ts';
 import { renderClocks, renderTurn, type StripSide } from '../chess/ui/PlayerStrips.ts';
-import { Coach } from '../chess/ui/Coach.ts';
-import { gameOver } from '../chess/domain/Michel.ts';
+import { Coach, lines } from '../chess/ui/Coach.ts';
 import { recall, remember } from '../chess/ui/history.ts';
 import { cheerEnd, endSaved, reviewReady, showFigures } from '../chess/ui/GameEnd.ts';
 import { anyway, countLines, dueMove, MAX_PLANNED, mergeLine, plannedLength, planTree, readLine, type GamePoint, type LinePlan, type PlannedMove, type PlanNode } from '../chess/domain/Plan.ts';
@@ -656,7 +655,7 @@ export default class extends Controller<HTMLElement> {
         if (!told) await new Promise((resolve) => setTimeout(resolve, 650));
         // Left already, there is no one to tell; the game is saved all the same.
         if (!told && openSheet(this.resultTarget)) {
-            new Coach(this.coachTarget).say(aborted ? { text: 'Partie annulée. Pas de souci, on en relance une ?', mood: 'neutral' } : gameOver(result));
+            new Coach(this.coachTarget).say(aborted ? lines().gameAborted() : lines().gameOver(result));
             if (!aborted) cheerEnd(result);
         }
         if (aborted) return;

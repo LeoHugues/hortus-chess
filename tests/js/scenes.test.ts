@@ -3,7 +3,8 @@ import { describe, expect, it } from 'vitest';
 import { comment } from '../../assets/chess/domain/coach/Commentary.ts';
 import { type Context, reason } from '../../assets/chess/domain/coach/Reasoning.ts';
 import { frenchMove } from '../../assets/chess/domain/coach/Voice.ts';
-import { moveScenes } from '../../assets/chess/domain/Michel.ts';
+import { commentMove } from '../../assets/chess/domain/Michel.ts';
+import { moveScenes } from '../../assets/chess/domain/Speech.ts';
 import { faults } from './drawings.ts';
 import goodMoves from './fixtures/good-moves.json';
 import moments from './fixtures/moments.json';
@@ -27,7 +28,7 @@ describe('what Michel draws', () => {
         const subtle = ideas.find((idea) => idea.kind === 'mistake')?.mistake?.cause === 'subtle';
         for (const viewer of ['white', 'black'] as const) {
             const { scenes } = comment(context, { viewer, level: 'debutant' }, ideas);
-            const shown = moveScenes(ply.class!, frenchMove(move.san), viewer[0] === move.color, scenes, () => 0);
+            const shown = moveScenes(commentMove(ply.class!, frenchMove(move.san), viewer[0] === move.color, () => 0), scenes);
             for (const scene of shown) expect(faults(scene, move.after), `${viewer} : ${scene.text}`).toEqual([]);
             if (!SERIOUS.includes(ply.class!)) continue;
             // One he cannot explain, he says so: there is nothing to draw.
