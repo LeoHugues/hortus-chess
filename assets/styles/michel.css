@@ -117,6 +117,8 @@
 .coach-text strong.move { color: var(--color-ink); padding: 0 4px; margin: -2px 1px; border-radius: 5px; background: #FFFDF8; box-shadow: inset 0 0 0 1.25px #2E241C, 1.5px 1.5px 0 #2E241C; -webkit-box-decoration-break: clone; box-decoration-break: clone; white-space: nowrap; }
 /* A move and the signs around it, on one line (domain/coach/Terms.ts, typeset). */
 .coach-keep { white-space: nowrap; }
+/* A sign right after a move clears the shadow of its tile. */
+.coach-keep > strong.move { margin-right: 2.5px; }
 .coach-text :is(.term, b[class*="tone-"]) { font-weight: 800; background-image: linear-gradient(transparent 58%, var(--marker, rgba(232, 105, 44, .3)) 58%, var(--marker, rgba(232, 105, 44, .3)) 92%, transparent 92%); background-repeat: no-repeat; background-size: 100% 100%; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
 .coach-text .term { color: #A13D0C; }
 .coach-text b[class*="tone-"] { --marker: color-mix(in srgb, currentColor 22%, transparent); }
@@ -145,6 +147,9 @@
 .coach-card:has(input:checked) .michel .tilt { transform: rotate(3deg); }
 .coach-card:has(input:checked) .michel .head { animation: michel-hop .62s var(--ease-out); }
 .coach-card:has(input:checked) .vera .earring { transform: rotate(-3deg); }
+/* The button under the cards names the one chosen (templates/onboarding/step.html.twig). */
+form:has([name="settings[coach]"][value="michel"]:checked) .coach-chosen > :not([data-coach="michel"]),
+form:has([name="settings[coach]"][value="vera"]:checked) .coach-chosen > :not([data-coach="vera"]) { display: none; }
 .coach-card:has(input:focus-visible) { outline: 2px solid var(--color-text); outline-offset: 4px; }
 
 /* —— Fixed heights: a dock on the screens, the large coach (dialogs), the home page ——

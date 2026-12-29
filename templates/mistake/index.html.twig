@@ -9,10 +9,10 @@
     {{ include('_ui/header.html.twig', {title: 'Mes erreurs', back: path('puzzle_index'), subtitle: due_count ? due_count ~ ' position' ~ (due_count > 1 ? 's') ~ ' à revoir aujourd’hui' : null}) }}
 
     {{ include('_ui/coach.html.twig', due_count
-        ? {mood: 'think', text: 'Trouve le bon coup : je te remontre la position deux jours après, puis une semaine. Trois fois trouvée, l’erreur est corrigée.'}
+        ? {mood: 'think', text: say('Trouve le bon coup : je te remontre la position deux jours après, puis une semaine. Trois fois trouvée, l’erreur est corrigée.', 'Que jouerais-tu, maintenant ? Je te remontre la position deux jours après, puis une semaine. Trois fois trouvée, l’erreur est corrigée.')}
         : (pending
-            ? {mood: 'happy', tone: 'good', text: 'Rien à revoir aujourd’hui. Tes positions se reposent : c’est comme ça qu’on les retient.'}
-            : {mood: 'happy', text: 'Chaque partie analysée ajoute ici tes erreurs et tes gaffes, pour ne plus les refaire.'})) }}
+            ? {mood: 'happy', tone: 'good', text: say('Rien à revoir aujourd’hui. Tes positions se reposent : c’est comme ça qu’on les retient.', 'Rien à revoir aujourd’hui. Pourquoi attendre ? C’est comme ça qu’on retient.')}
+            : {mood: 'happy', text: say('Chaque partie analysée ajoute ici tes erreurs et tes gaffes, pour ne plus les refaire.', 'Où sont tes erreurs ? Chaque partie analysée les ajoute ici, pour ne plus les refaire.')})) }}
 
     {% if due %}
         <section class="flex flex-col gap-3">

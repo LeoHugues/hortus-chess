@@ -69,6 +69,7 @@ final class HomeController extends AbstractController
             'recent' => \array_slice($recent, 0, 3),
             'friends' => $friends,
             'to_review' => $toReview,
+            'meet_vera' => Habits::hasToMeetVera($user),
         ]);
     }
 

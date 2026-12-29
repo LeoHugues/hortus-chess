@@ -1,8 +1,9 @@
-{# The report of a game, a page of its own over the review: the result, Michel's verdict (in his slot above),
+{# The report of a game, a page of its own over the review: the result, the coach's verdict (in the slot above),
    the moments to go through (then their rules, to take away), the accuracies, the curve, the moves by class, and what to do next.
    Its state (offer, progress, done, error) is the screen's data-state: every block keeps its place. #}
 {% from '_ui/icons.html.twig' import icon %}
 {% import '_ui/player.html.twig' as player %}
+{% set coach = coach_of(app.user) %}
 {% set opponent = opponent_of(game) %}
 {% set owner = person(game.player) %}
 {% set opponent_color = game.color == 'white' ? 'black' : 'white' %}
@@ -45,9 +46,9 @@
             </p>
         </section>
 
-        {# —— Before the review: what Michel will say —— #}
+        {# —— Before the review: what the coach will say —— #}
         <section class="sheet report-offer" data-show="offer">
-            <h2 class="report-title">Ce que Michel va regarder</h2>
+            <h2 class="report-title">Ce que {{ coach.label }} va regarder</h2>
             <ul class="offer-list">
                 <li><span class="offer-icon tone-sage">{{ icon('target', 20) }}</span><span><strong>Ta précision</strong>, coup par coup, et celle de ton adversaire</span></li>
                 <li><span class="offer-icon tone-sun">{{ icon('star', 20) }}</span><span><strong>Les moments à revoir</strong>, choisis pour ton niveau</span></li>
@@ -140,7 +141,7 @@
                         {% endif %}
                         <button class="row next-row" type="button" data-action="analysis#runReview" data-analysis-target="rerunButton">
                             <span class="next-icon">{{ icon('refresh', 20) }}</span>
-                            <span class="row-main"><span class="row-title">Réanalyser</span><span class="meta">Michel repasse la partie au crible</span></span>
+                            <span class="row-main"><span class="row-title">Réanalyser</span><span class="meta">{{ coach.label }} repasse la partie au crible</span></span>
                         </button>
                     </div>
                 </section>
@@ -151,7 +152,7 @@
     {# —— The one action of the page, in a dock of fixed height: analyse, the progress, then the review —— #}
     <div class="summary-dock">
         <button class="btn btn-primary btn-lg dock-action" type="button" data-show="offer" data-action="analysis#runReview">
-            {{ icon('sparkle', 20) }} <span>Analyser avec Michel</span><small data-analysis-target="estimate"></small>
+            {{ icon('sparkle', 20) }} <span>Analyser avec {{ coach.label }}</span><small data-analysis-target="estimate"></small>
         </button>
         <button class="btn btn-primary btn-lg dock-action" type="button" data-show="error" data-action="analysis#runReview">
             {{ icon('refresh', 20) }} <span>Reprendre l’analyse</span>
@@ -159,10 +160,10 @@
         <div class="dock-progress" data-show="progress" data-analysis-target="progress" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-label="Analyse en cours">
             <i class="dock-progress-fill" data-analysis-target="progressFill"></i>
             <span class="dock-progress-value" data-analysis-target="progressValue">0 %</span>
-            <span class="dock-progress-text" data-analysis-target="progressText">Michel regarde ta partie…</span>
+            <span class="dock-progress-text" data-analysis-target="progressText">{{ coach.label }} regarde ta partie…</span>
         </div>
         <button class="btn btn-primary btn-lg dock-action dock-review" type="button" data-show="done" data-action="analysis#startReview">
-            {{ icon('play', 20) }} <span data-analysis-target="dockLabel">Revoir avec Michel</span>
+            {{ icon('play', 20) }} <span data-analysis-target="dockLabel">Revoir avec {{ coach.label }}</span>
         </button>
         {% if mine %}
             <a class="btn btn-primary btn-lg dock-action dock-train" data-show="done" data-analysis-target="train" href="{{ path('puzzle_themes') }}" data-base="{{ path('puzzle_themes') }}">

@@ -1,19 +1,13 @@
 {% extends 'base.html.twig' %}
 {% from '_ui/icons.html.twig' import icon %}
 
-{# The welcome of a new player, a step at a time (OnboardingController): each can be left for later. #}
+{# The welcome of a new player, a step at a time (OnboardingController): each can be left for later. The first and the last
+   are choices, sent as « Thème » sends them: the coach, then the table. #}
 {% block title %}Bienvenue · Hortus Chess{% endblock %}
 {% block nav %}{% endblock %}
 
 {% macro next_link(next, label = 'Suivant', primary = true) %}
-    {% if next %}
-        <a class="btn {{ primary ? 'btn-primary' : 'btn-sheet' }} btn-lg w-full" href="{{ path('onboarding', {etape: next}) }}">{{ label }}</a>
-    {% else %}
-        <form method="post" action="{{ path('onboarding_finish') }}">
-            <input type="hidden" name="_token" value="{{ csrf_token('onboarding') }}">
-            <button class="btn {{ primary ? 'btn-primary' : 'btn-sheet' }} btn-lg w-full" type="submit">{{ label == 'Suivant' ? 'C’est parti !' : label }}</button>
-        </form>
-    {% endif %}
+    <a class="btn {{ primary ? 'btn-primary' : 'btn-sheet' }} btn-lg w-full" href="{{ path('onboarding', {etape: next}) }}">{{ label }}</a>
 {% endmacro %}
 
 {% block body %}
@@ -24,7 +18,19 @@
     </div>
 
     {% if step == 'bonjour' %}
-        {{ include('_ui/coach.html.twig', {mood: 'happy', text: 'Bienvenue ' ~ app.user.username ~ ' ! Je suis Michel, ton coach. Je te commente tes parties, je t’aide dans les problèmes et les leçons. On fait le tour en trois minutes ?'}) }}
+        {# Who will speak to them, first: the choice and its button fit on a phone, the rest of the page tells what the app is. #}
+        <section class="flex flex-col items-center gap-2 text-center">
+            <p class="label">Bienvenue {{ app.user.username }}</p>
+            <h1 class="page-title">Choisis ton coach</h1>
+            <p class="welcome-lead">Pour commenter tes parties, et t’aider dans les problèmes et les leçons.</p>
+        </section>
+        <form method="post" action="{{ path('onboarding_coach') }}" class="flex flex-col gap-4">
+            <input type="hidden" name="_token" value="{{ csrf_token('onboarding') }}">
+            {{ include('settings/_coaches.html.twig', {chosen: settings.coach}) }}
+            <button class="btn btn-primary btn-lg w-full coach-chosen" type="submit">
+                {%- for id, coach in constant('App\\Settings\\Settings::COACHES') %}<span data-coach="{{ id }}">Continuer avec {{ coach.label }}</span>{% endfor -%}
+            </button>
+        </form>
 
         <section class="flex flex-col gap-3">
             <h2 class="section-title">Ici, tu peux</h2>
@@ -56,8 +62,6 @@
             </section>
         {% endif %}
 
-        {{ _self.next_link(next) }}
-
     {% elseif step == 'notifications' %}
         <section class="flex flex-col items-center gap-4 text-center pt-4">
             {{ include('_ui/arch.html.twig', {piece: 'R', tone: 'sun', class: 'arch-lg'}) }}
@@ -82,7 +86,7 @@
             <div class="flex flex-col gap-3">
                 <form method="post" action="{{ path('accounts_lichess_connect') }}" data-turbo="false">
                     <input type="hidden" name="_token" value="{{ csrf_token('accounts') }}">
-                    <input type="hidden" name="back" value="{{ path('onboarding', {etape: next ?? 'lichess'}) }}">
+                    <input type="hidden" name="back" value="{{ path('onboarding', {etape: next}) }}">
                     <button class="btn btn-primary btn-lg w-full">{{ icon('link', 20) }} Se connecter avec Lichess</button>
                 </form>
                 <p class="meta text-center text-pretty">Pas encore de compte ? Lichess te propose d’en créer un. Hortus Chess ne voit jamais ton mot de passe.</p>
@@ -106,7 +110,18 @@
                 <input class="input flex-1" type="text" name="username" placeholder="Ton pseudo Chess.com" aria-label="Ton pseudo Chess.com" autocapitalize="off" autocomplete="off">
                 <button class="btn btn-sheet">Relier</button>
             </form>
-            {{ _self.next_link(next, next ? 'Plus tard' : 'Pas de compte Chess.com', false) }}
+            {{ _self.next_link(next, 'Pas de compte Chess.com', false) }}
         {% endif %}
+
+    {% elseif step == 'table' %}
+        <section class="flex flex-col items-center gap-2 text-center">
+            <h1 class="page-title">Choisis ta table</h1>
+            <p class="welcome-lead">Un damier, des pièces, une ambiance : tu en changeras quand tu veux.</p>
+        </section>
+        <form method="post" action="{{ path('onboarding_finish') }}" class="flex flex-col gap-4">
+            <input type="hidden" name="_token" value="{{ csrf_token('onboarding') }}">
+            {{ include('settings/_tables.html.twig', {chosen: settings.table, small: true}) }}
+            <button class="btn btn-primary btn-lg w-full" type="submit">C’est parti !</button>
+        </form>
     {% endif %}
 {% endblock %}

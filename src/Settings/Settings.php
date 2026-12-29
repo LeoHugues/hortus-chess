@@ -14,12 +14,13 @@ use App\Entity\User;
 final class Settings
 {
     /**
-     * Who speaks to the player, everywhere in the app: the same facts and the same drawings, each in their own words.
-     * Drawn in templates/_ui/<id>.html.twig; `line`: how they speak, for the one who chooses.
+     * Who speaks to the player, everywhere in the app: the same facts and the same drawings, each in their own words
+     * (speaker() here, « say » in the templates, assets/chess/domain/coaches.ts in the browser). Drawn in
+     * templates/_ui/<id>.html.twig; `line`: how they speak, for the one who chooses.
      */
     public const COACHES = [
-        'michel' => ['label' => 'Michel', 'text' => 'Il rassure et raconte', 'line' => 'Ça m’est arrivé cent fois ! Regarde, on va comprendre.'],
-        'vera' => ['label' => 'Véra', 'text' => 'Elle questionne et défie', 'line' => 'Que veut ton adversaire ? Cherche, j’attends.'],
+        'michel' => ['label' => 'Michel', 'role' => 'ton coach', 'text' => 'Il rassure et raconte', 'line' => 'Ça m’est arrivé cent fois ! Regarde, on va comprendre.'],
+        'vera' => ['label' => 'Véra', 'role' => 'ta coach', 'text' => 'Elle questionne et défie', 'line' => 'Que veut ton adversaire ? Cherche, j’attends.'],
     ];
 
     /** Boards drawn without images; a texture (wood, stone, paper) is laid over them in CSS. */
@@ -118,13 +119,40 @@ final class Settings
     /**
      * The coach a page shows: the player's, Michel for a visitor.
      *
-     * @return array{id: string, label: string, text: string, line: string}
+     * @return array{id: string, label: string, role: string, text: string, line: string}
      */
     public static function coachOf(?User $user): array
     {
         $id = null === $user ? self::DEFAULTS['coach'] : self::of($user)['coach'];
 
         return ['id' => $id] + self::COACHES[$id];
+    }
+
+    /**
+     * Both voices side by side, where a sentence is written: the one of the player's coach is said.
+     *
+     *     $say = Settings::speaker($player);
+     *     $say('Tu as bien travaillé. Maintenant, place au jeu !', 'Tu as bien travaillé. Et sur l’échiquier ?');
+     *
+     * @return \Closure(string, string): string
+     */
+    public static function speaker(?User $user): \Closure
+    {
+        $hers = 'vera' === self::coachOf($user)['id'];
+
+        return static fn (string $michel, string $vera): string => $hers ? $vera : $michel;
+    }
+
+    /**
+     * Keeps what the player has just chosen: the rest of their settings stays as it was, and so does what the settings
+     * do not know (the last choices, Habits). To be flushed by the caller.
+     *
+     * @param array<string, mixed> $chosen
+     */
+    public static function change(User $user, array $chosen): void
+    {
+        $previous = self::of($user);
+        $user->setSettings(self::applyChange($previous, $chosen + $previous) + $user->getSettings());
     }
 
     /**

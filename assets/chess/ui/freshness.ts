@@ -90,10 +90,12 @@ export function keepPagesFresh(): void {
         }
     });
 
-    // What the page's own controllers wrote (Michel's words, a row's state) is not the server's to undo.
+    // What the page's own controllers wrote (the coach's words, a row's state) is not the server's to undo, as long as it is
+    // still about the same thing: the value of data-keep says which (another coach takes the place of the one who spoke).
     document.addEventListener('turbo:before-morph-element', (event) => {
         const { newElement } = (event as CustomEvent<{ newElement?: Element }>).detail;
-        if (newElement && (event.target as Element).hasAttribute('data-keep')) event.preventDefault();
+        const kept = (event.target as Element).getAttribute('data-keep');
+        if (newElement && kept !== null && kept === newElement.getAttribute('data-keep')) event.preventDefault();
     });
 
     window.setInterval(() => {

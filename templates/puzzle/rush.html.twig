@@ -16,13 +16,16 @@
             {{ include('_ui/header.html.twig', {title: 'Rush', back: path('puzzle_index')}) }}
             {% set leader = race|first %}
             {% if daily and mine %}
-                {{ include('_ui/coach.html.twig', {mood: leader and leader.player == app.user and mine.score ? 'cheer' : 'happy', tone: mine.score ? 'good' : 'sun', text: mine.score ~ ' à la course du jour' ~ (race|length > 1 ? (leader.player == app.user ? ', et tu mènes !' : '. ' ~ leader.player.username ~ ' a fait ' ~ leader.score ~ '.') : '.') ~ ' La prochaine, c’est demain. En attendant, cours pour toi !'}) }}
+                {{ include('_ui/coach.html.twig', {mood: leader and leader.player == app.user and mine.score ? 'cheer' : 'happy', tone: mine.score ? 'good' : 'sun', text: mine.score ~ ' à la course du jour' ~ (race|length > 1 ? (leader.player == app.user ? say(', et tu mènes !', ', et tu mènes.') : '. ' ~ leader.player.username ~ ' a fait ' ~ leader.score ~ '.') : '.')
+                    ~ say(' La prochaine, c’est demain. En attendant, cours pour toi !', ' La prochaine ? Demain. D’ici là, cours pour toi.')}) }}
             {% elseif daily %}
-                {{ include('_ui/coach.html.twig', {mood: 'cheer', tone: 'sun', text: leader ? leader.player.username ~ ' a fait ' ~ leader.score ~ ' aujourd’hui, avec les mêmes problèmes que toi. Un seul essai !' : 'La course du jour : les mêmes problèmes pour tes amis et toi, et un seul essai. À toi d’ouvrir le bal !'}) }}
+                {{ include('_ui/coach.html.twig', {mood: 'cheer', tone: 'sun', text: leader
+                    ? leader.player.username ~ ' a fait ' ~ leader.score ~ say(' aujourd’hui, avec les mêmes problèmes que toi. Un seul essai !', ', avec les mêmes problèmes que toi. Feras-tu mieux ? Un seul essai.')
+                    : say('La course du jour : les mêmes problèmes pour tes amis et toi, et un seul essai. À toi d’ouvrir le bal !', 'La course du jour : les mêmes problèmes pour tes amis et toi, un seul essai. Qui commence ?')}) }}
             {% elseif best %}
-                {{ include('_ui/coach.html.twig', {mood: 'cheer', tone: 'sun', text: 'Ton record en ' ~ minutes ~ ' minutes, c’est ' ~ best.score ~ '. Moi, je dis qu’on peut faire mieux !'}) }}
+                {{ include('_ui/coach.html.twig', {mood: 'cheer', tone: 'sun', text: say('Ton record en ' ~ minutes ~ ' minutes, c’est ' ~ best.score ~ '. Moi, je dis qu’on peut faire mieux !', 'Ton record en ' ~ minutes ~ ' minutes : ' ~ best.score ~ '. Combien, cette fois ?')}) }}
             {% else %}
-                {{ include('_ui/coach.html.twig', {mood: 'happy', text: 'Ta première course ! Ne réfléchis pas trop : le premier coup qui te vient est souvent le bon.'}) }}
+                {{ include('_ui/coach.html.twig', {mood: 'happy', text: say('Ta première course ! Ne réfléchis pas trop : le premier coup qui te vient est souvent le bon.', 'Première course. Que regarder d’abord ? Les échecs, puis les prises.')}) }}
             {% endif %}
 
             <div class="sheet flex flex-col gap-4 py-5">

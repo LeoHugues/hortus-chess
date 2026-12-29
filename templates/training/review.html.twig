@@ -11,17 +11,19 @@
 
     {% set worked = summary.motifs|first %}
     {% if summary.total == 0 %}
-        {% set word = {mood: 'think', text: 'Lichess ne m’a rien donné à te montrer cette fois. On réessaie un peu plus tard ?'} %}
+        {% set word = {mood: 'think', text: say('Lichess ne m’a rien donné à te montrer cette fois. On réessaie un peu plus tard ?', 'Lichess ne m’a rien donné, cette fois. On réessaie plus tard ?')} %}
     {% elseif part == 1 and summary.helped == 0 %}
-        {% set word = {mood: 'cheer', tone: 'good', text: 'Un sans-faute ! La prochaine fois, je corse les choses.'} %}
+        {% set word = {mood: 'cheer', tone: 'good', text: say('Un sans-faute ! La prochaine fois, je corse les choses.', 'Sans faute. Plus difficile, la prochaine fois ?')} %}
     {% elseif worked and worked.clean == worked.total %}
-        {% set word = {mood: 'cheer', tone: 'good', text: worked.name ~ ' : tout trouvé du premier coup. On changera de motif, celui-là commence à rentrer.'} %}
+        {% set word = {mood: 'cheer', tone: 'good', text: worked.name ~ say(' : tout trouvé du premier coup. On changera de motif, celui-là commence à rentrer.', ' : tout trouvé du premier coup. Que te reste-t-il à apprendre ? On changera de motif.')} %}
     {% elseif part >= 0.7 %}
-        {% set word = {mood: 'happy', tone: 'good', text: 'Du bon travail. ' ~ (summary.missed ? 'Regarde encore ce qui t’a échappé, puis va jouer : c’est frais.' : 'Et maintenant, va jouer : c’est frais.')} %}
+        {% set word = {mood: 'happy', tone: 'good', text: summary.missed
+            ? say('Du bon travail. Regarde encore ce qui t’a échappé, puis va jouer : c’est frais.', 'Bon travail. Que t’a-t-il manqué ? Regarde, puis va jouer.')
+            : say('Du bon travail. Et maintenant, va jouer : c’est frais.', 'Bon travail. Et maintenant ? Va jouer, c’est frais.')} %}
     {% elseif worked and worked.clean < worked.total / 2 %}
-        {% set word = {mood: 'think', text: worked.name ~ ' : c’est encore là que ça coince. On y reviendra demain, un peu à la fois.'} %}
+        {% set word = {mood: 'think', text: worked.name ~ say(' : c’est encore là que ça coince. On y reviendra demain, un peu à la fois.', ' : que faut-il regarder d’abord ? On y revient demain, un peu à la fois.')} %}
     {% else %}
-        {% set word = {mood: 'think', text: 'Pas facile, aujourd’hui. C’est en se trompant ici qu’on ne se trompe plus en partie.'} %}
+        {% set word = {mood: 'think', text: say('Pas facile, aujourd’hui. C’est en se trompant ici qu’on ne se trompe plus en partie.', 'Difficile, aujourd’hui. Qu’est-ce qui t’a échappé ? Mieux vaut le voir ici qu’en partie.')} %}
     {% endif %}
     {{ include('_ui/coach.html.twig', word) }}
 

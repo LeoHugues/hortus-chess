@@ -2,10 +2,10 @@
    Parameters: back (URL), pgn, fen, orientation, ply (the one to show first, -1: the usual); for the free analysis: title, subtitle;
    for a game: game (App\Entity\Game), mine (the player's own), bot (App\Play\Bot or null), auto_review,
    reader (App\Review\ReviewReader), save_url, link (raw HTML: the game on its site, optional).
-   Two layouts (review.css): a game's review, Michel at the top, the evaluation against the board's left
+   Two layouts (review.css): a game's review, the coach at the top, the evaluation against the board's left
    edge, the moves in a strip and his actions under it; the free analysis, on the model of Lichess's app,
    the evaluation and the engine's lines over the board, the score sheet and a toolbar under it.
-   The board never moves: header, Michel and every strip around it have fixed heights. #}
+   The board never moves: header, coach and every strip around it have fixed heights. #}
 {% from '_ui/icons.html.twig' import icon %}
 {% import '_ui/game.html.twig' as game_ui %}
 {% set game = game|default(null) %}
@@ -66,11 +66,11 @@
     {% endif %}
 
     {% if is_game %}
-        {# Michel, his bubble of fixed height, his longer lines in pieces (« › »): over the board in the review, at the
-           top of the report's page, which scrolls him away (analysis_controller.ts, placeCoach). #}
+        {# The coach, a bubble of fixed height, the longer lines in pieces (« › »): over the board in the review, at the
+           top of the report's page, which scrolls it away (analysis_controller.ts, placeCoach). #}
         {{ include('_ui/coach.html.twig', {
             size: 'dock',
-            text: analysis is empty ? 'On regarde ta partie ensemble ? J’ai mes lunettes !' : 'Voici le bilan de ta partie.',
+            text: analysis is empty ? say('On regarde ta partie ensemble ? J’ai mes lunettes !', 'Où ta partie s’est-elle décidée ? On regarde ensemble.') : say('Voici le bilan de ta partie.', 'Voici ton bilan. Que retenir de cette partie ?'),
             mood: 'happy',
             lines: 3,
             heading: analysis is empty ? 'Analyse de la partie' : 'Le bilan',
@@ -144,8 +144,8 @@
                             <button class="strip-step" type="button" data-step="1" data-action="pointerdown->analysis#holdStart pointerup->analysis#holdEnd pointerleave->analysis#holdEnd pointercancel->analysis#holdEnd click->analysis#next" aria-label="Coup suivant (appui long : défiler)">{{ icon('next', 20) }}</button>
                         </div>
 
-                        {# What one asks of a move: why, and what to play instead. Michel answers on the board; once he has
-                           done, the key plays it again. #}
+                        {# What one asks of a move: why, and what to play instead. The coach answers on the board; once it is
+                           said, the key plays it again. #}
                         <div class="review-questions" role="group" aria-label="Comprendre ce coup" data-analysis-target="questions">
                             <button class="question" type="button" data-question="why" data-action="analysis#ask" data-analysis-target="questionButton" aria-pressed="false">{{ icon('bulb', 22) }}{{ icon('refresh', 22) }}<span>Pourquoi ?</span></button>
                             <button class="question" type="button" data-question="play" data-action="analysis#ask" data-analysis-target="questionButton" aria-pressed="false">{{ icon('star', 22) }}{{ icon('refresh', 22) }}<span>Que jouer ?</span></button>
@@ -159,7 +159,7 @@
 
                         {{ panel }}
 
-                        {# The bar: a try at the move (a hint, while Michel asks), and « Suivant », which goes through what Michel
+                        {# The bar: a try at the move (a hint, while the coach asks), and « Suivant », which goes through what the coach
                            shows, then plays the moves up to the next moment. #}
                         <nav class="review-nav" aria-label="Actions de la revue">
                             <button class="nav-try" type="button" data-action="analysis#retry" data-analysis-target="retryButton" aria-pressed="false">{{ icon('pawn', 22) }}{{ icon('bulb', 22) }}<span data-analysis-target="tryLabel">À toi</span></button>
@@ -206,11 +206,11 @@
     </div>
 
     {% if is_game %}
-        {# How strong the player is: which moments Michel chooses, and his words. #}
+        {# How strong the player is: which moments the coach chooses, and the words for them. #}
         <dialog class="sheet-dialog" data-analysis-target="levelSheet" aria-labelledby="level-title">
             <div class="dialog-handle"></div>
             <h2 class="section-title" id="level-title">Ton niveau</h2>
-            <p class="level-lead">Il change les moments que Michel choisit et sa façon de les raconter.</p>
+            <p class="level-lead">Il change les moments que {{ coach_of(app.user).label }} choisit et sa façon de les raconter.</p>
             <div class="level-list">
                 {% for level, text in {
                     debutant: ['Débutant', 'Trois moments, des mots simples : qui attaque quoi.', '« Sauve d’abord ton fou. »'],

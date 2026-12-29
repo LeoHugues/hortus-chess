@@ -2,7 +2,7 @@
 
 namespace App\Home;
 
-/** What Michel says on the home page: one useful thing, and the button that does it. */
+/** What the coach says on the home page: one useful thing, and the button that does it. */
 final readonly class Advice
 {
     public function __construct(
@@ -10,7 +10,7 @@ final readonly class Advice
         public string $text,
         public string $action,
         public string $url,
-        /** Michel's face (Mood of assets/chess/domain/Michel.ts). */
+        /** The coach's face (Mood of assets/chess/domain/Speech.ts). */
         public string $mood = 'happy',
     ) {
     }

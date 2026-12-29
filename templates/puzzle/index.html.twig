@@ -6,7 +6,7 @@
 {% block title %}Entraînement · Hortus Chess{% endblock %}
 
 {#
- # « Entraînement »: one thing to do, said by Michel (the session, training/_session.html.twig); then the puzzle of the
+ # « Entraînement »: one thing to do, said by the coach (the session, training/_session.html.twig); then the puzzle of the
  # day, what the friends sent, the free training, and the motifs. The puzzles are Lichess's (PuzzleController), the
  # endless ones at the difficulty chosen (relative to the player's rating, as on lichess.org): « Résoudre » keeps its
  # link at the difficulty chosen (difficulty_controller.ts, data-solve).
@@ -24,8 +24,8 @@
 
     {% if not solves %}
         {{ include('_ui/coach.html.twig', {mood: 'happy', text: app.user.canPlayOnline
-            ? 'Les problèmes viennent de Lichess, et tes résultats y comptent : autorise Hortus Chess à les envoyer, et c’est parti.'
-            : 'Les problèmes viennent de Lichess : des millions, choisis à ton niveau, et ton classement y est gardé. Relie ton compte Lichess pour commencer.'}) }}
+            ? say('Les problèmes viennent de Lichess, et tes résultats y comptent : autorise Hortus Chess à les envoyer, et c’est parti.', 'D’où viennent les problèmes ? De Lichess, et tes résultats y comptent. Autorise Hortus Chess à les envoyer.')
+            : say('Les problèmes viennent de Lichess : des millions, choisis à ton niveau, et ton classement y est gardé. Relie ton compte Lichess pour commencer.', 'D’où viennent les problèmes ? De Lichess : des millions, à ton niveau, et ton classement y est gardé. Relie ton compte pour commencer.')}) }}
         <a class="btn btn-primary btn-lg w-full" href="{{ path('accounts_index', {besoin: 'problemes'}) }}">{{ icon('link', 20) }} {{ app.user.canPlayOnline ? 'Autoriser les problèmes' : 'Relier mon compte Lichess' }}</a>
     {% endif %}
 
