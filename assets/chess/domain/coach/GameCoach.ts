@@ -97,13 +97,15 @@ export class GameCoach {
  * stands for the engine's answer, so the tactics it leads to are named.
  * @param moves the moves from the start, the line included
  * @param index the move commented
+ * @param beyond how the engine's line goes on after them
+ * @param won the line ends where it is won: the solution of a puzzle
  */
-export function commentLineMove(moves: readonly PlayedMove[], index: number, phases: PhaseStarts, options: CoachOptions): Commentary {
+export function commentLineMove(moves: readonly PlayedMove[], index: number, phases: PhaseStarts, options: CoachOptions, beyond: readonly Uci[] = [], won = false): Commentary {
     const input = (i: number): PlyInput | null => {
         const move = moves[i];
         if (!move) return null;
-        const rest = moves.slice(i + 1).map((m) => m.lan);
-        return { fen: move.before, uci: move.lan, class: null, phase: phaseAt(i, phases), evidence: rest.length ? { reply: { moves: rest, cp: null, mate: null } } : {} };
+        const rest = [...moves.slice(i + 1).map((m) => m.lan), ...beyond];
+        return { fen: move.before, uci: move.lan, class: null, phase: phaseAt(i, phases), evidence: rest.length ? { reply: { moves: rest, cp: null, mate: null, won } } : {} };
     };
     return comment({ ply: input(index)!, previous: input(index - 1), earlier: input(index - 2) }, { ...options, recent: [] });
 }

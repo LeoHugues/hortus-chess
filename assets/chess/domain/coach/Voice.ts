@@ -15,6 +15,8 @@ export interface Voice {
     /** The player who reads, or null on a board that is nobody's. */
     viewer: Color | null;
     level: Level;
+    /** On a board that is nobody's: the side the colours take, the one that has just moved. */
+    stands?: Side;
 }
 
 export const NOUN: Readonly<Record<Role, string>> = { p: 'pion', n: 'cavalier', b: 'fou', r: 'tour', q: 'dame', k: 'roi' };
@@ -49,6 +51,12 @@ export const list = (items: readonly string[]): string => (items.length <= 1 ? i
 const sideColor = (side: Side): Color => (side === 'w' ? 'white' : 'black');
 
 export const isMine = (side: Side, voice: Voice): boolean => voice.viewer !== null && sideColor(side) === voice.viewer;
+
+/** The colour of what a side does (Shapes.ts): an idea for the one who reads, a danger when it is the opponent's. */
+export function toneFor(side: Side, voice: Voice): InsightTone {
+    const ours = voice.viewer === null ? side === (voice.stands ?? side) : isMine(side, voice);
+    return ours ? 'idea' : 'threat';
+}
 
 /** « ton », « sa », « le »: the word before a piece. */
 export function determiner(piece: Pick<Actor, 'role' | 'side'>, voice: Voice): string {

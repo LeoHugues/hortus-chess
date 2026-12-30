@@ -163,7 +163,7 @@ export default class extends Controller<HTMLElement> {
         if (this.over || this.turn() !== this.color) return;
         const result = await this.engine.search(this.game.fen(), { depth: 14 });
         if (result.best) {
-            this.board.setShapes([this.board.arrow(result.best, 'paleBlue')]);
+            this.board.setShapes([this.board.arrow(result.best, 'hint')]);
             boardPill(this.frameTarget, 'Le conseil de Michel', 'sun');
         }
     }

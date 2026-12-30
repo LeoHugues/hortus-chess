@@ -1,6 +1,8 @@
+import { Chess } from 'chess.js';
 import { describe, expect, it } from 'vitest';
 import { puzzleStart } from '../../assets/chess/domain/LichessPuzzle.ts';
 import { readPuzzle } from '../../assets/chess/domain/coach/PuzzleCoach.ts';
+import { faults } from './drawings.ts';
 
 // Real puzzles of Lichess (/api/puzzle/next, with their themes; the daily one, with the theme our tagger finds).
 const PUZZLES = {
@@ -53,11 +55,31 @@ describe('readPuzzle', () => {
         expect(reading.steps[4]!.mood).toBe('cheer');
     });
 
+    it.each(Object.keys(PUZZLES) as Array<keyof typeof PUZZLES>)('draws what it says, on the board it says it of (%s)', (id) => {
+        const { fen, moves } = puzzleStart(PUZZLES[id]);
+        const chess = new Chess(fen);
+        const { steps } = read(id);
+        steps.slice(0, -1).forEach((step, i) => {
+            expect(faults(step, chess.fen()), step.text).toEqual([]);
+            const uci = moves[i]!;
+            chess.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] });
+        });
+        // The whole puzzle at the end: its words are not those of the last move, whose drawing would tell something else.
+        expect(steps.at(-1)!.shapes.length > 0).toBe(chess.isCheckmate());
+        expect(chess.isCheckmate() ? faults(steps.at(-1)!, chess.fen()) : []).toEqual([]);
+    });
+
     it('names the idea as a hint, without the move', () => {
         const hint = read('wMo3A').hint!;
         expect(hint.text).toBe('Cherche une fourchette, une pièce qui attaque deux cibles à la fois.');
         expect(hint.text).not.toContain('De3');
         expect(read('Kg8Cv').hint!.text).toBe('Une pièce adverse en protège une autre : et si tu la supprimais ?');
+    });
+
+    it('names the tactic at the key move, with its pieces: the last capture of the solution is won', () => {
+        const key = read('wMo3A').steps[2]!;
+        expect(plain(key.text)).toBe('Le coup clé : De3+ ! Fourchette : ta dame attaque son roi et son fou d3. Tu gagnes un fou.');
+        expect(key.shapes.map((shape) => (shape.kind === 'line' ? `${shape.from}-${shape.to}` : shape.kind))).toEqual(['e3-g1', 'ring', 'e3-d3', 'ring']);
     });
 
     it('tells a forced reply, and a mate at the end', () => {

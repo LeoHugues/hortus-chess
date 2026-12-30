@@ -2,19 +2,21 @@ import type { Color } from '../types.ts';
 import { lessonOf } from './Causes.ts';
 import { type Level, select } from './Pedagogy.ts';
 import { type Context, type Idea, type IdeaKind, type PlyInput, reason } from './Reasoning.ts';
-import { collectShapes, type InsightShape } from './Shapes.ts';
+import { play, sideOfFen } from './Scene.ts';
+import { panelsOf, type Scene, stage, tinted } from './Staging.ts';
 import { isMine, type Voice } from './Voice.ts';
-import { lessonText, sentence, shapesOf } from './Words.ts';
+import { lessonText } from './Words.ts';
 
 /**
  * Michel's commentary on a move: the reasoning (Reasoning.ts), the choice for the player's level
- * (Pedagogy.ts), the words and the drawings (Words.ts). The page asks for the whole game at once
- * (commentGame), so that the routine ideas are not said again move after move.
+ * (Pedagogy.ts), the scenes that show it, words and drawings together (Staging.ts). The page asks for the
+ * whole game at once (commentGame), so that the routine ideas are not said again move after move.
  */
 export interface Commentary {
     ideas: Idea[];
+    scenes: Scene[];
+    /** The words of the scenes, one after the other. */
     phrases: string[];
-    shapes: InsightShape[];
     /** The rule that has just been given, at the end of the phrases. */
     taught?: string;
 }
@@ -32,16 +34,15 @@ export interface CommentOptions {
 export function comment(context: Context, options: CommentOptions, reasoned: Idea[] = reason(context)): Commentary {
     const viewer = options.viewer === null ? null : options.viewer === 'white' ? 'w' : 'b';
     const ideas = select(reasoned, options.level, options.recent ?? [], viewer);
-    const voice: Voice = { viewer: options.viewer, level: options.level };
-    const phrases = ideas.map((idea) => sentence(idea, voice)).filter(Boolean);
+    const { fen, uci, evidence } = context.ply;
+    const voice: Voice = { viewer: options.viewer, level: options.level, stands: sideOfFen(fen) };
+    const boards = { before: fen, after: play(fen, uci)?.after ?? fen };
+    const panels = ideas.flatMap((idea) => panelsOf(idea, boards, voice, evidence?.reply?.moves[0]));
     const rule = lessonFor(ideas, context.ply, voice);
     const lesson = rule && !options.taught?.has(rule) ? rule : undefined;
-    return {
-        ideas,
-        phrases: lesson ? [...phrases, lessonText(lesson)] : phrases,
-        shapes: collectShapes(ideas.map((idea) => shapesOf(idea, context.ply.uci, voice))),
-        ...(lesson ? { taught: lesson } : {}),
-    };
+    // The rule to take away is the last word, whatever the board.
+    const scenes = stage(lesson ? [...panels, { on: null, phrases: [lessonText(lesson)], shapes: [] }] : panels).map(tinted);
+    return { ideas, scenes, phrases: scenes.flatMap((scene) => scene.phrases), ...(lesson ? { taught: lesson } : {}) };
 }
 
 /** The rule to take away: from the player's own mistakes that cost something, until they know them all. */

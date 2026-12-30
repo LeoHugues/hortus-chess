@@ -2,27 +2,30 @@ import { describe, expect, it } from 'vitest';
 import { comment } from '../../assets/chess/domain/coach/Commentary.ts';
 import { type Context, reason } from '../../assets/chess/domain/coach/Reasoning.ts';
 import { frenchMove } from '../../assets/chess/domain/coach/Voice.ts';
-import { moveExplanation } from '../../assets/chess/domain/Michel.ts';
+import { moveScenes } from '../../assets/chess/domain/Michel.ts';
 import { Chess } from 'chess.js';
 import { claimsOf } from './facts.ts';
+import goodMoves from './fixtures/good-moves.json';
 import moments from './fixtures/moments.json';
 
 /** Michel's sentences on the moments of the reference, read back and checked on the board (facts.ts). */
-const scenes = moments as unknown as Record<string, Context>;
+const reference = moments as unknown as Record<string, Context>;
+/** Good moves, one or two for each thing he says of them. */
+const good = goodMoves as unknown as Record<string, Context>;
 
 const sceneOf = ({ ply, previous }: Context, reader: 'w' | 'b') => ({ fen: ply.fen, uci: ply.uci, previous: previous ? { fen: previous.fen, uci: previous.uci } : null, reader });
 
-describe('what Michel says is on the board', () => {
+describe.each([['a mistake', reference, 300], ['a good move', good, 200]] as const)('what Michel says of %s is on the board', (_, all, expected) => {
     let read = 0;
 
-    it.each(Object.keys(scenes))('%s', (id) => {
-        const context = scenes[id]!;
+    it.each(Object.keys(all))('%s', (id) => {
+        const context = all[id]!;
         const mover = context.ply.fen.split(' ')[1] as 'w' | 'b';
         const san = frenchMove(new Chess(context.ply.fen).move({ from: context.ply.uci.slice(0, 2), to: context.ply.uci.slice(2, 4), promotion: context.ply.uci[4] }).san);
         const ideas = reason(context);
         for (const reader of ['w', 'b'] as const) {
-            const { phrases } = comment(context, { viewer: reader === 'w' ? 'white' : 'black', level: 'debutant' }, ideas);
-            const said = moveExplanation(context.ply.class!, san, null, reader === mover, phrases, () => 0).text.replace(/<[^>]+>/g, '');
+            const { scenes } = comment(context, { viewer: reader === 'w' ? 'white' : 'black', level: 'debutant' }, ideas);
+            const said = moveScenes(context.ply.class!, san, null, reader === mover, context.ply.fen, scenes, () => 0).map((scene) => scene.text).join(' ').replace(/<[^>]+>/g, '');
             const claims = claimsOf(said, sceneOf(context, reader));
             read += claims.length;
             expect(claims.filter((claim) => !claim.holds).map((claim) => claim.text), said).toEqual([]);
@@ -30,7 +33,7 @@ describe('what Michel says is on the board', () => {
     });
 
     it('is read, for the most part: a new wording has to be added to facts.ts', () => {
-        expect(read).toBeGreaterThanOrEqual(300);
+        expect(read).toBeGreaterThanOrEqual(expected);
     });
 });
 
@@ -43,7 +46,7 @@ describe('the reader', () => {
         ['ecole-opera/6…Cf6', 'Db3 attaque ton pion b7 et ton pion a7 en même temps.'],
         ['ecole-opera/6…Cf6', 'Mieux : Dg6.'],
     ])('catches what is wrong: %s « %s »', (id, wrong) => {
-        const context = scenes[id]!;
+        const context = reference[id]!;
         const claims = claimsOf(wrong, sceneOf(context, context.ply.fen.split(' ')[1] as 'w' | 'b'));
         expect(claims.map((claim) => claim.holds)).toContain(false);
     });

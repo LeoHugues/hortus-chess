@@ -1,5 +1,7 @@
+import type { InsightShape } from './coach/Shapes.ts';
+import { type Scene, type Stage, tinted, toPlay } from './coach/Staging.ts';
 import type { MoveClass } from './Review.ts';
-import type { Color } from './types.ts';
+import type { Color, Uci } from './types.ts';
 
 /**
  * What Michel says. Michel is the coach of the app: an old moustached enthusiast who has seen every
@@ -243,69 +245,83 @@ export function reviewSummary(accuracy: number | null, blunders: number, mistake
  * Michel's comment on one move of the review.
  * @param mine whether the move is the reviewed player's (he speaks to them), or the opponent's
  */
-export function commentMove(cls: MoveClass, san: string, bestSan: string | null, mine: boolean, random: Random = Math.random): Line {
+export function commentMove(cls: MoveClass, san: string, mine: boolean, random: Random = Math.random): Line {
     const who = mine ? 'Tu joues' : 'Ton adversaire joue';
-    const better = bestSan && bestSan !== san ? ` Mieux : <strong>${bestSan}</strong>.` : '';
     switch (cls) {
         case 'great':
             return { text: mine ? pick([`<strong>${san}</strong> ! Très bien, c’était le seul bon coup.`, `Bravo, <strong>${san}</strong> : il fallait le trouver, celui-là !`], random) : `${who} <strong>${san}</strong>, le seul bon coup. Bien trouvé, de son côté.`, mood: mine ? 'cheer' : 'wow', tone: mine ? 'good' : null };
         case 'book':
             return { text: mine ? pick([`<strong>${san}</strong> : coup théorique, on est dans les livres.`, `<strong>${san}</strong>, la théorie ! Les maîtres jouent ça.`], random) : `${who} <strong>${san}</strong> : toujours la théorie.`, mood: 'neutral', tone: null };
         case 'miss':
-            return { text: mine ? pick([`<strong>${san}</strong>… Occasion manquée ! Il venait de se tromper.${better}`, `Dommage, <strong>${san}</strong> laisse passer sa chance… ta chance !${better}`], random) : `${who} <strong>${san}</strong> et rate l’occasion de punir ton erreur. Ouf !`, mood: mine ? 'oops' : 'happy', tone: mine ? 'sun' : 'good' };
+            return { text: mine ? pick([`<strong>${san}</strong>… Occasion manquée ! Il venait de se tromper.`, `Dommage, <strong>${san}</strong> laisse passer sa chance… ta chance !`], random) : `${who} <strong>${san}</strong> et rate l’occasion de punir ton erreur. Ouf !`, mood: mine ? 'oops' : 'happy', tone: mine ? 'sun' : 'good' };
         case 'best':
             return { text: mine ? pick([`<strong>${san}</strong> : le meilleur coup ! Rien à redire.`, `<strong>${san}</strong>, exactement ce que j’aurais joué.`, `Parfait, <strong>${san}</strong> !`], random) : `${who} <strong>${san}</strong>, le meilleur coup. Il ne se laisse pas faire !`, mood: mine ? 'happy' : 'neutral', tone: mine ? 'good' : null };
         case 'excellent':
             return { text: mine ? pick([`<strong>${san}</strong> : excellent, presque aussi fort que le meilleur.`, `Très bon, <strong>${san}</strong>.`], random) : `${who} <strong>${san}</strong>. Un excellent coup.`, mood: mine ? 'happy' : 'neutral', tone: mine ? 'good' : null };
         case 'good':
-            return { text: `<strong>${san}</strong> : un bon coup, solide.${mine && better ? ` Encore mieux :${better.replace(' Mieux :', '')}` : ''}`, mood: 'neutral' };
+            return { text: `<strong>${san}</strong> : un bon coup, solide.`, mood: 'neutral' };
         case 'forced':
             return { text: `<strong>${san}</strong> : coup forcé, il n’y avait pas le choix.`, mood: 'neutral' };
         case 'inaccuracy':
-            return { text: mine ? pick([`<strong>${san}</strong> : une imprécision.${better}`, `Hmm, <strong>${san}</strong>, ce n’est pas le plus précis.${better}`], random) : `${who} <strong>${san}</strong>, une imprécision. Une petite chance pour toi !`, mood: 'think', tone: 'sun' };
+            return { text: mine ? pick([`<strong>${san}</strong> : une imprécision.`, `Hmm, <strong>${san}</strong>, ce n’est pas le plus précis.`], random) : `${who} <strong>${san}</strong>, une imprécision. Une petite chance pour toi !`, mood: 'think', tone: 'sun' };
         case 'mistake':
-            return { text: mine ? pick([`Oh ! <strong>${san}</strong> est une erreur.${better}`, `<strong>${san}</strong>… Là, tu laisses filer l’avantage.${better}`], random) : `${who} <strong>${san}</strong>, une erreur : une chance pour toi !`, mood: mine ? 'oops' : 'wow', tone: mine ? 'bad' : 'sun' };
+            return { text: mine ? pick([`Oh ! <strong>${san}</strong> est une erreur.`, `<strong>${san}</strong>… Là, tu laisses filer l’avantage.`], random) : `${who} <strong>${san}</strong>, une erreur : une chance pour toi !`, mood: mine ? 'oops' : 'wow', tone: mine ? 'bad' : 'sun' };
         case 'blunder':
-            return { text: mine ? pick([`Aïe aïe aïe, <strong>${san}</strong> est une gaffe !${better}`, `Ouh là ! <strong>${san}</strong>, c’est la gaffe.${better} Regarde la flèche.`, `<strong>${san}</strong> ?? Ça, ça fait mal.${better}`], random) : `${who} <strong>${san}</strong>, une gaffe ! C’est le moment de frapper.`, mood: mine ? 'oops' : 'wow', tone: mine ? 'bad' : 'sun' };
+            return { text: mine ? pick([`Aïe aïe aïe, <strong>${san}</strong> est une gaffe !`, `Ouh là ! <strong>${san}</strong>, c’est la gaffe.`, `<strong>${san}</strong> ?? Ça, ça fait mal.`], random) : `${who} <strong>${san}</strong>, une gaffe ! C’est le moment de frapper.`, mood: mine ? 'oops' : 'wow', tone: mine ? 'bad' : 'sun' };
     }
 }
 
 /** The headline of a move in the review's bubble: « e6 est le meilleur », « Df6 est une erreur ». */
-const VERDICTS: Record<MoveClass, string> = {
+const VERDICTS: Record<Exclude<MoveClass, 'miss'>, string> = {
     great: 'est très bien', best: 'est le meilleur', excellent: 'est excellent', good: 'est un bon coup', book: 'est théorique',
-    inaccuracy: 'est une imprécision', mistake: 'est une erreur', miss: 'est une occasion manquée', blunder: 'est une gaffe', forced: 'est forcé',
+    inaccuracy: 'est imprécis', mistake: 'est une erreur', blunder: 'est une gaffe', forced: 'est forcé',
 };
 
 export function moveHeadline(cls: MoveClass, san: string): string {
-    return `${san} ${VERDICTS[cls]}`;
+    // The move itself is no error: the chance it lets go is what counts.
+    return cls === 'miss' ? 'Occasion manquée' : `${san} ${VERDICTS[cls]}`;
 }
 
-const EXPECTED: readonly MoveClass[] = ['inaccuracy', 'mistake', 'blunder', 'miss'];
+/** The moves that had a better one, and how Michel gives it. */
+const BETTER: Partial<Record<MoveClass, string>> = { inaccuracy: 'Mieux', mistake: 'Mieux', blunder: 'Mieux', miss: 'Mieux', good: 'Encore mieux' };
+
+/** A scene of the review: Michel's words with the face he makes, the board they are about, what he draws on it. */
+export interface MoveScene extends Line {
+    on: Stage;
+    shapes: InsightShape[];
+}
 
 /**
- * Under the headline, what the move does or why it is a mistake (domain/coach, domain/Insight.ts), then what was better,
- * for the player's own moves and unless it is said already. Without ideas, Michel's own comment on the move.
+ * What Michel says of a move, scene by scene: what it does, or why it is a mistake (domain/coach, domain/Insight.ts);
+ * then, for the player's own moves and unless a scene names it already, the better one, on the board before the move.
+ * Without ideas, his own comment on the move.
+ * @param fen the position before the move
+ * @param best the better move, written as Michel writes it
  */
-export function moveExplanation(cls: MoveClass, san: string, bestSan: string | null, mine: boolean, ideas: string[], random: Random = Math.random): Line {
-    const line = commentMove(cls, san, bestSan, mine, random);
-    if (ideas.length === 0) return line;
-    const said = !bestSan || bestSan === san || ideas.some((idea) => idea.includes(`<strong>${bestSan}</strong>`));
-    const label = EXPECTED.includes(cls) ? 'Mieux' : cls === 'good' ? 'Encore mieux' : null;
-    return { ...line, text: `${ideas.join(' ')}${mine && label && !said ? ` ${label} : <strong>${bestSan}</strong>.` : ''}` };
+export function moveScenes(cls: MoveClass, san: string, best: { uci: Uci; san: string } | null, mine: boolean, fen: string, scenes: readonly Scene[], random: Random = Math.random): MoveScene[] {
+    const line = commentMove(cls, san, mine, random);
+    const told: Scene[] = scenes.length ? [...scenes] : [{ on: 'after', phrases: [line.text], shapes: [] }];
+    const label = mine ? BETTER[cls] : undefined;
+    const named = (scene: Scene) => scene.phrases.some((phrase) => phrase.includes(`>${best?.san}</strong>`));
+    if (label && best && best.san !== san && !told.some(named)) {
+        told.push(tinted({ on: 'before', phrases: [`<b class="tone-best">${label}</b> : <strong>${best.san}</strong>.`], shapes: toPlay(fen, best.uci) }));
+    }
+    // The mistake told, the way out: he cheers up.
+    const cheered = (scene: Scene, index: number): Partial<Line> => (mine && index > 0 && scene.on === 'before' ? { mood: 'happy', tone: 'good' } : {});
+    return told.map((scene, i) => ({ ...line, ...cheered(scene, i), text: scene.phrases.join(' '), on: scene.on, shapes: scene.shapes }));
 }
 
 /**
- * A move of a line shown by Michel (the best line, the punishment, the chance missed), then what he says of it.
+ * A move of a line shown by Michel (the best line, the punishment, the chance missed), as he names it.
  * @param why the reason of the best move, in a clause: « qui défend ton cavalier d5 »
  */
-export function commentLine(kind: 'best' | 'explain' | 'chance', san: string, said: string[], first: boolean, why = ''): Line {
+export function commentLine(kind: 'best' | 'explain' | 'chance', san: string, first: boolean, why = ''): Line {
     const heads = {
         best: `Le meilleur coup : <strong>${san}</strong>${why ? `, ${why}` : ''}.`,
         explain: `Voilà pourquoi : <strong>${san}</strong> !`,
         chance: `L’occasion : <strong>${san}</strong> !`,
     };
-    const head = first ? heads[kind] : `Puis <strong>${san}</strong>.`;
-    return { text: [head, ...said].join(' '), mood: kind === 'best' ? 'happy' : 'think', tone: first && kind === 'best' ? 'good' : null };
+    return { text: first ? heads[kind] : `Puis <strong>${san}</strong>.`, mood: kind === 'best' ? 'happy' : 'think', tone: first && kind === 'best' ? 'good' : null };
 }
 
 export function reviewStart(): Line {
@@ -327,9 +343,9 @@ export function reviewUnanalysed(): Line {
     return { text: 'Tu peux rejouer la partie et allumer le moteur. Pour mes commentaires, lance l’analyse depuis le bilan.', mood: 'neutral' };
 }
 
-/** A move of the player's own, off the game: a variation, which the engine judges. */
-export function reviewVariation(san: string): Line {
-    return { text: `Et avec <strong>${san}</strong> ? Voyons la suite : le moteur juge, et « Partie » te ramène au jeu.`, mood: 'think' };
+/** A move of the player's own, off the game: a variation, which the engine judges. `said`: what the move does, drawn on the board. */
+export function reviewVariation(san: string, said = ''): Line {
+    return { text: `Et avec <strong>${san}</strong> ? ${said || 'Voyons la suite :'} ${said ? 'Le' : 'le'} moteur juge, et « Partie » te ramène au jeu.`, mood: 'think' };
 }
 
 function frenchPercent(value: number): string {

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { parse } from 'yaml';
 import { Chess } from 'chess.js';
+import { lessonDrawing } from '../../assets/chess/domain/coach/Sketch.ts';
 
 /** Every position and move of the lessons and openings (content/*.yaml) is legal. */
 const lessons = parse(readFileSync(new URL('../../content/lessons.yaml', import.meta.url), 'utf8')) as Array<Record<string, any>>;
@@ -20,9 +21,11 @@ describe('lessons', () => {
                     expect(() => chess.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] }), `${lesson.slug}: ${uci}`).not.toThrow();
                 }
             }
-            for (const arrow of step.arrows ?? []) {
-                expect(arrow).toMatch(/^[a-h][1-8][a-h][1-8]$/);
-            }
+            // What a lesson shows is drawn whole: every line where its piece goes, every square ringed.
+            const shapes = lessonDrawing(step.fen, step.arrows, step.highlights);
+            const lines = step.arrows ?? [];
+            expect(shapes.filter((shape) => shape.kind === 'line').map((shape) => `${shape.from}${shape.to}`)).toEqual(lines);
+            expect(shapes.filter((shape) => shape.kind === 'ring').map((shape) => shape.square)).toEqual(step.highlights ?? [...new Set(lines.map((line: string) => line.slice(2)))]);
             if (step.type === 'practice') {
                 expect(step.goal).toBe('mate');
                 expect(step.moves).toBeGreaterThan(0);

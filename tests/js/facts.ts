@@ -34,6 +34,9 @@ const COUNT = 'une seule fois|deux fois|trois fois|quatre fois';
 /** What comes before the blow in its sentence: nothing, or the moves that lead to it. */
 const LEAD = `(?:(?:^|\\. )(?:Après (${SAN}(?: ${SAN})*), )?|(${SAN})(?:, et| :) (?:si tu reprends|s’il reprend) \\((${SAN})\\), )`;
 
+/** What the move does, not what it threatens to do next. */
+const NOW = `(?<!menaces? ${SAN}\\. )`;
+
 const other = (color: Color): Color => (color === 'w' ? 'b' : 'w');
 const english = (san: string) => san.replace(/[CFTDR](?=[a-h1-8x])|(?<==)[CFTD]/g, (letter) => LETTERS[letter]!);
 
@@ -96,6 +99,30 @@ class Board {
     }
 }
 
+/** Whether a piece bears from a square on one piece, and through it on another. */
+function through(board: Board, front: string, behind: string, from: Square): boolean {
+    const by = new Chess(board.fen).get(from)?.color;
+    if (!by || !board.struck(front, from)) return false;
+    return board.find(front).squares.some((square) => {
+        const open = new Chess(board.fen, { skipValidation: true });
+        open.remove(square);
+        return board.attackers(square, by).includes(from) && board.find(behind).squares.some((s) => open.attackers(s, by).includes(from) && !board.attackers(s, by).includes(from));
+    });
+}
+
+/** Whether a piece that steps aside lets another give check, or attack a piece it did not. */
+function uncovers(before: Board, after: Board, move: Move, slider: string, name: string | undefined): boolean {
+    const [king] = new Chess(after.fen).findPiece({ type: 'k', color: other(move.color) });
+    const targets = name ? after.find(name).squares : [king!];
+    return after.find(slider).squares.some((from) => from !== move.to && targets.some((s) => after.attackers(s, move.color).includes(from) && !before.attackers(s, move.color).includes(from)));
+}
+
+/** Whether every answer here leads to a mate in so many moves. */
+function matesIn(fen: string, moves: number): boolean {
+    const answers = new Chess(fen).moves({ verbose: true });
+    return answers.length > 0 && answers.every(({ after }) => new Chess(after).moves({ verbose: true }).some((m) => (m.san.endsWith('#') ? true : moves > 1 && m.san.endsWith('+') && matesIn(m.after, moves - 1))));
+}
+
 // —— What the sentences claim ——
 
 interface Stage {
@@ -145,7 +172,7 @@ const CLAIMS: ReadonlyArray<readonly [string, Check]> = [
     [`(${PIECE}) était défendue? par ([^.]+)`, ([name, guards], { after, own }) =>
         own.captured === ROLES[name!.split(' ')[1]!] && [...guards!.matchAll(new RegExp(PIECE, 'g'))].every(([guard]) => after.find(guard).squares.some((s) => after.attackers(own.to, own.color === 'w' ? 'b' : 'w').includes(s)))],
     // What it was doing where it stood.
-    [`(${PIECE}) (?:défendait|protégeait) (${PIECE})(?= :|\\.)`, ([guard, name], { before, after, own }) => {
+    [`(?<!Élimination du défenseur : )(${PIECE}) (?:défendait|protégeait) (${PIECE})(?= :|\\.)`, ([guard, name], { before, after, own }) => {
         const { squares, color } = before.find(name!);
         return before.find(guard!).squares.includes(own.from) && squares.some((s) => before.attackers(s, color).includes(own.from) && !after.attackers(s, color).includes(own.to));
     }],
@@ -190,7 +217,7 @@ const CLAIMS: ReadonlyArray<readonly [string, Check]> = [
         return board.struck(name!, square!) && (!behind || board.find(behind).squares.some((s) => open.attackers(s, move.color).includes(square!)));
     }],
     [`(${SAN}) : (${PIECE}) s’écarte, ${PIECE} donne échec, et (?:il|elle) attaque (${PIECE})`, ([san, , name], { after, reader }) => strikes(after, reader, san!, [name!]) && new Chess(play(after.fen, [san!])![0]!.after).isCheck()],
-    [`(${SAN}) (cloue|clouait) (${PIECE}) sur (${PIECE})`, ([san, tense, name, behind], { before, after, reader }) => {
+    [`(?<!(?:pion|cavalier|fou|tour|dame|roi) )(${SAN}) (cloue|clouait) (${PIECE}) sur (${PIECE})`, ([san, tense, name, behind], { before, after, reader }) => {
         const move = play((tense === 'cloue' ? after : before).fen, [san!])?.[0];
         if (!move) return false;
         const board = new Board(move.after, reader);
@@ -213,9 +240,9 @@ const CLAIMS: ReadonlyArray<readonly [string, Check]> = [
     // The king, the pawns.
     [`(${PIECE}) est resté au centre`, ([king], { after }) => after.find(king!).squares.some((s) => /[de][18]/.test(s))],
     [`(${PIECE}) a bougé : il ne pourra plus roquer`, ([king], { before, after, own }) => after.find(king!).squares.includes(own.to) && before.fen.split(' ')[2] !== after.fen.split(' ')[2]],
-    ['([TtSs])es pions ([a-h]) sont doublés et isolés', ([whose, file], { after, reader }) => {
+    [`(?:Après (${SAN}(?: ${SAN})*), )?([TtSs])es pions ([a-h]) sont doublés et isolés`, ([line, whose, file], { after, reader }) => {
         const color = whose!.toLowerCase() === 't' ? reader : other(reader);
-        const files = new Chess(after.fen).findPiece({ type: 'p', color }).map((s) => s.charCodeAt(0) - file!.charCodeAt(0));
+        const files = new Chess(line ? play(after.fen, line.split(' '))?.at(-1)?.after ?? after.fen : after.fen).findPiece({ type: 'p', color }).map((s) => s.charCodeAt(0) - file!.charCodeAt(0));
         return files.filter((f) => f === 0).length > 1 && !files.some((f) => Math.abs(f) === 1);
     }],
     // What was threatened, the opponent to play.
@@ -231,7 +258,7 @@ const CLAIMS: ReadonlyArray<readonly [string, Check]> = [
     // The moves that follow one another.
     [`Après (${SAN}(?: ${SAN})*), `, ([line], { before, after }) => !!(play(after.fen, line!.split(' ')) ?? play(before.fen, line!.split(' ')))],
     // Mates.
-    [`(${SAN.replace('[+#]?', '#')})(?: est mat|, et c’est le mat )`, ([san], { after }) => new Chess(play(after.fen, [san!])?.[0]?.after ?? after.fen).isCheckmate()],
+    [`(?<!coup, ${SAN}, et |[A-Z])(${SAN.replace('[+#]?', '#')})(?: est mat|, et c’est le mat )`, ([san], { after }) => new Chess(play(after.fen, [san!])?.[0]?.after ?? after.fen).isCheckmate()],
     [`mat en un coup : (${SAN})`, ([san], { before }) => new Chess(play(before.fen, [san!])?.[0]?.after ?? before.fen).isCheckmate()],
     ['C’est pat', (_, { after }) => new Chess(after.fen).isStalemate()],
     // The move that was better, and what it does.
@@ -259,6 +286,140 @@ const CLAIMS: ReadonlyArray<readonly [string, Check]> = [
     }],
     // The answer to the opponent's mistake.
     [`(?:meilleure réponse :|la bonne réponse,) (${SAN})`, ([san], { after }) => !!play(after.fen, [san!])],
+
+    // —— A good move ——
+    // What it takes.
+    [`(${PIECE}) prend (${PIECE})(, qui n’était pas défendue?)?(?= :)`, ([name, taken, loose], { before, own }) => {
+        const { squares, color } = before.find(taken!);
+        return before.find(name!).squares.includes(own.from) && squares.includes(own.to) && (!loose || before.attackers(own.to, color).length === 0);
+    }],
+    [`(${PIECE}) reprend (${PIECE})`, ([name, taken], { before, own, last }) => !!last?.captured && last.to === own.to && before.find(name!).squares.includes(own.from) && before.find(taken!).squares.includes(own.to)],
+    // What it threatens, the opponent passing.
+    [`[Mm]enaces? de prendre (${PIECE})(, qui n’est pas défendue?)? \\((${SAN})\\)`, ([name, loose, san], { after, reader }) => {
+        const then = passed(after.fen);
+        const taking = then ? play(then, [san!])?.[0] : null;
+        const { squares, color } = after.find(name!);
+        return !!taking?.captured && new Board(then!, reader).find(name!).squares.includes(taking.to) && squares.includes(taking.to) && (!loose || after.attackers(taking.to, color).length === 0);
+    }],
+    [`[Mm]enaces? mat \\((${SAN})\\)`, ([san], { after }) => {
+        const then = passed(after.fen);
+        return !!then && new Chess(play(then, [san!])?.[0]?.after ?? then).isCheckmate();
+    }],
+    [`[Mm]enaces? (${SAN})\\. (?:Fourchette|Enfilade) : (${PIECE}) attaque (${PIECE})(?: et (${PIECE})|, avec (${PIECE}) juste derrière)`, ([san, , name, second, behind], { after, reader }) => {
+        const then = passed(after.fen);
+        const move = then ? play(then, [san!])?.[0] : null;
+        if (!move) return false;
+        // Castling, it is the rook that attacks.
+        const from = move.san.startsWith('O-O') ? (`${move.san.startsWith('O-O-O') ? 'd' : 'f'}${move.to[1]}` as Square) : move.to;
+        const board = new Board(move.after, reader);
+        return board.struck(name!, from) && (second ? board.struck(second, from) : through(board, name!, behind!, from));
+    }],
+    [`[Mm]enaces? (${SAN})\\. Élimination du défenseur : (${PIECE}) protège (${PIECE})`, ([san, guard, name], { after }) => {
+        const then = passed(after.fen);
+        const taking = then ? play(then, [san!])?.[0] : null;
+        const { squares, color } = after.find(name!);
+        return !!taking?.captured && after.find(guard!).squares.includes(taking.to) && squares.some((s) => after.attackers(s, color).includes(taking.to));
+    }],
+    [`[Mm]enaces? (${SAN})\\. Attaque à la découverte : (${PIECE}) s’écarte, (${PIECE}) (?:donne échec|attaque (${PIECE}))`, ([san, aside, slider, name], { after, reader }) => {
+        const then = passed(after.fen);
+        const move = then ? play(then, [san!])?.[0] : null;
+        return !!move && after.find(aside!).squares.includes(move.from) && uncovers(after, new Board(move.after, reader), move, slider!, name);
+    }],
+    [`[Mm]enaces? (${SAN})\\. Pièce piégée : (${PIECE}) n’a plus aucune case`, ([san, name], { after, reader }) => {
+        const then = passed(after.fen);
+        return !!then && strikes(new Board(then, reader), reader, san!, [name!]);
+    }],
+    [`[Mm]enaces? (${SAN})\\. Échec double`, ([san], { after }) => {
+        const then = passed(after.fen);
+        const position = then ? new Chess(play(then, [san!])?.[0]?.after ?? then) : null;
+        return !!position?.isCheck() && position.attackers(position.findPiece({ type: 'k', color: position.turn() })[0]!, other(position.turn())).length === 2;
+    }],
+    // The tactic it plays.
+    [`${NOW}Fourchette : (${PIECE}) attaque (${PIECE}) et (${PIECE})`, ([name, ...both], { after, own }) => after.find(name!).squares.includes(own.to) && both.every((target) => after.struck(target!, own.to))],
+    [`Fourchette : (?:après|s’il reprend|si tu reprends) \\(?(${SAN})\\)?, (${SAN}) attaque (${PIECE}) et (${PIECE})`, ([answer, san, ...both], { after, reader }) => strikes(after, reader, san!, both as string[], [answer])],
+    [`Enfilade : après (${SAN}), (${SAN}) attaque (${PIECE}), avec (${PIECE}) juste derrière`, ([answer, san, name, behind], { after, reader }) => {
+        const move = play(after.fen, [answer!, san!])?.[1];
+        return !!move && through(new Board(move.after, reader), name!, behind!, move.to);
+    }],
+    [`(${PIECE}) cloue (${PIECE}) sur (${PIECE})(, | : (?:il|elle) ne peut plus bouger)?`, ([name, pinned, behind, stuck], { after }) => {
+        const { squares, color } = after.find(pinned!);
+        const board = new Chess(after.fen);
+        // Told to be stuck, it has no move left; and it never can take the piece that pins it.
+        if (stuck?.includes('bouger') && !squares.some((s) => board.moves({ square: s }).length === 0)) return false;
+        return after.find(name!).squares.some((from) => through(after, pinned!, behind!, from) && !after.attackers(from, color).some((s) => squares.includes(s)));
+    }],
+    [`${NOW}Attaque à la découverte : (${PIECE}) s’écarte, (${PIECE}) (?:donne échec|attaque (${PIECE}))`, ([aside, slider, name], { before, after, own }) =>
+        before.find(aside!).squares.includes(own.from) && uncovers(before, after, own, slider!, name)],
+    [`Déviation : (${PIECE}) doit lâcher (${PIECE})`, ([guard, name], { after }) => {
+        const { squares, color } = after.find(name!);
+        const guards = after.find(guard!).squares;
+        return squares.some((s) => after.attackers(s, color).some((from) => guards.includes(from)));
+    }],
+    [`Élimination du défenseur : (${PIECE}) protégeait (${PIECE})`, ([guard, name], { before, own }) => {
+        const { squares, color } = before.find(name!);
+        return before.find(guard!).squares.includes(own.to) && squares.some((s) => before.attackers(s, color).includes(own.to));
+    }],
+    [`(${PIECE}) n’a plus aucune case pour s’échapper`, ([name], { before, after }) => [after, before].some((board) => board.has(name!))],
+    [`Pièce piégée : après (${SAN}), (${SAN}) enferme (${PIECE})`, ([answer, san, name], { after, reader }) => {
+        const move = play(after.fen, [answer!, san!])?.[1];
+        if (!move) return false;
+        const { squares, color } = new Board(move.after, reader).find(name!);
+        return squares.some((s) => new Chess(move.after).attackers(s, other(color)).length > 0);
+    }],
+    [`(${PIECE}) n’a plus ses pions pour l’abriter`, ([king], { after }) => {
+        const { squares: [square], color } = after.find(king!);
+        const ahead = Number(square![1]) + (color === 'w' ? 1 : -1);
+        const near = [-1, 0, 1].map((d) => `${String.fromCharCode(square!.charCodeAt(0) + d)}${ahead}` as Square);
+        return !near.some((s) => /^[a-h][1-8]$/.test(s) && new Chess(after.fen).get(s)?.type === 'p' && new Chess(after.fen).get(s)?.color === color);
+    }],
+    [`Promotion en vue : (${PIECE}) file vers la dame`, ([name], { after }) => after.has(name!) && /pion/.test(name!)],
+    [`(${PIECE}) va tomber`, ([name], { after }) => {
+        const { squares, color } = after.find(name!);
+        return squares.some((s) => after.attackers(s, other(color)).length > 0);
+    }],
+    [`(?:[Ss]’il reprend|[Ss]i tu reprends) \\((${SAN})\\), (${SAN}) gagne (?:(${PIECE})|)`, ([back, san, name], { after, reader }) => {
+        // Told of the move, or of what it threatens.
+        const lines = [play(after.fen, [back!, san!]), ...(passed(after.fen) ? new Chess(passed(after.fen)!).moves({ verbose: true }).map((m) => play(m.after, [back!, san!])) : [])];
+        return lines.some((line) => !!line && line[0]!.captured !== undefined && (!name || new Board(line[1]!.before, reader).find(name).squares.includes(line[1]!.to)));
+    }],
+    // A mate no one can stop.
+    [`n’as? qu’un coup, (${SAN}), et (${SAN}) est mat`, ([answer, san], { after }) => {
+        const chess = new Chess(after.fen);
+        return chess.moves().length === 1 && english(answer!) === chess.moves()[0] && new Chess(play(after.fen, [answer!, san!])?.[1]?.after ?? after.fen).isCheckmate();
+    }],
+    [`mat \\((${SAN})\\), et plus rien ne peut l’empêcher`, ([san], { after }) => {
+        const then = passed(after.fen);
+        return !!then && new Chess(play(then, [san!])?.[0]?.after ?? then).isCheckmate() && matesIn(after.fen, 1);
+    }],
+    [`Mat au prochain coup, quoi (?:qu’il joue|que tu joues) : après (${SAN}), (${SAN})`, ([answer, san], { after }) => matesIn(after.fen, 1) && new Chess(play(after.fen, [answer!, san!])?.[1]?.after ?? after.fen).isCheckmate()],
+    [`Mat en deux coups, quoi (?:qu’il joue|que tu joues) : (${SAN}(?: ${SAN})+)`, ([line], { after }) => matesIn(after.fen, 2) && new Chess(play(after.fen, line!.split(' '))?.at(-1)?.after ?? after.fen).isCheckmate()],
+    [`peu[xt] mater tout de suite : (${SAN})`, ([san], { after }) => new Chess(play(after.fen, [san!])?.[0]?.after ?? after.fen).isCheckmate()],
+    [`peu[xt] mater en deux coups : (${SAN}(?: ${SAN})+)`, ([line], { after }) => {
+        const moves = play(after.fen, line!.split(' '));
+        return moves?.length === 3 && matesIn(moves[0]!.after, 1) && new Chess(moves[2]!.after).isCheckmate();
+    }],
+    [`peu[xt] mater en trois coups, en commençant par (${SAN})`, ([san], { after }) => matesIn(play(after.fen, [san!])?.[0]?.after ?? after.fen, 2)],
+    // What it parries, unties, pushes.
+    [`(?:[Tt]u pares|[Ii]l pare) (?:sa|ta) menace \\((${SAN})\\)`, ([san], { before }) => {
+        const theirs = passed(before.fen);
+        return !!theirs && !!play(theirs, [san!]);
+    }],
+    [`lève le clouage : (${PIECE}) (?:n’est plus clouée? sur (${PIECE})|peut de nouveau bouger)`, ([name, behind], { before, after }) => {
+        const { squares: [square], color } = before.find(name!);
+        const ties = (board: Board) => new Chess(board.fen).board().flat().filter((p) => p && p.color === color && (behind ? board.find(behind).squares.includes(p.square) : p.square !== square))
+            .some((p) => new Chess(board.fen).board().flat().some((q) => q && q.color !== color && through(board, name!, `${color === board.find(name!).color && /^t/i.test(name!) ? 'ton' : 'son'} ${Object.keys(ROLES).find((r) => ROLES[r] === p!.type)} ${p!.square}`, q.square)));
+        return ties(before) && !(behind && ties(after));
+    }],
+    [`(${PIECE}) devient un pion passé`, ([name], { after }) => {
+        const { squares: [square], color } = after.find(name!);
+        const ahead = (s: Square) => (color === 'w' ? Number(s[1]) > Number(square![1]) : Number(s[1]) < Number(square![1]));
+        return !new Chess(after.fen).findPiece({ type: 'p', color: other(color) }).some((s) => ahead(s) && Math.abs(s.charCodeAt(0) - square!.charCodeAt(0)) <= 1);
+    }],
+    [`(${PIECE}) entre en jeu(?: et contrôle ([a-h][1-8])(?: et ([a-h][1-8]))?)?`, ([name, ...centre], { after, own }) => {
+        const { squares, color } = after.find(name!);
+        return squares.includes(own.to) && centre.every((s) => !s || after.attackers(s as Square, color).includes(own.to));
+    }],
+    ['Le roi se met à l’abri et la tour entre en jeu', (_, { own }) => own.san.startsWith('O-O')],
 ];
 
 /** Everything these sentences claim, checked on the board. */

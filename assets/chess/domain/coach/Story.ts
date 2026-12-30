@@ -85,6 +85,8 @@ export function storyOf(plies: readonly StoryPly[], player: Color, result: 'win'
     const isError = (i: number) => ERRORS.includes(plies[i]?.class ?? 'good');
     const weight = (i: number) => (!winner ? plies[i]!.loss : moverOf(i) === winner ? 0 : plies[i]!.loss - (isError(i + 1) ? plies[i + 1]!.loss : 0));
     const tacticAt = (i: number) => (plies[i] ? ideasAt(i).find((idea) => idea.kind === 'tactic' && idea.by === winner && idea.theme) : undefined);
+    /** A piece there to take, and taken: no tactic to name, but what it wins can be told. */
+    const captureAt = (i: number) => ideasAt(i).find((idea) => idea.kind === 'wins' && idea.detail !== 'back' && idea.by === winner && (idea.gain ?? 0) >= TELLING);
     const costAt = (i: number) => {
         const cost = costOf(ideasAt(i));
         return cost && worthOf(cost) >= TELLING ? cost : null;
@@ -104,13 +106,13 @@ export function storyOf(plies: readonly StoryPly[], player: Color, result: 'win'
 
     /** The tactic that won, played by the winner: its title names it, the sentence says what it wins. */
     const won = (i: number): Story => {
-        const tactic = tacticAt(i)!;
+        const tactic = tacticAt(i) ?? captureAt(i)!;
         // Counted from the mistake that allowed it, as Michel tells it on that move: it may have taken something first.
         const allowed = i > 0 && moverOf(i - 1) !== winner ? costOf(ideasAt(i - 1)) : null;
         const toll = allowed ? { lost: allowed.won, won: allowed.lost } : tactic.toll;
         const gain = allowed ? worthOf(allowed) : tactic.gain ?? 0;
         const counts = gain >= (allowed ? 1 : TELLING);
-        const title = THEME_NAMES[tactic.theme!];
+        const title = THEME_NAMES[tactic.theme ?? 'hangingPiece'];
         const after = conversion(plies, i, winner, ideasAt);
         return winner === me
             ? { kind: 'tactic', title, text: `Le coup de la partie : ${label(i)} !${counts ? ` Tu gagnes ${winText(toll, gain)}.` : ''}${after} Une victoire ${after ? 'tactique, puis de la technique' : 'tactique'}.`, mood: 'cheer', ply: i }
@@ -127,10 +129,11 @@ export function storyOf(plies: readonly StoryPly[], player: Color, result: 'win'
             : { kind: 'comeback', title: 'Le retournement', text: `Tu avais la partie en main, puis ${turning >= 0 ? `${label(turning)} a tout fait basculer` : 'elle t’a échappé'}. Ça arrive aux meilleurs.`, mood: 'oops', ply: turning >= 0 ? turning : null };
     }
 
-    // When nothing tells what the turn cost, the first tactic of the winner after it.
+    // When nothing tells what the turn cost, the first tactic of the winner after it, or the first piece taken.
     if (told === undefined) {
-        const later = plies.findIndex((_, i) => i >= turning && tacticAt(i));
-        if (later >= 0) return won(later);
+        const after = (found: (i: number) => Idea | undefined) => plies.findIndex((_, i) => i >= turning && found(i));
+        const later = [after(tacticAt), after(captureAt)].find((i) => i >= 0);
+        if (later !== undefined) return won(later);
     }
 
     // A blunder without a named tactic.

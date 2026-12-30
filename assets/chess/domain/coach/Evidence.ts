@@ -15,6 +15,8 @@ export interface ProbeLine {
     /** The evaluation at the end of the search, from White's point of view. */
     cp: number | null;
     mate: number | null;
+    /** The line ends where it is won (the solution of a puzzle): what its last move takes is not taken back. */
+    won?: boolean;
 }
 
 export type RecaptureOf = 'played' | 'reply' | 'threat' | 'best';

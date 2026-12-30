@@ -100,7 +100,7 @@ export default class extends Controller<HTMLElement> {
 
     hint(): void {
         const expected = this.trainer?.expected();
-        if (expected && this.board) this.board.setShapes([this.board.arrow(expected, 'paleBlue')]);
+        if (expected && this.board) this.board.setShapes([this.board.arrow(expected, 'hint')]);
         if (this.trainer) this.trainer.mistakes++;
         this.say('Un coup de pouce', 'Suis la flèche. Mais pour valider la ligne, il faudra la rejouer sans aide !', 'think', true, 'sun');
     }
@@ -125,7 +125,7 @@ export default class extends Controller<HTMLElement> {
             await board.bounce(uci).catch(() => undefined);
             board.setPosition(trainer.chess.fen(), trainer.chess.history({ verbose: true }).at(-1)?.lan ?? null);
             board.setMovable(this.colorValue);
-            board.setShapes([board.arrow(trainer.expected()!, 'paleBlue')]);
+            board.setShapes([board.arrow(trainer.expected()!, 'hint')]);
             return;
         }
         const last = board.chess.history({ verbose: true }).at(-1);

@@ -1,4 +1,4 @@
-import type { Side } from '../board/Position.ts';
+import { type Side, VALUE } from '../board/Position.ts';
 import type { MoveClass } from '../Review.ts';
 import type { Color } from '../types.ts';
 import { contextAt } from './Commentary.ts';
@@ -47,6 +47,8 @@ export function featsOf(plies: readonly PlyInput[], player: Color, ideasAt: (ind
             if (idea.kind === 'mate' && idea.theme) code = idea.theme;
             else if (idea.kind === 'tactic' && idea.by === me && idea.theme && (idea.gain ?? 0) >= 2) code = idea.theme;
             else if (idea.kind === 'wins' && idea.detail === 'exchange') code = 'exchange';
+            // Pinned to its king by a piece worth less, it is as good as lost.
+            else if (idea.kind === 'pins' && idea.detail === 'absolute' && VALUE[idea.actors[1]!.role] > VALUE[idea.actors[0]!.role]) code = 'pin';
             if (code && FEAT_CODES.includes(code) && !found.has(code)) found.set(code, { ply: i, code, label: featLabel(code) });
         }
     });

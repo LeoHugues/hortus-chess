@@ -4,6 +4,7 @@ import { PuzzleBoard } from '../chess/ui/PuzzleBoard.ts';
 import { StockfishEngine } from '../chess/infrastructure/StockfishEngine.ts';
 import { boardOutcome } from '../chess/domain/Outcome.ts';
 import { turnOf, type Uci } from '../chess/domain/types.ts';
+import { lessonDrawing } from '../chess/domain/coach/Sketch.ts';
 import { feedback, moveCue, playerSettings } from '../chess/ui/page.ts';
 import { postJson } from '../chess/ui/http.ts';
 import { celebrate, confetti, type Reward } from '../chess/ui/Celebration.ts';
@@ -23,6 +24,7 @@ interface Step {
     title: string;
     body: string;
     fen: string;
+    /** What its pieces bear on, « c1c5 », and the squares to look at (domain/coach/Sketch.ts). */
     arrows?: string[];
     highlights?: string[];
     solution?: Uci[];
@@ -154,8 +156,7 @@ export default class extends Controller<HTMLElement> {
                 settings: playerSettings(),
                 onMove: (uci) => void this.practiceMove(uci),
             });
-            this.board.setShapes((step.arrows ?? []).map((a) => this.board!.arrow(a, 'green')));
-            if (step.highlights?.length) this.board.mark(step.highlights);
+            this.board.setShapes(lessonDrawing(step.fen, step.arrows, step.highlights));
             if (step.type === 'practice') {
                 this.engine ??= new StockfishEngine();
                 this.practiceMoves = 0;

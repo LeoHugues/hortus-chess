@@ -1,38 +1,20 @@
-import { distance, type Role } from '../board/Position.ts';
-import type { Square, Uci } from '../types.ts';
+import { other, Position, type Role } from '../board/Position.ts';
 import type { Demonstration } from './Demonstration.ts';
 import type { Fact, LineOutcome } from './LineReading.ts';
-import { mistakeShapes, reasonSentences, remedyClause, remedySentence } from './MistakeWords.ts';
+import { reasonSentences, remedyClause, remedySentence } from './MistakeWords.ts';
 import { ROUTINE } from './Pedagogy.ts';
 import type { Actor, Idea } from './Reasoning.ts';
-import type { InsightShape, InsightTone } from './Shapes.ts';
-import type { Theme } from './Tagger.ts';
+import { actor, play } from './Scene.ts';
 import type { Toll } from './Toll.ts';
-import { capital, FEMININE, frenchMove, gainText, isMine, list, lossText, move, nameOf, NOUN, PLURAL, says, THEME_NAMES, toneTag, type Voice, winText } from './Voice.ts';
+import { capital, FEMININE, frenchMove, gainText, isMine, list, lossText, move, nameOf, NOUN, PLURAL, says, THEME_NAMES, toneFor, toneTag, type Voice, winText } from './Voice.ts';
 
 /**
- * Michel's words for an idea (Reasoning.ts), and what he draws for it. He speaks to the player (« ton
- * fou », « tu menaces »), of the opponent in the third person (« son cavalier », « il reprend »); on a
+ * Michel's words for an idea (Reasoning.ts); what he draws for it is in Staging.ts. He speaks to the player
+ * (« ton fou », « tu menaces »), of the opponent in the third person (« son cavalier », « il reprend »); on a
  * board that is nobody's, of « les Blancs » and « les Noirs ». Short sentences, the reason first, the
- * moves written the French way (Fxf6).
+ * moves written the French way (Fxf6); the words that matter in the colour of the drawing (Shapes.ts).
  */
 export { frenchMove, gainText, nameOf, THEME_NAMES, type Voice } from './Voice.ts';
-
-/** What a theme is, for a beginner who meets it (said when the pieces do not tell it already). */
-const THEME_HINTS: Partial<Record<Theme, string>> = {
-    deflection: 'une pièce est détournée de la case qu’elle gardait',
-    attraction: 'une pièce est attirée sur une case où elle sera attaquée',
-    discoveredAttack: 'une pièce s’écarte et démasque l’attaque d’une autre',
-    doubleCheck: 'deux pièces donnent échec à la fois : seul le roi peut bouger',
-    skewer: 'la pièce attaquée s’enfuit et découvre celle qui est derrière',
-    trappedPiece: 'une pièce n’a plus aucune case pour s’échapper',
-    intermezzo: 'un coup glissé avant de reprendre, qui change tout',
-    xRayAttack: 'une pièce agit à travers une autre',
-    interference: 'une pièce coupe la ligne entre un défenseur et ce qu’il protège',
-    clearance: 'une pièce libère la case ou la ligne pour une autre',
-    sacrifice: 'on donne du matériel pour gagner davantage',
-    exposedKing: 'le roi n’a plus ses pions pour l’abriter',
-};
 
 /** « tes pièces », « ses pièces », « les pièces noires »: what a side owns. */
 function owned(owner: Actor['side'], voice: Voice, noun: 'pièces' | 'pions' | 'roi'): string {
@@ -74,7 +56,7 @@ function factText(fact: Fact, side: Actor['side'], voice: Voice): string {
  * avantage de position : la paire de fous et plus d'espace. »
  */
 export function outcomeText(outcome: LineOutcome, voice: Voice): string {
-    if (outcome.mate) return `La suite mène au ${toneTag('threat', 'mat')}.`;
+    if (outcome.mate) return `La suite mène au ${toneTag(toneFor(outcome.side, voice), 'mat')}.`;
     if (outcome.nature === 'tactic') {
         const quality = outcome.exchange ? ` : ${toneTag('idea', 'la qualité')}` : '';
         // Told to the one it happens to: « tu perds ta dame », rather than « il gagne la dame ».
@@ -86,28 +68,39 @@ export function outcomeText(outcome: LineOutcome, voice: Voice): string {
     return 'Rien de gagné tout de suite : l’avantage ne se voit que bien plus loin.';
 }
 
+/** What is said of a move of a line: of its ideas, those worth telling; what the line leads to, before them or after. */
+export interface LineWords<T> {
+    before: string[];
+    kept: T[];
+    after: string[];
+}
+
 /**
  * What Michel says of a move of the line he plays out, once he has named it: what it does, and what the line leads to. That is
- * told on the first move, after the reason, unless the move has just told the same gain; and recalled on the last, before the rest.
+ * told on the first move, after the reason, or in the words of the tactic that starts there; and recalled on the last, before the
+ * rest, instead of the capture that makes it.
  * @param step the move's index in the line
- * @param does what the move does: its ideas, read in the line, or sentences written already (a review without the engine's lines)
+ * @param does what the move does: its ideas, read in the line, or what an older review says of it
  */
-export function lineSentences(shown: Demonstration, step: number, does: readonly (Idea | string)[], voice: Voice): string[] {
+export function lineWords<T extends object>(shown: Demonstration, step: number, does: readonly (T | Idea)[], voice: Voice): LineWords<T | Idea> {
     const { outcome, better, moves } = shown;
     const first = step === 0;
     const last = step === moves.length - 1 && step > 1;
     const reason = first && better ? betterReason(better, voice) : '';
     // Where nothing is won in the end, the last capture is one side of a trade: not a gain to announce.
     const even = !!outcome && outcome.nature !== 'tactic' && (first || last);
-    const kept = does.filter((it) => typeof it === 'string' || (!(reason && saysAgain(it, better!)) && !(even && it.kind === 'wins')));
-    const told = kept.map((it) => (typeof it === 'string' ? it : sentence(it, voice))).filter(Boolean);
-    if (!outcome || !(first || last)) return told;
-    if (last) return outcome.nature === 'unclear' ? told : [outcomeText(outcome, voice), ...told];
+    const wins = first && outcome?.nature === 'tactic' && !outcome.mate ? { toll: outcome.toll, gain: outcome.gain } : null;
+    const kept = does.filter((it) => !isIdea(it) || (!(reason && saysAgain(it, better!)) && !(even && it.kind === 'wins') && !!sentence(it, voice)))
+        .map((it) => (wins && isIdea(it) && it.kind === 'tactic' && it.by === outcome!.side ? { ...it, ...wins } : it));
+    if (!outcome || !(first || last)) return { before: [], kept, after: [] };
+    if (last) return { before: outcome.nature === 'unclear' ? [] : [outcomeText(outcome, voice)], kept: kept.filter((it) => !isIdea(it) || !tellsGain(it, outcome)), after: [] };
     // Mate on the board, or the same gain in the sentence before: nothing to add.
-    if (outcome.mate ? does.some((it) => typeof it !== 'string' && it.kind === 'mate') : kept.some((it) => typeof it !== 'string' && tellsGain(it, outcome))) return told;
-    const gist = outcome.nature === 'unclear' && (reason || told.length) ? ['Retiens surtout l’idée de ce coup.'] : [];
-    return [...told, outcomeText(outcome, voice), ...gist];
+    if (outcome.mate ? does.some((it) => isIdea(it) && it.kind === 'mate') : kept.some((it) => isIdea(it) && tellsGain(it, outcome))) return { before: [], kept, after: [] };
+    const gist = outcome.nature === 'unclear' && (reason || kept.length) ? ['Retiens surtout l’idée de ce coup.'] : [];
+    return { before: [], kept, after: [outcomeText(outcome, voice), ...gist] };
 }
+
+const isIdea = (it: object): it is Idea => 'kind' in it && 'salience' in it;
 
 const tellsGain = (idea: Idea, outcome: LineOutcome) => idea.by === outcome.side && ['wins', 'tactic'].includes(idea.kind) && sameToll(idea.toll, outcome.toll);
 
@@ -139,12 +132,12 @@ function simpleClause(idea: Idea, voice: Voice): string {
     const [a, b] = idea.actors;
     switch (idea.kind) {
         case 'wins': return `qui gagne ${b ? nameOf(b, voice) : gainText(idea.gain ?? 1)}`;
-        case 'tactic': return `avec ${toneTag('threat', THEME_NAMES[idea.theme!].toLowerCase())} à la clé`;
+        case 'tactic': return idea.theme ? `avec ${toneTag(toneFor(idea.by, voice), THEME_NAMES[idea.theme].toLowerCase())} à la clé` : `qui gagne ${winText(idea.toll, idea.gain ?? 1)}`;
         case 'develops': return `qui sort ${nameOf(a!, voice, false)}`;
         case 'castles': return `et ${nameOf({ ...a!, role: 'k' }, voice, false)} est à l’abri`;
         case 'center': return 'qui occupe le centre';
         case 'recapture': return 'qui reprend';
-        case 'trade': return idea.detail === 'offer' ? 'qui propose un échange' : a && b ? `qui échange ${a.role === b.role ? `les ${PLURAL[a.role]}` : `${nameOf(a, voice, false)} contre ${nameOf(b, voice, false)}`}` : 'qui échange';
+        case 'trade': return idea.detail === 'offer' ? 'qui propose un échange' : idea.detail === 'even' && b ? `qui prend ${nameOf(b, voice)} en échange` : a && b ? `qui échange ${a.role === b.role ? `les ${PLURAL[a.role]}` : `${nameOf(a, voice, false)} contre ${nameOf(b, voice, false)}`}` : 'qui échange';
         case 'unpins': return 'qui lève le clouage';
         case 'parries': return `qui pare ${voice.viewer === null ? 'la' : isMine(idea.by, voice) ? 'sa' : 'ta'} menace${idea.line?.sans[0] ? ` (${move(idea.line.sans[0])})` : ''}`;
         case 'passedPawn': return idea.detail === 'push' ? `qui pousse ${nameOf(a!, voice, false)} passé` : 'qui crée un pion passé';
@@ -161,26 +154,47 @@ export function betterReason(better: Idea, voice: Voice): string {
     return (remedy ? remedyClause(remedy, voice, better.mistake?.cause) : '') || asideOf(better, voice);
 }
 
-const remedyFor = (better: Idea) => (better.kind === 'answer' ? better.remedy : better.mistake?.remedy);
+export const remedyFor = (better: Idea) => (better.kind === 'answer' ? better.remedy : better.mistake?.remedy);
 
 /**
- * A tactic told with its pieces: « Élimination du défenseur : son cavalier f6 protège son fou g4. »
- * `done`: the tactic has been played (the defender is gone: « protégeait »).
+ * A tactic told with its pieces: « Élimination du défenseur : son cavalier f6 protège son fou g4. »; when they are not
+ * in place yet, with the moves that bring them there: « Fourchette : après Rd8, Fxd7+ attaque son roi et sa dame. »
+ * Without a name, nothing: what it wins is enough. `done`: the tactic has been played (the defender is gone:
+ * « protégeait »).
  */
 function themeSentence(idea: Idea, voice: Voice, done: boolean): string {
-    const theme = idea.theme!;
-    const name = toneTag('threat', THEME_NAMES[theme]);
-    const [a, b, c] = idea.actors;
+    const { theme } = idea;
+    if (!theme) return '';
+    const name = toneTag(toneFor(idea.by, voice), THEME_NAMES[theme]);
+    const [a, b, c, d] = idea.actors;
     const e = (actor: Actor) => (FEMININE.has(actor.role) ? 'e' : '');
-    if (theme === 'capturingDefender' && a && b) return `${name} : ${nameOf(a, voice)} ${done ? 'protégeait' : 'protège'} ${nameOf(b, voice)}.`;
+    const il = (actor: Actor) => (FEMININE.has(actor.role) ? 'elle' : 'il');
+    const when = later(idea, voice);
     // The piece that forks or pins is named without its square: it is not there yet.
-    if (theme === 'fork' && a && b && c) return `${name} : ${nameOf(a, voice, false)} attaque ${nameOf(b, voice)} et ${nameOf(c, voice)}.`;
-    if (theme === 'pin' && a && b && c) return `${name} : ${nameOf(a, voice, false)} cloue ${nameOf(b, voice)} sur ${nameOf(c, voice)}.`;
-    if (theme === 'skewer' && a && b && c) return `${name} : ${nameOf(a, voice, false)} traverse ${nameOf(b, voice)} jusqu’à ${nameOf(c, voice)}.`;
+    const who = when || (a ? nameOf(a, voice, false) : '');
+    if (theme === 'capturingDefender' && a && b) return `${name} : ${when ? `${when} prend ${nameOf(a, voice)}, qui protège ${nameOf(b, voice)}` : `${nameOf(a, voice)} ${done ? 'protégeait' : 'protège'} ${nameOf(b, voice)}`}.`;
+    if (theme === 'fork' && a && b && c) return `${name} : ${who} attaque ${nameOf(b, voice)} et ${nameOf(c, voice)}.`;
+    if (theme === 'pin' && a && b && c) return `${name} : ${who} cloue ${nameOf(b, voice)} sur ${nameOf(c, voice)}.`;
+    if (theme === 'skewer' && a && b && c) return `${name} : ${who} attaque ${nameOf(b, voice)}, avec ${nameOf(c, voice)} juste derrière.`;
+    if (theme === 'discoveredAttack' && a && b && c) {
+        const strikes = b.role === 'k' ? 'donne échec' : `attaque ${nameOf(b, voice)}`;
+        if (when) return `${name} : ${when} démasque ${nameOf(a, voice, false)}, qui ${strikes}.`;
+        return `${name} : ${nameOf(c, voice, false)} s’écarte, ${nameOf(a, voice, false)} ${strikes}${d ? `, et ${il(c)} attaque ${nameOf(d, voice)}` : ''}.`;
+    }
+    if (theme === 'trappedPiece' && a) return `${name} : ${when ? `${when} enferme ${nameOf(a, voice)}` : `${nameOf(a, voice)} n’a plus aucune case pour s’échapper`}.`;
     if (theme === 'promotion' && a) return `${name} en vue : ${nameOf(a, voice)} file vers la dame.`;
-    if (theme === 'hangingPiece' && a) return `${name} : ${nameOf(a, voice)} ${done ? 'n’était' : 'n’est'} pas défendu${e(a)}.`;
-    const hint = THEME_HINTS[theme];
-    return hint && voice.level !== 'confirme' ? `${name} : ${hint}.` : `${name} !`;
+    if (theme === 'deflection' && a && b) return `${name} : ${when ? `${when} oblige ${nameOf(a, voice)} à lâcher` : `${nameOf(a, voice)} doit lâcher`} ${nameOf(b, voice)}, qu’${il(a)} gardait.`;
+    if (theme === 'doubleCheck' && a && b && c) return `${name} : ${when ? `${when}, ` : ''}${nameOf(a, voice, false)} et ${nameOf(b, voice, false)} donnent échec à la fois, seul ${nameOf(c, voice, false)} peut bouger.`;
+    if (theme === 'exposedKing' && a) return `${name} : ${when ? `${when} attaque ${nameOf(a, voice, false)}, que ses pions n’abritent plus` : `${nameOf(a, voice)} n’a plus ses pions pour l’abriter`}.`;
+    return `${name} !`;
+}
+
+/** The moves before a tactic is in place: « après Rd8, Fxd7+ », « s’il reprend (gxf6), Cxf6+ »; nothing when it is there at once. */
+function later(idea: Idea, voice: Voice): string {
+    const sans = idea.line?.sans ?? [];
+    if ((idea.at ?? 1) < 3 || sans.length < 3) return '';
+    const answer = idea.branch === 'if' ? `${ifTakesBack(idea.by === 'w' ? 'b' : 'w', voice)} (${move(sans[1]!)})` : `après ${move(sans[1]!)}`;
+    return `${answer}, ${move(sans[2]!)}`;
 }
 
 /** « s’il reprend », « si tu reprends », « si les Noirs reprennent ». */
@@ -189,29 +203,46 @@ function ifTakesBack(side: Actor['side'], voice: Voice): string {
     return verb.startsWith('il ') ? `s’${verb}` : `si ${verb}`;
 }
 
-/** What the end of a line wins: the piece the defender guarded, or the material. */
+/** What the third move of a line wins: the piece the defender guarded, the one it takes when the tactic has no name, or the material. */
 function winsWhat(idea: Idea, voice: Voice): string {
-    const guarded = idea.theme === 'capturingDefender' ? idea.actors[1] : undefined;
-    if (guarded) return `gagne ${nameOf(guarded, voice, false)}`;
-    return idea.gain && idea.gain >= 1 ? `gagne ${winText(idea.toll, idea.gain)}` : 'fait mal';
+    if (idea.theme === 'capturingDefender' && idea.actors[1]) return `gagne ${nameOf(idea.actors[1], voice, false)}`;
+    const taken = takenThird(idea);
+    // A bishop or a knight: all the same.
+    const minor = (role: Role) => (role === 'b' ? 'n' : role);
+    const kept = !!taken && !!idea.toll?.won.some((role) => minor(role) === minor(taken.role));
+    if (kept && !idea.theme) return `gagne ${nameOf(taken, voice)}`;
+    if (!idea.gain || idea.gain < 1) return 'fait mal';
+    const gain = winText(idea.toll, idea.gain);
+    // That piece is traded, on the way to what is won in the end.
+    return taken && !kept ? `prend ${nameOf(taken, voice)} : au bout du compte, ${says(idea.by, voice, { tu: 'gagnes', il: 'gagne', ils: 'gagnent' })} ${gain}` : `gagne ${gain}`;
+}
+
+/** The piece, not a pawn, that the third move of a line takes. */
+function takenThird({ line }: Idea): Actor | undefined {
+    let fen = line!.fen;
+    for (const uci of line!.moves.slice(0, 2)) fen = play(fen, uci)?.after ?? fen;
+    const taken = play(fen, line!.moves[2] ?? '')?.captured && actor(Position.fromFen(fen), line!.moves[2]!.slice(2, 4));
+    return taken && taken.role !== 'p' ? taken : undefined;
 }
 
 /**
- * The moves of a line that tell the tactic: « S’il reprend (gxf6), Fxg4 gagne son fou. », « Après gxf6,
- * Fxg4 gagne son fou. », « La suite : Fxf6 Fxe2 Fxg7. »
- * @param from the first move to show (the move commented is on the board already)
+ * What a tactic brings, told after it: the moves that win, if the opponent takes back the obvious way (« S’il reprend
+ * (gxf6), Fxg4 gagne son fou. », « Après gxf6, Fxg4 gagne son fou. »), or the material (« Tu gagnes la dame. »).
  */
-function narration(idea: Idea, voice: Voice, from: number): string {
+function sequel(idea: Idea, voice: Voice): string {
     const sans = idea.line?.sans ?? [];
-    if (idea.branch && sans.length >= 3) {
-        if (idea.branch === 'fell') return ` Après ${move(sans[1]!)}, ${move(sans[2]!)} ${winsWhat(idea, voice)}.`;
-        const taker = idea.by === 'w' ? 'b' : 'w';
-        return ` ${capital(ifTakesBack(taker, voice))} (${move(sans[1]!)}), ${move(sans[2]!)} ${winsWhat(idea, voice)}.`;
+    if (idea.branch && sans.length >= 3 && !later(idea, voice)) {
+        const answer = idea.branch === 'fell' ? `Après ${move(sans[1]!)}` : `${capital(ifTakesBack(idea.by === 'w' ? 'b' : 'w', voice))} (${move(sans[1]!)})`;
+        return ` ${answer}, ${move(sans[2]!)} ${winsWhat(idea, voice)}.`;
     }
-    const shown = sans.slice(from, from + 3);
-    if (!shown.length) return '';
-    const gain = idea.gain && idea.gain >= 1 ? ` : ${says(idea.by, voice, { tu: 'gagnes', il: 'gagne', ils: 'gagnent' })} ${winText(idea.toll, idea.gain)}` : '';
-    return ` La suite : ${shown.map(move).join(' ')}${gain}.`;
+    return idea.gain && idea.gain >= 2 && idea.theme !== 'promotion' ? ` ${capital(says(idea.by, voice, { tu: 'gagnes', il: 'gagne', ils: 'gagnent' }))} ${wonOf(idea)}.` : '';
+}
+
+/** What a tactic wins, in the pieces it was told with: a bishop or a knight are worth the same, but only one of them was named. */
+function wonOf({ by, toll, gain, actors }: Idea): string {
+    const named = actors.flatMap(({ role, side }) => (side !== by && (role === 'n' || role === 'b') ? [role] : []));
+    const same = !toll || !named[0] || named.some((role) => toll.won.includes(role)) ? toll : { ...toll, won: toll.won.map((role) => (role === 'n' || role === 'b' ? named[0]! : role)) };
+    return winText(same, gain ?? 1);
 }
 
 /** What a capture wins, the piece having just been named: « une pièce », « la dame contre un cavalier ». */
@@ -221,42 +252,75 @@ function wonJustNamed(idea: Idea): string {
     return minor ? 'une pièce' : winText(toll, idea.gain ?? 1);
 }
 
-/** « Ton fou f4 », « sa dame »: a piece the move threatens or leaves, in a clause. */
-const aimed = (piece: Actor, voice: Voice) => nameOf(piece, voice);
+/** « Plus simple, et presque aussi bon : O-O, et ton roi est à l'abri. »: a second move, for who finds the first too fine. */
+export function simplerSentence(idea: Idea, voice: Voice): string {
+    const { simpler } = idea;
+    return simpler && voice.level !== 'confirme' ? `Plus simple, et presque aussi bon : ${move(simpler.line.sans[0]!)}, ${simpleClause(simpler.simple, voice)}.` : '';
+}
+
+/** The moves still to be played, after the one commented, before the pawns of a ruined structure stand where they are said to. */
+function exchangeBefore(idea: Idea): string[] {
+    const { line, actors } = idea;
+    let fen = line?.fen;
+    for (const [i, uci] of (line?.moves ?? []).entries()) {
+        fen = play(fen!, uci)?.after;
+        if (!fen) break;
+        const board = Position.fromFen(fen);
+        if (actors.every((p) => board.at(p.square)?.role === p.role && board.at(p.square)?.side === p.side)) return line!.sans.slice(1, i + 1);
+    }
+    return [];
+}
 
 /** Michel's sentence for an idea. */
 export function sentence(idea: Idea, voice: Voice): string {
     const [a, b, c, d] = idea.actors;
+    const tone = toneFor(idea.by, voice);
     const mine = isMine(idea.by, voice);
     const neutral = voice.viewer === null;
     const first = idea.line?.sans[0];
     switch (idea.kind) {
         case 'mate':
-            return idea.theme ? `${toneTag('threat', `${THEME_NAMES[idea.theme]}`)} !` : `${toneTag('threat', 'Échec et mat')} !`;
+            return idea.theme ? `${toneTag(tone, `${THEME_NAMES[idea.theme]}`)} !` : `${toneTag(tone, 'Échec et mat')} !`;
+        case 'mates': {
+            const { sans } = idea.line!;
+            if (idea.detail === 'next') {
+                const how = sans.length === 1 ? `tout de suite : ${move(sans[0]!)}` : sans.length === 3 ? `en deux coups : ${sans.map(move).join(' ')}` : `en trois coups, en commençant par ${move(sans[0]!)}`;
+                return `${capital(says(idea.by, voice, { tu: 'peux', il: 'peut', ils: 'peuvent' }))} ${toneTag(tone, 'mater')} ${how}.`;
+            }
+            const loser = other(idea.by);
+            const plays = says(loser, voice, { tu: 'joues', il: 'joue', ils: 'jouent' });
+            const whatever = plays.startsWith('il ') ? `quoi qu’${plays}` : `quoi que ${plays}`;
+            if (idea.detail === 'only') return `${capital(says(loser, voice, { tu: 'n’as qu’un coup', il: 'n’a qu’un coup', ils: 'n’ont qu’un coup' }))}, ${move(sans[0]!)}, et ${move(sans[1]!)} est ${toneTag(tone, 'mat')}.`;
+            if (idea.detail === 'threat') return `${capital(says(idea.by, voice, { tu: 'menaces', il: 'menace', ils: 'menacent' }))} ${toneTag(tone, 'mat')} (${move(sans[1]!)}), et plus rien ne peut l’empêcher.`;
+            if (sans.length === 2) return `${toneTag(tone, 'Mat')} au prochain coup, ${whatever} : après ${move(sans[0]!)}, ${move(sans[1]!)}.`;
+            // Two moves can be followed, more cannot.
+            return `${toneTag(tone, 'Mat')} en ${sans.length === 4 ? 'deux' : 'trois'} coups, ${whatever}${sans.length === 4 ? ` : ${sans.map(move).join(' ')}` : ''}.`;
+        }
         case 'mistake':
             return reasonSentences(idea.mistake!, voice, !!idea.light).join(' ');
-        case 'better': {
-            const better = remedySentence(idea.mistake!, voice, !!idea.light, asideOf(idea, voice));
-            const { simpler } = idea;
-            return simpler && voice.level !== 'confirme' ? `${better} Plus simple, et presque aussi bon : ${move(simpler.line.sans[0]!)}, ${simpleClause(simpler.simple, voice)}.` : better;
-        }
+        case 'better':
+            return remedySentence(idea.mistake!, voice, !!idea.light, asideOf(idea, voice));
         case 'answer': {
             const told = idea.detail?.includes('told');
             if (!first) return '';
-            if (mine && idea.detail?.includes('found')) return told ? `${toneTag('best', 'Bien vu')}, tu l’as joué !` : `${toneTag('best', 'Bien vu')} : tu as trouvé la bonne réponse, ${move(first)}.`;
             const why = betterReason(idea, voice);
-            return told ? '' : `${mine ? 'Ta' : neutral ? 'La' : 'Sa'} meilleure réponse : ${move(first)}${why ? `, ${why}` : ''}.`;
+            const named = `${move(first)}${why ? `, ${why}` : ''}.`;
+            if (mine && idea.detail?.includes('found')) return told ? `${toneTag('best', 'Bien vu')}, tu l’as joué !` : `${toneTag('best', 'Bien vu')} : tu as trouvé la bonne réponse, ${named}`;
+            return told ? '' : `${mine ? 'Ta' : neutral ? 'La' : 'Sa'} meilleure réponse : ${named}`;
         }
-        case 'tactic': {
-            const told = idea.branch ? narration(idea, voice, 1) : idea.gain && idea.gain >= 2 && idea.theme !== 'promotion' ? ` ${capital(says(idea.by, voice, { tu: 'gagnes', il: 'gagne', ils: 'gagnent' }))} ${winText(idea.toll, idea.gain)}.` : '';
-            return `${themeSentence(idea, voice, true)}${told}`;
-        }
+        case 'tactic':
+            // The piece that falls, when that is all there is to say.
+            if (!idea.theme && !idea.branch) return a ? `${capital(nameOf(a, voice))} ${toneTag(tone, 'va tomber')} : ${says(idea.by, voice, { tu: 'gagnes', il: 'gagne', ils: 'gagnent' })} ${wonJustNamed(idea)}.` : '';
+            return `${themeSentence(idea, voice, true)}${sequel(idea, voice)}`.trim();
         case 'wins':
             if (!a || !b) return '';
-            if (idea.detail === 'exchange') return `${capital(nameOf(a, voice, false))} ${toneTag('threat', 'prend')} ${nameOf(b, voice)} : ${says(idea.by, voice, { tu: 'gagnes', il: 'gagne', ils: 'gagnent' })} ${toneTag('idea', 'la qualité')}, une tour pour un ${NOUN[a.role]}.`;
-            return `${capital(nameOf(a, voice, false))} ${toneTag('threat', 'prend')} ${nameOf(b, voice)} : ${says(idea.by, voice, { tu: 'gagnes', il: 'gagne', ils: 'gagnent' })} ${wonJustNamed(idea)}.`;
+            // One piece back, when more has just been lost.
+            if (idea.detail === 'back') return `${capital(nameOf(a, voice, false))} ${toneTag(tone, 'prend')} ${nameOf(b, voice)} : ${says(idea.by, voice, { tu: 'récupères', il: 'récupère', ils: 'récupèrent' })} ${wonJustNamed(idea)}.`;
+            if (idea.detail === 'exchange') return `${capital(nameOf(a, voice, false))} ${toneTag(tone, 'prend')} ${nameOf(b, voice)} : ${says(idea.by, voice, { tu: 'gagnes', il: 'gagne', ils: 'gagnent' })} ${toneTag('idea', 'la qualité')}, une tour pour un ${NOUN[a.role]}.`;
+            return `${capital(nameOf(a, voice, false))} ${toneTag(tone, 'prend')} ${nameOf(b, voice)}${idea.detail === 'loose' && b.role !== 'q' ? `, qui n’était pas défendu${FEMININE.has(b.role) ? 'e' : ''}` : ''} : ${says(idea.by, voice, { tu: 'gagnes', il: 'gagne', ils: 'gagnent' })} ${wonJustNamed(idea)}.`;
         case 'trade': {
             const ahead = idea.ahead && voice.level !== 'confirme' ? ` Avec ${gainText(idea.ahead)} d’avance, ${toneTag('idea', 'chaque échange')} ${mine ? 'te rapproche' : neutral ? 'rapproche' : 'le rapproche'} de la victoire.` : '';
+            if (idea.detail === 'even') return a && b ? `${capital(nameOf(a, voice, false))} ${toneTag(tone, 'prend')} ${nameOf(b, voice)} en échange.` : '';
             if (idea.detail === 'queens') return `${capital(says(idea.by, voice, { tu: 'échanges', il: 'échange', ils: 'échangent' }))} ${toneTag('idea', 'les dames')} : ${mine ? 'il doit reprendre' : neutral ? 'il faut reprendre' : 'tu dois reprendre'}.${ahead}`;
             if (idea.detail === 'offer' && a && b) {
                 const same = a.role === b.role;
@@ -269,27 +333,32 @@ export function sentence(idea: Idea, voice: Voice): string {
         case 'threat': {
             if (!first) return '';
             const verb = capital(says(idea.by, voice, { tu: 'menaces', il: 'menace', ils: 'menacent' }));
-            if (idea.theme) return `${verb} ${toneTag('threat', frenchMove(first))}. ${themeSentence(idea, voice, false)}${idea.branch ? narration(idea, voice, 1) : ''}`;
-            return a && a.side !== idea.by ? `${verb} de prendre ${aimed(a, voice)} (${move(first)}).` : `${verb} ${toneTag('threat', frenchMove(first))}.`;
+            if (first.includes('#')) return [`${verb} ${toneTag(tone, 'mat')} (${move(first)}).`, themeSentence(idea, voice, false)].filter(Boolean).join(' ');
+            // Taking what is there to take: no need for the name of a theme.
+            const plain = !idea.branch && (!idea.theme || idea.theme === 'hangingPiece');
+            if (plain && a && a.side !== idea.by) return `${verb} de prendre ${nameOf(a, voice)}${idea.theme && a.role !== 'q' ? `, qui n’est pas défendu${FEMININE.has(a.role) ? 'e' : ''}` : ''} (${move(first)}).`;
+            return [`${verb} ${move(first)}.`, themeSentence(idea, voice, false), idea.branch ? sequel(idea, voice).trim() : ''].filter(Boolean).join(' ');
         }
         case 'parries':
             return first ? `${capital(says(idea.by, voice, { tu: 'pares', il: 'pare', ils: 'parent' }))} ${mine ? 'sa' : neutral ? 'la' : 'ta'} menace (${move(first)}).` : '';
         case 'unpins':
             if (!a || !b || !c || !d) return '';
-            if (a.role === 'k' && c.role === 'k') return `${capital(nameOf(a, voice, false))} s’écarte et ${toneTag('idea', 'lève le clouage')} : ${nameOf(b, voice)} peut de nouveau bouger.`;
+            // The king or the queen gone from behind: there is only one of them.
+            if (a.role === c.role && a.role !== 'r') return `${capital(nameOf(a, voice, false))} s’écarte et ${toneTag('idea', 'lève le clouage')} : ${nameOf(b, voice)} peut de nouveau bouger.`;
             return `${capital(nameOf(a, voice))} ${toneTag('idea', 'lève le clouage')} : ${nameOf(b, voice)} n’est plus cloué${FEMININE.has(b.role) ? 'e' : ''} sur ${nameOf(c, voice)}.`;
         case 'pins':
-            return a && b && c ? `${capital(nameOf(a, voice))} ${toneTag('threat', 'cloue')} ${nameOf(b, voice)} sur ${nameOf(c, voice)}${idea.detail === 'absolute' ? ' : il ne peut plus bouger' : ''}.` : '';
+            return a && b && c ? `${capital(nameOf(a, voice))} ${toneTag(tone, 'cloue')} ${nameOf(b, voice)} sur ${nameOf(c, voice)}${idea.detail === 'absolute' ? ` : ${FEMININE.has(b.role) ? 'elle' : 'il'} ne peut plus bouger` : ''}.` : '';
         case 'structure': {
             const files = [...new Set(idea.actors.map((p) => p.square[0]!))];
             const what = idea.detail === 'doubledIsolated' ? 'doublés et isolés' : 'doublés';
             const owner = idea.actors[0] && isMine(idea.actors[0].side, voice) ? 'tes' : neutral ? 'les' : 'ses';
-            return `${capital(owner)} pions ${list(files)} sont ${toneTag('idea', what)} : une faiblesse pour toute la partie.`;
+            const exchange = exchangeBefore(idea);
+            return `${capital(`${exchange.length ? `après ${exchange.map(move).join(' ')}, ` : ''}${owner}`)} pions ${list(files)} sont ${toneTag(tone, what)} : une faiblesse pour toute la partie.`;
         }
         case 'passedPawn':
             return a ? (idea.detail === 'new' ? `${capital(nameOf(a, voice))} devient un ${toneTag('idea', 'pion passé')} : plus aucun pion ne peut l’arrêter.` : `${capital(nameOf(a, voice, false))} ${toneTag('idea', 'passé')} avance vers la promotion.`) : '';
         case 'promotes':
-            return `Le pion ${toneTag('idea', 'devient une dame')} !`;
+            return `Le pion ${toneTag('idea', `devient ${a && a.role !== 'q' ? `${FEMININE.has(a.role) ? 'une' : 'un'} ${NOUN[a.role]}` : 'une dame'}`)} !`;
         case 'castles':
             return `Le roi ${toneTag('idea', 'se met à l’abri')} et la tour entre en jeu.`;
         case 'develops': {
@@ -301,70 +370,6 @@ export function sentence(idea: Idea, voice: Voice): string {
         case 'kingActivity':
             return mine || neutral ? `En finale, le roi est une pièce forte : ${a ? nameOf(a, voice, false) : 'le roi'} ${toneTag('idea', 'passe à l’attaque')}.` : `Son roi ${toneTag('idea', 's’active')}.`;
         case 'check':
-            return a ? `${capital(nameOf(a, voice, false))} donne ${toneTag('threat', 'échec')}.` : '';
+            return a ? `${capital(nameOf(a, voice, false))} donne ${toneTag(tone, 'échec')}.` : '';
     }
-}
-
-/** What Michel draws for an idea. */
-export function shapesOf(idea: Idea, played: Uci | null, voice: Voice): InsightShape[] {
-    const shapes: InsightShape[] = [];
-    const arrow = (uci: Uci, tone: InsightTone, dashed = true): InsightShape => ({ kind: 'arrow', from: uci.slice(0, 2), to: uci.slice(2, 4), tone, ...(dashed ? { dashed } : {}) });
-    const square = (s: Square, tone: InsightTone): InsightShape => ({ kind: 'square', square: s, tone });
-    const moves = idea.line?.moves ?? [];
-    const [a, b, c] = idea.actors;
-    switch (idea.kind) {
-        case 'mistake':
-            return mistakeShapes(idea.mistake!, voice);
-        case 'tactic':
-            // The move of the game is on the board already; the rest of the idea is drawn.
-            if (idea.branch && moves[2]) shapes.push(arrow(moves[2], 'threat'));
-            else if (moves[0] && moves[0] !== played) shapes.push(arrow(moves[0], 'reply'));
-            for (const actor of idea.actors.slice(0, 2)) shapes.push(square(actor.square, 'threat'));
-            break;
-        case 'threat':
-            if (moves[0]) shapes.push(arrow(moves[0], 'threat'));
-            if (idea.branch && moves[2]) shapes.push(arrow(moves[2], 'threat'));
-            if (a) shapes.push(square(a.square, 'threat'));
-            if (b) shapes.push(square(b.square, 'threat'));
-            break;
-        case 'parries':
-            if (moves[0]) shapes.push(arrow(moves[0], 'threat'));
-            break;
-        case 'unpins':
-            if (c && idea.actors[3]) shapes.push({ kind: 'arrow', from: idea.actors[3].square, to: c.square, tone: 'idea', dashed: true });
-            if (b) shapes.push(square(b.square, 'idea'));
-            break;
-        case 'pins':
-            if (a && c) shapes.push({ kind: 'arrow', from: a.square, to: c.square, tone: 'threat' });
-            if (b) shapes.push(square(b.square, 'threat'));
-            break;
-        case 'wins':
-        case 'recapture':
-            if (b) shapes.push(square(b.square, 'threat'));
-            break;
-        case 'structure':
-            for (const pawn of idea.actors.slice(0, 3)) shapes.push(square(pawn.square, 'idea'));
-            break;
-        case 'passedPawn':
-            if (a) shapes.push(square(a.square, 'idea'));
-            break;
-        case 'develops': {
-            const centre = idea.detail ? idea.detail.split(',').filter(Boolean) : [];
-            if (a) for (const s of centre.slice(0, 2)) shapes.push({ kind: 'arrow', from: a.square, to: s, tone: 'idea' });
-            break;
-        }
-        case 'center':
-            if (a) shapes.push(square(a.square, 'idea'));
-            break;
-        case 'check':
-        case 'mate':
-            if (a) shapes.push(square(a.square, 'threat'));
-            break;
-        case 'kingActivity':
-            if (a && b && distance(a.square, b.square) > 0) shapes.push(square(b.square, 'idea'));
-            break;
-        default:
-            break;
-    }
-    return shapes;
 }

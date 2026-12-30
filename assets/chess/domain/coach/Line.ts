@@ -26,17 +26,19 @@ export class TacticalLine {
         /** The side the line is told for: it plays the moves 1, 3, 5… (the move 0 sets the scene). */
         readonly pov: Side,
         readonly nodes: readonly LineNode[],
+        /** It ends where it is won, not where the engine stopped looking: its last capture counts. */
+        private readonly won = false,
     ) {}
 
     /**
      * Plays a line from a position, the first move being the opponent's (the one that sets the scene).
      * Stops at the first move that does not fit (an engine line can outlive the position it was made for).
      */
-    static play(fen: string, moves: readonly Uci[]): TacticalLine | null {
+    static play(fen: string, moves: readonly Uci[], won = false): TacticalLine | null {
         const nodes = playNodes(fen, moves);
         if (nodes.length < 2) return null;
         const pov: Side = nodes[0]!.mover === 'w' ? 'b' : 'w';
-        return new TacticalLine(pov, nodes);
+        return new TacticalLine(pov, nodes, won);
     }
 
     /**
@@ -61,7 +63,7 @@ export class TacticalLine {
         const n = this.nodes.length;
         // Taking back what the opponent just took wins nothing: the count starts before its capture.
         const retakes = this.nodes[0]!.move.captured !== undefined && this.nodes[1]?.move.to === this.nodes[0]!.move.to;
-        const end = n >= 3 && this.materialAfter(n - 2) < this.materialAfter(n - 1) ? n - 2 : n - 1;
+        const end = !this.won && n >= 3 && this.materialAfter(n - 2) < this.materialAfter(n - 1) ? n - 2 : n - 1;
         return [retakes ? this.nodes[0]!.before : this.nodes[0]!.after, this.nodes[end]!.after];
     }
 
@@ -69,7 +71,7 @@ export class TacticalLine {
     endingOnPov(): TacticalLine | null {
         let end = this.nodes.length;
         while (end > 1 && this.nodes[end - 1]!.mover !== this.pov) end--;
-        return end >= 2 ? new TacticalLine(this.pov, this.nodes.slice(0, end)) : null;
+        return end >= 2 ? new TacticalLine(this.pov, this.nodes.slice(0, end), this.won) : null;
     }
 
     /** The indexes of the moves of `pov` (1, 3, 5…). */

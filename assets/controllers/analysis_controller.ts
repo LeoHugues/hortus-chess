@@ -5,14 +5,14 @@ import { Chess, type Move } from 'chess.js';
 import { Chessground } from 'chessground';
 import type { Api } from 'chessground/api';
 import type { Key } from 'chessground/types';
-import { BRUSHES, BoardView } from '../chess/ui/BoardView.ts';
+import { BoardView } from '../chess/ui/BoardView.ts';
 import { frenchSan, renderMoveList } from '../chess/ui/MoveList.ts';
 import { renderMoveTable } from '../chess/ui/MoveTable.ts';
 import { toWhitePov } from '../chess/ui/EvalBar.ts';
 import { StockfishEngine } from '../chess/infrastructure/StockfishEngine.ts';
 import { LichessData, pieceCount, type ExplorerResult } from '../chess/infrastructure/LichessData.ts';
 import { gameAccuracy, LABELS, review, type MoveClass, type PositionEval, type ReviewedPly } from '../chess/domain/Review.ts';
-import { explainMistake, explainMove, isRecapture, type InsightShape } from '../chess/domain/Insight.ts';
+import { explainMistake, explainMove, isRecapture } from '../chess/domain/Insight.ts';
 import { gameIdea } from '../chess/domain/coach/PuzzleCoach.ts';
 import { type Demonstration, type LineKind, worthSaying } from '../chess/domain/coach/Demonstration.ts';
 import { investigate, type LineSearch, type PlyEvidence, type ProbeLine } from '../chess/domain/coach/Evidence.ts';
@@ -20,8 +20,11 @@ import { type CoachedPly, type CoachOptions, commentLineMove, GameCoach } from '
 import { levelOf } from '../chess/domain/coach/Pedagogy.ts';
 import { readLine } from '../chess/domain/coach/LineReading.ts';
 import type { Idea } from '../chess/domain/coach/Reasoning.ts';
-import { betterReason, lineSentences } from '../chess/domain/coach/Words.ts';
+import { lineScenes, type Scene, served } from '../chess/domain/coach/Staging.ts';
+import { betterReason } from '../chess/domain/coach/Words.ts';
+import { freeCorner } from '../chess/ui/arrowGeometry.ts';
 import { BoardArrows } from '../chess/ui/BoardArrows.ts';
+import { SceneBoard, type Shown } from '../chess/ui/SceneBoard.ts';
 import {
     classCount, colorOfPly, estimateSeconds, formatDuration, keyMoments, phaseReport, phaseStarts, SHOWN_CLASSES, suggestedTheme,
     type KeyMoment, type PhaseStarts, type ReportPly,
@@ -33,8 +36,8 @@ import { postJson } from '../chess/ui/http.ts';
 import { celebrate, confetti, type Reward } from '../chess/ui/Celebration.ts';
 import { toast } from '../chess/ui/Toast.ts';
 import { isReturning, pageAddress, recall, remember } from '../chess/ui/history.ts';
-import { Coach, REACTION_DELAY, type SayOptions } from '../chess/ui/Coach.ts';
-import { analysing, commentLine, escapeHtml, moveExplanation, moveHeadline, type Line, reviewFailed, reviewOffer, reviewStart, reviewSummary, reviewUnanalysed, reviewVariation } from '../chess/domain/Michel.ts';
+import { Coach, type CoachPart, REACTION_DELAY, type SayOptions } from '../chess/ui/Coach.ts';
+import { analysing, commentLine, escapeHtml, moveHeadline, moveScenes, type Line, type MoveScene, reviewFailed, reviewOffer, reviewStart, reviewSummary, reviewUnanalysed, reviewVariation } from '../chess/domain/Michel.ts';
 import { openSheet } from '../chess/ui/sheets.ts';
 
 /**
@@ -70,9 +73,6 @@ const SEARCH_SHARE = 80;
 
 /** The timings of the report's reveal and of the review (ms). */
 const TIMING = { coach: REACTION_DELAY, ring: 900, ringLight: 600, ringGap: 120, later: 450, celebrate: 2400, holdDelay: 380, holdRepeat: 110, playStep: 700 };
-
-/** The arrows of the key moments' small boards, in the colours of the big one (BoardView). */
-const MINI_BRUSHES = Object.fromEntries(Object.entries(BRUSHES).map(([name, brush]) => [name, { ...brush, lineWidth: 13, opacity: Math.min(0.95, brush.opacity + 0.08) }])) as typeof BRUSHES;
 
 type Accuracy = { white?: number | null; black?: number | null };
 type View = 'summary' | 'review';
@@ -167,6 +167,9 @@ export default class extends Controller<HTMLElement> {
 
     private board!: BoardView;
     private arrows!: BoardArrows;
+    /** Michel's scenes for the move shown, and the board that turns to each. */
+    private scenes: MoveScene[] = [];
+    private stage!: SceneBoard;
     /** The line Michel shows (the best one, the punishment of a mistake, the chance missed), when there is one. */
     private line: Demonstration | null = null;
     private lineId = 0;
@@ -200,8 +203,10 @@ export default class extends Controller<HTMLElement> {
     /** « Suivant » playing the moves one by one up to a moment: where it stops, and its timer. */
     private playTarget: number | null = null;
     private playTimer = 0;
-    /** The next comment is the praise of a move found again: the ply of the mistake it was better than. */
+    /** The ply of the move just found again (« Réessayer »), as long as it is shown: Michel praises it. */
     private praised: number | null = null;
+    /** The engine's best move from the position on the board. */
+    private engineMove: Uci | null = null;
     /** « Réessayer »: the player's move to find again (its ply, and the move to find). */
     private retrying: { ply: number; best: Uci; bestSan: string; played: string } | null = null;
     private held = false;
@@ -232,7 +237,8 @@ export default class extends Controller<HTMLElement> {
             settings: playerSettings(),
             onMove: (_uci, move) => this.onMove(move),
         });
-        this.arrows = new BoardArrows(this.arrowsTarget, (marks) => this.board.paint(marks));
+        this.arrows = new BoardArrows(this.arrowsTarget, () => this.board.ground);
+        this.stage = new SceneBoard(this.board, this.arrows, () => this.restaged());
         if (this.analysisValue.length && this.analysisValue.length <= this.moves.length) {
             this.reviewed = this.analysisValue;
             this.accuracy = this.accuracyValue;
@@ -279,6 +285,7 @@ export default class extends Controller<HTMLElement> {
     disconnect(): void {
         if (this.isGame) remember('review', { view: this.viewShown, ply: this.moves === this.gameMoves ? this.current : 0 }, this.address);
         this.engine?.terminate();
+        this.stage?.close();
         this.board?.destroy();
         this.destroyMiniBoards();
         this.resizeObserver?.disconnect();
@@ -483,8 +490,12 @@ export default class extends Controller<HTMLElement> {
 
     /** The best answer to the move shown, from the review, and whether it is the one the game went on with. */
     private answer(): { uci: Uci; san: string; played: boolean } | null {
-        const next = this.plyAt(this.current) ? this.reviewed?.[this.current] : undefined;
-        return next?.best && next.bestSan ? { uci: next.best, san: next.bestSan, played: next.best === this.gameMoves[this.current]?.lan } : null;
+        return this.answerTo(this.current);
+    }
+
+    private answerTo(at: number): { uci: Uci; san: string; played: boolean } | null {
+        const next = this.plyAt(at) ? this.reviewed?.[at] : undefined;
+        return next?.best && next.bestSan ? { uci: next.best, san: next.bestSan, played: next.best === this.gameMoves[at]?.lan } : null;
     }
 
     /**
@@ -499,6 +510,8 @@ export default class extends Controller<HTMLElement> {
         this.show(target - 1, true, false);
         this.retrying = { ply: target, best: ply.best, bestSan: ply.bestSan, played: ply.san };
         this.element.classList.add('is-retrying');
+        // The player's turn to look: nothing is shown on the board.
+        this.stage.close();
         feedback().play('select');
         window.clearTimeout(this.commentTimer);
         this.speak({ text: `À toi de jouer : trouve mieux que <strong>${escapeHtml(frenchSan(ply.san))}</strong>.`, mood: 'think', tone: 'sun' }, this.plainTitle('Nouvelle tentative'));
@@ -541,7 +554,7 @@ export default class extends Controller<HTMLElement> {
         // The whole game, shown at this move: « Suivant » goes on through the game.
         const chess = new Chess(this.startFen);
         this.moves.forEach((m) => chess.move(m.san));
-        const params = new URLSearchParams({ pgn: chess.pgn(), coup: String(this.current), orientation: this.board.orientation, retour: window.location.pathname });
+        const params = new URLSearchParams({ pgn: chess.pgn(), coup: String(this.shownPly), orientation: this.board.orientation, retour: window.location.pathname });
         visit(`${this.explorerUrlValue}?${params}`);
     }
 
@@ -678,7 +691,7 @@ export default class extends Controller<HTMLElement> {
     flip(): void {
         this.board.flip();
         this.renderBadge(false);
-        this.renderArrows(false);
+        this.stage.redraw(false);
         this.renderEvalSide();
     }
 
@@ -728,7 +741,7 @@ export default class extends Controller<HTMLElement> {
     }
 
     copyFen(): void {
-        void navigator.clipboard?.writeText(this.fenAt(this.current)).then(() => toast('FEN copiée.'));
+        void navigator.clipboard?.writeText(this.fenAt(this.shownPly)).then(() => toast('FEN copiée.'));
     }
 
     copyPgn(): void {
@@ -848,7 +861,7 @@ export default class extends Controller<HTMLElement> {
         this.panelTabTargets.forEach((tab) => tab.dataset.panel === 'move' && (tab.hidden = false));
         this.selectPanel('move');
         this.renderSummary('full');
-        this.show(this.current, false, false);
+        this.show(this.current, true, false);
         if (this.saveUrlValue && this.pristine) {
             try {
                 const feats = this.isGame ? (this.gameCoach()?.feats(this.player).map((f) => f.code) ?? []) : [];
@@ -935,6 +948,18 @@ export default class extends Controller<HTMLElement> {
     }
 
     private onMove(move: Move): void {
+        if (this.stage.on === 'before') {
+            // On the position before the move shown: the move Michel gives there goes on with its line, another replaces the
+            // game's.
+            const ply = this.plyAt(this.current);
+            if (ply?.best === move.lan && this.isMine(this.current - 1)) {
+                feedback().play(moveCue(move));
+                void this.playBest();
+                return;
+            }
+            this.current--;
+            this.stage.close();
+        }
         const found = this.retrying !== null && this.current === this.retrying.ply - 1 && move.lan === this.retrying.best;
         if (this.tried(move)) return;
         feedback().play(moveCue(move));
@@ -972,19 +997,23 @@ export default class extends Controller<HTMLElement> {
             this.retrying = null;
             this.element.classList.remove('is-retrying');
         }
-        const ahead = ply > this.current;
-        this.current = ply;
+        const ahead = ply > this.shownPly;
         if (setBoard) {
-            this.board.setPosition(this.fenAt(ply), ply > 0 ? this.moves[ply - 1]!.lan : null);
+            // Gone back before the move to show a better one: the game's comes first, so that only the next one is seen to move.
+            if (this.stage.on === 'before' && ply > this.current) this.board.setPosition(...this.position(this.current));
+            this.board.setPosition(...this.position(ply));
             if (sound && ahead && ply > 0) feedback().play(moveCue(this.moves[ply - 1]!));
         }
+        this.stage.close();
+        this.current = ply;
+        if (this.praised !== ply) this.praised = null;
+        this.engineMove = null;
         this.board.setShapes([]);
         this.renderMoves();
-        if (passing) {
-            this.arrows.clear();
-            this.badgesTarget.replaceChildren();
-        } else {
-            this.renderArrows();
+        if (passing) this.badgesTarget.replaceChildren();
+        else {
+            this.scenes = this.scenesOf(ply);
+            this.stage.open(this.scenes, { after: this.shown(ply), before: this.shown(Math.max(0, ply - 1)) }, { settled: !sound });
             this.renderComment();
             this.renderBadge(true);
         }
@@ -1020,6 +1049,30 @@ export default class extends Controller<HTMLElement> {
             onVariation: (ply) => this.show(ply),
             onLeave: () => this.leaveVariation(),
         });
+    }
+
+    /** The board has gone back before the move shown, or returned to it: what goes with a position follows. */
+    private restaged(): void {
+        this.engineMove = null;
+        this.renderEngineArrow();
+        this.renderBadge(true);
+        this.analyse();
+        if (this.panelShown === 'explorer') void this.explore();
+        void this.tablebase();
+    }
+
+    /** The ply on the board: the one before the move shown, while Michel shows what to play instead. */
+    private get shownPly(): number {
+        return this.stage?.on === 'before' ? this.current - 1 : this.current;
+    }
+
+    private shown(ply: number): Shown {
+        return { fen: this.fenAt(ply), last: ply > 0 ? this.moves[ply - 1]!.lan : null };
+    }
+
+    private position(ply: number): [fen: string, last: Uci | null] {
+        const { fen, last } = this.shown(ply);
+        return [fen, last];
     }
 
     private fenAt(ply: number): string {
@@ -1062,54 +1115,58 @@ export default class extends Controller<HTMLElement> {
     }
 
     /**
-     * What the move shown does, drawn by Michel (domain/Insight.ts): after a mistake, the answer that
-     * punishes it and the move to play; after any other move, what it aims at, attacks or protects.
+     * What Michel reads in a move: his scenes (domain/coach), with the ideas behind them when the review kept the engine's
+     * lines; else what the position alone tells (domain/Insight.ts), and, after a mistake, the answer that punishes it.
      */
-    private insight(): { shapes: InsightShape[]; phrases: string[]; ideas?: readonly Idea[] } {
-        const move = this.moves[this.current - 1];
-        if (!move) return { shapes: [], phrases: [] };
+    private reading(at: number): { scenes: Scene[]; phrases: string[]; ideas?: readonly Idea[] } {
+        const move = this.moves[at - 1];
+        if (!move) return { scenes: [], phrases: [] };
         const viewer = this.isGame ? this.player : null;
-        // A review that kept the engine's lines: Michel's reading (domain/coach), the same when one comes back to the
-        // game from a line he has just shown.
+        // The same when one comes back to the game from a line he has just shown.
         const coach = this.gameCoach();
-        const ply = this.plyAt(this.current);
-        const commentary = coach && ply ? coach.commentAt(this.current - 1) : null;
-        if (commentary) return { ...commentary, shapes: this.withExpected(commentary.shapes) };
-        if (coach && this.line && this.current > this.line.from) return commentLineMove(this.moves, this.current - 1, this.phases, this.coachOptions());
-        if (ply && ERRORS.includes(ply.class)) return explainMistake(move.before, move.lan, ply.best, this.answer()?.uci ?? null, { viewer });
+        const ply = this.plyAt(at);
+        const commentary = coach && ply ? coach.commentAt(at - 1) : null;
+        if (commentary) return commentary;
+        if (coach && this.line && at > this.line.from) return commentLineMove(this.moves, at - 1, this.phases, this.coachOptions(), this.line.beyond);
+        if (ply && ERRORS.includes(ply.class)) return explainMistake(move.before, move.lan, this.answerTo(at)?.uci ?? null, { viewer });
         return explainMove(move.before, move.lan, { viewer });
     }
 
     /**
-     * After a mistake, the player's move to play, in green, the one Michel names: after one's own, what was better;
-     * after the opponent's, the answer to it.
+     * The scenes of a move. A move of the review has them all, the better move included; off the game, or on a board
+     * without Michel's bubble to turn them, there is one: the first drawing on the position shown.
      */
-    private withExpected(shapes: InsightShape[]): InsightShape[] {
-        const ply = this.plyAt(this.current);
-        if (!ply || !ERRORS.includes(ply.class)) return shapes;
-        const best = this.theirMistake() ? this.answer()?.uci : ply.best;
-        if (!best || best === this.moves[this.current - 1]?.lan) return shapes;
-        const from = best.slice(0, 2);
-        const to = best.slice(2, 4);
-        return [{ kind: 'arrow', from, to, tone: 'best' }, ...shapes.filter((s) => !(s.kind === 'arrow' && s.from === from && s.to === to))];
+    private scenesOf(at: number): MoveScene[] {
+        if (this.praised === at) return [this.praise(at)];
+        if (this.coach && this.line && at > this.line.from) return this.lineScenes(this.line, at);
+        const ply = this.plyAt(at);
+        const { scenes } = this.reading(at);
+        if (ply && this.coach) {
+            const best = ply.best && ply.bestSan ? { uci: ply.best, san: frenchSan(ply.bestSan) } : null;
+            return moveScenes(ply.class, frenchSan(ply.san), best, this.isMine(at - 1), this.moves[at - 1]!.before, scenes);
+        }
+        return scenes.filter((scene) => scene.on === 'after' && scene.shapes.length).slice(0, 1).map((scene) => ({ ...scene, text: scene.phrases.join(' '), mood: 'think' }));
     }
 
-    /** Michel's words on a move of the line he plays out. */
-    private lineComment(line: Demonstration): Line {
-        const step = this.current - 1 - line.from;
+    /** The scenes of a move of the line he plays out. */
+    private lineScenes(line: Demonstration, at: number): MoveScene[] {
+        const move = this.moves[at - 1]!;
+        const step = at - 1 - line.from;
         const voice = this.coachOptions();
-        const { ideas, phrases } = this.insight();
-        const said = lineSentences(line, step, ideas ?? phrases, voice);
-        return commentLine(line.kind, frenchSan(this.moves[this.current - 1]!.san), said, step === 0, line.better ? betterReason(line.better, voice) : '');
+        const own = commentLine(line.kind, frenchSan(move.san), step === 0, line.better ? betterReason(line.better, voice) : '');
+        return lineScenes(line, step, own.text, this.reading(at), move, voice).map(({ on, phrases, shapes }) => ({ ...own, text: phrases.join(' '), on, shapes }));
     }
 
-    /** The praise of a move found again, with the reason Michel had given for it. */
-    private praise(mistake: number): Line {
-        const san = `<strong>${escapeHtml(frenchSan(this.moves[this.current - 1]!.san))}</strong>`;
-        const better = this.gameCoach()?.betterAt(mistake - 1);
+    /** The praise of a move found again: the reason Michel had given for it, or what it does. */
+    private praise(at: number): MoveScene {
+        const move = this.moves[at - 1]!;
+        const san = `<strong>${escapeHtml(frenchSan(move.san))}</strong>`;
+        const better = this.gameCoach()?.betterAt(at - 1);
         const why = better ? betterReason(better, this.coachOptions()) : '';
-        const text = why ? [`Bravo, c’était ${san}, ${why}.`] : [`Bravo, ${san} ! C’était le coup à jouer.`, ...this.insight().phrases];
-        return { text: text.join(' '), mood: 'cheer', tone: 'good' };
+        const praise = { mood: 'cheer', tone: 'good', on: 'after' } as const;
+        if (better && why) return { ...praise, text: `Bravo, c’était ${san}, ${why}.`, shapes: served(better, move.after) };
+        const [scene] = this.reading(at).scenes;
+        return { ...praise, text: [`Bravo, ${san} ! C’était le coup à jouer.`, ...(scene?.phrases ?? [])].join(' '), shapes: scene?.shapes ?? [] };
     }
 
     private gameCoach(): GameCoach | null {
@@ -1124,10 +1181,6 @@ export default class extends Controller<HTMLElement> {
         return { viewer: this.isGame ? this.player : null, level: levelOf(this.isGame ? this.ratingValue : null) };
     }
 
-    private renderArrows(animate = true): void {
-        this.arrows.draw(this.insight().shapes, this.board.orientation, { animate, delay: 200 });
-    }
-
     /**
      * Michel speaks in the review's bubble: a headline (the move's quality and the evaluation, or what
      * the line is), then his words.
@@ -1140,11 +1193,28 @@ export default class extends Controller<HTMLElement> {
         this.coach?.say(line, { ...options, animate: false, titleHtml: title });
     }
 
-    /** The headline of a move of the game: its badge, « e6 est le meilleur », the evaluation after it. */
-    private moveTitle(ply: ReportPly): string {
-        const badge = classBadge(ply.class, false).outerHTML;
-        const text = escapeHtml(moveHeadline(ply.class, frenchSan(ply.san)));
-        return `${badge}<span class="coach-head-text" data-class="${ply.class}">${text}</span><span class="coach-head-eval">${frenchEval(this.evalAfter(this.current))}</span>`;
+    /** The scenes in the bubble, from the first; as the reader turns to one, the board shows it. */
+    private sayScenes(parts: CoachPart[]): void {
+        this.stage.rewind();
+        this.coach?.sayParts(parts, (index) => {
+            this.stage.turnTo(index);
+            this.renderEngineArrow();
+        });
+    }
+
+    /**
+     * A scene in the bubble. Its headline: the move's badge, « e6 est le meilleur »; what to play « à la place de e6 » when
+     * that comes next; and the evaluation of the position shown.
+     */
+    private scenePart(scene: MoveScene, index: number, ply: ReportPly): CoachPart {
+        const san = frenchSan(ply.san);
+        const instead = index > 0 && scene.on === 'before';
+        const head = instead
+            ? `<span class="coach-head-text">À la place de ${escapeHtml(san)}</span>`
+            : `${classBadge(ply.class, false).outerHTML}<span class="coach-head-text" data-class="${ply.class}">${escapeHtml(moveHeadline(ply.class, san))}</span>`;
+        const evaluation = frenchEval(this.evalAfter(scene.on === 'before' ? this.current - 1 : this.current));
+        const [sign] = scene.shapes;
+        return { line: scene, titleHtml: `${head}<span class="coach-head-eval">${evaluation}</span>`, colour: sign?.tone };
     }
 
     private plainTitle(text: string): string {
@@ -1160,21 +1230,20 @@ export default class extends Controller<HTMLElement> {
         if (!this.coach || this.viewShown !== 'review') return;
         this.commentTimer = window.setTimeout(() => {
             if (!this.coach) return;
-            if (this.praised !== null) {
-                this.speak(this.praise(this.praised), this.plainTitle('Trouvé !'));
-                this.praised = null;
+            if (this.praised === this.current && this.scenes[0]) {
+                this.speak(this.scenes[0], this.plainTitle('Trouvé !'));
                 return;
             }
             if (this.variationFrom !== null && this.current > this.variationFrom) {
                 const { line } = this;
-                const title = line ? LINE_TITLES[line.kind] : 'Ta variante';
-                const said = line && this.current > line.from ? this.lineComment(line) : reviewVariation(frenchSan(this.moves[this.current - 1]!.san));
-                this.speak(said, this.plainTitle(`${title} · ${this.moveName(this.current - 1)}`));
+                const title = this.plainTitle(`${line ? LINE_TITLES[line.kind] : 'Ta variante'} · ${this.moveName(this.current - 1)}`);
+                if (line && this.current > line.from) this.sayScenes(this.scenes.map((scene) => ({ line: scene, titleHtml: title, colour: scene.shapes[0]?.tone })));
+                else this.speak(reviewVariation(frenchSan(this.moves[this.current - 1]!.san), this.scenes[0]?.text), title);
                 return;
             }
             if (!this.reviewed) {
-                const ideas = this.current > 0 ? this.insight().phrases : [];
-                this.speak(ideas.length ? { text: ideas.join(' '), mood: 'think' } : reviewUnanalysed(), this.current > 0 ? this.plainTitle(this.moveName(this.current - 1)) : '');
+                const [scene] = this.scenes;
+                this.speak(scene ?? reviewUnanalysed(), this.current > 0 ? this.plainTitle(this.moveName(this.current - 1)) : '');
                 return;
             }
             if (this.current === 0) {
@@ -1186,8 +1255,7 @@ export default class extends Controller<HTMLElement> {
                 this.speak({ text: 'Ce coup n’est pas dans l’analyse : le moteur te dira ce qu’il en pense.', mood: 'think' }, this.plainTitle(this.moveName(this.current - 1)));
                 return;
             }
-            const line = moveExplanation(ply.class, frenchSan(ply.san), ply.bestSan ? frenchSan(ply.bestSan) : null, this.isMine(this.current - 1), this.insight().phrases);
-            this.speak(line, this.moveTitle(ply));
+            this.sayScenes(this.scenes.map((scene, i) => this.scenePart(scene, i, ply)));
             if (ply.class === 'blunder' && this.isMine(this.current - 1)) feedback().play('heavy');
         }, delay);
     }
@@ -1197,17 +1265,22 @@ export default class extends Controller<HTMLElement> {
         this.badgesTarget.replaceChildren();
         const ply = this.plyAt(this.current);
         const move = this.moves[this.current - 1];
-        if (!ply || !move) return;
+        if (!ply || !move || this.stage.on === 'before') return;
         const file = move.to.charCodeAt(0) - 97;
         const rank = Number(move.to[1]);
         const white = this.board.orientation === 'white';
+        const [column, row] = white ? [file, 8 - rank] : [7 - file, rank - 1];
+        // In the corner of the square where it hides none of Michel's arrows; inside the square along the board's edge.
+        const strokes = this.scenes.flatMap(({ on, shapes }) => (on === 'after' ? shapes.filter((shape) => shape.kind !== 'ring') : []));
+        const { left, low } = freeCorner(move.to, strokes, this.board.orientation);
         const holder = document.createElement('div');
         holder.className = 'square-badge';
-        holder.style.left = `${(white ? file : 7 - file) * 12.5}%`;
-        holder.style.top = `${(white ? 8 - rank : rank - 1) * 12.5}%`;
-        // On the right-hand file, the badge goes inside the square rather than over the board's edge.
-        if ((white ? file : 7 - file) === 7) holder.classList.add('is-edge');
-        if ((white ? 8 - rank : rank - 1) === 0) holder.classList.add('is-top');
+        holder.style.left = `${column * 12.5}%`;
+        holder.style.top = `${row * 12.5}%`;
+        holder.classList.toggle('is-left', left);
+        holder.classList.toggle('is-low', low);
+        holder.classList.toggle('is-edge', column === (left ? 0 : 7));
+        holder.classList.toggle('is-rim', row === (low ? 7 : 0));
         holder.append(classBadge(ply.class, animate));
         this.badgesTarget.append(holder);
     }
@@ -1270,7 +1343,8 @@ export default class extends Controller<HTMLElement> {
 
     /** The engine's live lines for the position shown, when it is on. */
     private analyse(): void {
-        const fen = this.fenAt(this.current);
+        const at = this.shownPly;
+        const fen = this.fenAt(at);
         const id = ++this.searchId;
         if (this.reviewing) {
             // The engine is Michel's for now: the bar shows nothing yet.
@@ -1282,8 +1356,8 @@ export default class extends Controller<HTMLElement> {
             this.linesTarget.replaceChildren();
             this.renderTopLinesOff();
             this.engineStatusTarget.textContent = 'Stockfish 19, dans ton téléphone';
-            const stored = this.plyAt(this.current);
-            this.renderEval(stored ? { cp: stored.cp, mate: stored.mate } : this.current === 0 && this.reviewed ? START_EVAL : null);
+            const stored = this.plyAt(at);
+            this.renderEval(stored ? { cp: stored.cp, mate: stored.mate } : at === 0 && this.reviewed ? START_EVAL : null);
             return;
         }
         const chess = new Chess(fen);
@@ -1366,7 +1440,14 @@ export default class extends Controller<HTMLElement> {
             }));
         }
         this.linesTarget.replaceChildren(...rows);
-        if (best?.pv[0]) this.board.setShapes([this.board.arrow(best.pv[0], 'paleBlue')]);
+        this.engineMove = best?.pv[0] ?? null;
+        this.renderEngineArrow();
+    }
+
+    /** The engine's move, on a board where Michel shows nothing: one message at a time. */
+    private renderEngineArrow(): void {
+        const free = !!this.engineMove && !this.stage.drawn && this.praised === null;
+        this.board.setShapes(free ? [this.board.arrow(this.engineMove!, 'hint')] : [], false);
     }
 
     /** The engine off: over the board, a button to turn it on. */
@@ -1385,7 +1466,7 @@ export default class extends Controller<HTMLElement> {
     }
 
     private playUci(uci: Uci): void {
-        const chess = new Chess(this.fenAt(this.current));
+        const chess = new Chess(this.fenAt(this.shownPly));
         const move = chess.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] });
         this.board.play(uci);
         this.onMove(move);
@@ -1415,14 +1496,14 @@ export default class extends Controller<HTMLElement> {
     }
 
     private async explore(): Promise<void> {
-        const fen = this.fenAt(this.current);
-        if (this.current > 40) {
+        const fen = this.fenAt(this.shownPly);
+        if (this.shownPly > 40) {
             this.explorerTarget.textContent = 'L’explorateur couvre les 20 premiers coups.';
             return;
         }
         if (!this.explorerTarget.childElementCount) this.explorerTarget.textContent = 'Chargement…';
         const result = await this.lichessData.explorer(fen, this.explorerDb);
-        if (fen !== this.fenAt(this.current)) return;
+        if (fen !== this.fenAt(this.shownPly)) return;
         this.renderExplorer(result);
     }
 
@@ -1450,13 +1531,13 @@ export default class extends Controller<HTMLElement> {
     }
 
     private async tablebase(): Promise<void> {
-        const fen = this.fenAt(this.current);
+        const fen = this.fenAt(this.shownPly);
         if (pieceCount(fen) > 7) {
             this.tablebaseTarget.hidden = true;
             return;
         }
         const result = await this.lichessData.tablebase(fen);
-        if (!result || fen !== this.fenAt(this.current)) return;
+        if (!result || fen !== this.fenAt(this.shownPly)) return;
         const verdict: Record<string, string> = { win: 'Gagnant', loss: 'Perdant', draw: 'Nulle', 'cursed-win': 'Gain (mais 50 coups)', 'blessed-loss': 'Perte (sauvée par les 50 coups)', unknown: 'Inconnu' };
         const side = fen.split(' ')[1] === 'w' ? 'les Blancs' : 'les Noirs';
         this.tablebaseTarget.hidden = false;
@@ -1772,7 +1853,9 @@ export default class extends Controller<HTMLElement> {
         boardBox.className = 'moment-board';
         const host = document.createElement('span');
         host.className = 'moment-board-host';
-        boardBox.append(host);
+        const signs = document.createElement('span');
+        signs.className = 'insight-host';
+        boardBox.append(host, signs);
 
         const kind: Record<string, string> = moment.mine
             ? { blunder: 'Ta gaffe', mistake: 'Ton erreur', inaccuracy: 'Ton imprécision' }
@@ -1813,19 +1896,23 @@ export default class extends Controller<HTMLElement> {
         chevron.innerHTML = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>';
         card.append(boardBox, body, chevron);
 
-        // The position before the move: the move played in its class's colour, the better one in green.
-        const shapes = [{ orig: move.from as Key, dest: move.to as Key, brush: moment.class === 'inaccuracy' ? 'yellow' : 'red' }];
-        if (moment.mine && ply.best && ply.best !== move.lan) shapes.push({ orig: ply.best.slice(0, 2) as Key, dest: ply.best.slice(2, 4) as Key, brush: 'green' });
+        // The first drawing of the move, the one the review opens on: the danger, or the chance.
+        const scenes = this.scenesOf(moment.index + 1);
+        const scene = scenes.find(({ shapes }) => shapes.length) ?? scenes[0];
+        const { fen, last } = this.shown(scene?.on === 'before' ? moment.index : moment.index + 1);
         requestAnimationFrame(() => {
             if (!host.isConnected) return;
-            this.miniBoards.push(Chessground(host, {
-                fen: move.before,
+            const ground = Chessground(host, {
+                fen,
+                ...(last ? { lastMove: [last.slice(0, 2), last.slice(2, 4)] as Key[] } : {}),
                 orientation: this.player,
                 viewOnly: true,
                 coordinates: false,
                 animation: { enabled: false },
-                drawable: { enabled: false, visible: true, brushes: MINI_BRUSHES, autoShapes: shapes },
-            }));
+                drawable: { enabled: false, visible: false },
+            });
+            this.miniBoards.push(ground);
+            new BoardArrows(signs, () => ground, true).draw(scene?.shapes ?? [], this.player);
         });
         return card;
     }

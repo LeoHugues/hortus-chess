@@ -159,7 +159,7 @@ export class PuzzleBoard {
             this.board.setShapes([]);
             this.board.mark([move.slice(0, 2)]);
         } else {
-            this.board.setShapes([this.board.arrow(move, 'paleBlue')]);
+            this.board.setShapes([this.board.arrow(move, 'hint')]);
         }
     }
 
@@ -206,12 +206,13 @@ export class PuzzleBoard {
         this.events.onView?.();
     }
 
-    /** The puzzle as it stands: the wrong move ringed in red if it is still there. */
+    /** The puzzle as it stands: the wrong move in red if it is still there. */
     private showLive(): void {
         const chess = new Chess(this.session.chess.fen());
         if (this.wrong) chess.move(parseUci(this.wrong));
         this.board.setPosition(chess.fen(), this.wrong ?? this.lastMove());
-        this.board.setShapes(this.wrong ? [this.board.circle(this.wrong.slice(2, 4), 'red')] : []);
+        this.board.setShapes([]);
+        if (this.wrong) this.board.markWrong(this.wrong);
         this.board.setMovable(this.liveMovable);
     }
 
@@ -242,9 +243,9 @@ export class PuzzleBoard {
                 await this.board.bounce(uci).catch(() => undefined);
                 this.board.setPosition(this.session.chess.fen());
             } else {
-                // The wrong move stays, ringed in red, until « Réessayer » (retry()).
+                // The wrong move stays, in red, until « Réessayer » (retry()).
                 this.wrong = uci;
-                this.board.setShapes([this.board.circle(uci.slice(2, 4), 'red')]);
+                this.board.markWrong(uci);
                 this.events.onView?.();
             }
             return;

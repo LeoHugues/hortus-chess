@@ -23,13 +23,27 @@ const PATTERN = new RegExp(`(?<!${LETTER})(${TERMS.join('|')})(?!${LETTER})`, 'g
 const TAG = /(<[^>]+>)/;
 /** A move as Michel writes it (« Cf3 », « 4.Dxf7# », « 3… Cf6 », « O-O », « exd8=D+ »), in French or in English letters. */
 const MOVE = /^(?:\d+(?:\.\.\.|\.…|…|\.)\s?)?(?:[RDTFCKQBN]?[a-h]?[1-8]?x?[a-h][1-8](?:=[DTFCQRBN])?|[O0]-[O0](?:-[O0])?)[+#]?[!?]{0,2}$/;
-/** A move in bold becomes a move (its tile); other bold words (a title, a number) stay only bold. */
-const STRONG = /<strong>([^<]*)<\/strong>/g;
+/** A move in bold becomes a move (its tile), in the colour of its arrow when it has one; other bold words stay only bold. */
+const STRONG = /<strong(?: class="(tone-\w+)")?>([^<]*)<\/strong>/g;
+
+/** A move with the signs that touch it: « (dxc4). », « Fc3+, », « Fxf6 ! ». */
+const WITH_ITS_SIGNS = /(?:\(|«\u00a0)?<strong class="move[^"]*">[^<]*<\/strong>(?:\u00a0[!?:;»]|[),.…])*/g;
+
+/**
+ * A line of his as it is laid out: a sign never starts a line nor ends one alone, away from its word (« coup ! ») or from
+ * its move (browsers may break after the « + » of a check).
+ */
+export function typeset(html: string): string {
+    return html
+        .replace(/ ([!?:;»])/g, '\u00a0$1')
+        .replace(/« /g, '«\u00a0')
+        .replace(WITH_ITS_SIGNS, (whole) => (/^<strong[^>]*>[^<]*<\/strong>$/.test(whole) ? whole : `<span class="coach-keep">${whole}</span>`));
+}
 
 export function markTerms(html: string): string {
     let depth = 0;
     return html
-        .replace(STRONG, (whole, text: string) => (MOVE.test(text.trim()) ? `<strong class="move">${text}</strong>` : whole))
+        .replace(STRONG, (whole, tone: string | undefined, text: string) => (MOVE.test(text.trim()) ? `<strong class="move${tone ? ` ${tone}` : ''}">${text}</strong>` : whole))
         .split(TAG)
         .map((part) => {
             if (part.startsWith('<')) {

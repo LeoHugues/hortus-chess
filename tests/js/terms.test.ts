@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { markTerms } from '../../assets/chess/domain/coach/Terms.ts';
+import { markTerms, typeset } from '../../assets/chess/domain/coach/Terms.ts';
 
 describe('markTerms', () => {
     it('sets apart the words of the game, whole words only', () => {
@@ -10,6 +10,7 @@ describe('markTerms', () => {
     });
 
     it('leaves alone what is already inside a tag: a move, a tone, a link', () => {
+        expect(markTerms('Il prend (<strong class="tone-threat">dxe5</strong>).')).toBe('Il prend (<strong class="move tone-threat">dxe5</strong>).');
         const html = 'Après <strong>Txf7+</strong>, <b class="tone-threat">la fourchette</b> : <a href="/x">mat</a>, puis mat.';
         expect(markTerms(html)).toBe('Après <strong class="move">Txf7+</strong>, <b class="tone-threat">la fourchette</b> : <a href="/x">mat</a>, puis <b class="term">mat</b>.');
         expect(markTerms('Rien<br>de spécial')).toBe('Rien<br>de spécial');
@@ -21,5 +22,20 @@ describe('markTerms', () => {
         }
         expect(markTerms('<strong>Échec et mat.</strong> Bravo')).toBe('<strong>Échec et mat.</strong> Bravo');
         expect(markTerms('<strong>5</strong> d’affilée')).toBe('<strong>5</strong> d’affilée');
+    });
+});
+
+describe('typeset', () => {
+    const laidOut = (text: string) => typeset(markTerms(text));
+
+    it('keeps a move on the line of the signs that touch it', () => {
+        expect(laidOut('Il reprend (<strong>dxc4</strong>).')).toBe('Il reprend <span class="coach-keep">(<strong class="move">dxc4</strong>).</span>');
+        expect(laidOut('Tout part de <strong>Fc3+</strong>, et c’est fini.')).toBe('Tout part de <span class="coach-keep"><strong class="move">Fc3+</strong>,</span> et c’est fini.');
+        expect(laidOut('Voilà pourquoi : <strong class="tone-best">Fxf6</strong> !')).toBe('Voilà pourquoi\u00a0: <span class="coach-keep"><strong class="move tone-best">Fxf6</strong>\u00a0!</span>');
+        expect(laidOut('Joue <strong>Cf3</strong> d’abord')).toBe('Joue <strong class="move">Cf3</strong> d’abord');
+    });
+
+    it('keeps a French sign on the line of its word', () => {
+        expect(laidOut('Bien vu ! Il dit « non » ; et toi ?')).toBe('Bien vu\u00a0! Il dit «\u00a0non\u00a0»\u00a0; et toi\u00a0?');
     });
 });

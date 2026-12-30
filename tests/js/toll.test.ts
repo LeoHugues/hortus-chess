@@ -6,7 +6,7 @@ import type { Idea } from '../../assets/chess/domain/coach/Reasoning.ts';
 import { evenOut, type Toll, tollBetween } from '../../assets/chess/domain/coach/Toll.ts';
 import { readMistake } from '../../assets/chess/domain/coach/Mistake.ts';
 import { givenText, lossText, type Voice, winText } from '../../assets/chess/domain/coach/Voice.ts';
-import { betterReason, lineSentences } from '../../assets/chess/domain/coach/Words.ts';
+import { betterReason, lineWords, sentence } from '../../assets/chess/domain/coach/Words.ts';
 import { commentLine } from '../../assets/chess/domain/Michel.ts';
 
 /** What is won or lost, counted on the board and told in pieces. */
@@ -56,7 +56,10 @@ describe('the words on a line Michel plays out', () => {
     const line: Demonstration = { kind: 'explain', from: 7, moves: ['d4c6', 'd8e7', 'c6d8'], outcome };
     const wins = (toll: Toll): Idea => ({ kind: 'wins', by: 'b', salience: 50, actors: [{ square: 'c6', role: 'n', side: 'b' }, { square: 'd8', role: 'q', side: 'w' }], gain: 6, toll });
     const check: Idea = { kind: 'check', by: 'b', salience: 20, actors: [{ square: 'c6', role: 'n', side: 'b' }] };
-    const said = (step: number, ideas: Idea[] = [], shown = line, voice: Voice = reader) => lineSentences(shown, step, ideas, voice).map(plain);
+    const said = (step: number, ideas: Idea[] = [], shown = line, voice: Voice = reader) => {
+        const { before, kept, after } = lineWords<Idea>(shown, step, ideas, voice);
+        return [...before, ...kept.map((idea) => sentence(idea, voice)), ...after].map(plain);
+    };
 
     it('tell what it leads to, to the one it happens to', () => {
         expect(said(0)).toEqual(['À la fin, tu perds ta dame contre un cavalier.']);
@@ -77,8 +80,8 @@ describe('the words on a line Michel plays out', () => {
         const bishop = { ...line, outcome: { ...outcome, gain: 3, toll: { lost: [], won: ['b'] } } } satisfies Demonstration;
         expect(said(0, [wins({ lost: ['p'], won: ['b'] })], bishop)).toHaveLength(1);
         expect(said(0, [wins({ lost: [], won: ['q'] })])).toHaveLength(2);
-        // Recalled at the end all the same.
-        expect(said(2, [wins({ lost: ['n'], won: ['q'] })])).toHaveLength(2);
+        // Recalled at the end, in place of the capture.
+        expect(said(2, [wins({ lost: ['n'], won: ['q'] })])).toEqual(['À la fin, tu perds ta dame contre un cavalier.']);
     });
 
     it('say so when nothing is won, and send back to the idea of the move when one has been given', () => {
@@ -96,7 +99,7 @@ describe('the words on a line Michel plays out', () => {
         const better: Idea = { kind: 'better', by: 'w', salience: 40, actors: [], mistake };
         const best: Demonstration = { kind: 'best', from: 0, moves: ['d4f3'], outcome: null, better };
         const develops: Idea = { kind: 'develops', by: 'w', salience: 25, actors: [{ square: 'f3', role: 'n', side: 'w' }] };
-        expect(commentLine('best', 'Cf3', [], true, betterReason(better, reader)).text).toBe('Le meilleur coup : <strong>Cf3</strong>, qui met ton cavalier à l’abri.');
+        expect(commentLine('best', 'Cf3', true, betterReason(better, reader)).text).toBe('Le meilleur coup : <strong>Cf3</strong>, qui met ton cavalier à l’abri.');
         expect(said(0, [develops], best)).toEqual([]);
         expect(said(0, [develops], { kind: 'best', from: 0, moves: ['d4f3'], outcome: null })).toEqual(['Ton cavalier f3 entre en jeu.']);
     });
@@ -108,13 +111,9 @@ describe('the words on a line Michel plays out', () => {
         expect(said(0, [check], { ...mate, moves: ['h5f7', 'e8e7', 'f7e7'] })).toEqual(['Son cavalier donne échec.', 'La suite mène au mat.']);
     });
 
-    it('take the sentences of an older review as they are', () => {
-        expect(lineSentences(line, 0, ['<strong>Fourchette</strong> : ton cavalier attaque sa dame et sa tour.'], reader).map(plain)).toEqual(['Fourchette : ton cavalier attaque sa dame et sa tour.', 'À la fin, tu perds ta dame contre un cavalier.']);
-    });
-
     it('name each move', () => {
-        expect(commentLine('explain', 'Cc6+', ['Ton roi est en échec.'], true).text).toBe('Voilà pourquoi : <strong>Cc6+</strong> ! Ton roi est en échec.');
-        expect(commentLine('explain', 'Rxd8', ['À la fin, tu perds ta dame.'], false).text).toBe('Puis <strong>Rxd8</strong>. À la fin, tu perds ta dame.');
-        expect(commentLine('chance', 'Cxc4', [], true).text).toBe('L’occasion : <strong>Cxc4</strong> !');
+        expect(commentLine('explain', 'Cc6+', true).text).toBe('Voilà pourquoi : <strong>Cc6+</strong> !');
+        expect(commentLine('explain', 'Rxd8', false).text).toBe('Puis <strong>Rxd8</strong>.');
+        expect(commentLine('chance', 'Cxc4', true).text).toBe('L’occasion : <strong>Cxc4</strong> !');
     });
 });
