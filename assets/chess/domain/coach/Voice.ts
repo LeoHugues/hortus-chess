@@ -29,6 +29,8 @@ export interface Voice {
     stands?: Side;
     /** Who speaks: Michel, unless told otherwise. */
     coach?: CoachName | undefined;
+    /** Not in the same words from one game to the next (Variants.ts); left out, in those he has always had. */
+    varied?: boolean | undefined;
 }
 
 export const speaking = ({ coach = 'michel' }: Pick<Voice, 'coach'>): CoachName => coach;

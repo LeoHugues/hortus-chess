@@ -164,7 +164,7 @@ export default class extends Controller<HTMLElement> {
             this.render();
         });
         const level = LEVELS.includes(mistake.level as Level) ? (mistake.level as Level) : levelOf(mistake.rating);
-        const again = Again.of(mistake, { viewer: side, level, coach: playerSettings().coach });
+        const again = Again.of(mistake, { viewer: side, level, coach: playerSettings().coach, varied: true });
         this.again = again;
         this.search = probing(() => (this.engine ??= new StockfishEngine()), () => this.again === again);
         if (this.before.last) this.board.setPosition(mistake.fen, this.before.last);

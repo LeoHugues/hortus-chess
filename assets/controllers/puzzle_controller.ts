@@ -211,7 +211,7 @@ export default class extends Controller<HTMLElement> {
      */
     private async refute(wrong: Uci): Promise<void> {
         const { puzzle } = this;
-        const again = Again.of(missedIn(this.start, puzzle.played, wrong), this.voice);
+        const again = Again.of(missedIn(this.start, puzzle.played, wrong), { ...this.voice, varied: true });
         // Tried again, or the solution asked for, meanwhile: it is not wanted any more.
         const wanted = () => this.element.isConnected && this.puzzle === puzzle && puzzle.wrongMove === wrong && this.element.dataset.state === 'failed';
         const { holds, shown, moment } = await judged(again, wrong, probing(() => (this.engine ??= new StockfishEngine()), wanted));

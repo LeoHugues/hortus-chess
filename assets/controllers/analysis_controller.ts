@@ -21,6 +21,7 @@ import { gameIdea } from '../chess/domain/coach/PuzzleCoach.ts';
 import type { Demonstration, Question } from '../chess/domain/coach/Demonstration.ts';
 import { investigate, keepSeconds, type LineSearch, type PlyEvidence, type ProbeLine } from '../chess/domain/coach/Evidence.ts';
 import { type CoachedPly, type CoachOptions, GameCoach } from '../chess/domain/coach/GameCoach.ts';
+import { drawnAt } from '../chess/domain/coach/Variants.ts';
 import { type Level, LEVELS, levelOf } from '../chess/domain/coach/Pedagogy.ts';
 import type { Scene } from '../chess/domain/coach/Staging.ts';
 import { freeCorner } from '../chess/ui/arrowGeometry.ts';
@@ -1557,8 +1558,14 @@ export default class extends Controller<HTMLElement> {
         const praise = ply && this.coach ? this.moments.find(({ index }) => index + 1 === at)?.praise : null;
         if (praise) return [{ text: praise.text, mood: 'cheer', tone: 'good', shapes: praise.shapes }];
         const scenes = this.reading(at);
-        if (ply && this.coach) return moveScenes(lines().commentMove(ply.class, frenchSan(ply.san), this.isMine(at - 1)), scenes);
+        if (ply && this.coach) return moveScenes(lines().commentMove(ply.class, frenchSan(ply.san), this.isMine(at - 1), this.drawnAt(at)), scenes);
         return scenes.filter((scene) => scene.shapes.length).slice(0, 1).map((scene) => ({ ...scene, text: scene.phrases.join(' '), mood: 'think' }));
+    }
+
+    /** What is drawn for a move: the same each time the game is opened again. */
+    private drawnAt(at: number): () => number {
+        const move = this.moves[at - 1];
+        return drawnAt({ fen: move?.before ?? '', uci: move?.lan ?? '' });
     }
 
     private gameCoach(): GameCoach | null {
@@ -1570,7 +1577,7 @@ export default class extends Controller<HTMLElement> {
     }
 
     private coachOptions(): CoachOptions {
-        return { viewer: this.isGame ? this.player : null, level: this.level, coach: playerSettings().coach, habits: this.habitsValue, result: this.result, first: this.firstColor };
+        return { viewer: this.isGame ? this.player : null, level: this.level, coach: playerSettings().coach, varied: true, habits: this.habitsValue, result: this.result, first: this.firstColor };
     }
 
     /**
@@ -2015,7 +2022,7 @@ export default class extends Controller<HTMLElement> {
             this.speak(lines().journeyLeft(this.moments.length - this.passed.size), this.plainTitle('On continue ?'), { animate });
             return;
         }
-        if (!this.verdictSaid) this.verdict = lines().reviewSummary(this.accuracy[this.player] ?? null, mine.filter((p) => p.class === 'blunder').length, mine.filter((p) => p.class === 'mistake').length, result);
+        if (!this.verdictSaid) this.verdict = lines().reviewSummary(this.accuracy[this.player] ?? null, mine.filter((p) => p.class === 'blunder').length, mine.filter((p) => p.class === 'mistake').length, result, this.drawnAt(this.moves.length));
         const story = this.gameCoach()?.story(this.player, result, this.firstColor);
         if (story) {
             const sentences = story.text.match(/(?:[^.!?]|\.(?=\S))+[.!?]+(?:\s|$)/g) ?? [story.text];

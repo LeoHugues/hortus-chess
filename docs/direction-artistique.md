@@ -293,6 +293,12 @@ gestes, et ses boucles d’oreilles se balancent.
   compile pas s’il en manque une. Tous les jours : `assets/chess/domain/Michel.ts` et `Vera.ts`, les mêmes fonctions. Dans
   `content/` : le bloc `vera:`, à côté des mots de Michel. Les coups sont en gras. Des tests vérifient que chaque raison a
   ses mots dans les deux voix, que ce qu’elles affirment est vrai sur l’échiquier, et qu’aucun écran ne montre l’autre.
+- **Varier une phrase** (`assets/chess/domain/coach/Variants.ts`) : les phrases qui reviennent d’une partie à l’autre
+  ont trois tournures par voix. La première est celle d’origine, que les tests relisent sur l’échiquier ; les deux
+  autres disent autant et pas plus : mêmes pièces, mêmes coups, même temps, un mot coloré là où il y en avait un.
+  Changer une phrase d’origine demande de changer sa ligne ici, sinon elle ne varie plus. Le tirage dépend de la
+  position : un bilan rouvert garde ses mots, et « Mes erreurs » dit la même erreur comme le bilan. Une tournure qui
+  ajouterait une page à tourner est écartée (place estimée, à quelques cas près). La règle « À retenir » ne varie pas.
 - **Où il parle** : consignes des problèmes, réactions dans le Rush, corrections dans « Mes erreurs » et les
   ouvertures, la leçon entière, le bilan et chaque coup de l’analyse. Sur l’accueil, il dit la chose la plus
   utile du moment, son bouton dessous (`src/Home/`), et donne un conseil quand on le touche.
