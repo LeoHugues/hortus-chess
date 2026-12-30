@@ -7,6 +7,7 @@ import { Chess } from 'chess.js';
 import { claimsOf } from './facts.ts';
 import goodMoves from './fixtures/good-moves.json';
 import moments from './fixtures/moments.json';
+import { LEVELS } from './journeys.ts';
 
 /** Michel's sentences on the moments of the reference, read back and checked on the board (facts.ts). */
 const reference = moments as unknown as Record<string, Context>;
@@ -15,7 +16,7 @@ const good = goodMoves as unknown as Record<string, Context>;
 
 const sceneOf = ({ ply, previous }: Context, reader: 'w' | 'b') => ({ fen: ply.fen, uci: ply.uci, previous: previous ? { fen: previous.fen, uci: previous.uci } : null, reader });
 
-describe.each([['a mistake', reference, 150], ['a good move', good, 250]] as const)('what Michel says of %s is on the board', (_, all, expected) => {
+describe.each([['a mistake', reference, 450], ['a good move', good, 700]] as const)('what Michel says of %s is on the board', (_, all, expected) => {
     let read = 0;
 
     it.each(Object.keys(all))('%s', (id) => {
@@ -23,8 +24,8 @@ describe.each([['a mistake', reference, 150], ['a good move', good, 250]] as con
         const mover = context.ply.fen.split(' ')[1] as 'w' | 'b';
         const san = frenchMove(new Chess(context.ply.fen).move({ from: context.ply.uci.slice(0, 2), to: context.ply.uci.slice(2, 4), promotion: context.ply.uci[4] }).san);
         const ideas = reason(context);
-        for (const reader of ['w', 'b'] as const) {
-            const { scenes } = comment(context, { viewer: reader === 'w' ? 'white' : 'black', level: 'debutant' }, ideas);
+        for (const reader of ['w', 'b'] as const) for (const level of LEVELS) {
+            const { scenes } = comment(context, { viewer: reader === 'w' ? 'white' : 'black', level }, ideas);
             const said = moveScenes(context.ply.class!, san, reader === mover, scenes, () => 0).map((scene) => scene.text).join(' ').replace(/<[^>]+>/g, '');
             const claims = claimsOf(said, sceneOf(context, reader));
             read += claims.length;

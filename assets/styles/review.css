@@ -43,7 +43,7 @@
 
 /* The header: one row of the same height and the same shapes — the way back, the two views, the board's
    tools. The views take all the room they can; on the report the tools fold away and the views widen. */
-.analysis-header { height: var(--header-h, 56px); display: flex; align-items: center; gap: 6px; padding: 0 12px; }
+.analysis-header { position: relative; height: var(--header-h, 56px); display: flex; align-items: center; gap: 6px; padding: 0 12px; }
 .analysis-header > .back { width: 40px; height: 40px; border-radius: 20px; }
 .analysis-header > .min-w-0 { flex: 1 1 auto; }
 .analysis-header-tools { flex: none; display: flex; gap: 4px; width: 84px; overflow: hidden; transition: width var(--dur-base, 240ms) var(--ease-out), opacity var(--dur-fast, 160ms) ease; }
@@ -61,8 +61,12 @@
 .view-switch button:active { transform: scale(.95); }
 .view-switch button[aria-selected="true"] { color: var(--color-text); }
 .view-switch button[aria-selected="true"] > svg { color: var(--color-clay-soft); opacity: 1; }
-/* A narrow phone with the tools out: the words alone. */
-@media (max-width: 400px) { .analysis-screen[data-view="review"] .view-switch button > svg { display: none; } }
+/* The way through the game, under the header: a segment for each of its moments, the one shown in cream. */
+.journey-bar { position: absolute; left: 14px; right: 14px; bottom: 0; height: 4px; display: flex; gap: 4px; transition: opacity var(--dur-fast, 160ms) ease; }
+.journey-bar i { flex: 1 1 0; border-radius: 2px; background: rgba(255, 236, 214, .14); transition: background-color var(--dur-base, 240ms) ease; }
+.journey-bar i.is-done { background: var(--color-sun); }
+.journey-bar i.is-now { background: var(--color-text); }
+.analysis-screen:is([data-view="summary"], :not([data-state="done"])) .journey-bar { opacity: 0; }
 @media (max-width: 374px) {
   .view-switch button { font-size: 13px; padding: 0 3px; }
   .analysis-header-tools { width: 76px; }
@@ -96,6 +100,9 @@
 [data-layout="coach"] .eval-gauge.is-black-ahead .eval-gauge-label { bottom: auto; top: 5px; color: var(--color-text); }
 [data-layout="coach"] .eval-gauge.is-flipped .eval-gauge-label { bottom: auto; top: 5px; }
 [data-layout="coach"] .eval-gauge.is-flipped.is-black-ahead .eval-gauge-label { top: auto; bottom: 5px; }
+
+/* A beginner reads words, not figures: the gauge alone. */
+[data-level="debutant"] .eval-gauge-label { display: none; }
 
 /* The free analysis: over the board, the evaluation bar (White's share from the left) and the engine's two
    best lines, at a fixed height. */
@@ -155,10 +162,13 @@
 .summary-scroll > .coach.coach-dock { padding: 0; margin: -2px 0 -6px -8px; }
 .coach-review .coach-title { height: calc(var(--coach-head) - 2px); margin-bottom: 2px; display: flex; align-items: center; gap: 8px; font-size: 16px; line-height: 1.1; color: #2E241C; }
 .coach-review .coach-title .class-badge { width: 24px; height: 24px; border-radius: 12px; font-size: 12px; box-shadow: 0 1px 2px rgba(0, 0, 0, .25), inset 0 -2px 0 rgba(0, 0, 0, .14); }
+/* At a moment, the title is its lesson, in large. */
+.is-at-stop .coach-review .coach-title, .summary-scroll > .coach-review .coach-title { font-size: 18px; letter-spacing: -.01em; }
+.coach-review .coach-title > .class-badge:last-child { margin-left: auto; }
 .coach-head-text { min-width: 0; flex: 0 1 auto; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 800; }
 .coach-head-text[data-class] { color: var(--c-deep); }
 .coach-head-eval { flex: none; margin-left: auto; padding: 3px 8px; border-radius: 8px; background: rgba(46, 30, 20, .09); color: #2E241C; font-size: 13px; font-weight: 800; font-variant-numeric: tabular-nums; }
-.coach-head-eval:empty { display: none; }
+.coach-head-eval:empty, .coach-review .coach-title > [hidden] { display: none; }
 
 /* Michel's words take the colour of their arrows, a move drawn on the board its whole tile, a page its dot. */
 .coach-text .tone-best, .coach-pages > [data-tone="best"] { --tone: #2E7A2A; }
@@ -227,10 +237,39 @@
 .panel-tabs button[hidden] { display: none; }
 .panel-body { flex: 1 1 auto; min-height: 0; padding: 2px 16px 6px; }
 
-/* The options opened over the board: on a short phone (a game) or any phone (the free analysis). */
-[data-layout="board"].is-compact .board-rest > .panel-area { flex: none; height: 0; }
+/* Under the questions, at a moment: which one it is, then its rule; between two moments, the curve of the game. */
+.rule-slot { flex: 1 1 0; min-height: 0; display: flex; padding: 2px 10px 4px; }
+.rule-host { flex: 1 1 0; min-width: 0; display: flex; }
+.rule-slot > .curve-mini { display: none; flex: 1 1 0; min-width: 0; align-self: center; height: min(100%, 96px); margin: 0 4px; }
+.analysis-screen:not(.is-at-stop) .rule-host { display: none; }
+.analysis-screen[data-state="done"]:not(.is-at-stop) .rule-slot > .curve-mini { display: block; }
+.rule-card { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; justify-content: center; gap: 5px; padding: 8px 16px; border-radius: 18px; background: var(--color-sheet); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .035); overflow: hidden; }
+.rule-label { font-size: 12px; font-weight: 800; letter-spacing: .1em; line-height: 1.2; text-transform: uppercase; color: var(--color-muted); }
+.rule-text { font-size: 18px; font-weight: 800; line-height: 1.25; letter-spacing: -.01em; text-wrap: pretty; }
+.rule-card:not(.is-open) .rule-text { color: var(--color-soft); }
+.rule-card.is-open { background: color-mix(in srgb, var(--color-sun) 13%, var(--color-sheet)); animation: rule-in var(--dur-slow, 420ms) var(--ease-out) both; }
+.rule-card.is-open .rule-label { color: var(--color-sun); }
+@keyframes rule-in { from { opacity: .2; transform: translateY(8px); } }
+/* For a strong player, above the rule: the best move and the one played, each with where it leads. */
+.rule-lines { display: flex; flex-direction: column; gap: 1px; margin-bottom: 2px; }
+.rule-line { display: grid; grid-template-columns: 3.4em 3em minmax(0, 1fr); align-items: baseline; gap: 8px; font-size: 14px; line-height: 1.25; font-variant-numeric: tabular-nums; }
+.rule-line strong { font-weight: 800; color: var(--color-coral); }
+.rule-line.is-best strong { color: var(--color-sage-soft); }
+.rule-eval { font-weight: 800; }
+.rule-moves { color: var(--color-soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rule-card:has(.rule-lines) { gap: 4px; padding-block: 5px; }
+.rule-lines ~ .rule-text { font-size: 15px; line-height: 1.22; }
+.rule-tag { margin-right: 4px; font-size: 12px; letter-spacing: .1em; text-transform: uppercase; color: var(--color-sun); }
+.is-ruleless .rule-slot { display: none; }
+
+/* The options opened over the board, on any phone. */
+.is-compact .board-rest > .panel-area { flex: none; height: 0; }
 .analysis-screen.is-compact .panel-card { inset: auto 8px 6px; height: min(320px, 72cqh); border-radius: 22px; background: var(--color-raised); box-shadow: 0 -10px 40px rgba(0, 0, 0, .5), inset 0 1px 0 rgba(255, 255, 255, .06); padding-top: 6px; z-index: 30; will-change: transform, opacity; opacity: 0; visibility: hidden; transform: translateY(16px) scale(.98); transform-origin: bottom center; transition: opacity var(--dur-base, 240ms) var(--ease-out), transform var(--dur-base, 240ms) var(--ease-out), visibility 0s var(--dur-base, 240ms); }
 .analysis-screen.is-compact.is-panel-open .panel-card { opacity: 1; visibility: visible; transform: none; transition-delay: 0s; transition-timing-function: var(--ease-spring); }
+/* While Michel asks, the questions about the move wait for the answer: the board, a hint, or « Suivant » which gives it. */
+.is-asking .question { opacity: .36; pointer-events: none; }
+.nav-try:not(.is-hint) > svg:nth-of-type(2), .nav-try.is-hint > svg:nth-of-type(1) { display: none; }
+.nav-try.is-hint svg { color: var(--color-sun); }
 .analysis-screen .nav-panel { display: none; }
 .analysis-screen.is-compact .nav-panel { display: flex; }
 
@@ -262,6 +301,7 @@
 .analysis-screen.is-tight .board-rest { display: grid; grid-template: "moves moves" var(--moves-h) "panel panel" minmax(0, 1fr) "ask bar" auto / minmax(0, 1.06fr) minmax(0, 1.24fr); }
 .is-tight .analysis-strip { grid-area: moves; }
 .is-tight .panel-area { grid-area: panel; }
+.is-tight .rule-slot { display: none; }
 .is-tight .review-questions { grid-area: ask; height: auto; padding: 6px 0 calc(8px + var(--safe-bottom)) 8px; gap: 4px; }
 .is-tight .question { flex-direction: column; gap: 4px; border-radius: 14px; font-size: 12px; letter-spacing: -.02em; }
 .is-tight .review-nav { grid-area: bar; padding: 6px 8px calc(8px + var(--safe-bottom)) 4px; gap: 4px; }
@@ -346,8 +386,22 @@
 .summary-view { position: absolute; inset: 0; z-index: 20; display: flex; flex-direction: column; background: var(--room, var(--color-ground)); transition: opacity var(--dur-base, 240ms) var(--ease-out), transform var(--dur-base, 240ms) var(--ease-out), visibility 0s; }
 .analysis-screen[data-view="review"] .summary-view { opacity: 0; visibility: hidden; pointer-events: none; transform: translateX(-28px); transition: opacity var(--dur-fast, 160ms) ease, transform var(--dur-base, 240ms) var(--ease-out), visibility 0s var(--dur-base, 240ms); }
 .summary-scroll { flex: 1 1 auto; display: flex; flex-direction: column; gap: 16px; padding: 6px 16px 28px; }
-.summary-scroll > * { flex: none; }
-.report-results, .report-later { display: flex; flex-direction: column; gap: 16px; }
+.summary-scroll > *, .report-results > *, .report-later > * { flex: none; }
+/* Its blocks follow each other as if they were all in the page: the moments first, then the figures; once the moments have been
+   gone through, what to take away and what to do next come above everything. */
+.report-results, .report-later { display: contents; }
+.report-moments { order: 1; }
+.report-accuracy { order: 2; }
+.report-curve { order: 3; }
+.report-classes { order: 4; }
+.report-next { order: 5; }
+[data-journey="done"] .report-keepers { order: -1; }
+[data-journey="done"] .report-next { order: 0; }
+[data-journey="done"] .report-hero { order: 2; }
+.analysis-screen:not([data-journey="done"]) :is(.report-keepers, .dock-train) { display: none; }
+/* A friend's game has nothing to train on: it can be gone through again. */
+[data-journey="done"] .dock-review:has(~ .dock-train) { display: none; }
+.summary-scroll > .coach { order: -2; }
 
 /* The blocks of each state: their place is kept, they never appear under the finger. */
 .analysis-screen[data-state="offer"] [data-show]:not([data-show~="offer"]),
@@ -361,26 +415,19 @@
 .report-hint { font-size: 13px; font-weight: 600; color: var(--color-muted); }
 
 /* The result */
-.report-hero { display: flex; flex-direction: column; gap: 14px; --result: var(--color-muted); }
+.report-hero { display: flex; flex-direction: column; gap: 10px; --result: var(--color-muted); }
 .report-hero[data-result="win"] { --result: var(--color-sage); }
 .report-hero[data-result="loss"] { --result: var(--color-coral); }
 .report-hero[data-result="draw"] { --result: var(--color-sand); }
 .hero-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 4px 4px 0; }
 .hero-result { font-size: 34px; font-weight: 800; line-height: 1; letter-spacing: -.02em; color: var(--result); }
-.hero-how { margin-top: 6px; font-size: 15px; font-weight: 600; color: var(--color-soft); }
-.hero-cadence { flex: none; display: flex; align-items: center; gap: 8px; padding: 6px 12px 6px 8px; border-radius: 14px; background: var(--color-sheet-2); color: var(--color-soft); font-size: 13px; font-weight: 700; line-height: 1.15; }
-.hero-cadence > span:last-child { display: flex; flex-direction: column; }
-.hero-cadence small { font-size: 13px; font-weight: 600; color: var(--color-muted); font-variant-numeric: tabular-nums; }
-.hero-players { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 8px; padding: 14px 12px; border-radius: var(--radius-sheet); background: var(--color-sheet); box-shadow: var(--shadow-sheet), inset 0 1px 0 rgba(255, 255, 255, .035); }
-.hero-player { display: flex; flex-direction: column; align-items: center; gap: 8px; min-width: 0; text-align: center; }
-.hero-player.is-opponent > :last-child { order: -1; }
-.hero-player-text { display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 0; max-width: 100%; }
-.hero-player-text strong { max-width: 100%; font-size: 15px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.hero-player-text span { font-size: 13px; color: var(--color-muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
-.hero-score { align-self: start; margin-top: 16px; font-size: 20px; font-weight: 800; color: var(--color-soft); font-variant-numeric: tabular-nums; white-space: nowrap; padding: 0 2px; }
-.hero-arch { width: 46px; height: 52px; border-radius: 23px 23px 10px 10px; flex: none; }
-.hero-meta { display: flex; flex-wrap: wrap; padding: 0 4px; font-size: 13px; color: var(--color-muted); }
-.hero-meta > span + span::before { content: "·"; margin: 0 6px; }
+.hero-how { margin-top: 6px; white-space: nowrap; font-size: 15px; font-weight: 600; color: var(--color-soft); }
+.hero-duel { flex: none; display: flex; align-items: center; gap: 10px; }
+.hero-score { font-size: 20px; font-weight: 800; color: var(--color-soft); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.hero-arch { width: 44px; height: 50px; border-radius: 22px 22px 10px 10px; flex: none; }
+/* The dot before each word falls in the margin at the start of a line, where it is cut off. */
+.hero-meta { --dot: 15px; display: flex; flex-wrap: wrap; margin-left: calc(4px - var(--dot)); clip-path: inset(0 0 0 var(--dot)); font-size: 13px; line-height: 1.4; color: var(--color-muted); }
+.hero-meta > span::before { content: "·"; display: inline-block; width: var(--dot); text-align: center; }
 
 /* Before the review */
 .offer-list { display: flex; flex-direction: column; gap: 14px; margin-top: 14px; }
@@ -447,7 +494,7 @@
 .curve { position: relative; overflow: hidden; touch-action: none; cursor: pointer; border-radius: 12px; }
 .curve svg { display: block; }
 .curve-full { height: 148px; }
-.curve-mini { height: 44px; margin-top: 4px; border-radius: 10px; }
+.curve-mini { height: 44px; border-radius: 12px; }
 .curve-bg { fill: var(--color-curve); }
 .curve-area { fill: var(--color-text); opacity: .94; }
 .curve-mid { stroke: rgba(173, 161, 147, .55); stroke-width: 1; stroke-dasharray: 3 4; }
@@ -465,26 +512,73 @@
 @keyframes curve-draw { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
 @keyframes head-pulse { 50% { transform: scale(1.35); } }
 
-/* The key moments */
+/* The moments to go through: the board as it stood, a title that gives nothing away; gone through, the lesson and its rule. */
 .moment-list { display: flex; flex-direction: column; gap: 10px; }
-.moment-card { display: grid; grid-template-columns: 96px minmax(0, 1fr) 18px; align-items: center; gap: 14px; width: 100%; padding: 10px 12px 10px 10px; border: 0; border-radius: 20px; background: var(--color-sheet); color: inherit; text-align: left; box-shadow: var(--shadow-sheet), inset 0 1px 0 rgba(255, 255, 255, .035); transition: var(--press); }
-.moment-card:active { transform: scale(.98); background: var(--color-sheet-2); }
+.stop-card { display: grid; grid-template-columns: 96px minmax(0, 1fr) 18px; align-items: center; gap: 14px; width: 100%; padding: 10px 12px 10px 10px; border: 0; border-radius: 20px; background: var(--color-sheet); color: inherit; text-align: left; box-shadow: var(--shadow-sheet), inset 0 1px 0 rgba(255, 255, 255, .035); transition: var(--press); }
+.stop-card:active { transform: scale(.98); background: var(--color-sheet-2); }
 .moment-board { position: relative; display: block; width: 96px; height: 96px; border-radius: 10px; overflow: hidden; box-shadow: 0 4px 10px rgba(0, 0, 0, .35); }
 .moment-board-host { position: absolute; inset: 0; display: block; }
 .moment-board-host.cg-wrap { width: 96px; height: 96px; border-radius: 0; }
-.moment-body { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
-.moment-kicker { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; font-size: 12px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--c-text); }
-.moment-turn { padding: 2px 6px; border-radius: 6px; background: var(--color-sun-tint); color: var(--color-sun); letter-spacing: .06em; }
-.moment-move { display: flex; align-items: center; gap: 8px; }
-.moment-move strong { font-size: 17px; font-weight: 800; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.moment-best { font-size: 14px; color: var(--color-soft); }
-.moment-best strong { color: var(--color-sage-soft); font-weight: 800; }
-.moment-best:empty { display: none; }
-.moment-eval { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 700; color: var(--color-muted); font-variant-numeric: tabular-nums; }
-.moment-chevron { color: var(--color-muted); display: grid; place-items: center; }
-.moment-clean { display: flex; align-items: center; gap: 12px; }
-.is-revealing .moment-card { animation: rise var(--dur-slow, 420ms) var(--ease-out) both; animation-delay: calc(120ms + var(--i, 0) * 60ms); }
-.is-revealing .report-classes, .is-revealing .report-next, .is-revealing .moment-clean { animation: rise var(--dur-slow, 420ms) var(--ease-out) both; animation-delay: 240ms; }
+.stop-number { position: absolute; z-index: 9; top: 0; left: 0; min-width: 26px; height: 26px; border-radius: 0 0 10px 0; display: grid; place-items: center; background: var(--color-sheet); color: var(--color-text); font-size: 15px; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; }
+.stop-card.is-seen .stop-number { color: var(--color-sun); }
+.stop-body { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.stop-head { display: flex; align-items: center; gap: 8px; min-height: 22px; font-size: 14px; color: var(--color-muted); font-variant-numeric: tabular-nums; }
+.stop-head strong { font-weight: 700; white-space: nowrap; }
+.stop-head .class-badge { width: 20px; height: 20px; font-size: 11px; }
+.stop-turn { padding: 2px 6px; border-radius: 6px; background: var(--color-sun-tint); color: var(--color-sun); font-size: 12px; font-weight: 700; white-space: nowrap; }
+.stop-swing { font-weight: 700; white-space: nowrap; }
+.stop-title { font-size: 18px; font-weight: 800; line-height: 1.2; letter-spacing: -.01em; text-wrap: balance; }
+.stop-line { font-size: 14px; font-weight: 600; line-height: 1.3; color: var(--color-soft); }
+.stop-card[data-kind="fine"]:not(.is-seen) .stop-line { color: var(--color-sage-soft); }
+.stop-chevron { color: var(--color-muted); display: grid; place-items: center; }
+@media (max-width: 340px) {
+  .stop-card { grid-template-columns: 88px minmax(0, 1fr); }
+  .stop-card .moment-board { width: 88px; height: 88px; }
+  .stop-chevron { display: none; }
+}
+/* The player's level, which chose them. */
+.level-pill { position: relative; flex: none; align-self: center; height: 34px; margin: -8px 0; padding: 0 8px 0 13px; border: 0; border-radius: 17px; display: inline-flex; align-items: center; gap: 4px; background: var(--color-raised); color: var(--color-soft); font-size: 13px; font-weight: 700; white-space: nowrap; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .05); transition: var(--press); }
+.level-pill::after { content: ""; position: absolute; inset: -5px; }
+.level-name { display: inline-block; }
+@media (max-width: 419px) {
+  /* The longest of the three: with « Niveau » before it, the title beside it breaks. */
+  [data-level="intermediaire"] .level-word { display: none; }
+  [data-level="intermediaire"] .level-name::first-letter { text-transform: uppercase; }
+}
+@media (max-width: 374px) {
+  .level-word { display: none; }
+  .level-name::first-letter { text-transform: uppercase; }
+  .hero-duel { gap: 7px; zoom: .84; }
+}
+.level-pill svg { transform: rotate(90deg); color: var(--color-muted); }
+.level-pill:active { transform: scale(.95); }
+.level-lead { margin: 6px 0 16px; font-size: 15px; line-height: 1.35; color: var(--color-muted); }
+.level-list { display: flex; flex-direction: column; gap: 8px; }
+.level-choice { position: relative; display: flex; align-items: center; gap: 12px; padding: 12px 14px 12px 16px; border-radius: 18px; background: rgba(255, 236, 214, .05); cursor: pointer; transition: var(--press); }
+.level-choice:active { transform: scale(.98); }
+.level-choice input { position: absolute; opacity: 0; pointer-events: none; }
+.level-choice:has(input:checked) { background: var(--color-text); color: var(--color-ink); }
+.level-choice:has(input:focus-visible) { outline: 2px solid var(--color-text); outline-offset: 2px; }
+.level-text { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: 3px; font-size: 14px; line-height: 1.35; }
+.level-text strong { font-size: 17px; font-weight: 800; }
+.level-text em { font-style: normal; font-weight: 700; opacity: .72; }
+.level-mark { flex: none; opacity: 0; }
+.level-choice:has(input:checked) .level-mark { opacity: 1; }
+
+/* What to take away: the rule to work on, then the one to keep, each with the board it comes from. */
+.keeper-list { display: flex; flex-direction: column; gap: 10px; }
+.keeper { --tone: var(--color-sun); display: grid; grid-template-columns: minmax(0, 1fr) 96px; align-items: center; gap: 14px; width: 100%; padding: 14px 14px 14px 18px; border: 0; border-radius: 22px; background: color-mix(in srgb, var(--tone) 14%, var(--color-sheet)); color: inherit; text-align: left; box-shadow: var(--shadow-sheet), inset 0 1px 0 rgba(255, 255, 255, .05); transition: var(--press); }
+.keeper[data-kind="fine"] { --tone: var(--color-sage); }
+.keeper:active { transform: scale(.98); }
+.keeper-body { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.keeper-label { font-size: 12px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: var(--tone); }
+.keeper-rule { font-size: 19px; font-weight: 800; line-height: 1.22; letter-spacing: -.01em; text-wrap: pretty; }
+.keeper-from { font-size: 14px; font-weight: 600; color: var(--color-soft); }
+.moment-none { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.moment-none p { display: flex; flex-direction: column; gap: 4px; flex: 1 1 200px; }
+.moment-none .btn { width: 100%; }
+.is-revealing .stop-card { animation: rise var(--dur-slow, 420ms) var(--ease-out) both; animation-delay: calc(120ms + var(--i, 0) * 60ms); }
+.is-revealing .report-classes, .is-revealing .report-next, .is-revealing .moment-none { animation: rise var(--dur-slow, 420ms) var(--ease-out) both; animation-delay: 240ms; }
 
 /* The moves by class */
 .class-bars { display: flex; flex-direction: column; gap: 10px; margin-bottom: 14px; }
@@ -532,6 +626,8 @@
   [data-layout="board"] .review-view > .board-area > .analysis-stage { margin-top: 0; align-self: flex-start; width: min(780px, calc(100cqh - 16px), calc(100cqw - 24px - 380px)); }
   .engine-peek { padding: 0 24px 8px; }
   .review-view .board-rest { flex: 1 1 0; min-width: 0; width: auto; gap: 12px; }
+  .rule-slot { flex: none; height: 132px; padding: 0; }
+  .rule-slot > .curve-mini { height: 100%; margin: 0; }
   .move-table { flex: 1 1 0; border-radius: var(--radius-sheet); background: var(--color-sheet); box-shadow: var(--shadow-sheet), inset 0 1px 0 rgba(255, 255, 255, .035); }
   .board-rest > .panel-area { border-radius: var(--radius-sheet); background: var(--color-sheet); box-shadow: var(--shadow-sheet), inset 0 1px 0 rgba(255, 255, 255, .035); }
   .panel-tabs { padding: 8px 12px 0; height: 48px; }
@@ -540,11 +636,10 @@
   .review-toolbar { height: 76px; padding: 0 6px; border-radius: var(--radius-sheet); grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr) repeat(2, minmax(0, 1fr)); }
   .tool-main { margin-top: 0; align-self: center; height: 62px; }
   /* The report: one centred column, from the header to the button. (A button is inline: only a flex dock centres it.) */
-  .summary-scroll > *, .summary-dock > * { width: 100%; max-width: 40rem; margin-inline: auto; }
+  .summary-scroll > *, .report-results > *, .report-later > *, .summary-dock > * { width: 100%; max-width: 40rem; margin-inline: auto; }
   .summary-dock { display: flex; flex-direction: column; align-items: center; }
   .analysis-screen[data-view="summary"] > :is(.analysis-header, .coach.coach-dock) { width: 100%; max-width: 43rem; margin-inline: auto; }
   .summary-scroll > .coach.coach-dock { margin-inline: auto; }
   .curve-full { height: 180px; }
-  .curve-mini { height: 120px; margin-top: 12px; }
   .analysis-screen > .coach-dock .coach-bubble { flex: 0 1 760px; }
 }

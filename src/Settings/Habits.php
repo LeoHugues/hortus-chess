@@ -36,6 +36,9 @@ final class Habits
     /** How hard the puzzles are (App\Puzzle\Difficulty), for the training and the themes. */
     public const PUZZLE_DIFFICULTY = 'puzzle-difficulty';
 
+    /** The level the player says is theirs, for Michel (App\Review\CoachLevel): none until they correct what he took them for. */
+    public const COACH_LEVEL = 'coach-level';
+
     /** The last game asked for on Lichess (App\Play\OnlineSetup): against whom, rated or not, with which pieces. */
     public const OPPONENT = 'opponent';
     public const RATED_LEVEL = 'rated-level';

@@ -91,32 +91,6 @@ export function phaseReport(plies: ReportPly[], starts: PhaseStarts, first: Colo
     }).filter((report) => report.moves.white + report.moves.black > 0);
 }
 
-export interface KeyMoment {
-    /** The move's index (from 0). */
-    index: number;
-    mine: boolean;
-    class: MoveClass;
-    loss: number;
-    /** The move that cost the most: where the game turned. */
-    turning: boolean;
-}
-
-/**
- * The moments to look at again, in the order they were played: the player's mistakes and blunders (the
- * worst first when there are too many), the opponent's blunders (chances to seize), and the player's
- * inaccuracies when there is nothing worse.
- */
-export function keyMoments(plies: ReportPly[], isMine: (index: number) => boolean, max = 5): KeyMoment[] {
-    const all = plies.map((ply, index) => ({ index, mine: isMine(index), class: ply.class, loss: ply.loss }));
-    const byLoss = (a: { loss: number }, b: { loss: number }) => b.loss - a.loss;
-    let mine = all.filter((m) => m.mine && (m.class === 'mistake' || m.class === 'blunder' || m.class === 'miss')).sort(byLoss);
-    if (mine.length === 0) mine = all.filter((m) => m.mine && m.class === 'inaccuracy').sort(byLoss).slice(0, 2);
-    const theirs = all.filter((m) => !m.mine && m.class === 'blunder').sort(byLoss).slice(0, 2);
-    const picked = [...mine.slice(0, max - theirs.length), ...theirs].sort((a, b) => a.index - b.index);
-    const worst = picked.reduce<number>((top, m, i) => (m.loss > (picked[top]?.loss ?? -1) ? i : top), -1);
-    return picked.map((m, i) => ({ ...m, turning: i === worst && m.loss >= 10 }));
-}
-
 export const SHOWN_CLASSES: MoveClass[] = ['great', 'best', 'excellent', 'good', 'book', 'inaccuracy', 'mistake', 'miss', 'blunder'];
 
 /** The classes a player is shown again in the review (the « Suivant » button stops there). */

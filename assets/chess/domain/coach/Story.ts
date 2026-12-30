@@ -157,7 +157,7 @@ export function storyOf(plies: readonly StoryPly[], player: Color, result: 'win'
     // A slow squeeze: no single blow, small advantages piled up; what they were made of, when it shows.
     const built = builtOn(plies, winner, winnerWin);
     return winner === me
-        ? { kind: 'squeeze', title: 'La progression', text: `Pas de coup d’éclat : tu as accumulé les petits avantages, coup après coup${built ? `, surtout ${built.mine}` : ''}. Une victoire stratégique.`, mood: 'happy', ply: null }
+        ? { kind: 'squeeze', title: 'La progression', text: `Tu as accumulé les petits avantages, coup après coup${built ? `, surtout ${built.mine}` : ''}. Une victoire stratégique.`, mood: 'happy', ply: null }
         : { kind: 'squeeze', title: 'La progression', text: `Il n’y a pas eu de grosse gaffe : ton adversaire a pris l’avantage petit à petit${built ? `, surtout ${built.theirs}` : ''}. Regardons où.`, mood: 'think', ply: turning >= 0 ? turning : null };
 }
 

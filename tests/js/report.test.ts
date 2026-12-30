@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { Chess } from 'chess.js';
 import {
-    accuracyOf, classCount, colorOfPly, estimateSeconds, formatDuration, keyMoments, phaseAt, phaseReport, phaseStarts, suggestedTheme,
+    accuracyOf, classCount, colorOfPly, estimateSeconds, formatDuration, phaseAt, phaseReport, phaseStarts, suggestedTheme,
     type ReportPly,
 } from '../../assets/chess/domain/GameReport.ts';
 import { reviewFailed, reviewOffer, reviewVariation } from '../../assets/chess/domain/Michel.ts';
@@ -37,19 +37,6 @@ describe('GameReport', () => {
         const reports = phaseReport(plies, { middlegame: 2, endgame: null });
         expect(reports.map((r) => r.phase)).toEqual(['opening', 'middlegame']);
         expect(reports[1]!.accuracy.white!).toBeLessThan(reports[0]!.accuracy.white!);
-    });
-
-    it('keeps the key moments in order, the worst marked as the turning point', () => {
-        const plies = [ply('best', 0), ply('mistake', 12), ply('blunder', 25), ply('blunder', 40), ply('inaccuracy', 6)];
-        const moments = keyMoments(plies, (i) => i % 2 === 0);
-        expect(moments.map((m) => m.index)).toEqual([2, 3]); // the opponent’s mistake (1) is not one of his blunders
-        expect(moments.find((m) => m.turning)?.index).toBe(3);
-        expect(moments.map((m) => m.mine)).toEqual([true, false]);
-    });
-
-    it('shows the inaccuracies when there is nothing worse, and nothing after a clean game', () => {
-        expect(keyMoments([ply('inaccuracy', 6), ply('best', 0)], (i) => i === 0).map((m) => m.class)).toEqual(['inaccuracy']);
-        expect(keyMoments([ply('best', 0), ply('excellent', 1)], () => true)).toEqual([]);
     });
 
     it('counts the moves of each class', () => {

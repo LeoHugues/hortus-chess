@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { sentences } from '../../assets/chess/ui/Coach.ts';
+import { breaths, sentences } from '../../assets/chess/ui/Coach.ts';
 
 describe('Michel’s lines in sentences (paged bubbles)', () => {
     it('cuts between sentences, the closing tags kept with theirs', () => {
@@ -16,5 +16,11 @@ describe('Michel’s lines in sentences (paged bubbles)', () => {
     it('keeps a line without an end as it is', () => {
         expect(sentences('Regarde la partie jusqu’à <strong>Cf6</strong>…')).toEqual(['Regarde la partie jusqu’à <strong>Cf6</strong>…']);
         expect(sentences('')).toEqual([]);
+    });
+
+    it('breathes after a colon or a comma, never inside a tag', () => {
+        expect(breaths('S’il reprend (<strong>Cxe5</strong>), tu reprends aussi : tu gagnes un fou.')).toEqual(['S’il reprend (<strong>Cxe5</strong>),', 'tu reprends aussi :', 'tu gagnes un fou.']);
+        expect(breaths('Il attaque <b class="tone-idea">ta dame, ta tour</b> et ton fou.')).toEqual(['Il attaque <b class="tone-idea">ta dame, ta tour</b> et ton fou.']);
+        expect(breaths('Une phrase courte.')).toEqual(['Une phrase courte.']);
     });
 });

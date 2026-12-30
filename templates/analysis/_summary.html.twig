@@ -1,5 +1,5 @@
 {# The report of a game, a page of its own over the review: the result, Michel's verdict (in his slot above),
-   the accuracies, the curve, the key moments, the moves by class, and what to do next.
+   the moments to go through (then their rules, to take away), the accuracies, the curve, the moves by class, and what to do next.
    Its state (offer, progress, done, error) is the screen's data-state: every block keeps its place. #}
 {% from '_ui/icons.html.twig' import icon %}
 {% import '_ui/player.html.twig' as player %}
@@ -26,19 +26,9 @@
                     <h1 class="hero-result">{{ game.result.label }}</h1>
                     <p class="hero-how">{{ how }} · {{ moves }} coup{{ moves > 1 ? 's' }}</p>
                 </div>
-                <div class="hero-cadence">
-                    {{ include('_ui/cadence.html.twig', {speed: game.speed.value, size: 20, label: false}) }}
-                    <span>{{ game.speed.label }}<small>{{ game.timeControl|time_control }}</small></span>
-                </div>
-            </div>
-            <div class="hero-players">
-                <div class="hero-player">
+                <div class="hero-duel">
                     {{ player.avatar(owner, 'md') }}
-                    <span class="hero-player-text"><strong>{{ mine ? me_name : player.name(owner) }}</strong><span>{{ game.playerRating ?? '' }}{{ game.playerRating ? ' · ' }}{{ game.color == 'white' ? 'Blancs' : 'Noirs' }}</span></span>
-                </div>
-                <span class="hero-score" aria-label="Score">{{ score }}</span>
-                <div class="hero-player is-opponent">
-                    <span class="hero-player-text"><strong>{{ player.name(opponent) }}</strong><span>{{ game.opponentRating ?? '' }}{{ game.opponentRating ? ' · ' }}{{ opponent_color == 'white' ? 'Blancs' : 'Noirs' }}</span></span>
+                    <span class="hero-score" aria-label="Score">{{ score }}</span>
                     {% if bot %}
                         {{ include('_ui/arch.html.twig', {piece: bot.piece, tone: bot.tone, class: 'hero-arch'}) }}
                     {% else %}
@@ -47,8 +37,10 @@
                 </div>
             </div>
             <p class="hero-meta">
-                {%- if game.openingName %}<span>{{ game.openingName }}</span>{% endif -%}
-                <span>{{ game.source.value == 'bot' ? 'Contre un bot' : game.source.label }}</span>
+                <span>{% if not mine %}{{ player.name(owner) }} contre{% else %}Contre{% endif %} {{ player.name(opponent) }}{{ game.opponentRating ? ' (' ~ game.opponentRating ~ ')' }}</span>
+                <span>{{ game.color == 'white' ? 'Blancs' : 'Noirs' }}</span>
+                <span>{{ game.speed.label }}{{ game.timeControl ? ', ' ~ (game.timeControl|time_control|lower) }}</span>
+                {% if game.openingName %}<span>{{ game.openingName }}</span>{% endif %}
                 <span>{{ game.playedAt|ago }}</span>
             </p>
         </section>
@@ -58,7 +50,7 @@
             <h2 class="report-title">Ce que Michel va regarder</h2>
             <ul class="offer-list">
                 <li><span class="offer-icon tone-sage">{{ icon('target', 20) }}</span><span><strong>Ta précision</strong>, coup par coup, et celle de ton adversaire</span></li>
-                <li><span class="offer-icon tone-sun">{{ icon('chart', 20) }}</span><span><strong>Les moments clés</strong>, là où la partie a basculé</span></li>
+                <li><span class="offer-icon tone-sun">{{ icon('star', 20) }}</span><span><strong>Les moments à revoir</strong>, choisis pour ton niveau</span></li>
                 <li><span class="offer-icon tone-clay">{{ icon('bulb', 20) }}</span><span><strong>Ce qu’il fallait jouer</strong> à chaque erreur{% if mine %}, à retrouver ensuite dans « Mes erreurs »{% endif %}</span></li>
             </ul>
         </section>
@@ -68,8 +60,22 @@
             <p><strong>L’analyse s’est interrompue.</strong><br><span class="muted">Le moteur s’est arrêté en route. Rien n’est perdu : on peut reprendre.</span></p>
         </section>
 
-        {# —— The results: their places are kept from the first second of the review —— #}
+        {# —— The results: their places are kept from the first second of the review. The moments first, then the figures; once
+           the moments have been gone through, what to take away comes above everything (review.css, « order »). —— #}
         <div class="report-results" data-show="progress done">
+            <section class="report-keepers" data-show="done" aria-label="À retenir">
+                <h2 class="report-title report-head-out">À retenir</h2>
+                <div class="keeper-list" data-analysis-target="keepers"></div>
+            </section>
+
+            <section class="report-moments" data-show="done" aria-label="Les moments à revoir">
+                <div class="report-head report-head-out">
+                    <h2 class="report-title" data-analysis-target="momentsTitle">Moments à revoir</h2>
+                    <button class="level-pill" type="button" data-action="analysis#openLevels" aria-haspopup="dialog"><span class="level-word">Niveau</span> <span class="level-name" data-analysis-target="levelName"></span>{{ icon('chevron', 16) }}</button>
+                </div>
+                <div class="moment-list" data-analysis-target="moments"></div>
+            </section>
+
             <section class="sheet report-accuracy" aria-label="Précision">
                 <div class="report-head"><h2 class="label">Précision</h2><span class="report-hint" data-analysis-target="accuracyHint"></span></div>
                 <div class="accuracy-duo">
@@ -97,11 +103,6 @@
             </section>
 
             <div class="report-later" data-show="done">
-                <section class="report-moments" aria-label="Moments clés">
-                    <div class="report-head report-head-out"><h2 class="report-title">Moments clés</h2><span class="report-hint" data-analysis-target="momentsHint"></span></div>
-                    <div class="moment-list" data-analysis-target="moments"></div>
-                </section>
-
                 <section class="sheet report-classes" aria-label="Les coups par classe">
                     <div class="report-head"><h2 class="label">Les coups</h2></div>
                     <div class="class-bars" data-analysis-target="classBars"></div>
@@ -160,8 +161,13 @@
             <span class="dock-progress-value" data-analysis-target="progressValue">0 %</span>
             <span class="dock-progress-text" data-analysis-target="progressText">Michel regarde ta partie…</span>
         </div>
-        <button class="btn btn-primary btn-lg dock-action" type="button" data-show="done" data-action="analysis#startReview">
-            {{ icon('play', 20) }} <span>Revoir la partie avec Michel</span>
+        <button class="btn btn-primary btn-lg dock-action dock-review" type="button" data-show="done" data-action="analysis#startReview">
+            {{ icon('play', 20) }} <span data-analysis-target="dockLabel">Revoir avec Michel</span>
         </button>
+        {% if mine %}
+            <a class="btn btn-primary btn-lg dock-action dock-train" data-show="done" data-analysis-target="train" href="{{ path('puzzle_themes') }}" data-base="{{ path('puzzle_themes') }}">
+                {{ icon('puzzle', 20) }} <span data-analysis-target="trainLabel">S’entraîner</span>
+            </a>
+        {% endif %}
     </div>
 </section>

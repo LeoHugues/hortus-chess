@@ -179,19 +179,39 @@ reste garde sa place dessous (lue une fois par mise en page : l’échiquier ne 
 - **Coups prévus** (différé) : en couleur soleil. Sur la partie, leur nombre seulement ; la feuille les donne en
   arbre (« Si 12…Cf6 › 13.Fg5 »), les variantes en retrait. Les lignes se préparent à l’étude, où la phrase sous
   l’échiquier dit toujours quoi jouer ensuite.
-- **Analyse** : deux vues sous un même en-tête (« Bilan » | « Coup par coup ») et un même Michel. L’en-tête est
+- **Analyse** : deux vues sous un même en-tête (« Bilan » | « Revue ») et un même Michel. L’en-tête est
   une seule rangée de formes rondes de 40 px : le retour, le sélecteur des vues qui prend toute la place, puis la
   loupe et le retournement, qui se replient sur le bilan. Michel y est en buste, sur un halo terre cuite, comme
   partout. Le bilan est une
-  page : le résultat, la précision des deux camps et par phase, une courbe à toucher, les moments clés en cartes
-  (la position, le coup joué en rouge, le bon en vert), les coups par classe, les suites (Mes erreurs, un thème de
-  problèmes, rejouer le bot). La revue : l’échiquier fixe avec l’évaluation en bande sur son bord haut, un symbole
+  page : le résultat, le verdict de Michel (dit une fois, dans sa bulle), les moments à revoir en cartes, puis les
+  chiffres : la précision des deux camps et par phase, une courbe à toucher, les coups par classe ; enfin les suites
+  (Mes erreurs, rejouer le bot). La revue : l’échiquier fixe avec l’évaluation en bande sur son bord haut, un symbole
   par classe de coup (★ meilleur, ! excellent, ✓ bon, ?! imprécision, ? erreur, ?? gaffe) partout de la même
   couleur, et un mot de Michel à chaque coup. Les couleurs des classes se lisent d’un coup d’œil : les verts pour les bons
   coups, du plus foncé au plus clair (meilleur `#2F9A4C`, excellent `#62B85A`, bon `#A9D88E`), bleu pour le très
   bien `#5FA2E6`, marron clair pour la théorie `#C9A27A`, puis l’orange et le rouge quand ça se gâte
   (imprécision `#F2B13F`, erreur `#EC7A2F`, occasion manquée `#F47A6C`, gaffe `#DC3B2E`).
-- **Les scènes de Michel** (« Coup par coup », `domain/coach/Staging.ts`) : une scène, c’est une position, un dessin et une
+- **Le parcours du bilan** (`domain/coach/Journey.ts`, `ui/Moments.ts`) : on en sort avec une ou deux choses apprises, pas
+  avec un relevé. « Revoir avec Michel » mène d’un moment au suivant ; une barre sous l’en-tête, un segment par moment.
+  - **Peu de moments** : trois pour un débutant, cinq au plus ensuite, dont un beau coup quand il y en a un. On garde
+    ce qui était trouvable à ce niveau, ce qui revient d’une partie à l’autre, et toujours « Le tournant ». Une leçon
+    nouvelle passe avant une leçon déjà donnée ; un coup dont Michel ne sait rien dire n’est pas retenu.
+  - **Chercher avant de lire** : la carte ne montre ni le bon coup ni la leçon tant qu’on n’est pas passé par là. Un
+    moment s’ouvre sur une question, bulle soleil : une pièce à toucher pour un débutant, un coup à jouer ensuite. « Un
+    indice » à la place de « À toi » : d’abord ce qu’il faut regarder, puis la pièce. « Suivant » donne la réponse : on
+    peut toujours passer.
+  - **Une règle par moment**, sous l’échiquier, une fois « Pourquoi ? » et « Que jouer ? » vus : une phrase courte qui
+    vaut pour toutes les parties, sans nom de case. Elle a sa carte et n’est plus répétée dans la bulle ; faute de place,
+    elle est la dernière page de la bulle.
+  - **La fin** : le bilan s’ouvre sur « À retenir », deux règles au plus. Celle à travailler, avec « Troisième fois en un
+    mois » si l’erreur revient, et celle à refaire, celle du beau coup.
+  - **Le titre dit la leçon**, en grand, jamais coupé (28 caractères au plus) ; la classe du coup est un signe à côté.
+    Quand la place manque, il rétrécit un peu, puis l’évaluation et le signe s’effacent.
+  - **Le niveau change le propos** (`domain/coach/Pedagogy.ts`), pas seulement les mots. Débutant : qui attaque quoi, une
+    idée par coup, trois demi-coups. Intermédiaire : le nom du motif et le plan, deux idées. Confirmé : deux coups
+    comparés avec leurs évaluations, et la suite d’une combinaison à trouver. Il vient du classement (sans classement :
+    débutant) ; « Niveau débutant », à côté du titre, le corrige, et le choix est retenu.
+- **Les scènes de Michel** (« Revue », `domain/coach/Staging.ts`) : une scène, c’est une position, un dessin et une
   phrase, nés de la même idée. Chacune a sa page dans la bulle : on la touche pour passer à la suivante, un point par
   page, à la couleur de son dessin. En arrivant sur un coup, Michel dit ce qui s’est passé ; il ne donne pas la réponse.
   Elle se demande, à deux boutons toujours sous les coups (`domain/coach/Demonstration.ts`, `ui/SceneBoard.ts`) :
@@ -201,7 +221,8 @@ reste garde sa place dessous (lue une fois par mise en page : l’échiquier ne 
     Après un coup de l’adversaire : la réponse à lui faire.
   - **« À toi »**, dans la barre : chercher ce coup soi-même.
 
-  Une démonstration s’arrête dès que l’idée se voit : quatre demi-coups au plus, sauf pour un mat. Elle ne joue jamais un
+  Une démonstration s’arrête dès que l’idée se voit : quatre demi-coups au plus (trois pour un débutant, cinq pour un
+  joueur confirmé), sauf pour un mat. Elle ne joue jamais un
   coup sans dire à quoi il sert, et finit par ce qu’il en reste (« une pièce de gagnée », « un simple échange »). Le
   bouton est crème tant que Michel y répond, porte une flèche qui tourne quand on peut la revoir, et s’estompe quand il
   n’y a rien à montrer. « Suivant », seule action terre cuite, passe les pages, puis mène au moment suivant.
@@ -252,8 +273,8 @@ humeur, sautille de joie (`cheer`) et secoue la tête quand ça rate (`oops`).
   13 px, puis montre « … » et s’ouvre d’un toucher par-dessus l’échiquier. Dans les problèmes, les leçons et
   les parties, les mots s’écrivent un à un, mais tout le texte est posé dès le départ (les mots non dits sont
   seulement transparents) : rien ne bouge. Dans l’analyse (bilan, coup par coup), on lit : ses mots sont là
-  tout de suite, avec l’échiquier. Dans « Coup par coup », la bulle ne grandit pas : ce qui n’y tient pas va à la page
-  suivante, coupé entre deux phrases.
+  tout de suite, avec l’échiquier. Dans « Revue », la bulle ne grandit pas : ce qui n’y tient pas va à la page
+  suivante, coupé entre deux phrases, ou après une virgule quand une phrase est trop longue à elle seule.
 - **Ordre des retours** : la case et le son tout de suite, Michel 120 ms après (`REACTION_DELAY`), la récompense
   (confettis, XP) vers 450 ms.
 - Les noms de joueurs viennent des pseudos : ils sont échappés avant d’entrer dans ses bulles.

@@ -73,6 +73,13 @@ class Mistake
     #[ORM\Column(length: 30, nullable: true)]
     private ?string $motif = null;
 
+    /**
+     * What the mistake has to teach (lessonOf, assets/chess/domain/coach/Lessons.ts): « threat », a threat not seen;
+     * « chance:fork », a fork missed. The habit behind it, where the motif is a theme to train.
+     */
+    #[ORM\Column(length: 30, nullable: true)]
+    private ?string $lesson = null;
+
     #[ORM\Column]
     private \DateTimeImmutable $createdAt;
 
@@ -172,6 +179,18 @@ class Mistake
     public function setMotif(?string $motif): static
     {
         $this->motif = $motif;
+
+        return $this;
+    }
+
+    public function getLesson(): ?string
+    {
+        return $this->lesson;
+    }
+
+    public function setLesson(?string $lesson): static
+    {
+        $this->lesson = $lesson;
 
         return $this;
     }

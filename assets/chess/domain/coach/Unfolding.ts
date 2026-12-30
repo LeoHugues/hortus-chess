@@ -9,6 +9,7 @@ import { naturalRecapture, nullMoveFen, scoreFor } from './Evidence.ts';
 import { prizes } from './Glance.ts';
 import { playNodes } from './Line.ts';
 import { type Blow, type Mistake, retaking, strikeIn, takesBack, uncrowns } from './Mistake.ts';
+import { LOAD } from './Pedagogy.ts';
 import type { Idea } from './Reasoning.ts';
 import { type Actor, actor, type Context, ideaLine, play, playAll } from './Scene.ts';
 import type { InsightTone } from './Shapes.ts';
@@ -22,12 +23,15 @@ import { toneFor, type Voice } from './Voice.ts';
  * bring it, the move that strikes, what it wins, and what it comes to. The moves are those of the engine's lines; where the
  * engine would rather not take back, the obvious recapture is played all the same, for that is what a player asks.
  *
- * It stops as soon as the idea is on the board: past MOST moves, what is won is told and no longer shown.
+ * It stops as soon as the idea is on the board: past what the reader follows (Pedagogy.ts), what is won is told and no longer
+ * shown.
  */
 export interface Step {
     moves: readonly Move[];
     phrases: string[];
     draw?: ((sketch: Sketch) => void) | undefined;
+    /** The move is only named: nothing can be told of it. */
+    bare?: boolean;
 }
 
 export interface Tale {
@@ -57,8 +61,8 @@ export interface Tale {
     score?: number | undefined;
 }
 
-/** The most half-moves an answer plays, unless it mates. */
-const MOST = 4;
+/** The captures told after the first one, on its square: « Tu reprends (Cxf4), et il reprend aussi (Dxf4). Tu reprends (exf4) ». */
+const EXCHANGED = 3;
 /** What an attack is worth beyond the pieces, in pawns, for what is given up to be a sacrifice; and the least that is. */
 const SACRIFICE = 3;
 const LEAST = 1.5;
@@ -100,8 +104,17 @@ export const sacrifice = (tale: Tale, voice: Voice): Step[] => new Unfolding(tal
 /** What a capture comes to, once it has been answered on its square: « un simple échange ». Nothing when it goes on elsewhere. */
 export const outcome = (tale: Tale, voice: Voice): string => new Unfolding(tale, voice).outcome();
 
-/** What there is to see on the board before the blow, when it is a piece to take or a guard to remove. */
-export const situation = (tale: Tale, voice: Voice, last: Move | null): Step | null => new Unfolding(tale, voice).situation(last);
+/** What there is to see on the board before the blow, when it is a piece to take or a guard to remove. A strong player sees it. */
+export const situation = (tale: Tale, voice: Voice, last: Move | null): Step | null => (voice.level === 'confirme' ? null : new Unfolding(tale, voice).situation(last));
+
+/** Whether what a blow takes stays won: neither a trade, nor a piece for which the other side takes as much with its next move. */
+export function pays({ blow: { by, line: { fen }, takes, ends = takes }, moves, since }: Tale): boolean {
+    if (ends === undefined) return true;
+    const line = playAll(fen, moves);
+    const last = line[ends];
+    const toll = last && tollBetween(Position.fromFen(since), Position.fromFen(last.after), other(by));
+    return !!toll && net(toll) >= EVEN && !givenBack(since, line, ends);
+}
 
 /** How a sentence starts, once the moves before it have been told. */
 interface Opening {
@@ -125,6 +138,7 @@ class Unfolding {
     private readonly line: readonly Move[];
     private readonly tell: Telling;
     private readonly tone: InsightTone;
+    /** The most half-moves an answer plays, unless it mates. */
     private readonly most: number;
 
     constructor(private readonly tale: Tale, private readonly voice: Voice) {
@@ -134,7 +148,8 @@ class Unfolding {
         this.line = playAll(blow.line.fen, tale.moves);
         this.tell = new Telling(blow.by, voice, past, named);
         this.tone = toneFor(blow.by, voice);
-        this.most = tale.idle ? MOST - 1 : MOST;
+        // The threat itself has been shown first.
+        this.most = LOAD[voice.level].moves - (tale.idle ? 1 : 0);
     }
 
     steps(): Step[] {
@@ -172,7 +187,7 @@ class Unfolding {
         }
         if (reply?.captured && reply.to === first!.to) return steps;
         const toll = this.lossAt(steps.at(-1)!.moves.at(-1)!);
-        return [{ ...head, phrases: [...head.phrases, toll ? sentenceOf(tell.tally(toll, true)) : this.leftWith()] }];
+        return [toll ? { ...head, phrases: [...head.phrases, sentenceOf(tell.tally(toll, true))] } : this.leaving(head)];
     }
 
     outcome(): string {
@@ -288,12 +303,15 @@ class Unfolding {
      * comes to. @param k the place of the capture they answer
      */
     private shownOf(take: Move, all: readonly Move[], k: number): Move[] {
-        const room = Math.max(0, this.most - k - 1);
+        // The capture that takes back is shown even to one who follows a short line: without it, the count is not what one sees.
+        const room = Math.min(EXCHANGED, Math.max(k <= 2 ? 1 : 0, this.most - k - 1));
         const { toll } = this.blow;
-        if (all.length > room && agrees(this.tollOn(all.at(-1)!), toll)) {
-            for (let n = room; n >= 0; n--) if (agrees(this.tollOn(all[n - 1] ?? take), toll)) return all.slice(0, n);
+        const settled = (n: number) => agrees(this.tollOn(all[n - 1] ?? take), toll);
+        if (all.length > room && settled(all.length)) {
+            for (let n = room; n >= 0; n--) if (settled(n)) return all.slice(0, n);
         }
-        return all.slice(0, room);
+        // Never stopped on a piece that is about to be taken back: that is not what it comes to.
+        return all.slice(0, k ? room : EXCHANGED);
     }
 
     /** « Tu reprends (Cxf4+), et il reprend aussi (Dxf4) : une pièce de perdue. », « Même si tu reprends (bxc3), tu perds ta dame contre un pion. » */
@@ -338,7 +356,7 @@ class Unfolding {
             },
         };
         const shown = this.falls() ?? this.baited() ?? this.presses() ?? this.flees();
-        return shown ? [...steps, struck, shown] : [...steps, { ...struck, phrases: [...struck.phrases, this.leftWith()] }];
+        return shown ? [...steps, struck, shown] : [...steps, this.leaving(struck)];
     }
 
     /** The answer, and the piece that falls all the same: « Ta dame s’en va (Dd7), et Cxe7+ prend ton fou : une pièce de perdue. » */
@@ -361,9 +379,9 @@ class Unfolding {
 
     /** The bait taken, or a piece that takes something as it gets away: what comes next. */
     private baited(): Step | null {
-        const { blow, line, tell, tone } = this;
+        const { blow, line, tell, tale, tone } = this;
         const [strikes, reply, next] = line;
-        if (blow.at > 0 || blow.takes !== undefined || !reply?.captured || !next || this.most < MOST) return null;
+        if (blow.at > 0 || blow.takes !== undefined || !reply?.captured || !next || tale.idle) return null;
         const answer = tell.answers(reply, strikes!, true);
         const then = strikeIn(blow.line.fen, line.map((m) => m.lan), 2);
         const [target] = blow.targets;
@@ -379,7 +397,7 @@ class Unfolding {
     private presses(): Step | null {
         const { blow: { at, targets: [target] }, line, tell, tale, tone } = this;
         const [strikes, reply, next] = line.slice(at, at + 3) as [Move, Move?, Move?];
-        if (!tale.told || at > 0 || !reply || reply.captured || !next || this.most < MOST || target?.role !== 'k') return null;
+        if (!tale.told || at > 0 || !reply || reply.captured || !next || tale.idle || target?.role !== 'k') return null;
         const mate = mateNext(next.after);
         const told = tell.follows(next, mate?.san);
         const toll = this.lossAt(next);
@@ -389,10 +407,18 @@ class Unfolding {
 
     /** With nothing won at once, the piece that gets away. */
     private flees(): Step | null {
-        const { blow: { at, takes, targets: [target, second] }, line, tell } = this;
+        const { blow: { at, takes, targets: [target, second] }, line, tell, tale } = this;
         const reply = line[at + 1];
-        if (at > 0 || takes !== undefined || second || !target || target.role === 'k' || reply?.from !== target.square || reply.captured || this.most < MOST) return null;
+        if (at > 0 || takes !== undefined || second || !target || target.role === 'k' || reply?.from !== target.square || reply.captured || tale.idle) return null;
         return { moves: [reply], phrases: [sentenceOf(this.unsettled ? tell.mustFleeStill(target) : tell.mustFlee(target))] };
+    }
+
+    /** A strike, and what it leaves the other side with: « d5 attaque son cavalier c6 : un temps de gagné. » */
+    private leaving(struck: Step): Step {
+        const [said = '', ...more] = struck.phrases;
+        const [left, tempo] = [this.leftWith(), this.tell.tempo()];
+        const short = left === sentenceOf(tempo) && !more.length && !said.includes(' : ');
+        return { ...struck, phrases: short ? [this.closed(said.replace(/\.$/, ''), tempo)] : [...struck.phrases, left] };
     }
 
     /** What the other side is left with, when no piece has been shown to fall. */
@@ -405,7 +431,7 @@ class Unfolding {
         if (motif === 'skewer' && first && second) return sentenceOf(tell.uncovers(first, second));
         if (second) return tell.mustChoose();
         const taken = this.lossAt(line[at]!);
-        return sentenceOf(taken ? tell.tally(taken, true) : `${tell.mustSee()} : ${tell.tempo()}`);
+        return sentenceOf(taken ? tell.tally(taken, true) : this.voice.level === 'confirme' ? tell.tempo() : `${tell.mustSee()} : ${tell.tempo()}`);
     }
 
     /** What a strike is about to win: what it is after, or something else in the end. */
@@ -492,7 +518,7 @@ class Unfolding {
         const last = line[at]!;
         if (!at) return crowning(line, tell, this.tale.idle ? `${tell.idle()}, ` : '');
         const runs: Step = { moves: [first], phrases: [sentenceOf(tell.runs(first))], draw: (sketch) => { sketch.line(first.to, `${first.to[0]}${last.to[1]}`, tone); sketch.ring(first.to, tone); } };
-        return at < this.most ? [runs, { moves: line.slice(1, at + 1), phrases: [sentenceOf(leadingTo(tell.answers(line[at - 1]!, line[at - 2]!), tell.queens(last)))] }] : [runs];
+        return at === 2 ? [runs, { moves: line.slice(1, at + 1), phrases: [sentenceOf(leadingTo(tell.answers(line[at - 1]!, line[at - 2]!), tell.queens(last)))] }] : [runs];
     }
 
     // —— What they share ——

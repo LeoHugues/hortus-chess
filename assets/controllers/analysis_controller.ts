@@ -1,10 +1,7 @@
 import { showSteps } from '../chess/ui/steps.ts';
 import { Controller } from '@hotwired/stimulus';
-import { visit } from '@hotwired/turbo';
-import { Chess, type Move } from 'chess.js';
-import { Chessground } from 'chessground';
-import type { Api } from 'chessground/api';
-import type { Key } from 'chessground/types';
+import { cache, visit } from '@hotwired/turbo';
+import { Chess, type Move, type Square as ChessSquare } from 'chess.js';
 import { BoardView } from '../chess/ui/BoardView.ts';
 import { frenchSan, renderMoveList } from '../chess/ui/MoveList.ts';
 import { renderMoveTable } from '../chess/ui/MoveTable.ts';
@@ -12,20 +9,26 @@ import { toWhitePov } from '../chess/ui/EvalBar.ts';
 import { StockfishEngine } from '../chess/infrastructure/StockfishEngine.ts';
 import { LichessData, pieceCount, type ExplorerResult } from '../chess/infrastructure/LichessData.ts';
 import { gameAccuracy, isError, LABELS, review, type MoveClass, type PositionEval, type ReviewedPly } from '../chess/domain/Review.ts';
+import { classBadge, frenchEval } from '../chess/ui/ClassBadge.ts';
+import { MomentCards, noMoment, progress, ruleCard, type Stop as MomentStop } from '../chess/ui/Moments.ts';
+import { keepSeenStops, seenStops } from '../chess/ui/seenStops.ts';
+import { keepers, type Moment } from '../chess/domain/coach/Journey.ts';
+import { trainingFor } from '../chess/domain/coach/Lessons.ts';
+import type { Quiz, Said } from '../chess/domain/coach/Quiz.ts';
 import { explainMistake, explainMove, isRecapture } from '../chess/domain/Insight.ts';
 import { gameIdea } from '../chess/domain/coach/PuzzleCoach.ts';
 import type { Demonstration, Question } from '../chess/domain/coach/Demonstration.ts';
-import { investigate, type LineSearch, type PlyEvidence, type ProbeLine } from '../chess/domain/coach/Evidence.ts';
+import { investigate, keepSeconds, type LineSearch, type PlyEvidence, type ProbeLine } from '../chess/domain/coach/Evidence.ts';
 import { type CoachedPly, type CoachOptions, GameCoach } from '../chess/domain/coach/GameCoach.ts';
-import { levelOf } from '../chess/domain/coach/Pedagogy.ts';
+import { type Level, LEVELS, levelOf } from '../chess/domain/coach/Pedagogy.ts';
 import { PlainCoach } from '../chess/domain/coach/PlainCoach.ts';
 import type { Scene } from '../chess/domain/coach/Staging.ts';
 import { freeCorner } from '../chess/ui/arrowGeometry.ts';
 import { BoardArrows } from '../chess/ui/BoardArrows.ts';
 import { SceneBoard, type Shown } from '../chess/ui/SceneBoard.ts';
 import {
-    classCount, colorOfPly, estimateSeconds, formatDuration, keyMoments, phaseReport, phaseStarts, SHOWN_CLASSES, suggestedTheme,
-    type KeyMoment, type PhaseStarts, type ReportPly,
+    classCount, colorOfPly, estimateSeconds, formatDuration, phaseReport, phaseStarts, SHOWN_CLASSES, suggestedTheme,
+    type PhaseStarts, type ReportPly,
 } from '../chess/domain/GameReport.ts';
 import { formatEvaluation, winPercent } from '../chess/domain/WinningChances.ts';
 import type { Color, Evaluation, Uci } from '../chess/domain/types.ts';
@@ -35,7 +38,7 @@ import { celebrate, confetti, type Reward } from '../chess/ui/Celebration.ts';
 import { toast } from '../chess/ui/Toast.ts';
 import { isReturning, pageAddress, recall, remember } from '../chess/ui/history.ts';
 import { Coach, type CoachPart, type PartsOptions, REACTION_DELAY, type SayOptions } from '../chess/ui/Coach.ts';
-import { analysing, escapeHtml, moveHeadline, moveScenes, type Line, type MoveScene, reviewFailed, reviewOffer, reviewStart, reviewSummary, reviewUnanalysed, reviewVariation } from '../chess/domain/Michel.ts';
+import { analysing, escapeHtml, journeyLeft, journeyOver, moveHeadline, moveScenes, type Line, type MoveScene, reviewFailed, reviewOffer, reviewStart, reviewSummary, reviewUnanalysed, reviewVariation } from '../chess/domain/Michel.ts';
 import { openSheet } from '../chess/ui/sheets.ts';
 
 /**
@@ -51,20 +54,13 @@ const START = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
 /** The evaluation of the starting position (as the engine sees it), for the first move's swing. */
 const START_EVAL = { cp: 20, mate: null };
 
-/** The sign of each class, as on the badges (and in chess books); the book and the thumb are drawn (ICONS). */
-export const GLYPHS: Record<MoveClass, string> = { great: '!', best: '★', excellent: '', good: '✓', book: '', inaccuracy: '?!', mistake: '?', miss: '✕', blunder: '??', forced: '→' };
-const ICONS: Partial<Record<MoveClass, string>> = {
-    excellent: '<svg viewBox="0 0 24 24" width="13" height="13" fill="currentColor" aria-hidden="true"><path d="M7.5 10.5v9H4.75a1.25 1.25 0 0 1-1.25-1.25v-6.5c0-.69.56-1.25 1.25-1.25zm2 9.1V10l3.62-6.04a1.6 1.6 0 0 1 2.93 1.1l-.8 3.94h4.2a2 2 0 0 1 1.97 2.36l-1.27 6.9A2.4 2.4 0 0 1 17.8 20.2H11a1.5 1.5 0 0 1-1.5-.6z"/></svg>',
-    book: '<svg viewBox="0 0 24 24" width="13" height="13" fill="currentColor" aria-hidden="true"><path d="M3 5.6c2.9-1 5.9-.9 8 .7v13.1c-2.1-1.5-5.1-1.6-8-.6zM21 5.6c-2.9-1-5.9-.9-8 .7v13.1c2.1-1.5 5.1-1.6 8-.6z"/></svg>',
-};
-/** Where « Suivant » stops: the player's slips and feats, the opponent's real mistakes. */
-const STOPS_MINE: MoveClass[] = ['great', 'inaccuracy', 'mistake', 'miss', 'blunder'];
-const STOPS_THEIRS: MoveClass[] = ['great', 'mistake', 'miss', 'blunder'];
+const ORDINALS: readonly string[] = ['', '', 'Deuxième', 'Troisième', 'Quatrième', 'Cinquième', 'Sixième', 'Septième', 'Huitième', 'Neuvième', 'Dixième'];
+const LEVEL_NAMES: Record<Level, string> = { debutant: 'débutant', intermediaire: 'intermédiaire', confirme: 'confirmé' };
 /** The wide screen of review.css: the options beside the board. */
 const WIDE = '(min-width: 960px) and (min-height: 600px)';
-/** The height of the row of the two questions (review.css), and the least the panel needs under it (px). */
+/** The height of the row of the two questions (review.css), and the least the rule needs under it (px). */
 const QUESTIONS = 56;
-const PANEL = 96;
+const RULE = 72;
 /** How far the free analysis plays the engine's best line on, in moves (plies). */
 const LINE_LENGTH = 8;
 /** The share of the review's progress bar for the evaluations; the rest is for the lines that explain them. */
@@ -81,10 +77,10 @@ type State = 'offer' | 'progress' | 'done' | 'error';
 export default class extends Controller<HTMLElement> {
     static targets = ['board', 'frame', 'badges', 'arrows', 'bestButton', 'previousButton', 'questions', 'questionButton', 'retryButton', 'nextHint', 'evalBar', 'moves', 'lines', 'topLines', 'engineToggle', 'engineStatus', 'explorer', 'explorerTab', 'tablebase',
         'panelTab', 'panelBody', 'panelArea', 'panelCard', 'moveCard', 'miniGraph', 'coach', 'viewTab', 'reviewView', 'summaryView', 'summaryScroll',
-        'graph', 'readout', 'readoutText', 'readoutGo', 'phases', 'accuracyHint', 'moments', 'momentsHint', 'classBars', 'classTable',
+        'graph', 'readout', 'readoutText', 'readoutGo', 'phases', 'accuracyHint', 'moments', 'momentsTitle', 'keepers', 'levelName', 'levelSheet', 'rule', 'progressBar', 'tryLabel', 'dockLabel', 'train', 'trainLabel', 'classBars', 'classTable',
         'nextMistakes', 'nextMistakesText', 'nextTheme', 'nextThemeTitle', 'nextThemeText', 'rerunButton', 'nextButton',
         'estimate', 'progress', 'progressFill', 'progressValue', 'progressText', 'fenInput', 'pgnInput', 'importSheet'];
-    static values = { pgn: String, fen: String, orientation: String, analysis: Array, accuracy: Object, saveUrl: String, player: String, result: String, names: Object, autoReview: Boolean, explorerUrl: String, ply: { type: Number, default: -1 }, rating: Number };
+    static values = { pgn: String, fen: String, orientation: String, analysis: Array, accuracy: Object, saveUrl: String, player: String, result: String, names: Object, autoReview: Boolean, explorerUrl: String, ply: { type: Number, default: -1 }, rating: Number, level: String, levelUrl: String, habits: Object };
 
     declare readonly boardTarget: HTMLElement;
     declare readonly frameTarget: HTMLElement;
@@ -136,7 +132,20 @@ export default class extends Controller<HTMLElement> {
     declare readonly phasesTarget: HTMLElement;
     declare readonly accuracyHintTarget: HTMLElement;
     declare readonly momentsTarget: HTMLElement;
-    declare readonly momentsHintTarget: HTMLElement;
+    declare readonly momentsTitleTarget: HTMLElement;
+    /** The two rules of the game, once its stops have been gone through. */
+    declare readonly keepersTarget: HTMLElement;
+    declare readonly levelNameTarget: HTMLElement;
+    declare readonly levelSheetTarget: HTMLDialogElement;
+    /** Under the board: the stop, then its rule. */
+    declare readonly ruleTarget: HTMLElement;
+    declare readonly progressBarTarget: HTMLElement;
+    declare readonly tryLabelTarget: HTMLElement;
+    declare readonly dockLabelTarget: HTMLElement;
+    declare readonly hasTrainTarget: boolean;
+    /** Puzzles on the mistake of the game, once it has been gone through. */
+    declare readonly trainTarget: HTMLAnchorElement;
+    declare readonly trainLabelTarget: HTMLElement;
     declare readonly classBarsTarget: HTMLElement;
     declare readonly classTableTarget: HTMLElement;
     declare readonly hasNextMistakesTarget: boolean;
@@ -166,7 +175,11 @@ export default class extends Controller<HTMLElement> {
     declare readonly playerValue: string; // the reviewed player's colour ("white"/"black"), or "" for a free analysis
     declare readonly resultValue: string;
     declare readonly ratingValue: number; // the reviewed player's rating then, 0 if unknown (Michel speaks to their level)
+    declare levelValue: string; // the level the reader says is theirs, "" if they never did
+    declare readonly levelUrlValue: string;
     declare readonly namesValue: { me?: string; opponent?: string };
+    /** How many times over the month before this game the player has made each mistake (App\Repository\MistakeRepository). */
+    declare readonly habitsValue: Record<string, number>;
 
     private board!: BoardView;
     private arrows!: BoardArrows;
@@ -174,8 +187,21 @@ export default class extends Controller<HTMLElement> {
     private scenes: MoveScene[] = [];
     private stage!: SceneBoard;
     /** His answer to a question about that move, as long as it is on the board; `found`: the move was found by the player. */
-    private answer: (Demonstration & { found: Uci | null }) | null = null;
+    private answer: (Demonstration & { found: Move | null }) | null = null;
     private lineId = 0;
+    /** The stop shown (its place on the way, domain/coach/Journey.ts), or null between two of them. */
+    private stopAt: number | null = null;
+    /** The question asked at that stop, the hints given, and how it ended. */
+    private quiz: { quiz: Quiz; hints: number; done: 'found' | 'given' | null; found: string[] } | null = null;
+    /** What has been shown of the stop. */
+    private readonly shownThere = new Set<Question>();
+    /** The stops gone through to their rule. */
+    private readonly passed = new Set<number>();
+    /** They all had been when the page was opened. */
+    private overBefore = false;
+    /** Whether the rule of the stop shown is on its card. */
+    private ruled = false;
+    private cards: MomentCards | null = null;
     private coach: Coach | null = null;
     private engine: StockfishEngine | null = null;
     private lichessData!: LichessData;
@@ -189,6 +215,9 @@ export default class extends Controller<HTMLElement> {
     private engineBeforeVariation = false;
     private current = 0; // the ply shown (0: the start)
     private address = ''; // the page's, to note where the review was left (chess/ui/history.ts)
+    /** What has just been said of a move, but for the rule that may follow it (lastWord). */
+    private words: CoachPart[] | null = null;
+    private path = ''; // the same without its query: the game's, to note the stops gone through (chess/ui/seenStops.ts)
     private reviewed: CoachedPly[] | null = null;
     /** Michel's reading of the review (domain/coach), for the review it was made from. */
     private coachCache: { for: CoachedPly[]; coach: GameCoach | null } | null = null;
@@ -212,7 +241,6 @@ export default class extends Controller<HTMLElement> {
     private retrying: { ply: number; played: string } | null = null;
     private held = false;
     private selected: number | null = null;
-    private miniBoards: Api[] = [];
     private timers: number[] = [];
     private resizeObserver: ResizeObserver | null = null;
     private verdictSaid = false;
@@ -222,6 +250,7 @@ export default class extends Controller<HTMLElement> {
 
     connect(): void {
         this.address = pageAddress();
+        this.path = window.location.pathname;
         const token = document.querySelector<HTMLMetaElement>('meta[name="lichess-token"]')?.content ?? null;
         this.lichessData = new LichessData(token);
         this.load(this.pgnValue, this.fenValue);
@@ -237,6 +266,7 @@ export default class extends Controller<HTMLElement> {
             movable: 'both',
             settings: playerSettings(),
             onMove: (_uci, move) => this.onMove(move),
+            onTouch: (square) => this.touched(square),
         });
         this.arrows = new BoardArrows(this.arrowsTarget, () => this.board.ground);
         this.stage = new SceneBoard(this.board, this.arrows, (shown, seen) => this.restaged(shown, seen));
@@ -247,7 +277,7 @@ export default class extends Controller<HTMLElement> {
         this.phases = phaseStarts([this.startFen, ...this.gameMoves.map((m) => m.after)]);
         // The engine runs by itself on a free analysis; on a game, Michel's review comes first.
         this.engineToggleTarget.checked = !this.isGame;
-        this.selectPanel(this.isGame && this.reviewed ? 'move' : 'engine');
+        this.selectPanel('engine');
         this.element.addEventListener('keydown', this.onKey);
         // A phone: the options open over the board; a wide screen shows them beside it (layout()).
         this.resizeObserver = new ResizeObserver(() => this.layout());
@@ -265,6 +295,9 @@ export default class extends Controller<HTMLElement> {
             return;
         }
         this.setView('summary', false);
+        const seen = seenStops(this.path);
+        this.moments.forEach(({ index }, i) => seen.includes(index) && this.passed.add(i));
+        this.overBefore = this.journeyDone;
         // Back from the explorer (the loupe) or another page: the review where it was left.
         const left = isReturning() ? recall<{ view: View; ply: number }>('review') : null;
         if (this.reviewed && left?.view === 'review') {
@@ -290,7 +323,7 @@ export default class extends Controller<HTMLElement> {
         this.engine?.terminate();
         this.stage?.close();
         this.board?.destroy();
-        this.destroyMiniBoards();
+        this.cards?.destroy();
         this.resizeObserver?.disconnect();
         this.timers.forEach((t) => window.clearTimeout(t));
         window.clearTimeout(this.commentTimer);
@@ -335,19 +368,23 @@ export default class extends Controller<HTMLElement> {
         this.setView(view);
     }
 
-    /** From the report to the game, move by move, from the start. */
+    /** From the report to the first stop not seen yet; once they all are, to the first one again. */
     startReview(): void {
         this.leaveVariation();
-        this.show(0, true, false);
-        this.setView('review');
+        if (!this.moments.length) {
+            this.show(0, true, false);
+            this.setView('review');
+            return;
+        }
+        const next = this.moments.findIndex((_, i) => !this.passed.has(i));
+        this.setView('review', false);
+        this.goThrough(Math.max(0, next));
     }
 
-    /** A key moment, or the move picked on the curve: the review at that move. */
-    openAt(event: Event): void {
-        const ply = Number((event.currentTarget as HTMLElement).dataset.ply ?? 0);
-        this.leaveVariation();
-        this.show(ply, true, false);
-        this.setView('review');
+    /** A stop, from its card in the report. */
+    openStop(event: Event): void {
+        this.setView('review', false);
+        this.goThrough(Number((event.currentTarget as HTMLElement).dataset.stop ?? 0));
     }
 
     openAtSelection(): void {
@@ -401,14 +438,30 @@ export default class extends Controller<HTMLElement> {
         if (this.playTarget !== null) {
             const target = this.playTarget;
             this.stopPlayback();
-            this.show(target);
+            const to = this.nextOnTheWay();
+            if (to !== null) this.goThrough(to);
+            else this.show(target);
             return;
         }
-        if (this.answer && (this.stage.finish() || this.coach?.next())) return;
+        if (this.quiz && !this.quiz.done) {
+            this.giveUp();
+            return;
+        }
+        if ((this.answer || this.stopAt !== null) && (this.stage.finish() || this.coach?.next())) return;
+        const step = this.nextStep();
+        if (step) {
+            this.showAnswer(this.answerTo(step)!);
+            return;
+        }
         const target = this.nextStop();
-        if (target === null) return;
-        if (target === this.current + 1) {
-            this.show(target);
+        if (target === null) {
+            if (this.moments.length) this.finishJourney();
+            return;
+        }
+        const to = this.nextOnTheWay();
+        const arrive = () => (to !== null ? this.goThrough(to) : this.show(target));
+        if (target <= this.current + 1) {
+            arrive();
             return;
         }
         this.playTarget = target;
@@ -416,18 +469,18 @@ export default class extends Controller<HTMLElement> {
         window.clearTimeout(this.commentTimer);
         this.speak({ text: `Regarde la partie jusqu’à <strong>${escapeHtml(this.moveName(target - 1))}</strong>…`, mood: 'think' }, this.plainTitle('La partie défile'), { animate: false });
         this.renderActions();
-        const step = () => {
+        const run = () => {
             if (this.playTarget === null) return;
             const ply = this.current + 1;
             if (ply >= target) {
                 this.stopPlayback();
-                this.show(target);
+                arrive();
                 return;
             }
             this.show(ply, true, true, true);
-            this.playTimer = window.setTimeout(step, TIMING.playStep);
+            this.playTimer = window.setTimeout(run, TIMING.playStep);
         };
-        step();
+        run();
     }
 
     private stopPlayback(): void {
@@ -438,14 +491,220 @@ export default class extends Controller<HTMLElement> {
     }
 
     private nextStop(): number | null {
-        if (this.current >= this.moves.length) return null;
-        if (this.variationFrom !== null || !this.reviewed || !this.isGame) return this.current + 1;
-        for (let ply = this.current + 1; ply <= this.moves.length; ply++) {
-            const reviewed = this.reviewed[ply - 1];
-            if (!reviewed) return ply;
-            if ((this.isMine(ply - 1) ? STOPS_MINE : STOPS_THEIRS).includes(reviewed.class)) return ply;
+        if (this.variationFrom !== null || !this.reviewed || !this.isGame || !this.moments.length) return this.current < this.moves.length ? this.current + 1 : null;
+        const next = this.nextOnTheWay();
+        return next === null ? null : this.boardOf(this.moments[next]!);
+    }
+
+    // —— The way through the game: its stops (domain/coach/Journey.ts) ——
+
+    private get moments(): readonly Moment[] {
+        return (this.isGame && this.gameCoach()?.moments) || [];
+    }
+
+    private get moment(): Moment | null {
+        return this.stopAt === null ? null : this.moments[this.stopAt] ?? null;
+    }
+
+    /** The ply a stop starts from: before the move when it is asked about it. */
+    private boardOf({ index, quiz }: Moment): number {
+        return quiz && !quiz.after.length ? index : index + 1;
+    }
+
+    /** The next stop, from the one shown or from the move shown. */
+    private nextOnTheWay(): number | null {
+        const next = this.stopAt !== null ? this.stopAt + 1 : this.moments.findIndex((moment) => this.boardOf(moment) >= Math.max(1, this.current));
+        return next >= 0 && next < this.moments.length ? next : null;
+    }
+
+    /** What « Suivant » shows of the stop before it goes on: why, then what to play. */
+    private nextStep(): Question | null {
+        const { moment } = this;
+        if (!moment || moment.kind === 'fine') return null;
+        // The move found is what there was to play; one that is only named is left for who asks.
+        const steps: Question[] = moment.quiz?.shown === 'play' ? ['play'] : moment.remedy === null ? ['why'] : ['why', 'play'];
+        return steps.find((step) => !this.shownThere.has(step) && this.answerTo(step)) ?? null;
+    }
+
+    /** A stop: its question first, when there is one. */
+    private goThrough(at: number): void {
+        const moment = this.moments[at];
+        if (!moment) return;
+        this.leaveVariation();
+        this.show(this.boardOf(moment), true, this.current === this.boardOf(moment) - 1);
+        this.stopAt = at;
+        this.shownThere.clear();
+        this.ruled = false;
+        if (moment.quiz) this.askQuiz(moment, moment.quiz);
+        else if (moment.kind !== 'fine') this.introduce(moment);
+        else this.renderComment(0);
+        this.renderStop();
+        this.renderActions();
+    }
+
+    /** A mistake there is no question about: the move, then « Suivant » shows why. */
+    private introduce({ kind, teaser }: Moment): void {
+        window.clearTimeout(this.commentTimer);
+        this.stage.open([this.shown(this.current)], [{ at: 0, shapes: [] }]);
+        const played = `Tu as joué <strong>${escapeHtml(frenchSan(this.moves[this.current - 1]!.san))}</strong>.`;
+        this.speak({ text: `${played} ${kind === 'chance' ? 'Tu avais mieux : regarde.' : 'Regarde la suite.'}`, mood: 'think', tone: 'sun' }, this.plainTitle(teaser));
+    }
+
+    private askQuiz({ index }: Moment, quiz: Quiz): void {
+        this.quiz = { quiz, hints: 0, done: null, found: [] };
+        this.element.classList.add('is-asking');
+        window.clearTimeout(this.commentTimer);
+        if (!quiz.after.length) {
+            this.retrying = { ply: index + 1, played: this.gameMoves[index]!.san };
+            this.stage.close();
+        } else {
+            // The answer of the opponent's one has to see, played on the board.
+            const way: Shown[] = [this.shown(this.current)];
+            for (const uci of quiz.after.slice(1)) {
+                const move = new Chess(way.at(-1)!.fen).move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] });
+                way.push({ fen: move.after, last: move.lan, move });
+            }
+            this.stage.open(way, [{ at: way.length - 1, shapes: [] }]);
         }
-        return this.moves.length;
+        this.badgesTarget.replaceChildren();
+        this.board.setMovable(quiz.does === 'touch' ? 'none' : quiz.side === 'w' ? 'white' : 'black');
+        this.speak({ text: quiz.text, mood: 'think', tone: 'sun' }, this.plainTitle(quiz.title));
+    }
+
+    /** A square touched while Michel asks for a piece. */
+    private touched(square: string): void {
+        const { quiz } = this;
+        if (!quiz || quiz.done || quiz.quiz.does !== 'touch' || !new Chess(this.shownFen).get(square as ChessSquare)) return;
+        const { answers, all } = quiz.quiz;
+        if (!answers.includes(square)) {
+            feedback().play('error');
+            this.board.markWrong(`${square}${square}` as Uci);
+            this.speak({ text: quiz.quiz.wrong(square), mood: 'think', tone: 'sun' }, this.plainTitle('Pas celle-là'));
+            return;
+        }
+        if (!quiz.found.includes(square)) quiz.found.push(square);
+        if (all && quiz.found.length < answers.length) {
+            feedback().play('select');
+            this.board.mark(quiz.found);
+            this.speak({ text: 'En voilà une. Et l’autre ? Touche-la.', mood: 'happy', tone: 'sun' }, this.plainTitle('Oui !'));
+            return;
+        }
+        feedback().play('success');
+        this.settle(square);
+    }
+
+    /** A move played on a board that is not the player's own turn: the opponent's answer, or the rest of a combination. */
+    private combined(move: Move): void {
+        const { quiz } = this;
+        if (!quiz) return;
+        const { answers, after, shown } = quiz.quiz;
+        if (answers.includes(move.lan)) {
+            feedback().play('success');
+            // Michel goes on from the move just found, when it is the one he shows.
+            const answer = shown && move.lan === answers[0] ? this.answerTo(shown) : null;
+            if (answer) this.showAnswer(answer, move);
+            else this.settle(move.lan);
+            return;
+        }
+        feedback().play('error');
+        this.speak({ text: quiz.quiz.wrong(move.lan), mood: 'think', tone: 'sun' }, this.plainTitle('Cherche encore'));
+        window.setTimeout(() => this.board.setPosition(this.shownFen, after.at(-1) ?? null), 450);
+    }
+
+    /** « Indice »: where to look. */
+    private giveHint(): void {
+        const { quiz } = this;
+        if (!quiz || quiz.done) return;
+        const hint = quiz.quiz.hints[quiz.hints++];
+        if (!hint) return;
+        feedback().play('select');
+        this.board.mark(hint.marks);
+        this.speak({ text: hint.text, mood: 'think', tone: 'sun' }, this.plainTitle('Un indice'));
+        this.renderActions();
+    }
+
+    private giveUp(): void {
+        const { shown } = this.quiz?.quiz ?? {};
+        const answer = shown && this.answerTo(shown);
+        if (answer) this.showAnswer(answer);
+        else this.settle(null);
+    }
+
+    /** The answer to a question, drawn on its board. @param found what the player has answered; null once he gives up */
+    private settle(found: string | null): void {
+        const { quiz } = this;
+        if (!quiz) return;
+        this.board.setShapes([]);
+        const { after, answers, does } = quiz.quiz;
+        const { title, text, shapes }: Said = quiz.quiz.tell(found);
+        const way: Shown[] = [this.shown(this.current)];
+        for (const uci of [...after.slice(1), ...(does === 'play' ? [found ?? answers[0]!] : [])]) {
+            const move = new Chess(way.at(-1)!.fen).move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] });
+            way.push({ fen: move.after, last: move.lan, move });
+        }
+        this.endQuiz(found ? 'found' : 'given');
+        this.stage.open(way, [{ at: way.length - 1, shapes }], found || does === 'touch' ? way.length - 1 : way.length - 2);
+        const said: CoachPart = { line: { text, mood: found ? 'cheer' : 'happy', tone: found ? 'good' : null }, titleHtml: this.plainTitle(title), colour: shapes[0]?.tone ?? 'reply' };
+        this.sayWithRule([said]);
+        this.renderStop();
+        this.renderActions();
+    }
+
+    private endQuiz(done: 'found' | 'given'): void {
+        if (!this.quiz) return;
+        this.quiz.done = done;
+        this.element.classList.remove('is-asking');
+        this.board.setMovable('both');
+    }
+
+    /** The way is over: the report again, with the two rules of the game once every stop has been gone through. */
+    private finishJourney(): void {
+        feedback().play(this.journeyDone ? 'success' : 'select');
+        this.renderMoments();
+        this.setView('summary');
+        this.summaryScrollTarget.scrollTo({ top: 0 });
+    }
+
+    /** Under the board: the stop, then its rule; and the way, under the header. */
+    private renderStop(): void {
+        if (!this.isGame) return;
+        const { moment } = this;
+        const left = !moment && this.element.classList.contains('is-at-stop');
+        this.element.classList.toggle('is-at-stop', moment !== null);
+        // Hidden at a moment, the curve had no size to be drawn at.
+        if (left) this.renderMiniCurve();
+        this.progressBarTarget.replaceChildren(...progress(this.moments.length, this.stopAt, this.passed));
+        if (moment && this.stopAt !== null) {
+            const place = `Moment ${this.stopAt + 1} sur ${this.moments.length}`;
+            this.ruleTarget.replaceChildren(ruleCard(moment, place, this.ruled));
+        }
+    }
+
+    // —— The player's level ——
+
+    private get level(): Level {
+        const chosen = this.levelValue as Level;
+        return LEVELS.includes(chosen) ? chosen : levelOf(this.isGame ? this.ratingValue : null);
+    }
+
+    openLevels(): void {
+        this.levelSheetTarget.querySelectorAll<HTMLInputElement>('input').forEach((input) => (input.checked = input.value === this.level));
+        openSheet(this.levelSheetTarget);
+    }
+
+    /** The level corrected by the player: the review is told again at once, and the next ones will be too. */
+    chooseLevel(event: Event): void {
+        this.levelValue = (event.currentTarget as HTMLInputElement).value;
+        feedback().play('select');
+        // The pages kept by Turbo still speak at the level before.
+        postJson(this.levelUrlValue, { level: this.levelValue }).then(() => cache.clear(), () => toast('Ton niveau n’a pas été enregistré : il ne vaut que pour cette fois.', 'error'));
+        this.coachCache = null;
+        this.verdictSaid = false;
+        this.forgetStops();
+        this.stopAt = null;
+        this.renderMoments();
+        this.sayVerdict(false);
+        window.setTimeout(() => this.levelSheetTarget.close(), 220);
     }
 
     // —— « Pourquoi ? », « Que jouer ? », « À toi » ——
@@ -472,7 +731,7 @@ export default class extends Controller<HTMLElement> {
     }
 
     /** @param found the move just found by the player: it is on the board already */
-    private showAnswer(answer: Demonstration, found: Uci | null = null): void {
+    private showAnswer(answer: Demonstration, found: Move | null = null): void {
         this.stopPlayback();
         window.clearTimeout(this.commentTimer);
         const at = this.retrying?.ply ?? this.current;
@@ -480,8 +739,10 @@ export default class extends Controller<HTMLElement> {
         let place = 0;
         const stops = answer.beats.map(({ boards, shapes }) => ({ at: (place += boards.length), shapes }));
         // During a try, the board is back before the move: it is played again, unless the answer starts from there.
-        const here = found ? way.findIndex(({ move }) => move?.lan === found) : this.retrying ? way.findIndex(({ fen }, i) => i < stops[0]!.at && fen === this.fenAt(at - 1)) : undefined;
+        const here = found ? way.findIndex(({ move }) => move?.lan === found.lan) : this.retrying ? way.findIndex(({ fen }, i) => i < stops[0]!.at && fen === this.fenAt(at - 1)) : undefined;
         this.endTry();
+        this.endQuiz(found ? 'found' : 'given');
+        this.shownThere.add(answer.question);
         this.answer = { ...answer, found };
         if (this.current !== at) {
             this.current = at;
@@ -503,24 +764,48 @@ export default class extends Controller<HTMLElement> {
         const ply = this.plyAt(this.current);
         if (!answer || !ply) return;
         const title = this.answerTitle(answer, ply);
-        const mood = answer.found ? 'cheer' : answer.question === 'play' ? 'happy' : 'think';
+        const mood = answer.found && answer.question === 'play' ? 'cheer' : answer.found || answer.question === 'play' ? 'happy' : 'think';
         const tone = answer.found || answer.question === 'play' ? 'good' : null;
+        // Straight from the question: the move played comes first.
+        const own = answer.question === 'why' && this.quiz && !this.quiz.quiz.after.length ? `Tu as joué <strong>${escapeHtml(frenchSan(ply.san))}</strong>. ` : '';
+        const first = answer.found && answer.question === 'play' ? 'Bravo ! ' : own;
         const parts = answer.beats.map(({ phrases, shapes }, i): CoachPart => ({
-            line: { text: `${answer.found && i === 0 ? 'Bravo ! ' : ''}${phrases.join(' ')}`, mood, tone },
+            line: { text: `${i === 0 ? first : ''}${phrases.join(' ')}`, mood, tone },
             titleHtml: title,
             // A step of its own, even with nothing drawn.
             colour: shapes[0]?.tone ?? 'reply',
         }));
-        this.sayParts(parts, { animate });
+        this.sayWithRule(parts, { animate });
+    }
+
+    private sayWithRule(parts: CoachPart[], options: Pick<PartsOptions, 'animate'> = {}): void {
+        this.sayParts([...parts, ...this.lastWord()], options);
+        this.words = parts;
+    }
+
+    /** Where there is no room for the card under the board, the rule of a moment is the last thing said there. */
+    private lastWord(): CoachPart[] {
+        const { moment } = this;
+        if (!moment || this.nextStep() || !this.element.classList.contains('is-ruleless')) return [];
+        return [{ line: { text: moment.rule, mood: 'happy', tone: 'sun' }, titleHtml: this.plainTitle('À retenir'), colour: 'reply' }];
     }
 
     /** Above an answer: the verdict on the move, or whose move is shown instead; and the evaluation it leads to. */
-    private answerTitle({ about, found }: Demonstration & { found: Uci | null }, ply: ReportPly): string {
+    private answerTitle({ about, found }: Demonstration & { found: Move | null }, ply: ReportPly): string {
         const san = frenchSan(ply.san);
+        const { moment } = this;
+        if (moment) {
+            const at = about === 'move' || about === 'answer' ? this.current : this.current - 1;
+            // Nearly as good is not as good: the evaluation is that of the best move.
+            const other = !!found && about === 'instead' && found.lan !== ply.best;
+            const lesson = found ? `Oui, ${frenchSan(found.san)} !` : this.answer?.question === 'play' ? moment.remedy ?? moment.lesson : moment.lesson;
+            // The sign of the move beside what it costs; not where the lines compared say it already.
+            const sign = this.answer?.question === 'why' ? classBadge(ply.class, false).outerHTML : '';
+            return `${this.plainTitle(lesson)}${other ? '' : moment.compared.length && this.level === 'confirme' ? sign : this.shownEval(at) || sign}`;
+        }
         const heads = { move: this.verdictHead(ply), instead: this.plainTitle(`À la place de ${san}`), answer: this.plainTitle('Ta réponse'), chance: this.plainTitle('L’occasion') };
         const from = about === 'instead' || about === 'chance' ? this.current - 1 : this.current;
-        // Nearly as good is not as good: the evaluation is that of the best move.
-        const evaluation = found && found !== ply.best ? '' : frenchEval(this.evalAfter(from));
+        const evaluation = found && found.lan !== ply.best ? '' : frenchEval(this.evalAfter(from));
         return `${found ? this.plainTitle('Trouvé !') : heads[about]}<span class="coach-head-eval">${evaluation}</span>`;
     }
 
@@ -550,11 +835,18 @@ export default class extends Controller<HTMLElement> {
 
     /** « À toi »: back before one's own mistake, to find a better move. One that is not good enough is taken back. */
     retry(): void {
+        if (this.quiz && !this.quiz.done) {
+            this.giveHint();
+            return;
+        }
         const ply = this.plyAt(this.current);
         if (!this.retryable() || !ply) return;
         this.stopPlayback();
         const target = this.current;
+        const { stopAt } = this;
         this.show(target - 1, true, false);
+        this.stopAt = stopAt;
+        this.renderStop();
         this.retrying = { ply: target, played: ply.san };
         this.element.classList.add('is-retrying');
         // The player's turn to look: nothing is shown on the board.
@@ -571,13 +863,14 @@ export default class extends Controller<HTMLElement> {
         const answer = this.answers.tried(ply - 1, move.lan);
         if (answer) {
             feedback().play('success');
-            this.showAnswer(answer, move.lan);
+            this.showAnswer(answer, move);
             return;
         }
         if (move.lan === this.gameMoves[ply - 1]?.lan) {
             this.speak({ text: `C’est le coup de la partie, <strong>${escapeHtml(frenchSan(played))}</strong> : cherche autre chose !`, mood: 'think', tone: 'sun' }, this.plainTitle('À toi'));
         } else {
-            this.speak({ text: `<strong>${escapeHtml(frenchSan(move.san))}</strong> ? Il y a mieux… Essaie encore.`, mood: 'oops', tone: 'sun' }, this.plainTitle('À toi'));
+            const text = this.quiz?.quiz.wrong(move.lan) ?? `<strong>${escapeHtml(frenchSan(move.san))}</strong> ? Il y a mieux… Essaie encore.`;
+            this.speak({ text, mood: 'oops', tone: 'sun' }, this.plainTitle(this.quiz ? 'Cherche encore' : 'À toi'));
         }
         feedback().play('error');
         window.setTimeout(() => this.board.setPosition(...this.position(this.current)), 450);
@@ -654,7 +947,12 @@ export default class extends Controller<HTMLElement> {
             return;
         }
         this.renderQuestions();
-        if (this.answer && (this.stage.walking || this.coach?.more)) {
+        this.learn();
+        if (this.quiz && !this.quiz.done) {
+            this.sayNext('la réponse', 'Suivant : la réponse');
+            return;
+        }
+        if ((this.answer || this.stopAt !== null) && (this.stage.walking || this.coach?.more)) {
             this.nextButtonTarget.disabled = false;
             this.nextHintTarget.textContent = 'la suite';
             this.nextButtonTarget.setAttribute('aria-label', 'Suivant : la suite de l’explication');
@@ -666,10 +964,44 @@ export default class extends Controller<HTMLElement> {
             this.nextButtonTarget.setAttribute('aria-label', `Aller directement à ${this.moveName(this.playTarget - 1)}`);
             return;
         }
-        const target = this.nextStop();
-        this.nextButtonTarget.disabled = target === null;
-        this.nextHintTarget.textContent = target !== null && target > this.current + 1 ? this.moveName(target - 1) : '';
-        this.nextButtonTarget.setAttribute('aria-label', target !== null && target > this.current + 1 ? `Suivant : les coups jusqu’à ${this.moveName(target - 1)}` : 'Coup suivant');
+        const step = this.nextStep();
+        if (step) {
+            const text = step === 'play' ? 'que jouer ?' : this.quiz ? 'ce que tu as joué' : 'pourquoi ?';
+            this.sayNext(text, `Suivant : ${text}`);
+            return;
+        }
+        if (this.moments.length && this.variationFrom === null) {
+            const next = this.nextOnTheWay();
+            const text = next !== null ? `moment ${next + 1}` : this.moments.some((_, i) => i !== this.stopAt && !this.passed.has(i)) ? 'le bilan' : 'à retenir';
+            this.sayNext(text, `Suivant : ${text}`);
+            return;
+        }
+        this.nextButtonTarget.disabled = this.nextStop() === null;
+        this.nextHintTarget.textContent = '';
+        this.nextButtonTarget.setAttribute('aria-label', 'Coup suivant');
+    }
+
+    private sayNext(text: string, label: string): void {
+        this.nextButtonTarget.disabled = false;
+        this.nextHintTarget.textContent = text;
+        this.nextButtonTarget.setAttribute('aria-label', label);
+    }
+
+    /** A stop shown to its end: its rule appears under the board. */
+    private learn(): void {
+        const { stopAt } = this;
+        if (stopAt === null || this.ruled || (this.quiz && !this.quiz.done) || this.stage.walking || this.coach?.more || this.nextStep()) return;
+        this.passed.add(stopAt);
+        keepSeenStops(this.path, this.moments.flatMap(({ index }, i) => (this.passed.has(i) ? [index] : [])));
+        this.ruled = true;
+        this.renderStop();
+    }
+
+    /** Other moments, or others words for them: the way starts again. */
+    private forgetStops(): void {
+        this.passed.clear();
+        this.overBefore = false;
+        keepSeenStops(this.path, []);
     }
 
     /** Which questions Michel can answer about the move shown, the one he is answering, and whether he has done. */
@@ -684,8 +1016,12 @@ export default class extends Controller<HTMLElement> {
             button.classList.toggle('is-read', asked && over);
             button.disabled = !asked && !this.answerTo(question) && !(question === 'play' && this.engineAnswers());
         }
-        this.retryButtonTarget.disabled = !this.retryable() && !this.retrying;
-        this.retryButtonTarget.setAttribute('aria-pressed', String(this.retrying !== null));
+        const asking = !!this.quiz && !this.quiz.done;
+        // The hints given, there is the answer left: « Suivant ».
+        this.retryButtonTarget.disabled = asking ? this.quiz!.hints >= this.quiz!.quiz.hints.length : !this.retryable() && !this.retrying;
+        this.retryButtonTarget.setAttribute('aria-pressed', String(this.element.classList.contains('is-retrying')));
+        this.retryButtonTarget.classList.toggle('is-hint', asking);
+        this.tryLabelTarget.textContent = asking ? 'Indice' : 'À toi';
     }
 
     /** Off the review, « Que jouer ? » is for the engine. */
@@ -808,6 +1144,7 @@ export default class extends Controller<HTMLElement> {
         this.clearTimers();
         this.reviewed = null;
         this.verdictSaid = false;
+        this.forgetStops();
         this.analyse();
         this.setState('progress');
         this.setView('summary', false);
@@ -876,10 +1213,7 @@ export default class extends Controller<HTMLElement> {
             recapture: isRecapture(this.gameMoves[i - 1] ?? null, move),
         }));
         const reviewedPlies = review(plies, evals);
-        const evidence = await this.investigate(reviewedPlies, probes);
-        reviewedPlies.forEach((p, i) => {
-            if (isError(p.class) && seconds[i]) evidence[i] = { ...(evidence[i] ?? {}), second: seconds[i]! };
-        });
+        const evidence = keepSeconds(reviewedPlies, await this.investigate(reviewedPlies, probes), seconds);
         if (!this.element.isConnected) return;
         this.renderProgress(100, positions.length, positions.length, performance.now() - started);
         this.accuracy = { white: gameAccuracy(reviewedPlies, evals, 'white'), black: gameAccuracy(reviewedPlies, evals, 'black') };
@@ -889,14 +1223,12 @@ export default class extends Controller<HTMLElement> {
         this.rerunButtonTargets.forEach((b) => (b.disabled = false));
         feedback().play('success');
         this.setState('done');
-        this.panelTabTargets.forEach((tab) => tab.dataset.panel === 'move' && (tab.hidden = false));
-        this.selectPanel('move');
         this.renderSummary('full');
         this.show(this.current, true, false);
         if (this.saveUrlValue && this.pristine) {
             try {
                 const feats = this.isGame ? (this.gameCoach()?.feats(this.player).map((f) => f.code) ?? []) : [];
-                const answer = await postJson<{ reward: Reward; mistakes: number }>(this.saveUrlValue, { plies: reviewedPlies.map((p, i) => toPayload(p, evidence[i], reviewedPlies[i - 1])), accuracy: this.accuracy, feats });
+                const answer = await postJson<{ reward: Reward; mistakes: number }>(this.saveUrlValue, { plies: reviewedPlies.map((p, i) => toPayload(p, evidence[i], reviewedPlies[i - 1], this.isGame && isError(p.class) ? this.gameCoach()?.lessonOf(i) : null)), accuracy: this.accuracy, feats });
                 this.renderNext(answer.mistakes);
                 // The rewards come once the report has shown itself.
                 this.later(() => celebrate(answer.reward), TIMING.celebrate);
@@ -979,6 +1311,10 @@ export default class extends Controller<HTMLElement> {
     }
 
     private onMove(move: Move): void {
+        if (this.quiz && !this.quiz.done && this.quiz.quiz.after.length) {
+            this.combined(move);
+            return;
+        }
         if (this.retrying && this.current === this.retrying.ply - 1) {
             this.tried(move);
             return;
@@ -1036,7 +1372,13 @@ export default class extends Controller<HTMLElement> {
         }
         this.stage.close();
         this.answer = null;
+        this.endQuiz('given');
+        this.quiz = null;
         this.current = ply;
+        const stop = passing || this.variationFrom !== null ? -1 : this.moments.findIndex(({ index }) => index + 1 === ply);
+        this.stopAt = stop >= 0 ? stop : null;
+        // Come to by the moves, a stop has no question any more: its rule is there at once.
+        this.ruled = this.stopAt !== null;
         this.engineMove = null;
         this.board.setShapes([]);
         this.renderMoves();
@@ -1049,6 +1391,7 @@ export default class extends Controller<HTMLElement> {
         }
         this.renderMoveCard();
         this.renderCursor();
+        this.renderStop();
         this.renderActions();
         this.analyse();
         if (this.panelShown === 'explorer') void this.explore();
@@ -1172,6 +1515,8 @@ export default class extends Controller<HTMLElement> {
      */
     private scenesOf(at: number): MoveScene[] {
         const ply = this.plyAt(at);
+        const praise = ply && this.coach ? this.moments.find(({ index }) => index + 1 === at)?.praise : null;
+        if (praise) return [{ text: praise.text, mood: 'cheer', tone: 'good', shapes: praise.shapes }];
         const scenes = this.reading(at);
         if (ply && this.coach) return moveScenes(ply.class, frenchSan(ply.san), this.isMine(at - 1), scenes);
         return scenes.filter((scene) => scene.shapes.length).slice(0, 1).map((scene) => ({ ...scene, text: scene.phrases.join(' '), mood: 'think' }));
@@ -1186,7 +1531,7 @@ export default class extends Controller<HTMLElement> {
     }
 
     private coachOptions(): CoachOptions {
-        return { viewer: this.isGame ? this.player : null, level: levelOf(this.isGame ? this.ratingValue : null) };
+        return { viewer: this.isGame ? this.player : null, level: this.level, habits: this.habitsValue, result: this.result, first: this.firstColor };
     }
 
     /**
@@ -1198,11 +1543,13 @@ export default class extends Controller<HTMLElement> {
      * the board, not written word by word.
      */
     private speak(line: Line, title: string, options: SayOptions = {}): void {
+        this.words = null;
         this.coach?.say(line, { ...options, animate: false, titleHtml: title });
     }
 
     /** The parts in the bubble, from the first; as the reader turns to one, the board shows it. */
     private sayParts(parts: CoachPart[], options: Pick<PartsOptions, 'animate'> = {}): void {
+        this.words = null;
         this.coach?.sayParts(parts, {
             ...options,
             onPart: (index) => {
@@ -1220,7 +1567,13 @@ export default class extends Controller<HTMLElement> {
 
     /** A scene in the bubble: the verdict on the move and the evaluation above it. */
     private scenePart(scene: MoveScene, ply: ReportPly): CoachPart {
-        return { line: scene, titleHtml: `${this.verdictHead(ply)}<span class="coach-head-eval">${frenchEval(this.evalAfter(this.current))}</span>`, colour: scene.shapes[0]?.tone };
+        const head = this.moment ? this.plainTitle(this.moment.lesson) : this.verdictHead(ply);
+        return { line: scene, titleHtml: `${head}${this.shownEval(this.current)}`, colour: scene.shapes[0]?.tone };
+    }
+
+    /** The evaluation beside a title: a beginner reads words, not figures. */
+    private shownEval(ply: number): string {
+        return this.level === 'debutant' ? '' : `<span class="coach-head-eval">${frenchEval(this.evalAfter(ply))}</span>`;
     }
 
     private plainTitle(text: string): string {
@@ -1250,7 +1603,7 @@ export default class extends Controller<HTMLElement> {
                 return;
             }
             if (this.current === 0) {
-                this.speak(reviewStart(), this.plainTitle('Position de départ'));
+                this.speak(reviewStart(this.moments.length > 0), this.plainTitle('Position de départ'));
                 return;
             }
             const ply = this.plyAt(this.current);
@@ -1258,7 +1611,7 @@ export default class extends Controller<HTMLElement> {
                 this.speak({ text: 'Ce coup n’est pas dans l’analyse : le moteur te dira ce qu’il en pense.', mood: 'think' }, this.plainTitle(this.moveName(this.current - 1)));
                 return;
             }
-            this.sayParts(this.scenes.map((scene) => this.scenePart(scene, ply)));
+            this.sayWithRule(this.scenes.map((scene) => this.scenePart(scene, ply)));
             if (ply.class === 'blunder' && this.isMine(this.current - 1)) feedback().play('heavy');
         }, delay);
     }
@@ -1461,7 +1814,6 @@ export default class extends Controller<HTMLElement> {
         });
         this.panelBodyTargets.forEach((body) => (body.hidden = body.dataset.panel !== available));
         if (available === 'explorer') void this.explore();
-        if (available === 'move') this.renderMiniCurve();
     }
 
     /**
@@ -1470,17 +1822,25 @@ export default class extends Controller<HTMLElement> {
      * the shortest screens, the questions share the row of the bar.
      */
     private layout(): void {
-        if (this.isBoardLayout) this.element.classList.toggle('is-compact', !window.matchMedia(WIDE).matches);
-        else {
-            // The room between the moves and the bar, however it is used now.
-            const [panel, questions] = [this.panelAreaTarget, this.questionsTarget];
-            const rest = panel.parentElement!;
-            const room = [...rest.children].reduce((left, row) => (row === panel || row === questions ? left : left - (row as HTMLElement).offsetHeight), rest.clientHeight);
-            this.element.classList.toggle('is-tight', room < QUESTIONS);
-            this.element.classList.toggle('is-compact', room - QUESTIONS < PANEL);
-        }
+        this.element.classList.toggle('is-compact', !window.matchMedia(WIDE).matches);
+        this.fitRoom();
         if (!this.element.classList.contains('is-compact')) this.closePanel();
         if (this.reviewed && this.hasSummaryViewTarget) this.renderCurves();
+    }
+
+    /** The room between the moves and the bar, however it is used now: for the questions, and for the rule under them. */
+    private fitRoom(): void {
+        // Behind the report, the review has not its own height.
+        if (this.isBoardLayout || this.viewShown !== 'review') return;
+        const rest = this.panelAreaTarget.parentElement!;
+        const own: Element[] = [this.panelAreaTarget, this.questionsTarget, this.ruleTarget.parentElement!];
+        const room = [...rest.children].reduce((left, row) => (own.includes(row) ? left : left - (row as HTMLElement).offsetHeight), rest.clientHeight);
+        this.element.classList.toggle('is-tight', room < QUESTIONS);
+        const ruleless = room - QUESTIONS < RULE;
+        if (ruleless === this.element.classList.contains('is-ruleless')) return;
+        this.element.classList.toggle('is-ruleless', ruleless);
+        // The rule goes from its card to the bubble, or back.
+        if (this.words) this.sayWithRule(this.words, { animate: false });
     }
 
     private async explore(): Promise<void> {
@@ -1551,7 +1911,7 @@ export default class extends Controller<HTMLElement> {
         this.readoutTextTarget.innerHTML = '<span class="readout-hint">Elle se dessine pendant l’analyse…</span>';
         this.readoutGoTarget.disabled = true;
         this.selected = null;
-        this.destroyMiniBoards();
+        this.cards?.destroy();
         this.momentsTarget.replaceChildren();
     }
 
@@ -1609,21 +1969,40 @@ export default class extends Controller<HTMLElement> {
         }
         if (state === 'progress' || !this.reviewed) return;
         const mine = this.reviewed.filter((_, i) => this.isMine(i));
-        const result = (['win', 'loss', 'draw'].includes(this.resultValue) ? this.resultValue : null) as 'win' | 'loss' | 'draw' | null;
+        const { result } = this;
         // The verdict is drawn once; going back to the report shows it again as it was.
-        if (!this.verdictSaid) this.verdict = this.withStory(reviewSummary(this.accuracy[this.player] ?? null, mine.filter((p) => p.class === 'blunder').length, mine.filter((p) => p.class === 'mistake').length, result), result);
-        this.speak(this.verdict!, this.plainTitle('Le bilan'), { animate: animate && !this.verdictSaid });
+        if (this.journeyDone) {
+            this.speak(journeyOver(this.keptStops().length, this.overBefore), this.plainTitle(this.overBefore ? 'À retenir' : 'C’est fini !'), { animate });
+            return;
+        }
+        if (this.passed.size) {
+            this.speak(journeyLeft(this.moments.length - this.passed.size), this.plainTitle('On continue ?'), { animate });
+            return;
+        }
+        if (!this.verdictSaid) this.verdict = reviewSummary(this.accuracy[this.player] ?? null, mine.filter((p) => p.class === 'blunder').length, mine.filter((p) => p.class === 'mistake').length, result);
+        const story = this.gameCoach()?.story(this.player, result, this.firstColor);
+        if (story) {
+            const [first = '', second = ''] = story.text.match(/(?:[^.!?]|\.(?=\S))+[.!?]+(?:\s|$)/g) ?? [story.text];
+            const told = this.moments.find(({ index }) => index === story.ply);
+            const count = this.moments.length;
+            const chosen = count ? `J’ai choisi ${count > 1 ? `${['', '', 'deux', 'trois', 'quatre', 'cinq'][count]} moments` : 'un moment'} à revoir.` : '';
+            this.speak({ text: `${first}${second}${chosen}`.trim(), mood: story.mood, tone: null }, this.plainTitle(this.level === 'debutant' && told?.kind === 'fine' ? told.lesson : story.title), { animate: animate && !this.verdictSaid });
+        } else this.speak(this.verdict!, this.plainTitle('Le bilan'), { animate: animate && !this.verdictSaid });
         this.verdictSaid = true;
     }
 
-    /** The word of the game and the player's fine moves (domain/coach), before the accuracy. */
-    private withStory(summary: Line, result: 'win' | 'loss' | 'draw' | null): Line {
-        const coach = this.isGame ? this.gameCoach() : null;
-        const story = coach?.story(this.player, result, this.firstColor);
-        if (!coach || !story) return summary;
-        const feats = coach.feats(this.player);
-        const mentions = feats.length ? ` ${feats.length > 1 ? 'Tes beaux coups' : 'Ton beau coup'} : ${feats.map((f) => `${f.label.toLowerCase()} (${escapeHtml(this.moveName(f.ply))})`).join(', ')}.` : '';
-        return { text: `<strong>${escapeHtml(story.title)}.</strong> ${story.text}${mentions} ${summary.text}`, mood: story.mood, tone: summary.tone ?? null };
+    /** How the game ended for the player it is reviewed for. */
+    private get result(): 'win' | 'loss' | 'draw' | null {
+        return ['win', 'loss', 'draw'].includes(this.resultValue) ? this.resultValue as 'win' | 'loss' | 'draw' : null;
+    }
+
+    private get journeyDone(): boolean {
+        return this.moments.length > 0 && this.moments.every((_, i) => this.passed.has(i));
+    }
+
+    /** The rules to take away, with the stops they come from. */
+    private keptStops(): Moment[] {
+        return keepers(this.moments);
     }
 
     /**
@@ -1681,7 +2060,7 @@ export default class extends Controller<HTMLElement> {
     }
 
     private renderMiniCurve(): void {
-        if (!this.reviewed || this.panelShown !== 'move') return;
+        if (!this.reviewed || !this.isGame) return;
         const points = [winPercent(START_EVAL), ...this.reviewed.map((p) => winPercent({ cp: p.cp, mate: p.mate }))];
         this.drawCurve(this.miniGraphTarget, points, points.length, { dots: true });
         this.bindScrub(this.miniGraphTarget, points.length, (ply) => {
@@ -1708,10 +2087,13 @@ export default class extends Controller<HTMLElement> {
         const area = points.length ? `${line} L${x(last).toFixed(1)} ${height} L${x(0).toFixed(1)} ${height} Z` : '';
         let extra = '';
         if (options.phases) {
+            const near = this.phases.middlegame !== null && this.phases.endgame !== null && x(this.phases.endgame) - x(this.phases.middlegame) < 64 && x(this.phases.middlegame) > 60;
             for (const [phase, label] of [['middlegame', 'Milieu'], ['endgame', 'Finale']] as const) {
                 const start = this.phases[phase];
                 if (start === null || start <= 0 || start >= total - 1 || (phase === 'middlegame' && start === this.phases.endgame)) continue;
-                extra += `<line class="curve-phase" x1="${x(start).toFixed(1)}" x2="${x(start).toFixed(1)}" y1="0" y2="${height}"/><text class="curve-phase-label" x="${(x(start) + 4).toFixed(1)}" y="14">${label}</text>`;
+                // Two phases that start near each other: their names on either side of their lines, not one over the other.
+                const left = near && phase === 'middlegame';
+                extra += `<line class="curve-phase" x1="${x(start).toFixed(1)}" x2="${x(start).toFixed(1)}" y1="0" y2="${height}"/><text class="curve-phase-label" x="${(x(start) + (left ? -4 : 4)).toFixed(1)}" y="14"${left ? ' text-anchor="end"' : ''}>${label}</text>`;
             }
         }
         let dots = '';
@@ -1807,106 +2189,56 @@ export default class extends Controller<HTMLElement> {
         }
     }
 
-    /** The key moments: cards with the position, the move played and the one to play. */
+    /** The stops of the game: cards with their board and their question; once they are all seen, its two rules above them. */
     private renderMoments(): void {
         if (!this.reviewed) return;
-        this.destroyMiniBoards();
-        const moments = keyMoments(this.reviewed, (i) => this.isMine(i));
-        const mine = moments.filter((m) => m.mine && m.class !== 'inaccuracy').length;
-        const gifts = moments.filter((m) => !m.mine).length;
-        this.momentsHintTarget.textContent = [mine ? `${mine} à revoir` : '', gifts ? `${gifts} cadeau${gifts > 1 ? 'x' : ''} adverse${gifts > 1 ? 's' : ''}` : ''].filter(Boolean).join(' · ');
-        if (moments.length === 0) {
-            const clean = document.createElement('div');
-            clean.className = 'sheet moment-clean';
-            clean.innerHTML = '<span class="next-icon tone-sage" aria-hidden="true">★</span><p><strong>Aucune erreur grave.</strong><br><span class="muted">Pas une gaffe, pas une erreur : une partie propre de bout en bout. Chapeau !</span></p>';
-            this.momentsTarget.replaceChildren(clean);
-            return;
-        }
-        this.momentsTarget.replaceChildren(...moments.map((moment, index) => this.momentCard(moment, index)));
+        this.cards?.destroy();
+        this.cards = new MomentCards(this.player, this.level);
+        const { moments } = this;
+        const done = this.journeyDone;
+        this.element.dataset.journey = done ? 'done' : 'open';
+        this.element.dataset.level = this.level;
+        this.levelNameTarget.textContent = LEVEL_NAMES[this.level];
+        this.momentsTitleTarget.textContent = done || !moments.length ? 'Les moments' : moments.length > 1 ? `${moments.length} moments à revoir` : 'Un moment à revoir';
+        this.dockLabelTarget.textContent = this.passed.size && !done ? 'Continuer avec Michel' : 'Revoir avec Michel';
+        const stops = moments.map((moment, i) => this.cardOf(moment, i));
+        this.keepersTarget.replaceChildren(...(done ? this.keptStops().map((moment) => this.cards!.keeper(stops[moments.indexOf(moment)]!, moments.indexOf(moment), this.habitOf(moment))) : []));
+        if (moments.length) this.momentsTarget.replaceChildren(...this.cards.list(stops));
+        // Reviewed before Michel read the engine's lines, or nothing there that he can explain, or nothing wrong.
+        else this.momentsTarget.replaceChildren(noMoment(!this.gameCoach() ? 'old' : this.reviewed.some((ply, i) => this.isMine(i) && isError(ply.class) && ply.class !== 'inaccuracy') ? 'subtle' : 'clean'));
+        this.renderTraining();
     }
 
-    private momentCard(moment: KeyMoment, index: number): HTMLElement {
-        const ply = this.reviewed![moment.index]!;
-        const move = this.gameMoves[moment.index]!;
-        const card = document.createElement('button');
-        card.type = 'button';
-        card.className = 'moment-card';
-        card.dataset.class = moment.class;
-        card.dataset.ply = String(moment.index + 1);
-        card.dataset.action = 'analysis#openAt';
-        card.style.setProperty('--i', String(index));
-        card.setAttribute('aria-label', `${this.moveName(moment.index)}, ${LABELS[moment.class]} : revoir ce coup`);
-
-        const boardBox = document.createElement('span');
-        boardBox.className = 'moment-board';
-        const host = document.createElement('span');
-        host.className = 'moment-board-host';
-        const signs = document.createElement('span');
-        signs.className = 'insight-host';
-        boardBox.append(host, signs);
-
-        const kind: Record<string, string> = moment.mine
-            ? { blunder: 'Ta gaffe', mistake: 'Ton erreur', inaccuracy: 'Ton imprécision' }
-            : { blunder: 'Sa gaffe', mistake: 'Son erreur', inaccuracy: 'Son imprécision' };
-        const body = document.createElement('span');
-        body.className = 'moment-body';
-        const kicker = document.createElement('span');
-        kicker.className = 'moment-kicker';
-        kicker.textContent = moment.mine ? kind[moment.class] ?? '' : `${kind[moment.class] ?? ''} · ta chance`;
-        if (moment.turning) {
-            const turn = document.createElement('span');
-            turn.className = 'moment-turn';
-            turn.textContent = 'Le tournant';
-            kicker.append(turn);
-        }
-        const title = document.createElement('span');
-        title.className = 'moment-move';
-        const name = document.createElement('strong');
-        name.textContent = this.moveName(moment.index);
-        title.append(name, classBadge(moment.class, false));
-        const best = document.createElement('span');
-        best.className = 'moment-best';
-        if (moment.mine) {
-            best.innerHTML = ply.bestSan && ply.best !== move.lan ? `Mieux : <strong>${escapeHtml(frenchSan(ply.bestSan))}</strong>` : '';
-        } else {
-            const answer = this.reviewed![moment.index + 1];
-            const played = !!answer?.best && answer.best === this.gameMoves[moment.index + 1]?.lan;
-            best.innerHTML = answer?.bestSan ? `${played ? 'Bien répondu' : 'Ta meilleure réponse'} : <strong>${escapeHtml(frenchSan(answer.bestSan))}</strong>` : 'Une occasion à saisir';
-        }
-        const swing = document.createElement('span');
-        swing.className = 'moment-eval';
-        const before = moment.index === 0 ? START_EVAL : { cp: this.reviewed![moment.index - 1]!.cp, mate: this.reviewed![moment.index - 1]!.mate };
-        swing.innerHTML = `${escapeHtml(frenchEval(before))}<span aria-hidden="true">→</span>${escapeHtml(frenchEval({ cp: ply.cp, mate: ply.mate }))}`;
-        body.append(kicker, title, best, swing);
-
-        const chevron = document.createElement('span');
-        chevron.className = 'moment-chevron';
-        chevron.innerHTML = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>';
-        card.append(boardBox, body, chevron);
-
-        // The first drawing of the move, the one the review opens on: the danger, or the chance.
-        const shapes = this.scenesOf(moment.index + 1).find((scene) => scene.shapes.length)?.shapes ?? [];
-        const { fen, last } = this.shown(moment.index + 1);
-        requestAnimationFrame(() => {
-            if (!host.isConnected) return;
-            const ground = Chessground(host, {
-                fen,
-                ...(last ? { lastMove: [last.slice(0, 2), last.slice(2, 4)] as Key[] } : {}),
-                orientation: this.player,
-                viewOnly: true,
-                coordinates: false,
-                animation: { enabled: false },
-                drawable: { enabled: false, visible: false },
-            });
-            this.miniBoards.push(ground);
-            new BoardArrows(signs, () => ground, true).draw(shapes, this.player);
-        });
-        return card;
+    /** What to train on, from the mistake of the game that counts most. */
+    private renderTraining(): void {
+        if (!this.hasTrainTarget) return;
+        const faults = this.moments.filter(({ kind }) => kind !== 'fine').sort((a, b) => b.score - a.score);
+        const [theme, name] = faults.flatMap(({ key }) => [trainingFor(key) ?? []].filter((training) => training.length))[0] ?? [];
+        this.trainTarget.href = `${this.trainTarget.dataset.base}${theme ? `/${theme}` : ''}`;
+        this.trainLabelTarget.textContent = theme ? `S’entraîner : ${name}` : 'S’entraîner avec des problèmes';
     }
 
-    private destroyMiniBoards(): void {
-        this.miniBoards.forEach((ground) => ground.destroy());
-        this.miniBoards = [];
+    private cardOf(moment: Moment, at: number): MomentStop {
+        const { index, quiz } = moment;
+        const ply = this.reviewed![index]!;
+        const seen = this.passed.has(at);
+        // A stop asked about shows the board of its question; and, as any mistake not seen yet, nothing that gives it away.
+        const asked = !!quiz && !seen;
+        const board = this.shown(asked ? this.boardOf(moment) : index + 1);
+        const shapes = asked || (!seen && moment.kind !== 'fine') ? [] : this.scenesOf(index + 1).find((scene) => scene.shapes.length)?.shapes ?? [];
+        return {
+            moment, seen,
+            move: this.moveName(index),
+            class: ply.class,
+            before: this.evalAfter(moment.gift ? index - 1 : index),
+            after: { cp: ply.cp, mate: ply.mate },
+            board: { fen: board.fen, last: board.last, shapes },
+        };
+    }
+
+    /** « Troisième fois en un mois »: a mistake that comes back. */
+    private habitOf({ times }: Moment): string {
+        return times > 1 ? `${ORDINALS[times] ?? `${times}e`} fois en un mois` : '';
     }
 
     /** The moves by class: a bar of each side's moves, then the counts side by side. */
@@ -2012,25 +2344,6 @@ export default class extends Controller<HTMLElement> {
     };
 }
 
-function classBadge(cls: MoveClass, animate: boolean): HTMLElement {
-    const badge = document.createElement('span');
-    badge.className = 'class-badge';
-    badge.dataset.class = cls;
-    if (ICONS[cls]) badge.innerHTML = ICONS[cls]!;
-    else badge.textContent = GLYPHS[cls];
-    badge.title = LABELS[cls];
-    badge.setAttribute('aria-label', LABELS[cls]);
-    if (!animate) badge.style.animation = 'none';
-    return badge;
-}
-
-/** "+1,4", "−0,3", "#3": an evaluation written the French way. */
-function frenchEval(evaluation: { cp: number | null; mate: number | null }): string {
-    // Less than a twentieth of a pawn is an even game, without a sign: never « −0,0 ».
-    if (evaluation.mate === null && Math.abs(evaluation.cp ?? 0) < 5) return '0,0';
-    return formatEvaluation(evaluation).replace('.', ',');
-}
-
 function accuracyColor(value: number | null): string {
     if (value === null) return 'var(--color-faint)';
     return value >= 85 ? 'var(--color-sage)' : value >= 70 ? 'var(--color-teal)' : value >= 55 ? 'var(--color-sun)' : 'var(--color-coral)';
@@ -2056,8 +2369,11 @@ function countUp(element: Element, value: number | null, duration: number): void
     requestAnimationFrame(step);
 }
 
-/** What the server keeps of a move: with, for an error, the idea it missed (« Mes erreurs », the session's motifs). */
-function toPayload(ply: ReviewedPly, evidence: PlyEvidence | undefined, before: ReviewedPly | undefined): Record<string, unknown> {
+/**
+ * What the server keeps of a move: with, for an error, the idea it missed (« Mes erreurs », the session's motifs), and
+ * what it teaches, to be told again when it comes back in another game.
+ */
+function toPayload(ply: ReviewedPly, evidence: PlyEvidence | undefined, before: ReviewedPly | undefined, lesson: string | null | undefined): Record<string, unknown> {
     const missed = before && evidence?.best && isError(ply.class) ? gameIdea(before.fen, [before.uci, ...evidence.best.moves]) : null;
-    return { fen: ply.fen, san: ply.san, uci: ply.uci, cp: ply.cp, mate: ply.mate, best: ply.best, bestSan: ply.bestSan, class: ply.class, loss: ply.loss, ...(evidence ? { evidence } : {}), ...(missed ? { motif: missed } : {}) };
+    return { fen: ply.fen, san: ply.san, uci: ply.uci, cp: ply.cp, mate: ply.mate, best: ply.best, bestSan: ply.bestSan, class: ply.class, loss: ply.loss, ...(evidence ? { evidence } : {}), ...(missed ? { motif: missed } : {}), ...(lesson ? { lesson } : {}) };
 }

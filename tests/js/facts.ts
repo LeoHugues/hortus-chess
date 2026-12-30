@@ -192,7 +192,7 @@ const CLAIMS: ReadonlyArray<readonly [string, Check]> = [
         !!last?.captured && last.to === square && own.to !== square && legal(before.fen).some(({ to }) => to === square)],
     ['Il y avait mat en un coup', (_, { before }) => legal(before.fen).some(({ san }) => san.includes('#'))],
     [`(?:pouvais|pouvait) clouer (${PIECE}) sur (${PIECE})`, ([name, behind], { before, reader }) => legal(before.fen).some((move) => through(new Board(move.after, reader), name!, behind!, move.to))],
-    [`(?:pouvais|pouvait) gagner un coup en attaquant (${PIECE})`, ([name], { before, reader }) => legal(before.fen).some((move) => new Board(move.after, reader).struck(name!, move.to))],
+    [`(?:pouvais|pouvait) gagner un (?:coup|temps) en attaquant (${PIECE})`, ([name], { before, reader }) => legal(before.fen).some((move) => new Board(move.after, reader).struck(name!, move.to))],
     ['Une fourchette était possible', (_, { before }) => legal(before.fen).some((move) => attacked(move).length > 1)],
     ['Une enfilade était possible', (_, { before, reader }) => legal(before.fen).some((move) => {
         const board = new Board(move.after, reader);

@@ -96,7 +96,7 @@ describe('Michel reads the reference game', () => {
     it('leaves what to play, and the rule to take away, to the one who asks', () => {
         for (const viewer of ['white', 'black'] as const) plies.forEach((_, i) => expect(text(i, viewer)).not.toMatch(/Mieux|plus précis|meilleure réponse|Bien vu|À retenir/));
         // 7.Cc3: that there was something, not what.
-        expect(text(at(7))).toBe('Tu pouvais gagner un coup en attaquant son cavalier c6.');
+        expect(text(at(7))).toBe('Tu pouvais gagner un temps en attaquant son cavalier c6.');
     });
 
     it('gives the rule of a mistake once a game', () => {

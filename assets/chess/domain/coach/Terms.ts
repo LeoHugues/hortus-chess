@@ -29,16 +29,23 @@ const STRONG = /<strong(?: class="(tone-\w+)")?>([^<]*)<\/strong>/g;
 /** A move with the signs that touch it: « (dxc4). », « Fc3+, », « Fxf6 ! ». */
 const WITH_ITS_SIGNS = /(?:\(|«\u00a0)?<strong class="move[^"]*">[^<]*<\/strong>(?:\u00a0[!?:;»]|[),.…])*/g;
 
+/** « Touche-la », « demande-toi »; not a castling, which is a move. */
+const HYPHENED = /[\p{L}’]+(?:-[\p{Ll}’]+)+/gu;
+
 /**
  * A line of his as it is laid out: a sign never starts a line nor ends one alone, away from its word (« coup ! ») or from
- * its move (browsers may break after the « + » of a check).
+ * its move (browsers may break after the « + » of a check); a word is not cut at its hyphen.
  */
 export function typeset(html: string): string {
-    return html
-        .replace(/ ([!?:;»])/g, '\u00a0$1')
-        .replace(/« /g, '«\u00a0')
-        .replace(WITH_ITS_SIGNS, (whole) => (/^<strong[^>]*>[^<]*<\/strong>$/.test(whole) ? whole : `<span class="coach-keep">${whole}</span>`));
+    return spaced(html)
+        .replace(WITH_ITS_SIGNS, (whole) => (/^<strong[^>]*>[^<]*<\/strong>$/.test(whole) ? whole : `<span class="coach-keep">${whole}</span>`))
+        .split(TAG)
+        .map((part) => (part.startsWith('<') ? part : part.replace(HYPHENED, '<span class="coach-keep">$&</span>')))
+        .join('');
 }
+
+/** No line starts with a sign, nor ends with an opening quote. */
+export const spaced = (text: string): string => text.replace(/ ([!?:;»])/g, '\u00a0$1').replace(/« /g, '«\u00a0');
 
 export function markTerms(html: string): string {
     let depth = 0;

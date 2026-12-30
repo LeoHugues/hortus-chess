@@ -3,6 +3,7 @@ import { legalMoves, play } from '../board/Legal.ts';
 import { VALUE } from '../board/Position.ts';
 import { isError, type MoveClass } from '../Review.ts';
 import type { Uci } from '../types.ts';
+import { winPercent } from '../WinningChances.ts';
 
 /**
  * What the engine is asked, beyond the evaluation of each position, so that Michel can say why: the
@@ -29,7 +30,7 @@ export interface PlyEvidence {
     reply?: ProbeLine;
     /** What the side that moved threatens: the engine's line if it could play again. */
     threat?: ProbeLine;
-    /** The engine's second choice from the position before the move: a simpler move nearly as good. */
+    /** The engine's second choice from the position before the move, where it tells something (keepSeconds). */
     second?: ProbeLine;
     /** The same line with the obvious recapture instead of the engine's choice: why it cannot take back. */
     recaptures?: Array<{ of: RecaptureOf; line: ProbeLine }>;
@@ -42,6 +43,8 @@ export type LineSearch = (fen: string, options: { depth: number; movetime: numbe
 export const LINE_PLIES = 10;
 /** A threat counts from a pawn and a half won (or a mate). */
 export const THREAT_GAIN = 150;
+/** Two moves this near each other are as good as each other (points of winning chances); further, the best one was the only one. */
+export const AS_GOOD = 4;
 
 const THREAT_SEARCH = { depth: 9, movetime: 400 };
 const BRANCH_SEARCH = { depth: 12, movetime: 700 };
@@ -150,6 +153,22 @@ export async function investigate(plies: PlyToInvestigate[], lines: Array<ProbeL
         }
     }
     return evidence;
+}
+
+/**
+ * The engine's second choices, kept with the evidence where they tell something: after a mistake, the simpler move nearly as
+ * good, and what else would have punished it; of a best move found, that another would have been worse.
+ * @param seconds one for each position, like the lines above
+ */
+export function keepSeconds(plies: readonly PlyToInvestigate[], evidence: ReadonlyArray<PlyEvidence | undefined>, seconds: ReadonlyArray<ProbeLine | null>): Array<PlyEvidence | undefined> {
+    return plies.map(({ fen, uci, class: quality }, i) => {
+        const own = evidence[i];
+        const second = seconds[i];
+        if (!second) return own;
+        const chances = (line: ProbeLine) => (fen.split(' ')[1] === 'w' ? winPercent(line) : 100 - winPercent(line));
+        const only = own?.best?.moves[0] === uci && chances(own.best) - chances(second) >= AS_GOOD;
+        return only || isError(quality) || (i > 0 && isError(plies[i - 1]!.class)) ? { ...own, second: trim(second) } : own;
+    });
 }
 
 function trim(line: ProbeLine): ProbeLine {

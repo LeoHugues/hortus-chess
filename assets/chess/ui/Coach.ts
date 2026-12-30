@@ -61,6 +61,8 @@ const WHOLE = 'strong, b, a, .coach-chip';
 const FIT_STEPS = 3;
 /** The smallest a headline gets to keep its end (px). */
 const SMALLEST_TITLE = 12.5;
+/** As small as it gets beside an evaluation. */
+const SMALL_TITLE = 14;
 /** How far the bubble's shadow reaches below it (michel.css): the room kept between it and the board. */
 const SHADOW_REACH = 6;
 
@@ -107,6 +109,12 @@ export class Coach {
             this.fitTitle();
             this.fit();
         }).observe(this.bubble);
+        // Measured again with the app's own font, when it comes after the page.
+        void document.fonts?.ready.then(() => {
+            if (!element.isConnected) return;
+            this.fitTitle();
+            this.fit();
+        });
         // Michel inside a button (the home page) answers that button's tap instead.
         if (element.matches('button, button *')) return;
         this.bubble.addEventListener('click', () => this.toggle());
@@ -176,15 +184,29 @@ export class Coach {
         this.fitTitle();
     }
 
-    /** A headline too long for its line (« O-O-O est le meilleur ») is written a little smaller, rather than cut. */
+    /**
+     * A headline too long for its line (« O-O-O est le meilleur ») is not cut: it is written a little smaller. If that is not
+     * enough, what stands beside it gives way: the evaluation, that the bar along the board has too, then the badge.
+     */
     private fitTitle(): void {
         const words = this.title?.querySelector<HTMLElement>('.coach-head-text');
         if (!words) return;
+        const beside = ['.coach-head-eval', '.class-badge'].flatMap((it) => [...this.title!.querySelectorAll<HTMLElement>(it)]);
+        beside.forEach((it) => (it.hidden = false));
+        while (!this.shrink(words, beside.length ? SMALL_TITLE : SMALLEST_TITLE) && beside.length) beside.shift()!.hidden = true;
+    }
+
+    /** @returns whether the words hold on their line, at the size of their title or smaller */
+    private shrink(words: HTMLElement, smallest: number): boolean {
+        const holds = () => words.scrollWidth <= words.clientWidth;
         words.style.fontSize = '';
-        const { clientWidth: room, scrollWidth: length } = words;
-        if (room === 0 || length <= room) return;
-        const size = parseFloat(getComputedStyle(words).fontSize);
-        words.style.fontSize = `${Math.max(SMALLEST_TITLE, Math.floor((size * room * 4) / length) / 4)}px`;
+        let size = parseFloat(getComputedStyle(words).fontSize);
+        // Measured again at each size: the letters of the font are wider when they are small.
+        while (words.clientWidth > 0 && !holds() && size > smallest) {
+            size = Math.max(smallest, Math.min(size - .25, Math.floor((size * words.clientWidth * 4) / words.scrollWidth) / 4));
+            words.style.fontSize = `${size}px`;
+        }
+        return holds();
     }
 
     mood(mood: Mood): void {
@@ -263,10 +285,18 @@ export class Coach {
             text.innerHTML = typeset(html);
             return text.scrollHeight - text.clientHeight <= 1;
         };
+        // A sentence too long for a page even at the smallest size: cut after a colon, else after a comma.
+        const breathe = (parts: readonly string[]): string[] => {
+            const whole = parts.join(' ');
+            if (parts.length < 2 || fits(whole, FIT_STEPS - 1)) return [whole];
+            const ends = parts.flatMap((_, i) => (i && fits(parts.slice(0, i).join(' '), FIT_STEPS - 1) ? [i] : []));
+            const end = [...ends].reverse().find((i) => parts[i - 1]!.endsWith(':')) ?? ends.at(-1) ?? 1;
+            return [parts.slice(0, end).join(' '), ...breathe(parts.slice(end))];
+        };
         const cut = (html: string): string[] => {
             const pages: string[] = [];
             let page = '';
-            for (const sentence of sentences(html)) {
+            for (const sentence of sentences(html).flatMap((whole) => breathe(breaths(whole)))) {
                 const longer = page ? `${page} ${sentence}` : sentence;
                 if (!page || fits(longer, 0)) page = longer;
                 else {
@@ -478,6 +508,14 @@ export function sentences(html: string): string[] {
         start = end.lastIndex;
     }
     parts.push(html.slice(start));
+    return closed(parts);
+}
+
+/** A sentence where one breathes: after its colons and its commas. */
+export const breaths = (sentence: string): string[] => closed(sentence.split(/(?<=[:,](?:<\/[a-z]+>)*)\s+/));
+
+/** The parts of a line, those that a tag spans put together again. */
+function closed(parts: readonly string[]): string[] {
     const whole: string[] = [];
     let open = '';
     for (const part of parts) {

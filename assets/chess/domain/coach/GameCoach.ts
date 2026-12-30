@@ -4,8 +4,10 @@ import { type Commentary, comment, commentGame, contextAt } from './Commentary.t
 import { demonstrate, type Demonstration, type Question, tried } from './Demonstration.ts';
 import { type PlyEvidence, readEvidence } from './Evidence.ts';
 import { type Feat, featsOf } from './Feats.ts';
+import { type Answers, type Habits, journeyOf, type Moment } from './Journey.ts';
+import { lessonOf } from './Lessons.ts';
+import type { Blow, Mistake } from './Mistake.ts';
 import type { Level } from './Pedagogy.ts';
-import type { Blow } from './Mistake.ts';
 import { type Idea, type PlyInput, reason } from './Reasoning.ts';
 import { sideOfFen } from './Scene.ts';
 import { type Story, storyOf, type StoryPly } from './Story.ts';
@@ -27,6 +29,11 @@ export interface CoachOptions {
     /** The reader (the side the report is for), or null in a free analysis. */
     viewer: Color | null;
     level: Level;
+    /** The mistakes this player keeps making. */
+    habits?: Habits;
+    /** How the game ended for him, and who moved first: what it is told by (Story.ts). */
+    result?: 'win' | 'loss' | 'draw' | null;
+    first?: Color;
 }
 
 /**
@@ -44,6 +51,15 @@ export class GameCoach {
     };
     private readonly inputs: StoryPly[];
     private readonly answers = new Map<string, Demonstration | null>();
+    private stops: Moment[] | null = null;
+    /** What there is to say of a move, before the stops are chosen: the rule, which depends on them, is left out. */
+    private readonly known: Answers = {
+        why: (index) => !!this.demonstrate(index, 'why'),
+        play: (index) => {
+            const shown = demonstrate(contextAt(this.inputs, index), this.ideasAt(index), 'play', this.voiceAt(index));
+            return !!shown && !shown.bare;
+        },
+    };
 
     private constructor(inputs: StoryPly[], private readonly options: CoachOptions) {
         this.inputs = inputs;
@@ -71,6 +87,19 @@ export class GameCoach {
         return this.comments[index] ?? null;
     }
 
+    /** The few moves worth a stop, for this reader and at this level (Journey.ts), in the order they were played. */
+    get moments(): readonly Moment[] {
+        this.stops ??= this.choose();
+        return this.stops;
+    }
+
+    private choose(): Moment[] {
+        const { viewer, habits, result, first } = this.options;
+        if (!viewer) return [];
+        const told = result === undefined ? {} : { told: this.story(viewer, result, first)?.ply ?? null };
+        return journeyOf(this.inputs, this.options, this.ideasAt, this.known, { habits, ...told });
+    }
+
     private voiceAt(index: number): Voice {
         return { ...this.options, stands: sideOfFen(this.inputs[index]!.fen) };
     }
@@ -81,7 +110,7 @@ export class GameCoach {
         if (!ply) return null;
         const asked = `${question}${index}`;
         if (!this.answers.has(asked)) {
-            this.answers.set(asked, demonstrate(contextAt(this.inputs, index), this.ideasAt(index), question, this.voiceAt(index), { punishes: this.allowedBefore(index), lesson: this.lessonAt(index) }));
+            this.answers.set(asked, demonstrate(contextAt(this.inputs, index), this.ideasAt(index), question, this.voiceAt(index), { punishes: this.allowedBefore(index), lesson: question === 'play' ? this.lessonAt(index) : '' }));
         }
         return this.answers.get(asked)!;
     }
@@ -91,15 +120,26 @@ export class GameCoach {
         return this.inputs[index] ? tried(contextAt(this.inputs, index), this.ideasAt(index), uci, this.voiceAt(index), { lesson: this.lessonAt(index) }) : null;
     }
 
-    /** The rule to take away, where the comments of the game give it. */
+    /** The rule to take away, where the comments of the game give it; a stop of the way has its own, apart (Moment.rule). */
     private lessonAt(index: number): string {
+        if (this.moments.some((moment) => moment.index === index)) return '';
         const rule = this.commentAt(index)?.taught;
         return rule ? lessonText(rule) : '';
     }
 
+    private mistakeAt(index: number): Mistake | undefined {
+        return this.ideasAt(index).find((idea) => idea.kind === 'mistake')?.mistake;
+    }
+
+    /** What a mistake of the game teaches (its index from 0), to be kept with it: the same thing from one game to the next. */
+    lessonOf(index: number): string | null {
+        const mistake = this.inputs[index] && this.mistakeAt(index);
+        return mistake ? lessonOf(mistake) : null;
+    }
+
     /** The blow the move before allowed, when a move of the game is the one that strikes it. */
     private allowedBefore(index: number): Blow | null {
-        const blow = index ? this.ideasAt(index - 1).find((idea) => idea.kind === 'mistake')?.mistake?.blow : undefined;
+        const blow = index ? this.mistakeAt(index - 1)?.blow : undefined;
         return blow?.line.moves[0] === this.inputs[index]?.uci && blow ? blow : null;
     }
 

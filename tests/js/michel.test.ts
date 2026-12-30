@@ -5,11 +5,14 @@ import {
     escapeHtml,
     gameOver,
     advice,
+    journeyLeft,
+    journeyOver,
     mistakeStart,
     moveHeadline,
     moveScenes,
     puzzleCorrect,
     puzzleTrait,
+    reviewStart,
     reviewSummary,
     rushEnd,
     rushSolved,
@@ -73,6 +76,23 @@ describe('Michel', () => {
         expect(reviewSummary(93, 0, 0, 'win', first).mood).toBe('cheer');
         expect(reviewSummary(80, 1, 0, 'win', first).text).toContain('une gaffe');
         expect(reviewSummary(40, 3, 2, 'loss', first).mood).toBe('oops');
+    });
+
+    it('promises nothing in the summary: where the review leads is said below it', () => {
+        const said = [reviewSummary(93, 0, 0, 'win', first), reviewSummary(80, 1, 0, 'win', first), reviewSummary(60, 1, 2, 'loss', first), reviewSummary(40, 3, 2, 'loss', first), reviewSummary(40, 3, 2, 'win', first)];
+        for (const { text } of said) expect(text).not.toMatch(/regard|bouton|clique/i);
+        expect(reviewSummary(60, 0, 2, 'loss', first).text).toBe('60,0 % de précision. La partie a basculé 2 fois.');
+    });
+
+    it('leads the way through a review: at its start, before its end, when all has been seen', () => {
+        expect(reviewStart(true).text).toBe('« Suivant » déroule la partie jusqu’au premier moment à voir.');
+        expect(reviewStart(false).text).toBe('Avance avec « Suivant » : je commente chaque coup.');
+        expect(journeyLeft(1).text).toBe('Il te reste un moment à voir. Au bout, ce qu’il faut retenir de cette partie.');
+        expect(journeyLeft(3).text).toBe('Il te reste trois moments à voir. Au bout, ce qu’il faut retenir de cette partie.');
+        expect(journeyOver(2, false)).toMatchObject({ text: 'Tu as tout revu, bravo. Voici les deux choses à retenir de cette partie.', mood: 'cheer' });
+        expect(journeyOver(1, false).text).toBe('Tu as tout revu, bravo. Voici ce qu’il faut retenir de cette partie.');
+        // Another day: no cheers for what was done then.
+        expect(journeyOver(2, true)).toMatchObject({ text: 'On l’a déjà revue ensemble. Voici les deux choses à retenir.', mood: 'happy' });
     });
 
     it('has a word of his own for a move he finds nothing to say about', () => {

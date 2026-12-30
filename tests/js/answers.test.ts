@@ -1,16 +1,13 @@
-import { Chess } from 'chess.js';
 import { describe, expect, it } from 'vitest';
 import { contextAt } from '../../assets/chess/domain/coach/Commentary.ts';
 import { demonstrate, type Question } from '../../assets/chess/domain/coach/Demonstration.ts';
-import { type CoachedPly, GameCoach } from '../../assets/chess/domain/coach/GameCoach.ts';
+import type { GameCoach } from '../../assets/chess/domain/coach/GameCoach.ts';
 import { type Context, reason } from '../../assets/chess/domain/coach/Reasoning.ts';
-import type { StoryPly } from '../../assets/chess/domain/coach/Story.ts';
-import { phaseStarts } from '../../assets/chess/domain/GameReport.ts';
 import { isError } from '../../assets/chess/domain/Review.ts';
 import type { Color } from '../../assets/chess/domain/types.ts';
 import { answersOf, played, QUESTIONS, sentencesOf, VIEWERS, written, wrongs } from './answers.ts';
 import moments from './fixtures/moments.json';
-import fixture from './fixtures/partie-a45-differee.json';
+import { coachOf, LEVELS, plies } from './journeys.ts';
 
 /**
  * « Pourquoi ? » and « Que jouer ? », played out on the board (Demonstration.ts): every sentence read back and checked on the
@@ -45,19 +42,17 @@ describe('a piece given up', () => {
 });
 
 describe('the reference game', () => {
-    const plies = fixture.plies as unknown as Array<CoachedPly & StoryPly>;
-    const moves = plies.map(({ fen, uci }) => ({ before: fen, lan: uci }));
-    const phases = phaseStarts([plies[0]!.fen, ...plies.map(({ fen, san }) => new Chess(fen).move(san).after)]);
-    const coaches = Object.fromEntries(VIEWERS.map((viewer) => [viewer, GameCoach.of(plies, moves, phases, { viewer, level: 'debutant' })!])) as Record<Color, GameCoach>;
+    const coaches = Object.fromEntries(VIEWERS.map((viewer) => [viewer, coachOf(viewer, 'debutant')])) as Record<Color, GameCoach>;
     /** The answer about a move: « 9… » for Black's. */
     const asked = (move: string, question: Question, viewer: Color = 'white') => coaches[viewer].demonstrate((parseInt(move) - 1) * 2 + (move.endsWith('…') ? 1 : 0), question);
     const why = (move: string, viewer?: Color) => written(asked(move, 'why', viewer));
     const play = (move: string, viewer?: Color) => written(asked(move, 'play', viewer));
 
-    it.each(VIEWERS)('is right from one end to the other, read by %s', (viewer) => {
+    it.each(VIEWERS.flatMap((viewer) => LEVELS.map((level) => [viewer, level] as const)))('is right from one end to the other, read by %s, %s', (viewer, level) => {
+        const coach = coachOf(viewer, level);
         for (const question of QUESTIONS) {
             plies.forEach(({ san }, i) => {
-                const answer = coaches[viewer].demonstrate(i, question);
+                const answer = coach.demonstrate(i, question);
                 if (answer) expect(wrongs(answer, contextAt(plies, i), viewer), `${san}, ${question} : ${written(answer).join(' ')}`).toEqual([]);
             });
         }
@@ -94,7 +89,9 @@ describe('the reference game', () => {
 
     it('8.dxe5: the exchange has settled nothing', () => {
         expect(why('8.')).toEqual(['[dxe5] Il reprend, et son pion e5 attaque toujours ton fou f4. {e5—f4 (f4)}', '[Fg5] Ton fou doit fuir quand même : ton échange n’a rien réglé. {}']);
-        expect(play('8.')).toEqual(['[↩ Fg5] Fg5 met ton fou à l’abri, et cloue son cavalier f6 sur sa tour d8. À retenir : avant de jouer, demande-toi ce qu’il menace. {g5—d8 (f6)}']);
+        expect(play('8.')).toEqual(['[↩ Fg5] Fg5 met ton fou à l’abri, et cloue son cavalier f6 sur sa tour d8. {g5—d8 (f6)}']);
+        // A stop of the way: its rule has a card of its own.
+        expect(coaches.white.moments.find(({ index }) => index === 14)!.rule).toBe('Avant de jouer, demande-toi ce qu’il menace.');
     });
 
     it('9.Dxd7+: nothing went wrong, there was only better to play', () => {
@@ -106,7 +103,8 @@ describe('the reference game', () => {
         expect(why('9…')).toEqual(['[Cxe5] Ton cavalier prend son pion, attaqué deux fois et défendu une seule fois. {f4—e5 c6—e5}', '[Cxe5 Fxe5] Il reprend (Cxe5), et tu reprends aussi (Fxe5) : un pion de gagné. {}']);
         expect(play('9…')).toEqual(['[Cxe5] Cxe5 prend son pion, attaqué deux fois et défendu une seule fois : un pion de gagné. Bien vu, tu l’as joué ! {f4—e5 c6—e5}']);
         expect(why('9…', 'black')).toEqual(['[Cxe5] Son cavalier prend ton pion, attaqué deux fois et défendu une seule fois. {f4—e5 c6—e5}', '[Cxe5 Fxe5] Tu reprends (Cxe5), et il reprend aussi (Fxe5) : un pion de perdu. {}']);
-        expect(play('9…', 'black')).toEqual(['[↩ Cxd7] Cxd7 reprend avec ton cavalier. À retenir : avant de jouer, demande-toi ce qu’il menace. {}']);
+        expect(play('9…', 'black')).toEqual(['[↩ Cxd7] Cxd7 reprend avec ton cavalier. {}']);
+        expect(coaches.black.moments.find(({ index }) => index === 17)!.rule).toBe('Avant de jouer, demande-toi ce qu’il menace.');
     });
 
     it('10.Cxe5 !: the threat there was, and how the move answers it', () => {
@@ -144,14 +142,18 @@ describe('the reference game', () => {
         }
     });
 
-    it('gives the rule of a mistake once, with what to play, and to the one who made it', () => {
+    it('gives the rule of a mistake once, on its stop or with what to play, and to the one who made it', () => {
         const taught = (viewer: Color, question: Question) => plies.flatMap((_, i) => (coaches[viewer].demonstrate(i, question)?.beats.some(({ phrases }) => phrases.join(' ').includes('À retenir')) ? [i] : []));
         expect(taught('white', 'why')).toEqual([]);
         expect(taught('white', 'play').every((i) => i % 2 === 0)).toBe(true);
         expect(taught('black', 'play').every((i) => i % 2 === 1)).toBe(true);
-        const rules = plies.flatMap((_, i) => coaches.white.commentAt(i)?.taught ?? []);
-        expect(new Set(rules).size).toBe(rules.length);
-        expect(rules).toHaveLength(taught('white', 'play').length);
+        for (const viewer of VIEWERS) {
+            const rules = plies.map((_, i) => coaches[viewer].commentAt(i)?.taught).filter((rule) => rule);
+            expect(rules.length, viewer).toBeGreaterThan(0);
+            expect(new Set(rules).size, viewer).toBe(rules.length);
+            const stops = coaches[viewer].moments.map(({ index }) => index);
+            expect(taught(viewer, 'play'), viewer).toEqual(plies.flatMap((_, i) => (coaches[viewer].commentAt(i)?.taught && !stops.includes(i) ? [i] : [])));
+        }
     });
 
     it('« À toi »: the move found, or one nearly as good, and what it is for', () => {

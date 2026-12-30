@@ -30,6 +30,9 @@ final readonly class ReviewRecorder
     /** At most this many mentions a game (MAX_FEATS of Feats.ts). */
     public const MAX_FEATS = 5;
 
+    /** What a mistake teaches, as lessonOf (Lessons.ts) names it: « threat », « chance:fork ». */
+    private const LESSON = '/^(?:chance:)?[a-zA-Z]{3,20}$/';
+
     /** The longest line kept (LINE_PLIES of Evidence.ts). */
     private const LINE_PLIES = 10;
 
@@ -87,13 +90,14 @@ final readonly class ReviewRecorder
                 continue;
             }
             $motif = \is_string($ply['motif'] ?? null) && PuzzleThemes::exists($ply['motif']) ? $ply['motif'] : null;
+            $lesson = \is_string($ply['lesson'] ?? null) && preg_match(self::LESSON, $ply['lesson']) ? $ply['lesson'] : null;
             $mistake = $known[$plyNumber] ?? null;
             // A game's moves never change: the same ply is the same mistake.
             if (null !== $mistake) {
-                $mistake->reviewAgain($clean[$i]['best'], $class, $clean[$i]['loss'])->setMotif($motif ?? $mistake->getMotif());
+                $mistake->reviewAgain($clean[$i]['best'], $class, $clean[$i]['loss'])->setMotif($motif ?? $mistake->getMotif())->setLesson($lesson ?? $mistake->getLesson());
                 unset($known[$plyNumber]);
             } else {
-                $this->em->persist((new Mistake($game->getPlayer(), $game, $plyNumber, (string) $ply['fen'], $clean[$i]['san'], $clean[$i]['best'], $class, $clean[$i]['loss']))->setMotif($motif));
+                $this->em->persist((new Mistake($game->getPlayer(), $game, $plyNumber, (string) $ply['fen'], $clean[$i]['san'], $clean[$i]['best'], $class, $clean[$i]['loss']))->setMotif($motif)->setLesson($lesson));
             }
             ++$found;
         }

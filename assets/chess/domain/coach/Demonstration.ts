@@ -44,6 +44,8 @@ export interface Demonstration {
     /** The move shown, the one to play instead of it, the answer to it, or the chance it missed. */
     about: 'move' | 'instead' | 'answer' | 'chance';
     beats: Beat[];
+    /** The move to play is only named: nothing can be told of it. */
+    bare?: boolean;
 }
 
 /** What the rest of the game adds to a move. */
@@ -64,7 +66,7 @@ export function demonstrate(context: Context, ideas: readonly Idea[], question: 
     return shown?.beats.length ? { question, ...shown } : null;
 }
 
-type Answer = Pick<Demonstration, 'about' | 'beats'>;
+type Answer = Omit<Demonstration, 'question'>;
 
 /** « À toi »: what a move tried in place of the one shown is for, when it is the one to play, or nearly as good; else null. */
 export function tried(context: Context, ideas: readonly Idea[], uci: Uci, voice: Voice, { lesson = '' }: Known = {}): Demonstration | null {
@@ -112,7 +114,7 @@ function toPlay(context: Context, ideas: readonly Idea[], voice: Voice, lesson: 
     tape.back(ply.fen, previous?.uci ?? null).play(steps);
     const simpler = easier(context, ideas, voice);
     if (simpler) tape.back(ply.fen, previous?.uci ?? null).take(simpler);
-    return { about: mistakeOf(ideas)?.cause === 'chance' ? 'chance' : 'instead', beats: tape.add([lesson]).beats };
+    return { about: mistakeOf(ideas)?.cause === 'chance' ? 'chance' : 'instead', beats: tape.add([lesson]).beats, ...(steps[0]!.bare && !simpler ? { bare: true } : {}) };
 }
 
 // —— The answer, as it is put together ——

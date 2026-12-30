@@ -1,7 +1,7 @@
 {# The analysis screen, shared by a game (its report, then the review move by move) and the free analysis.
    Parameters: back (URL), pgn, fen, orientation, ply (the one to show first, -1: the usual); for the free analysis: title, subtitle;
    for a game: game (App\Entity\Game), mine (the player's own), bot (App\Play\Bot or null), auto_review,
-   save_url, link (raw HTML: the game on its site, optional).
+   reader (App\Review\ReviewReader), save_url, link (raw HTML: the game on its site, optional).
    Two layouts (review.css): a game's review, Michel at the top, the evaluation against the board's left
    edge, the moves in a strip and his actions under it; the free analysis, on the model of Lichess's app,
    the evaluation and the engine's lines over the board, the score sheet and a toolbar under it.
@@ -27,10 +27,13 @@
       data-analysis-accuracy-value="{{ {(game.color): game.accuracy, (game.color == 'white' ? 'black' : 'white'): game.opponentAccuracy}|json_encode }}"
       data-analysis-save-url-value="{{ save_url|default('') }}"
       data-analysis-player-value="{{ game.color }}"
-      data-analysis-rating-value="{{ game.playerRating|default(0) }}"
+      data-analysis-rating-value="{{ reader.rating ?? 0 }}"
+      data-analysis-level-value="{{ reader.level ?? '' }}"
+      data-analysis-level-url-value="{{ path('settings_level') }}"
       data-analysis-result-value="{{ game.result.value }}"
       data-analysis-names-value="{{ {me: mine ? 'Toi' : game.player.username, opponent: opponent_of(game).name}|json_encode }}"
       data-analysis-auto-review-value="{{ auto_review|default(false) ? 'true' : 'false' }}"
+      data-analysis-habits-value="{{ reader.habits|json_encode(constant('JSON_FORCE_OBJECT')) }}"
       {% endif %}>
 
     <header class="analysis-header">
@@ -38,7 +41,7 @@
         {% if is_game %}
             <div class="view-switch" role="tablist" aria-label="Bilan ou revue">
                 <button type="button" role="tab" data-view="summary" data-analysis-target="viewTab" data-action="analysis#view" aria-selected="true">{{ icon('chart', 16) }}<span>Bilan</span></button>
-                <button type="button" role="tab" data-view="review" data-analysis-target="viewTab" data-action="analysis#view" aria-selected="false">{{ icon('list', 16) }}<span>Coup par coup</span></button>
+                <button type="button" role="tab" data-view="review" data-analysis-target="viewTab" data-action="analysis#view" aria-selected="false">{{ icon('board', 16) }}<span>Revue</span></button>
             </div>
         {% else %}
             <div class="min-w-0">
@@ -50,6 +53,8 @@
             {% if is_game %}<button class="header-tool analysis-explore" type="button" data-action="analysis#openExplorer" aria-label="Explorer cette position" title="Explorer cette position">{{ icon('search', 20) }}</button>{% endif %}
             <button class="header-tool analysis-flip" type="button" data-action="analysis#flip" aria-label="Retourner l’échiquier" title="Retourner l’échiquier">{{ icon('flip', 20) }}</button>
         </div>
+        {# The way through the game: a segment for each of its moments. #}
+        {% if is_game %}<div class="journey-bar" data-analysis-target="progressBar" aria-hidden="true"></div>{% endif %}
     </header>
 
     {% if not is_game %}
@@ -81,18 +86,11 @@
                     <div class="panel-area" data-analysis-target="panelArea">
                         <div class="panel-card" data-analysis-target="panelCard">
                             <div class="panel-tabs" role="tablist">
-                                {% if is_game %}<button type="button" role="tab" data-panel="move" data-analysis-target="panelTab" data-action="analysis#panel" {{ analysis is empty ? 'hidden' }}>{{ icon('chart', 16) }} Partie</button>{% endif %}
                                 <button type="button" role="tab" data-panel="engine" data-analysis-target="panelTab" data-action="analysis#panel">{{ icon('engine', 16) }} Moteur</button>
                                 <button type="button" role="tab" data-panel="explorer" data-analysis-target="panelTab" data-action="analysis#panel">{{ icon('learn', 16) }} Ouvertures</button>
                                 <button type="button" role="tab" data-panel="tools" data-analysis-target="panelTab" data-action="analysis#panel">{{ icon('list', 16) }} Outils</button>
                             </div>
                             <div class="panel-body screen-scroll">
-                                {% if is_game %}
-                                    <div data-panel="move" data-analysis-target="panelBody" hidden>
-                                        <div class="move-card" data-analysis-target="moveCard"></div>
-                                        <div class="curve curve-mini" data-analysis-target="miniGraph" role="img" aria-label="Courbe de la partie : touche-la pour aller à un coup"></div>
-                                    </div>
-                                {% endif %}
                                 <div data-panel="engine" data-analysis-target="panelBody" hidden>
                                     <label class="engine-head">
                                         <span class="meta" data-analysis-target="engineStatus">Stockfish 19, dans ton téléphone</span>
@@ -153,12 +151,18 @@
                             <button class="question" type="button" data-question="play" data-action="analysis#ask" data-analysis-target="questionButton" aria-pressed="false">{{ icon('star', 22) }}{{ icon('refresh', 22) }}<span>Que jouer ?</span></button>
                         </div>
 
+                        {# At a moment: which one it is, then, once it is understood, its rule. Between two of them, the game's curve. #}
+                        <div class="rule-slot">
+                            <div class="rule-host" data-analysis-target="rule" aria-live="polite"></div>
+                            <div class="curve curve-mini" data-analysis-target="miniGraph" role="img" aria-label="Courbe de la partie : touche-la pour aller à un coup"></div>
+                        </div>
+
                         {{ panel }}
 
-                        {# The bar: a try at the move, and « Suivant », which goes through what Michel shows, then plays the moves
-                           up to the next moment where he has something to say. #}
+                        {# The bar: a try at the move (a hint, while Michel asks), and « Suivant », which goes through what Michel
+                           shows, then plays the moves up to the next moment. #}
                         <nav class="review-nav" aria-label="Actions de la revue">
-                            <button class="nav-try" type="button" data-action="analysis#retry" data-analysis-target="retryButton" aria-pressed="false">{{ icon('pawn', 22) }}<span>À toi</span></button>
+                            <button class="nav-try" type="button" data-action="analysis#retry" data-analysis-target="retryButton" aria-pressed="false">{{ icon('pawn', 22) }}{{ icon('bulb', 22) }}<span data-analysis-target="tryLabel">À toi</span></button>
                             <button class="nav-next" type="button" data-action="analysis#nextMoment" data-analysis-target="nextButton">
                                 <span class="next-text"><span>Suivant</span><small data-analysis-target="nextHint"></small></span>
                             </button>
@@ -200,6 +204,28 @@
             {{ include('analysis/_summary.html.twig') }}
         {% endif %}
     </div>
+
+    {% if is_game %}
+        {# How strong the player is: which moments Michel chooses, and his words. #}
+        <dialog class="sheet-dialog" data-analysis-target="levelSheet" aria-labelledby="level-title">
+            <div class="dialog-handle"></div>
+            <h2 class="section-title" id="level-title">Ton niveau</h2>
+            <p class="level-lead">Il change les moments que Michel choisit et sa façon de les raconter.</p>
+            <div class="level-list">
+                {% for level, text in {
+                    debutant: ['Débutant', 'Trois moments, des mots simples : qui attaque quoi.', '« Sauve d’abord ton fou. »'],
+                    intermediaire: ['Intermédiaire', 'Jusqu’à cinq moments : le nom de l’idée et le plan.', '« Élimination du défenseur : Fxf6, puis Fxg4. »'],
+                    confirme: ['Confirmé', 'Jusqu’à cinq moments : deux coups comparés, avec leurs variantes.', '« Fxf6 ! Et sur …Fxe2, Fxg7. »'],
+                } %}
+                    <label class="level-choice">
+                        <input type="radio" name="level" value="{{ level }}" data-action="change->analysis#chooseLevel">
+                        <span class="level-text"><strong>{{ text[0] }}</strong><span>{{ text[1] }}</span><em>{{ text[2] }}</em></span>
+                        <span class="level-mark">{{ icon('check', 18) }}</span>
+                    </label>
+                {% endfor %}
+            </div>
+        </dialog>
+    {% endif %}
 
     <dialog class="sheet-dialog" data-analysis-target="importSheet">
         <div class="dialog-handle"></div>
