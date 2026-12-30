@@ -45,7 +45,7 @@ export function featsOf(plies: readonly PlyInput[], player: Color, ideasAt: (ind
         for (const idea of ideasAt(i)) {
             let code: FeatCode | null = null;
             if (idea.kind === 'mate' && idea.theme) code = idea.theme;
-            else if (idea.kind === 'tactic' && idea.by === me && !idea.answer && idea.theme && (idea.gain ?? 0) >= 2) code = idea.theme;
+            else if (idea.kind === 'tactic' && idea.by === me && idea.theme && (idea.gain ?? 0) >= 2) code = idea.theme;
             else if (idea.kind === 'wins' && idea.detail === 'exchange') code = 'exchange';
             if (code && FEAT_CODES.includes(code) && !found.has(code)) found.set(code, { ply: i, code, label: featLabel(code) });
         }

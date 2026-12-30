@@ -1,6 +1,7 @@
 import { phaseAt, type PhaseStarts, type ReportPly } from '../GameReport.ts';
 import type { Color, Uci } from '../types.ts';
 import { type Commentary, comment, commentGame, contextAt } from './Commentary.ts';
+import { demonstrate, type Demonstration } from './Demonstration.ts';
 import { type PlyEvidence, readEvidence } from './Evidence.ts';
 import { type Feat, featsOf } from './Feats.ts';
 import type { Level } from './Pedagogy.ts';
@@ -63,6 +64,23 @@ export class GameCoach {
     commentAt(index: number): Commentary | null {
         this.comments ??= commentGame(this.inputs, this.options, this.ideasAt);
         return this.comments[index] ?? null;
+    }
+
+    /** The line « Meilleur » or « Expliquer » plays out from a move of the game (its index from 0). */
+    demonstrate(index: number, kind: 'best' | 'explain'): Demonstration | null {
+        const ply = this.inputs[index];
+        if (!ply) return null;
+        const mover: Color = ply.fen.split(' ')[1] === 'b' ? 'black' : 'white';
+        const mistake = this.ideasAt(index).find((idea) => idea.mistake)?.mistake ?? null;
+        const shown = demonstrate(this.inputs, index, kind, this.options.viewer === null || this.options.viewer === mover, mistake);
+        // Played instead of the move, or after it: what was better, or the answer to it.
+        const better = shown?.kind !== 'best' ? null : shown.from === index ? this.betterAt(index) : this.ideasAt(index).find((idea) => idea.kind === 'answer');
+        return shown && better ? { ...shown, better } : shown;
+    }
+
+    /** What was better than a move of the game, as its comment tells it. */
+    betterAt(index: number): Idea | null {
+        return this.ideasAt(index).find((idea) => idea.kind === 'better') ?? null;
     }
 
     story(player: Color, result: 'win' | 'loss' | 'draw' | null, first: Color = 'white'): Story | null {

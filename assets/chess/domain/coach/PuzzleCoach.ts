@@ -8,7 +8,8 @@ import { TacticalLine } from './Line.ts';
 import type { Level } from './Pedagogy.ts';
 import type { InsightShape } from './Shapes.ts';
 import { cook, type Theme } from './Tagger.ts';
-import { frenchMove, gainText, THEME_NAMES } from './Words.ts';
+import { capital, gainText, move, piecesText } from './Voice.ts';
+import { THEME_NAMES } from './Words.ts';
 
 /**
  * Michel reads a puzzle: its idea (the theme Lichess gives it, else the one the tagger finds), what it wins,
@@ -120,23 +121,6 @@ const HINT: Partial<Record<Theme, string>> = {
     advancedPawn: 'ton pion avancé est la clé',
 };
 
-const move = (san: string) => `<strong>${frenchMove(san)}</strong>`;
-const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
-const list = (items: string[]) => (items.length <= 1 ? items.join('') : `${items.slice(0, -1).join(', ')} et ${items.at(-1)}`);
-
-const ONE: Record<Role, string> = { q: 'la dame', r: 'une tour', b: 'un fou', n: 'un cavalier', p: 'un pion', k: 'le roi' };
-const MANY: Record<Role, string> = { q: 'les dames', r: 'tours', b: 'fous', n: 'cavaliers', p: 'pions', k: 'rois' };
-const NUMBER = ['', '', 'deux', 'trois', 'quatre', 'cinq', 'six', 'sept', 'huit'];
-const ORDER: readonly Role[] = ['q', 'r', 'b', 'n', 'p'];
-
-/** « la dame et un cavalier », « deux pions »: pieces taken, the most valuable first. */
-function piecesText(roles: Role[]): string {
-    return list(ORDER.flatMap((role) => {
-        const count = roles.filter((r) => r === role).length;
-        if (!count) return [];
-        return [count === 1 ? ONE[role] : role === 'q' ? MANY.q : `${NUMBER[count] ?? count} ${MANY[role]}`];
-    }));
-}
 const sideOf = (fen: string): Color => (fen.split(' ')[1] === 'b' ? 'black' : 'white');
 
 /** The material of a side, in pawns. */

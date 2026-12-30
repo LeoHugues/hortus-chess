@@ -63,21 +63,23 @@ export function isTrapped(fen: string, square: Square): boolean {
 
 // —— cook.py ——
 
+/** The name of a mate, when its last position has one. */
+export function mateTheme(line: TacticalLine): Theme | null {
+    if (smotheredMate(line)) return 'smotheredMate';
+    if (backRankMate(line)) return 'backRankMate';
+    if (anastasiaMate(line)) return 'anastasiaMate';
+    if (hookMate(line)) return 'hookMate';
+    if (arabianMate(line)) return 'arabianMate';
+    return bodenOrDoubleBishopMate(line) ?? (dovetailMate(line) ? 'dovetailMate' : null);
+}
+
 export function cook(line: TacticalLine): Theme[] {
     const tags: Theme[] = [];
     const mateTag = mateIn(line);
     if (mateTag) {
         tags.push(mateTag, 'mate');
-        if (smotheredMate(line)) tags.push('smotheredMate');
-        else if (backRankMate(line)) tags.push('backRankMate');
-        else if (anastasiaMate(line)) tags.push('anastasiaMate');
-        else if (hookMate(line)) tags.push('hookMate');
-        else if (arabianMate(line)) tags.push('arabianMate');
-        else {
-            const found = bodenOrDoubleBishopMate(line);
-            if (found) tags.push(found);
-            else if (dovetailMate(line)) tags.push('dovetailMate');
-        }
+        const named = mateTheme(line);
+        if (named) tags.push(named);
     }
     if (attraction(line)) tags.push('attraction');
     if (deflection(line)) tags.push('deflection');
