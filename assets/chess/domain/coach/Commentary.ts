@@ -4,7 +4,8 @@ import { type Level, select } from './Pedagogy.ts';
 import { type Context, type Idea, type IdeaKind, type PlyInput, reason } from './Reasoning.ts';
 import { play, sideOfFen } from './Scene.ts';
 import { type Scene, sceneOf, stage, tinted } from './Staging.ts';
-import { type CoachName, isMine, type Voice } from './Voice.ts';
+import { reworded } from './Variants.ts';
+import { type CoachName, isMine, speaking, type Voice } from './Voice.ts';
 
 /**
  * The coach's commentary on a move, as one comes to it: the reasoning (Reasoning.ts), the choice for the player's level
@@ -27,6 +28,8 @@ export interface CommentOptions {
     level: Level;
     /** Who speaks: Michel, unless told otherwise. */
     coach?: CoachName | undefined;
+    /** Not in the same words from one game to the next (Variants.ts). */
+    varied?: boolean | undefined;
     /** The kinds of ideas said on the last moves. */
     recent?: readonly IdeaKind[];
     /** The rules given already: once a game is enough. */
@@ -40,7 +43,9 @@ export function comment(context: Context, options: CommentOptions, reasoned: Ide
     const { fen, uci, evidence } = context.ply;
     const voice: Voice = { viewer: options.viewer, level: options.level, coach: options.coach, stands: sideOfFen(fen) };
     const after = play(fen, uci)?.after ?? fen;
-    const scenes = stage(ideas.map((idea) => sceneOf(idea, after, voice, evidence?.reply?.moves[0]))).map(tinted);
+    const staged = stage(ideas.map((idea) => sceneOf(idea, after, voice, evidence?.reply?.moves[0]))).map(tinted);
+    const said = options.varied ? reworded(staged.map((scene) => scene.phrases), context.ply, speaking(voice)) : null;
+    const scenes = said ? staged.map((scene, i) => ({ ...scene, phrases: said[i]! })) : staged;
     const rule = lessonFor(ideas, context.ply, voice);
     return { ideas, scenes, phrases: scenes.flatMap((scene) => scene.phrases), ...(rule && !options.taught?.has(rule) ? { taught: rule } : {}) };
 }

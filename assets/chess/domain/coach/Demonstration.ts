@@ -12,7 +12,8 @@ import type { InsightShape } from './Shapes.ts';
 import { Sketch } from './Sketch.ts';
 import { tinted } from './Staging.ts';
 import { mistakeOf, situation, type Step, taleOf, unfold } from './Unfolding.ts';
-import { isMine, type Voice } from './Voice.ts';
+import { reworded } from './Variants.ts';
+import { isMine, speaking, type Voice } from './Voice.ts';
 
 /**
  * Michel's answers to the two questions a move raises, played out on the board: « Pourquoi ? », what it allows, what it
@@ -66,16 +67,23 @@ export interface Known {
  */
 export function demonstrate(context: Context, ideas: readonly Idea[], question: Question, voice: Voice, { punishes = null, lesson = '' }: Known = {}): Demonstration | null {
     const shown = question === 'why' ? why(context, ideas, punishes, voice) : toPlay(context, ideas, voice, lesson);
-    return shown?.beats.length ? { question, ...shown } : null;
+    return shown?.beats.length ? { question, ...shown, beats: told(shown.beats, context.ply, voice) } : null;
 }
 
 type Answer = Omit<Demonstration, 'question'>;
+
+/** The beats in the words of this game. */
+function told(beats: Beat[], at: { fen: string; uci: string }, voice: Voice): Beat[] {
+    if (!voice.varied) return beats;
+    const said = reworded(beats.map(({ phrases }) => phrases), at, speaking(voice));
+    return beats.map((beat, i) => ({ ...beat, phrases: said[i]! }));
+}
 
 /** « À toi »: what a move tried in place of the one shown is for, when it is the one to play, or nearly as good; else null. */
 export function tried(context: Context, ideas: readonly Idea[], uci: Uci, voice: Voice, { lesson = '', line }: Known = {}): Demonstration | null {
     const { ply, previous } = context;
     const steps = uci === ply.evidence?.best?.moves[0] ? better(context, ideas, voice) : alsoGood(context, ideas, uci, voice, line);
-    return steps.length ? { question: 'play', about: 'instead', beats: new Tape(ply.fen).back(ply.fen, previous?.uci ?? null).play(steps).add([lesson]).beats } : null;
+    return steps.length ? { question: 'play', about: 'instead', beats: told(new Tape(ply.fen).back(ply.fen, previous?.uci ?? null).play(steps).add([lesson]).beats, { fen: ply.fen, uci }, voice) } : null;
 }
 
 // —— « Pourquoi ? » ——

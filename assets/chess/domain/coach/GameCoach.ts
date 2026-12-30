@@ -33,6 +33,8 @@ export interface CoachOptions {
     level: Level;
     /** Who speaks: Michel, unless told otherwise. */
     coach?: CoachName | undefined;
+    /** Not in the same words from one game to the next (Variants.ts). */
+    varied?: boolean | undefined;
     /** The mistakes this player keeps making. */
     habits?: Habits;
     /** How the game ended for him, and who moved first: what it is told by (Story.ts). */
