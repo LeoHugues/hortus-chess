@@ -14,8 +14,11 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.isVisible
 import androidx.core.view.updatePadding
+import androidx.lifecycle.Lifecycle
 import com.google.android.material.bottomnavigation.BottomNavigationView
+import dev.hotwire.core.config.Hotwire
 import dev.hotwire.core.turbo.visit.VisitAction
 import dev.hotwire.core.turbo.visit.VisitOptions
 import dev.hotwire.navigation.activities.HotwireActivity
@@ -30,6 +33,7 @@ import dev.hotwire.navigation.tabs.navigatorConfigurations
  * The app: a native tab bar at the foot (Accueil, Entraînement, Jouer, Apprendre, Profil) and, above it, one
  * navigator per tab. Each tab keeps its own pile of screens and its page, loaded once: going from one tab to
  * another shows it at once, as it was left. Tapping the current tab again goes back to its first screen.
+ * The tab shown loads first and alone, the others behind it, one at a time ([loadNextTab]).
  *
  * The bar steps aside where one plays (a board on the whole screen: `tab_bar: hidden` in the path configuration,
  * src/Native/NativeConfiguration.php), when the keyboard is up, in a sheet, and while no player is signed in.
@@ -43,8 +47,7 @@ import dev.hotwire.navigation.tabs.navigatorConfigurations
 class MainActivity : HotwireActivity() {
     /** Back from Lichess's page: the app opens the page it came back to, on its own server. */
     private val lichess = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
-        val location = result.data?.getStringExtra(AuthActivity.EXTRA_RETURN) ?: return@registerForActivityResult
-        delegate.currentNavigator?.route(location)
+        result.data?.getStringExtra(AuthActivity.EXTRA_RETURN)?.let { opening = Opening(it) }
     }
 
     /** Android 13+'s question « Autoriser Hortus Chess à envoyer des notifications ? », answered. */
@@ -76,38 +79,66 @@ class MainActivity : HotwireActivity() {
     /** Something open over the page, per tab (each has its own web view): back closes it first. */
     private val layersOpen = mutableMapOf<String, Boolean>()
 
-    /** The tabs' navigators, by name, as they get ready. */
-    private val navigators = mutableMapOf<String, Navigator>()
-
-    /** Back waits for the page's answer only so long. */
     private val clock = Handler(Looper.getMainLooper())
+
+    /**
+     * The tabs not seen yet load behind the page shown, one at a time and once it is there, so that going to them shows
+     * them at once. All five together, as the app opened, the page awaited came last. None while one plays.
+     */
+    private val loadNextTab = Runnable {
+        val next = tabs.firstOrNull { navigatorOf(it) == null } ?: return@Runnable
+        if (signedIn != true || !bar.isVisible || !lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) return@Runnable
+        // Hotwire loads a tab when it becomes the current one.
+        delegate.setCurrentNavigator(next.configuration)
+        delegate.setCurrentNavigator(tabBar.currentTab.configuration)
+    }
 
     private val back = object : OnBackPressedCallback(true) {
         override fun handleOnBackPressed() = goBack(askPage = true)
     }
 
-    /** The page the app was opened for (a notification tapped, the shared account's sign-in), once « Accueil » is ready. */
-    private var opening: Pair<String, VisitOptions>? = null
+    /** A page the app has to show, and how. */
+    private class Opening(val location: String, val options: VisitOptions = VisitOptions())
+
+    /**
+     * The page the app is opened for (a notification tapped, a sign-in that comes back, the page where Android had
+     * closed it), until a screen of the tab shown is there to lead to it ([onScreenShown]). Not before: leaving a
+     * screen not created yet closed the app, and leaving one twice at the same time kept the web page in the screen
+     * below, the one on top staying black.
+     */
+    private var opening: Opening? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge(
             statusBarStyle = SystemBarStyle.dark(ContextCompat.getColor(this, R.color.ground)),
             navigationBarStyle = SystemBarStyle.dark(ContextCompat.getColor(this, R.color.nav)),
         )
-        super.onCreate(savedInstanceState)
+        // Nothing of Android's own memory of the screens: once it had closed the app, the five tabs all came back
+        // loading at once, « Accueil » shown and another tab lit. The tab and the page shown are kept here instead
+        // (onSaveInstanceState).
+        super.onCreate(null)
         setContentView(R.layout.activity_main)
         bar = findViewById(R.id.bottom_nav)
         hosts = findViewById(R.id.tab_hosts)
 
-        tabBar = HotwireBottomNavigationController(activity = this, view = bar)
-        tabBar.load(tabs)
+        opening = if (savedInstanceState == null) openingOf(intent) else savedInstanceState.getString(PAGE)?.let { Opening(it) }
+        // A game: no bar from the start, rather than one that leaves as soon as it is there.
+        val aside = opening?.let { Hotwire.config.pathConfiguration.properties(it.location)["tab_bar"] } == "hidden"
+        bar.isVisible = !aside
+        tabBar = HotwireBottomNavigationController(
+            activity = this,
+            view = bar,
+            initialVisibility = if (aside) HotwireBottomNavigationController.Visibility.HIDDEN else HotwireBottomNavigationController.Visibility.DEFAULT,
+            lazyLoadTabs = true,
+        )
+        tabBar.load(tabs, selectedTabIndex = savedInstanceState?.getInt(TAB) ?: opening?.let { tabOf(it.location) } ?: 0)
         // The icons keep their own colours: « Jouer » in clay, the current tab solid and cream.
         bar.itemIconTintList = null
         tabBar.setOnTabSelectedListener { _, _ ->
             showTabBar()
             updateBack()
             // Once the tab is changed for good.
-            bar.post { navigators.values.forEach(::tellTab) }
+            bar.post { tabs.mapNotNull(::navigatorOf).forEach(::tellTab) }
         }
 
         // The pages keep clear of the status bar, and of the navigation bar when the tab bar is not there to; the
@@ -123,23 +154,11 @@ class MainActivity : HotwireActivity() {
         onBackPressedDispatcher.addCallback(this, back)
 
         if (savedInstanceState == null) {
-            // Started by the browser's return (the app had been closed meanwhile): the sign-in is finished first.
-            // Or by a tapped notification: its page, over Accueil.
-            opening = SignIn.finishingPage(intent)?.let { it to VisitOptions(action = VisitAction.REPLACE) }
-                ?: Push.pageOf(intent)?.let { it to VisitOptions() }
             // Did the app crash or freeze last time? Noted, and offered to share (CrashReport).
             CrashReport.check(this)
             // Just updated (maybe silently)? « Hortus Chess est passé en 1.0.n ».
             Updater.announce(this)
         }
-    }
-
-    override fun onNavigatorReady(navigator: Navigator) {
-        super.onNavigatorReady(navigator)
-        navigators[navigator.configuration.name] = navigator
-        if (navigator.configuration.name != tabs.first().configuration.name) return
-        opening?.let { (location, options) -> navigator.route(location, options) }
-        opening = null
     }
 
     override fun onStart() {
@@ -164,19 +183,47 @@ class MainActivity : HotwireActivity() {
         Updater.installIfReady(this)
     }
 
-    /** Back from the browser with the shared account's sign-in (hortuschess://connexion): it is finished here. */
-    override fun onNewIntent(intent: Intent) {
-        super.onNewIntent(intent)
-        // In place of the preparing page, so that going back does not lead to it.
-        SignIn.finishingPage(intent)?.let { delegate.currentNavigator?.route(it, VisitOptions(action = VisitAction.REPLACE)) }
-        // A notification tapped: the page it is about (« À toi de jouer » : the game), in the tab shown.
-        Push.pageOf(intent)?.let { delegate.currentNavigator?.route(it) }
+    /** Android may close the app behind the others: it then comes back to this tab, and to this page (onCreate). */
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putInt(TAB, bar.selectedItemId)
+        if (signedIn != false) outState.putString(PAGE, opening?.location ?: currentLocation())
     }
 
-    /** A screen came on top of its tab's pile (WebFragment): in the tab shown, the bar follows it. */
-    fun onScreenShown(destination: HotwireDestination) {
-        if (destination.navigator !== delegate.currentNavigator) return
-        showTabBar(destination)
+    /** Called back: a sign-in to finish, in the tab where it began, or a notice tapped. Its screen resumes next. */
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        opening = openingOf(intent) ?: return
+        // The tab that shows the page already (nothing is loaded then), or the one it belongs to.
+        Push.pageOf(intent)?.let { page ->
+            val shown = (listOf(tabBar.currentTab) + tabs).firstOrNull { navigatorOf(it)?.location == page }
+            showTab(shown?.let(tabs::indexOf) ?: tabOf(page))
+        }
+    }
+
+    /**
+     * What the app is opened for: the shared account's sign-in, back from the browser (hortuschess://connexion), or a
+     * notification tapped (« À toi de jouer » : the game). Nothing when it is started again from the recent apps:
+     * Android then gives it the intent of the first time.
+     */
+    private fun openingOf(intent: Intent): Opening? {
+        if (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return null
+        // In place of the preparing page, so that going back does not lead to it.
+        return SignIn.finishingPage(intent)?.let { Opening(it, VisitOptions(action = VisitAction.REPLACE)) }
+            ?: Push.pageOf(intent)?.let { Opening(it) }
+    }
+
+    /** A screen came on top of its tab's pile (WebFragment): in the tab shown, it leads to the page awaited, or the bar follows it. */
+    fun onScreenShown(screen: WebFragment) {
+        if (screen.navigator !== delegate.currentNavigator) return
+        val page = opening?.takeIf { !screen.leaving }
+        if (page != null) {
+            opening = null
+            if (screen.location != page.location) return screen.navigator.route(page.location, page.options)
+            // There already: the page catches up by itself (assets/chess/ui/freshness.ts), unless it had not come.
+            screen.retryIfFailed()
+        }
+        showTabBar(screen)
         updateBack()
     }
 
@@ -215,7 +262,7 @@ class MainActivity : HotwireActivity() {
                 }
             }
             navigator != null && !navigator.isAtStartDestination() -> navigator.pop()
-            tabBar.currentTab != tabs.first() && signedIn != false -> tabBar.selectTab(0)
+            tabBar.currentTab != tabs.first() && signedIn != false -> showTab(0)
             else -> {
                 // Out of the app, as Android does it.
                 back.isEnabled = false
@@ -234,12 +281,14 @@ class MainActivity : HotwireActivity() {
         val before = this.signedIn
         this.signedIn = signedIn
         if (before != null && before != signedIn) {
-            tabBar.selectTab(0)
+            showTab(0)
             layersOpen.clear()
             delegate.resetNavigators()
         }
         if (destination.navigator === delegate.currentNavigator) showTabBar(destination)
         updateBack()
+        clock.removeCallbacks(loadNextTab)
+        clock.postDelayed(loadNextTab, CALM)
     }
 
     /** Asks Android 13+ for the right to notify; [answer] gets whether it was given. */
@@ -262,6 +311,21 @@ class MainActivity : HotwireActivity() {
     }
 
     override fun navigatorConfigurations(): List<NavigatorConfiguration> = tabs.navigatorConfigurations
+
+    /** A tab's navigator, once the tab has been loaded. */
+    private fun navigatorOf(tab: HotwireBottomTab): Navigator? =
+        delegate.findNavigatorHost(tab.configuration.navigatorHostId)?.takeIf { it.isReady() }?.navigator
+
+    /** The tab a page belongs to: a game to « Jouer », a lesson to « Apprendre » ; Accueil when it is none's. */
+    private fun tabOf(location: String): Int = tabs.indexOfFirst {
+        val start = it.configuration.startLocation
+        location == start || location.startsWith("$start/")
+    }.coerceAtLeast(0)
+
+    /** Another tab. Not the one shown, which would take it for a second tap, and go back to its first screen. */
+    private fun showTab(index: Int) {
+        if (bar.selectedItemId != index) tabBar.selectTab(index)
+    }
 
     /**
      * The app takes back only when it has something to do with it: on Accueil's first screen, with nothing open,
@@ -331,5 +395,8 @@ class MainActivity : HotwireActivity() {
 
     private companion object {
         const val ANSWER = 600L // for a page to say it has heard « back »
+        const val CALM = 1_000L // after a page has come, before another tab loads
+        const val TAB = "tab"
+        const val PAGE = "page"
     }
 }

@@ -1,5 +1,6 @@
 import { PageSnapshot, session, visit } from '@hotwired/turbo';
 import { NEWS, RETURN, tellNews } from './news.ts';
+import { isAside } from './shown.ts';
 
 /**
  * Pages that stay true to the server.
@@ -145,11 +146,6 @@ export async function refreshPage(asked = false): Promise<boolean> {
     } finally {
         if (running === request) running = null;
     }
-}
-
-/** On a tab of the Android app that is not the one shown. */
-function isAside(): boolean {
-    return (window as unknown as { hortusAside?: boolean }).hortusAside === true;
 }
 
 function comeBack(): void {

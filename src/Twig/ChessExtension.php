@@ -29,6 +29,8 @@ final class ChessExtension extends AbstractExtension
             new TwigFunction('streak', fn (User $user): int => $this->streaks->current($user)),
             new TwigFunction('streak_lit', fn (User $user): bool => $this->streaks->isLitToday($user)),
             new TwigFunction('piece_class', self::pieceClass(...)),
+            new TwigFunction('board_pieces', self::boardPieces(...)),
+            new TwigFunction('board_place', self::boardPlace(...)),
             new TwigFunction('theme_name', PuzzleThemes::name(...)),
             new TwigFunction('puzzle_motifs', PuzzleThemes::motifs(...)),
             new TwigFunction('player_settings', static fn (User $user): array => Settings::of($user)),
@@ -43,6 +45,7 @@ final class ChessExtension extends AbstractExtension
             new TwigFilter('time_control', self::timeControl(...)),
             new TwigFilter('ago', self::ago(...)),
             new TwigFilter('time_left', self::timeLeft(...)),
+            new TwigFilter('delay', self::delay(...)),
             new TwigFilter('termination', self::termination(...)),
         ];
     }
@@ -53,6 +56,41 @@ final class ChessExtension extends AbstractExtension
         $color ??= ctype_upper($letter) ? 'white' : 'black';
 
         return $color.' '.(self::PIECES[strtoupper($letter)] ?? 'pawn');
+    }
+
+    /**
+     * The pieces of a position (a FEN), each with its place on a board seen from [$orientation].
+     *
+     * @return list<array{class: string, x: int, y: int}>
+     */
+    public static function boardPieces(string $fen, string $orientation = 'white'): array
+    {
+        $pieces = [];
+        foreach (explode('/', explode(' ', $fen)[0]) as $row => $line) {
+            $column = 0;
+            foreach (str_split($line) as $letter) {
+                if (ctype_digit($letter)) {
+                    $column += (int) $letter;
+                    continue;
+                }
+                $pieces[] = ['class' => self::pieceClass($letter)] + self::boardPlace(\chr(\ord('a') + $column++).(8 - $row), $orientation);
+            }
+        }
+
+        return $pieces;
+    }
+
+    /**
+     * Where a square (« e4 ») is on a board seen from [$orientation]: its column and its row, from the top left.
+     *
+     * @return array{x: int, y: int}
+     */
+    public static function boardPlace(string $square, string $orientation = 'white'): array
+    {
+        $x = \ord($square[0]) - \ord('a');
+        $y = 8 - (int) $square[1];
+
+        return 'black' === $orientation ? ['x' => 7 - $x, 'y' => 7 - $y] : ['x' => $x, 'y' => $y];
     }
 
     /** 1642 → "1 642", with the narrow no-break space of French typography. */
@@ -115,6 +153,19 @@ final class ChessExtension extends AbstractExtension
             $seconds >= 3600 => intdiv($seconds, 3600).' h',
             $seconds >= 60 => intdiv($seconds, 60).' min',
             default => $seconds.' s',
+        };
+    }
+
+    /** The same beside a board, two units at most: "2 j 4 h", "5 h 12", "43 min" (formatDelay in assets/chess/domain/Clock.ts). */
+    public static function delay(int $seconds): string
+    {
+        $minutes = intdiv(max(0, $seconds), 60);
+        [$days, $hours, $rest] = [intdiv($minutes, 1440), intdiv($minutes, 60) % 24, $minutes % 60];
+
+        return match (true) {
+            $days > 0 => $days.' j'.($hours > 0 ? ' '.$hours.' h' : ''),
+            $hours > 0 => $hours.' h'.($rest > 0 ? \sprintf(' %02d', $rest) : ''),
+            default => max(1, $rest).' min',
         };
     }
 

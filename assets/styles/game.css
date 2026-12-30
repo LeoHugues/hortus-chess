@@ -102,6 +102,7 @@ body.is-screen {
 .screen {
   --header-h: 56px;
   --strip-h: 52px;
+  --line-h: 30px;
   --rest-min: 0px;
   --dock-gap: 20px;
   position: fixed; inset: 0; margin-inline: auto; max-width: 34rem; display: flex; flex-direction: column; padding: var(--safe-top) 0 0;
@@ -130,6 +131,9 @@ body.is-screen {
 @keyframes step-glow { 50% { opacity: .6; } }
 
 .board-area { flex: 1 1 0; min-height: 0; container-type: size; display: flex; flex-direction: column; align-items: center; }
+/* A game's screen has its header and the line of moves above the board, nothing else: what the script will measure is
+   known before it has run, and the board drawn with the page (_ui/board.html.twig) is in its place at once. */
+.move-line + .board-area { --to-center: calc(50dvh - var(--safe-top) - var(--header-h) - var(--line-h)); }
 /* The board's middle at the screen's middle (ui/BoardCentring.ts gives --to-center, the distance from the
    area's top to the screen's middle), as long as the rest keeps its room below; never above the area. */
 .board-area > .board-stage {
@@ -198,7 +202,7 @@ body.is-screen {
 .btn-icon-sm > .action-dot { top: -3px; right: -3px; }
 
 /* The score sheet, a fine line above the board: its room is kept before the first move. */
-.move-line { height: 30px; padding: 0 12px; display: flex; align-items: center; }
+.move-line { height: var(--line-h); padding: 0 12px; display: flex; align-items: center; }
 .move-line .moves { flex: 1; min-width: 0; height: 100%; padding: 0 4px; gap: 0 2px; mask-image: linear-gradient(90deg, transparent, #000 14px, #000 calc(100% - 14px), transparent); }
 .move-line .move-number { font-size: 12px; }
 .move-line .move { height: 26px; padding: 0 7px; font-size: 13.5px; color: var(--color-muted); }

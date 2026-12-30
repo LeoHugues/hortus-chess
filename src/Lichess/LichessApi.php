@@ -19,6 +19,12 @@ final readonly class LichessApi
     /** How long a page waits for Lichess, in seconds: past it, the page says that Lichess does not answer. */
     private const PATIENCE = 4;
 
+    /** How long the games under way stand for what is, once read, when Lichess says no more, in seconds. */
+    private const STILL_TRUE = 3600;
+
+    /** How long they are remembered, to tell what has changed since, in seconds: a correspondence move takes days. */
+    private const KEPT = 5 * 86400;
+
     public function __construct(
         #[Autowire(service: 'lichess.client')]
         private HttpClientInterface $lichess,
@@ -122,18 +128,11 @@ final readonly class LichessApi
         $challenges = $this->get('/api/challenge', $player->getLichessToken());
 
         $games = self::nowPlaying($this->json($playing));
-        $key = 'lichess.playing.'.hash('xxh128', mb_strtolower((string) $player->getLichessUsername()));
-        // Asked for with INF, the answer replaces the one kept; without one, the one kept is read and nothing is saved.
-        $last = $this->cache->get($key, static function (ItemInterface $item, bool &$save) use ($games): array {
-            $save = null !== $games;
-            $item->expiresAfter(3600);
-
-            return ['at' => time(), 'games' => $games];
-        }, null === $games ? 0 : \INF);
+        $last = null === $games ? $this->kept($player, self::STILL_TRUE) : $this->keep($player, $games);
 
         return [
-            'playing' => $last['games'],
-            'since' => null === $games && null !== $last['games'] ? (new \DateTimeImmutable())->setTimestamp($last['at']) : null,
+            'playing' => $last['games'] ?? null,
+            'since' => null === $games && null !== $last ? (new \DateTimeImmutable())->setTimestamp($last['at']) : null,
             'challenges' => self::sides($this->json($challenges)),
         ];
     }
@@ -150,7 +149,99 @@ final readonly class LichessApi
             return null;
         }
 
-        return self::nowPlaying($this->getJson('/api/account/playing?nb='.max(1, min(50, $max)), $player->getLichessToken()));
+        $games = self::nowPlaying($this->getJson('/api/account/playing?nb='.max(1, min(50, $max)), $player->getLichessToken()));
+        if (null !== $games) {
+            $this->keep($player, $games);
+        }
+
+        return $games;
+    }
+
+    /**
+     * One of the games under way, as Lichess last listed it, without asking again; null when it was not among them, or
+     * was read too long ago. With what Lichess says of it: « readAt », when it did, and « before », where the game
+     * stood one move earlier (its « fen » and « lastMove »), when that was read too.
+     *
+     * @return array<string, mixed>|null
+     */
+    public function lastListed(User $player, string $gameId): ?array
+    {
+        $last = $this->kept($player, self::STILL_TRUE);
+        foreach ($last['games'] ?? [] as $game) {
+            if ($gameId === ($game['gameId'] ?? null)) {
+                return ['readAt' => $last['at']] + $game;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * The games under way as Lichess has just listed them, kept for the next times: for when it is silent (underWay),
+     * and for the page of one of them to show its board at once (lastListed).
+     *
+     * @param list<array<string, mixed>> $games
+     *
+     * @return array{at: int, games: list<array<string, mixed>>}
+     */
+    private function keep(User $player, array $games): array
+    {
+        $earlier = array_column($this->kept($player)['games'] ?? [], null, 'gameId');
+        $games = array_map(static function (array $game) use ($earlier): array {
+            $before = self::before($game, $earlier[$game['gameId'] ?? ''] ?? null);
+
+            return null === $before ? $game : ['before' => $before] + $game;
+        }, $games);
+
+        // Asked for with INF, the list replaces the one kept.
+        return $this->cache->get(self::playingKey($player), static function (ItemInterface $item) use ($games): array {
+            $item->expiresAfter(self::KEPT);
+
+            return ['at' => time(), 'games' => $games];
+        }, \INF);
+    }
+
+    /** @return array{at: int, games: list<array<string, mixed>>}|null the list kept, unless it is older than [$age] (in seconds) */
+    private function kept(User $player, int $age = self::KEPT): ?array
+    {
+        $last = $this->cache->get(self::playingKey($player), static function (ItemInterface $item, bool &$save): ?array {
+            $save = false;
+
+            return null;
+        }, 0);
+
+        return null !== $last && $last['at'] > time() - $age ? $last : null;
+    }
+
+    private static function playingKey(User $player): string
+    {
+        return 'lichess.playing.'.hash('xxh128', mb_strtolower((string) $player->getLichessUsername()));
+    }
+
+    /**
+     * Where a game stood one move earlier: as the list read before had it, when it was then exactly one move behind.
+     *
+     * @param array<string, mixed>      $game
+     * @param array<string, mixed>|null $earlier the same game in that list
+     *
+     * @return array{fen: string, lastMove: string|null}|null
+     */
+    private static function before(array $game, ?array $earlier): ?array
+    {
+        $fen = $game['fen'] ?? null;
+        $was = $earlier['fen'] ?? null;
+        if (null === $was || $was === $fen) {
+            return $earlier['before'] ?? null;
+        }
+        $ply = self::ply($was);
+
+        return null !== $ply && self::ply($fen) === $ply + 1 ? ['fen' => $was, 'lastMove' => $earlier['lastMove'] ?? null] : null;
+    }
+
+    /** How many half-moves led to a position, as its FEN counts them; null when it does not. */
+    private static function ply(mixed $fen): ?int
+    {
+        return \is_string($fen) && preg_match('/^\S+ ([wb]) .* (\d+)$/', $fen, $m) ? 2 * (int) $m[2] + ('b' === $m[1] ? 1 : 0) : null;
     }
 
     /**

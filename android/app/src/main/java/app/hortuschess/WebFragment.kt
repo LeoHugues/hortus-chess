@@ -1,6 +1,7 @@
 package app.hortuschess
 
 import android.annotation.SuppressLint
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
@@ -15,9 +16,11 @@ import dev.hotwire.core.turbo.errors.VisitError
 import dev.hotwire.core.turbo.errors.WebError
 import dev.hotwire.core.turbo.visit.VisitAction
 import dev.hotwire.core.turbo.visit.VisitOptions
+import dev.hotwire.core.turbo.visit.VisitProposal
 import dev.hotwire.core.turbo.webview.HotwireWebView
 import dev.hotwire.navigation.destinations.HotwireDestinationDeepLink
 import dev.hotwire.navigation.fragments.HotwireWebFragment
+import dev.hotwire.navigation.routing.Router
 
 /**
  * Every page of the app. Hortus Chess draws its own headers, so there is no native toolbar.
@@ -25,12 +28,24 @@ import dev.hotwire.navigation.fragments.HotwireWebFragment
  * A page never loads forever: while the app is in the background, Android may close the page's process, put it
  * to sleep or cut its connections. A closed one is replaced by Hotwire (since 1.4); one that no longer answers
  * is closed here, to be replaced the same way; and a page that still does not come says so, with « Réessayer ».
+ *
+ * Nor does a screen stay black. A tab has one web page, handed from the screen left to the one that comes; when two
+ * screens change at once, it may stay in the one below, and Hotwire then loads nothing on top. One change at a time,
+ * then ([leaving]), and a screen that is shown without its page takes it back ([takePage]).
  */
 @HotwireDestinationDeepLink(uri = "hotwire://fragment/web")
 class WebFragment : HotwireWebFragment() {
     private val clock = Handler(Looper.getMainLooper())
-    private var loading = false
+
+    /** The page is awaited: from the start, for one that would not even begin to load. */
+    private var loading = true
+    private var failed = false
     private val giveUp = Runnable { onEndlessLoading() }
+    private val recover = Runnable { takePage() }
+
+    /** Another screen takes the place of this one, and its web page with it. */
+    var leaving = false
+        private set
 
     override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View =
         inflater.inflate(R.layout.fragment_web, container, false)
@@ -57,6 +72,7 @@ class WebFragment : HotwireWebFragment() {
     }
 
     override fun onStart() {
+        leaving = false
         super.onStart()
         if (loading) watch()
         checkPulse()
@@ -65,6 +81,7 @@ class WebFragment : HotwireWebFragment() {
     /** On top of its tab's pile: the tab bar shows, or steps aside on a screen where one plays (MainActivity). */
     override fun onResume() {
         super.onResume()
+        recoverIn(ATTACHED)
         (activity as? MainActivity)?.onScreenShown(this)
     }
 
@@ -73,6 +90,16 @@ class WebFragment : HotwireWebFragment() {
         // Nothing is awaited in the background: the count starts again on return.
         clock.removeCallbacksAndMessages(null)
     }
+
+    override fun onBeforeNavigation() {
+        super.onBeforeNavigation()
+        leaving = true
+        recoverIn(LEFT)
+    }
+
+    /** A second page asked for while the first one opens (a link tapped twice): the first is enough. */
+    override fun customRouteDecision(proposal: VisitProposal): Router.Decision? =
+        if (leaving && AuthActivity.isServer(Uri.parse(proposal.location))) Router.Decision.CANCEL else null
 
     /** A page loaded from nothing has no sheet open: the one it replaces may not have had the time to say so. */
     override fun onColdBootPageStarted(location: String) {
@@ -83,6 +110,7 @@ class WebFragment : HotwireWebFragment() {
     override fun onVisitStarted(location: String) {
         super.onVisitStarted(location)
         loading = true
+        failed = false
         watch()
     }
 
@@ -99,6 +127,7 @@ class WebFragment : HotwireWebFragment() {
 
     override fun onVisitErrorReceived(location: String, error: VisitError) {
         loaded()
+        failed = true
         super.onVisitErrorReceived(location, error)
     }
 
@@ -148,10 +177,35 @@ class WebFragment : HotwireWebFragment() {
         webView.evaluateJavascript("1") { clock.removeCallbacks(noAnswer) }
     }
 
+    private fun recoverIn(delay: Long) {
+        clock.removeCallbacks(recover)
+        clock.postDelayed(recover, delay)
+    }
+
+    /** Still on screen, and the web page is elsewhere: brought here, and loaded, the way Hotwire does it after a dialog. */
+    private fun takePage() {
+        if (!isResumed) return
+        val webView = navigator.session.webView
+        if (generateSequence(webView.parent) { it.parent }.none { it === view }) {
+            note("Écran sans sa page, reprise")
+            (webView.parent as? ViewGroup)?.removeView(webView)
+            onStartAfterDialogCancel()
+        }
+        if (!leaving) return
+        // Asked to leave, it is still there: nothing came of it.
+        leaving = false
+        (activity as? MainActivity)?.onScreenShown(this)
+    }
+
     /** Loads the page again; on a WebView that never loaded anything, Hotwire's own refresh does nothing. */
     private fun retry() {
         if (navigator.session.webView.url != null) refresh(displayProgress = true)
         else navigator.route(location, VisitOptions(action = VisitAction.REPLACE))
+    }
+
+    /** Asked for again (a notification tapped) on the screen that says it could not come. */
+    fun retryIfFailed() {
+        if (failed) retry()
     }
 
     private fun note(event: String) {
@@ -190,5 +244,7 @@ class WebFragment : HotwireWebFragment() {
     private companion object {
         const val PATIENCE = 20_000L // on screen, without the page
         const val PULSE = 6_000L
+        const val ATTACHED = 1_000L // for the web page to be in the screen shown
+        const val LEFT = 3_000L // for a screen to be left
     }
 }
