@@ -11,9 +11,12 @@ L’appli dessine elle-même la barre du bas (`MainActivity.kt`, `HotwireBottomN
 Native) : Accueil, Entraînement, Jouer, Apprendre, Profil, en icônes seules (chacune dit son nom à TalkBack et
 sur un appui long), l’onglet courant sur une pastille, « Jouer » toujours en terre cuite.
 
-- **Un navigateur par onglet**, chacun avec sa pile d’écrans et sa page, chargées dès l’ouverture : passer d’un
-  onglet à l’autre l’affiche tout de suite, tel qu’on l’a laissé. Toucher l’onglet courant ramène à son
-  premier écran.
+- **Un navigateur par onglet**, chacun avec sa pile d’écrans et sa page : passer d’un onglet à l’autre l’affiche
+  tout de suite, tel qu’on l’a laissé. Toucher l’onglet courant ramène à son premier écran.
+- **Un seul onglet se charge à l’ouverture**, celui qu’on regarde ; les autres suivent un par un, derrière la page,
+  et jamais pendant qu’on joue (`MainActivity.loadNextTab`). Tous ensemble, ils faisaient attendre la page voulue.
+- **Fermée par Android en arrière-plan**, l’appli revient sur l’onglet et la page qu’on avait laissés
+  (`onSaveInstanceState`) ; les autres onglets repartent de leur premier écran.
 - **La barre s’efface** sur les écrans où l’on joue (partie, problème, leçon, analyse… : `tab_bar: hidden`,
   liste `SCREENS` de `NativeConfiguration.php`), sous le clavier, dans une feuille (`context: modal`) et tant
   que personne n’est connecté.
@@ -90,6 +93,9 @@ les économiseurs de batterie des fabricants.
   `assets/controllers/notifications_controller.ts`, table `push_device`). Les messages ne portent que des
   données : l’appli les affiche elle-même (`Push.kt`), sauf si la partie est déjà à l’écran, et un appui
   ouvre la partie. Se déconnecter oublie le téléphone.
+- **L’appui** (`MainActivity.onNewIntent`) : l’onglet qui montre déjà la partie, où rien n’est rechargé (la page se
+  met à jour toute seule), sinon « Jouer ». La page attend qu’un écran soit là pour y mener (`onScreenShown`) : partie
+  trop tôt, l’appli plantait ; deux changements d’écran à la fois laissaient un écran noir.
 - **Vue ou dépassée, elle disparaît** : la page d’une partie dit au serveur qu’elle est à l’écran, et quelle
   position elle montre (`/jouer/en-ligne/partie/{id}/vue`) ; le guet marque lues celles des parties où ce
   n’est plus au joueur de jouer. Elles quittent la cloche (`Notifier::gameSeen`, `turnPassed`) et le
@@ -166,6 +172,8 @@ Au retour, la page ne doit ni rester figée, ni charger sans fin :
 - **processus qui ne répond plus** : `WebFragment.kt` le constate en quelques secondes (Android 10+) et le
   ferme, ce qui ramène au cas précédent ;
 - **page qui ne vient pas** : après 20 secondes à l’écran, la page d’erreur et son bouton « Réessayer » ;
+- **écran sans sa page** : un onglet n’a qu’une page web, qui passe d’un écran à l’autre ; restée sur celui
+  d’en dessous, elle est reprise au bout d’une seconde (`WebFragment.takePage`). Le rapport le note ;
 - **page vivante** : elle se met à jour toute seule (`assets/chess/ui/freshness.ts`), comme quand une
   notification arrive pendant que l’appli est ouverte (`MainActivity.tellNews`).
 

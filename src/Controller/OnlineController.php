@@ -8,6 +8,7 @@ use App\Lichess\LichessException;
 use App\Notification\ChallengeNotifier;
 use App\Notification\Notifier;
 use App\Play\GameCalls;
+use App\Play\GameGlances;
 use App\Play\OnlineGameRecorder;
 use App\Play\OnlineSetup;
 use App\Play\PlannedMoves;
@@ -193,13 +194,14 @@ final class OnlineController extends AbstractController
     }
 
     #[Route('/partie/{id}', name: 'online_game', requirements: ['id' => '[A-Za-z0-9]{8,12}'], methods: ['GET'])]
-    public function game(#[CurrentUser] User $user, string $id): Response
+    public function game(#[CurrentUser] User $user, string $id, GameGlances $glances): Response
     {
         if (!$user->canPlayOnline()) {
             return $this->redirectToRoute('accounts_index', ['besoin' => 'lichess']);
         }
+        $id = substr($id, 0, 8);
 
-        return $this->render('online/game.html.twig', ['game_id' => substr($id, 0, 8), 'include_lichess_token' => true]);
+        return $this->render('online/game.html.twig', ['game_id' => $id, 'glance' => $glances->of($user, $id), 'include_lichess_token' => true]);
     }
 
     /**

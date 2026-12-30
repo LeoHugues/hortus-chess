@@ -30,6 +30,8 @@ export const DEFAULT_SETTINGS: BoardSettings = { coordinates: true, legalMoves: 
 
 export interface BoardOptions {
     fen: string;
+    /** The move that led there, lit when the player wants it. */
+    lastMove?: Uci | null;
     orientation: Color;
     /** Who may move: a colour, both, or no one (a position only shown). */
     movable: Color | 'both' | 'none';
@@ -71,6 +73,7 @@ export class BoardView {
         this.onMove = options.onMove;
         this.ground = Chessground(element, {
             fen: options.fen,
+            lastMove: squaresOf(options.lastMove),
             orientation: options.orientation,
             coordinates: this.settings.coordinates,
             animation: { enabled: this.settings.animation, duration: MOVE_MS },
@@ -99,7 +102,7 @@ export class BoardView {
         const moved = fen.split(' ')[0] !== this.chess.fen().split(' ')[0];
         const step = moved && lastMove && this.effects ? this.stepTo(fen, lastMove) : null;
         this.chess = new Chess(fen);
-        this.ground.set({ fen, lastMove: lastMove ? ([lastMove.slice(0, 2), lastMove.slice(2, 4)] as Key[]) : undefined });
+        this.ground.set({ fen, lastMove: squaresOf(lastMove) });
         this.sync();
         if (step) this.effects?.show(effectOf(step));
         else if (moved) this.effects?.clear();
@@ -135,6 +138,11 @@ export class BoardView {
 
     get orientation(): Color {
         return this.ground.state.orientation;
+    }
+
+    /** The move that led to the position shown: its two squares. */
+    get lastMove(): Uci | null {
+        return this.ground.state.lastMove?.join('') ?? null;
     }
 
     /** Arrows and circles drawn by the page (the engine's best move, a hint, a lesson). */
@@ -243,4 +251,8 @@ export class BoardView {
             movable: { color: canMove ? turn : premoveColor, dests },
         });
     }
+}
+
+function squaresOf(move: Uci | null | undefined): Key[] | undefined {
+    return move ? ([move.slice(0, 2), move.slice(2, 4)] as Key[]) : undefined;
 }
