@@ -1,6 +1,7 @@
 import { Chess, type Move, type Square } from 'chess.js';
 import { type InsightArrow, type InsightShape, MAX_ARROWS } from '../../assets/chess/domain/coach/Shapes.ts';
 import { frenchMove, THEME_NAMES } from '../../assets/chess/domain/coach/Voice.ts';
+import { legal } from './facts.ts';
 
 /**
  * Michel's drawings judged on their board, apart from the code that makes them (domain/coach/Staging.ts): an arrow starts
@@ -14,7 +15,7 @@ function playable(fen: string, { from, to, san }: InsightArrow): Move | null {
     const [placement, turn, castling] = fen.split(' ');
     for (const position of [fen, `${placement} ${turn === 'w' ? 'b' : 'w'} ${castling} - 0 1`]) {
         try {
-            const move = new Chess(position).moves({ verbose: true }).find((m) => m.from === from && m.to === to && frenchMove(m.san) === san);
+            const move = legal(position).find((m) => m.from === from && m.to === to && frenchMove(m.san) === san);
             if (move) return move;
         } catch {
             // A king left in check: the turn cannot be passed.
@@ -23,8 +24,12 @@ function playable(fen: string, { from, to, san }: InsightArrow): Move | null {
     return null;
 }
 
-/** What is wrong with a scene on its board; nothing when it is right. */
-export function faults({ text, shapes }: { text: string; shapes: readonly InsightShape[] }, fen: string): string[] {
+/**
+ * What is wrong with a scene on its board; nothing when it is right.
+ *
+ * @param told an arrow may be told without the name of its move: « son pion e5 attaque ton fou f4 »
+ */
+export function faults({ text, shapes }: { text: string; shapes: readonly InsightShape[] }, fen: string, told: (arrow: InsightArrow) => boolean = () => false): string[] {
     const found: string[] = [];
     const board = new Chess(fen);
     const arrows = shapes.filter((shape) => shape.kind === 'arrow');
@@ -41,7 +46,7 @@ export function faults({ text, shapes }: { text: string; shapes: readonly Insigh
         // Castling, the rook has its square too.
         if (move && /[kq]/.test(move.flags)) reached.add(`${move.flags.includes('q') ? 'd' : 'f'}${arrow.to[1]}`);
         if (arrow.order !== (arrows.length > 1 ? i + 1 : undefined)) found.push(`${name} n’a pas son numéro`);
-        if (arrow.tone !== 'reply' && !text.includes(`<strong class="tone-${arrow.tone}">${arrow.san}</strong>`)) found.push(`${name} n’est pas dans la phrase`);
+        if (arrow.tone !== 'reply' && !text.includes(`<strong class="tone-${arrow.tone}">${arrow.san}</strong>`) && !told(arrow)) found.push(`${name} n’est pas dans la phrase`);
     });
     if (arrows.length > MAX_ARROWS) found.push(`${arrows.length} flèches`);
     const tones = shapes.map((shape) => shape.tone);

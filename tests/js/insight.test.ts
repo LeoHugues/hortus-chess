@@ -14,10 +14,7 @@ function at(sans: string, ply: number): { fen: string; uci: string } {
 }
 
 /** What is drawn, scene after scene, all on the board after the move. */
-function drawn({ scenes }: ReturnType<typeof explainMove>): InsightShape[] {
-    expect(new Set(scenes.map((scene) => scene.on))).toEqual(new Set(['after']));
-    return scenes.flatMap((scene) => scene.shapes);
-}
+const drawn = ({ scenes }: ReturnType<typeof explainMove>): InsightShape[] => scenes.flatMap((scene) => scene.shapes);
 
 // EddMun – Isa_Chayo, Chess.com 2026: the game the review was designed on.
 const GAME = 'd4 Nc6 Bf4 e6 Nf3 Nf6 h3 Nh5 Bh2 g5 e3 Qf6 Bd3 Bb4+ c3 Ba5 Nbd2 a6 O-O Bb6 Ne5 Nxe5 Bxe5 Qe7';

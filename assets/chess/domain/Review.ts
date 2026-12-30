@@ -11,6 +11,10 @@ export type MoveClass = 'great' | 'best' | 'excellent' | 'good' | 'book' | 'inac
 /** Every class, from the finest to the worst (the order of the tables). */
 export const CLASSES: MoveClass[] = ['great', 'best', 'excellent', 'good', 'book', 'inaccuracy', 'mistake', 'miss', 'blunder', 'forced'];
 
+/** The classes of the moves that cost something. */
+const ERRORS: readonly MoveClass[] = ['inaccuracy', 'mistake', 'miss', 'blunder'];
+export const isError = (cls: MoveClass | null): boolean => cls !== null && ERRORS.includes(cls);
+
 export interface ReviewedPly {
     ply: number;
     color: Color;

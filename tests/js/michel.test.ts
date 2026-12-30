@@ -75,19 +75,18 @@ describe('Michel', () => {
         expect(reviewSummary(40, 3, 2, 'loss', first).mood).toBe('oops');
     });
 
-    it('comments a blunder with the better move', () => {
-        const fen = 'rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2';
-        const [why, better, ...others] = moveScenes('blunder', 'Dh5', { uci: 'g1f3', san: 'Cf3' }, true, fen, [], first);
+    it('has a word of his own for a move he finds nothing to say about', () => {
+        const [alone, ...others] = moveScenes('blunder', 'Dh5', true, [], first);
         expect(others).toEqual([]);
-        expect(why).toMatchObject({ on: 'after', mood: 'oops', shapes: [] });
-        expect(why!.text).toContain('<strong>Dh5</strong>');
-        // What to play instead: on the board before the move, in green, and he cheers up.
-        expect(better).toMatchObject({ on: 'before', mood: 'happy', tone: 'good', shapes: [{ kind: 'arrow', from: 'g1', to: 'f3', tone: 'best' }] });
-        expect(better!.text).toContain('<strong class="tone-best">Cf3</strong>');
+        expect(alone).toMatchObject({ mood: 'oops', shapes: [] });
+        expect(alone!.text).toContain('<strong>Dh5</strong>');
+        expect(moveScenes('blunder', 'Dh5', false, [], first)).toHaveLength(1);
     });
 
-    it('leaves the opponent’s better move alone', () => {
-        expect(moveScenes('blunder', 'Dh5', { uci: 'g1f3', san: 'Cf3' }, false, '8/8/8/8/8/8/8/8 w - - 0 1', [], first)).toHaveLength(1);
+    it('keeps the same face from one scene of a move to the next', () => {
+        const ring = { kind: 'ring', square: 'f4', tone: 'threat' } as const;
+        const shown = moveScenes('blunder', 'Dh5', true, [{ phrases: ['Il reprend.', 'Ton fou est attaqué.'], shapes: [ring] }, { phrases: ['Et ta tour aussi.'], shapes: [] }], first);
+        expect(shown.map(({ text, mood, shapes }) => [text, mood, shapes.length])).toEqual([['Il reprend. Ton fou est attaqué.', 'oops', 1], ['Et ta tour aussi.', 'oops', 0]]);
     });
 
     it('gives a headline that holds in the bubble', () => {

@@ -3,21 +3,22 @@ import { lessonOf } from './Causes.ts';
 import { type Level, select } from './Pedagogy.ts';
 import { type Context, type Idea, type IdeaKind, type PlyInput, reason } from './Reasoning.ts';
 import { play, sideOfFen } from './Scene.ts';
-import { panelsOf, type Scene, stage, tinted } from './Staging.ts';
+import { type Scene, sceneOf, stage, tinted } from './Staging.ts';
 import { isMine, type Voice } from './Voice.ts';
-import { lessonText } from './Words.ts';
 
 /**
- * Michel's commentary on a move: the reasoning (Reasoning.ts), the choice for the player's level
- * (Pedagogy.ts), the scenes that show it, words and drawings together (Staging.ts). The page asks for the
- * whole game at once (commentGame), so that the routine ideas are not said again move after move.
+ * Michel's commentary on a move, as one comes to it: the reasoning (Reasoning.ts), the choice for the player's level
+ * (Pedagogy.ts), the scenes that show it, words and drawings together (Staging.ts). Of a mistake, why it is one; of a chance
+ * missed, what there was to see. What to play is left for the reader to ask (Demonstration.ts), or to find.
+ *
+ * The page asks for the whole game at once (commentGame), so that the routine ideas are not said again move after move.
  */
 export interface Commentary {
     ideas: Idea[];
     scenes: Scene[];
     /** The words of the scenes, one after the other. */
     phrases: string[];
-    /** The rule that has just been given, at the end of the phrases. */
+    /** The rule to take away, given with what to play: at the end of that answer. */
     taught?: string;
 }
 
@@ -36,13 +37,10 @@ export function comment(context: Context, options: CommentOptions, reasoned: Ide
     const ideas = select(reasoned, options.level, options.recent ?? [], viewer);
     const { fen, uci, evidence } = context.ply;
     const voice: Voice = { viewer: options.viewer, level: options.level, stands: sideOfFen(fen) };
-    const boards = { before: fen, after: play(fen, uci)?.after ?? fen };
-    const panels = ideas.flatMap((idea) => panelsOf(idea, boards, voice, evidence?.reply?.moves[0]));
+    const after = play(fen, uci)?.after ?? fen;
+    const scenes = stage(ideas.map((idea) => sceneOf(idea, after, voice, evidence?.reply?.moves[0]))).map(tinted);
     const rule = lessonFor(ideas, context.ply, voice);
-    const lesson = rule && !options.taught?.has(rule) ? rule : undefined;
-    // The rule to take away is the last word, whatever the board.
-    const scenes = stage(lesson ? [...panels, { on: null, phrases: [lessonText(lesson)], shapes: [] }] : panels).map(tinted);
-    return { ideas, scenes, phrases: scenes.flatMap((scene) => scene.phrases), ...(lesson ? { taught: lesson } : {}) };
+    return { ideas, scenes, phrases: scenes.flatMap((scene) => scene.phrases), ...(rule && !options.taught?.has(rule) ? { taught: rule } : {}) };
 }
 
 /** The rule to take away: from the player's own mistakes that cost something, until they know them all. */
@@ -71,5 +69,13 @@ export function commentGame(plies: readonly PlyInput[], options: Omit<CommentOpt
 
 /** A move of a game with the moves around it: the scene its ideas are read in. */
 export function contextAt(plies: readonly PlyInput[], index: number): Context {
-    return { ply: plies[index]!, previous: plies[index - 1] ?? null, earlier: plies[index - 2] ?? null, next: plies[index + 1]?.uci ?? null };
+    return { ply: plies[index]!, previous: plies[index - 1] ?? null, earlier: plies[index - 2] ?? null, exchange: exchangeTo(plies, index - 1), next: plies[index + 1]?.uci ?? null };
+}
+
+/** The position before the first of three captures or more on one square, up to this one. */
+function exchangeTo(plies: readonly PlyInput[], index: number): string | undefined {
+    const takesThere = ({ fen, uci }: PlyInput) => uci.slice(2, 4) === plies[index]!.uci.slice(2, 4) && !!play(fen, uci)?.captured;
+    let first = index + 1;
+    while (first > 0 && takesThere(plies[first - 1]!)) first--;
+    return index - first > 1 ? plies[first]!.fen : undefined;
 }

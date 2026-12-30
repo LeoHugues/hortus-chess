@@ -4,6 +4,7 @@ import { see } from '../../assets/chess/domain/board/Exchange.ts';
 import { Position } from '../../assets/chess/domain/board/Position.ts';
 import { pawnStructure } from '../../assets/chess/domain/board/Structure.ts';
 import { comment } from '../../assets/chess/domain/coach/Commentary.ts';
+import { demonstrate } from '../../assets/chess/domain/coach/Demonstration.ts';
 import { type CoachedPly, commentLineMove, GameCoach } from '../../assets/chess/domain/coach/GameCoach.ts';
 import { levelOf, select } from '../../assets/chess/domain/coach/Pedagogy.ts';
 import { reason, type Idea } from '../../assets/chess/domain/coach/Reasoning.ts';
@@ -11,6 +12,7 @@ import { storyOf, type StoryPly } from '../../assets/chess/domain/coach/Story.ts
 import { sentence } from '../../assets/chess/domain/coach/Words.ts';
 import { phaseStarts } from '../../assets/chess/domain/GameReport.ts';
 import type { MoveClass } from '../../assets/chess/domain/Review.ts';
+import { written } from './answers.ts';
 import goodMoves from './fixtures/good-moves.json';
 import fixture from './fixtures/partie-a45-differee.json';
 
@@ -43,8 +45,6 @@ describe('Michel reads the reference game', () => {
         expect(kinds).toContain('trade');
         expect(kinds).not.toContain('mistake');
         expect(text(at(9))).toContain('Tu échanges les dames');
-        // Nothing serious: the engine's choice is only more precise.
-        expect(text(at(9))).toContain('Un peu plus précis : Fg5');
     });
 
     it('11.Fxe5 threatens to remove the defender of the bishop g4', () => {
@@ -93,21 +93,18 @@ describe('Michel reads the reference game', () => {
         expect(text(at(11, true), 'black')).toContain('Il menaçait Fxf6 : ton cavalier f6 protège ton fou g4. Si tu reprends (gxf6), Fxg4 prend ton fou.');
     });
 
-    it('says what was better to the one who erred, and « bien vu » to the one who answered', () => {
-        expect(text(at(11, true), 'black')).toContain('Mieux : Fe6, qui met ton fou à l’abri.');
-        expect(text(at(11, true))).not.toContain('Mieux');
-        expect(text(at(11, true))).toContain('Bien vu, tu l’as joué !');
-        expect(text(at(11, true), 'black')).not.toContain('Bien vu');
-        // Not when another move was played: 8.dxe5, taken back, then 9.Dxd7+.
-        expect(text(at(7))).not.toContain('Bien vu');
+    it('leaves what to play, and the rule to take away, to the one who asks', () => {
+        for (const viewer of ['white', 'black'] as const) plies.forEach((_, i) => expect(text(i, viewer)).not.toMatch(/Mieux|plus précis|meilleure réponse|Bien vu|À retenir/));
+        // 7.Cc3: that there was something, not what.
+        expect(text(at(7))).toBe('Tu pouvais gagner un coup en attaquant son cavalier c6.');
     });
 
     it('gives the rule of a mistake once a game', () => {
-        const rule = 'À retenir : avant de jouer, demande-toi ce qu’il menace.';
-        const given = plies.map((_, i) => i).filter((i) => text(i, 'black').includes(rule));
-        expect(given).toEqual([at(9, true)]);
+        const taught = (viewer: 'white' | 'black') => plies.flatMap((_, i) => coach(viewer).commentAt(i)!.taught ?? []);
+        for (const viewer of ['white', 'black'] as const) expect(new Set(taught(viewer)).size).toBe(taught(viewer).length);
+        expect(coach('black').commentAt(at(9, true))!.taught).toBe('Avant de jouer, demande-toi ce qu’il menace.');
         // The opponent's mistakes teach nothing to the player's face.
-        expect(plies.some((_, i) => i % 2 === 1 && text(i).includes('À retenir'))).toBe(false);
+        expect(plies.some((_, i) => i % 2 === 1 && coach().commentAt(i)!.taught)).toBe(false);
     });
 
     it('tells the word of the game', () => {
@@ -128,7 +125,7 @@ describe('Michel reads the reference game', () => {
     });
 
     it('comments a line played out from the rest of the line', () => {
-        // 12.Fxf6 gxf6 13.Fxg4 Td8 14.Fxd7+ Txd7, as « Expliquer » would play it after 11…Fb4.
+        // 12.Fxf6 gxf6 13.Fxg4 Td8 14.Fxd7+ Txd7, as the solution of a puzzle would be.
         const line = moves.slice(0, at(14, true) + 1);
         const commentary = commentLineMove(line, at(12), phases, { viewer: 'white', level: 'intermediaire' });
         expect(commentary.ideas.some((i) => i.theme === 'capturingDefender')).toBe(true);
@@ -233,17 +230,18 @@ describe('what a tactic wins', () => {
 describe('the answer to a mistake of the opponent', () => {
     const said = (uci: string, reply: string[], next: string | null = null) => {
         const ply = { fen: '4k3/6p1/8/7n/8/2N5/4B3/4K3 w - - 0 1', uci, class: 'mistake' as const, phase: 'middlegame' as const, evidence: { best: { moves: ['e2h5'], cp: 500, mate: null }, reply: { moves: reply, cp: 100, mate: null } } };
-        return plain(sentence(reason({ ply, previous: null, next }).find((i) => i.kind === 'answer')!, { viewer: 'black', level: 'debutant' }));
+        const context = { ply, previous: null, next };
+        return written(demonstrate(context, reason(context), 'play', { viewer: 'black', level: 'debutant' }));
     };
 
     it('comes with what it does', () => {
         // 1.Ca4 forgets to take the knight h5, still attacked by the bishop.
-        expect(said('c3a4', ['h5f4'])).toBe('Ta meilleure réponse : Cf4, qui met ton cavalier à l’abri.');
-        expect(said('c3a4', ['g7g6'])).toBe('Ta meilleure réponse : g6, qui défend ton cavalier h5.');
+        expect(said('c3a4', ['h5f4'])).toEqual(['[Cf4] Cf4 met ton cavalier à l’abri. {}']);
+        expect(said('c3a4', ['g7g6'])).toEqual(['[g6] g6 défend ton cavalier h5. {g6—h5 (h5)}']);
     });
 
     it('is praised when it was found', () => {
-        expect(said('c3a4', ['h5f4'], 'h5f4')).toBe('Bien vu : tu as trouvé la bonne réponse, Cf4, qui met ton cavalier à l’abri.');
+        expect(said('c3a4', ['h5f4'], 'h5f4')).toEqual(['[Cf4] Cf4 met ton cavalier à l’abri. Bien vu, tu l’as joué ! {}']);
     });
 });
 

@@ -62,7 +62,7 @@ export const REASONS: Readonly<Record<string, Expected>> = {
         coach: 'Tcd1 chasse ta dame en c7, puis Fg3 l’attaque avec ta tour b8 juste derrière : c’est une enfilade.',
     },
     'gaspard-gaspard/18.Rh1': {
-        causes: ['chance'], pieces: ['b8'], names: ['Tcd1', 'Fg3'], says: /sa tour contre un fou/,
+        causes: ['chance'], pieces: ['b8'], names: ['Tcd1', 'Fg3'], says: /une tour contre un fou/,
         coach: 'Tcd1 chassait sa dame, puis Fg3 l’attaquait avec sa tour b8 juste derrière.',
     },
     'gaspard-gaspard/18…De7': {
@@ -196,7 +196,7 @@ export const REASONS: Readonly<Record<string, Expected>> = {
     // —— Read last, once everything else was settled ——
     'capucine-ines/8…gxf6': {
         // The pawns are an idea of their own (Reasoning.ts), said when no blow explains the mistake.
-        causes: ['subtle'], names: ['Cxf6'], says: /pions f sont doublés.*reprend avec ton cavalier/,
+        causes: ['subtle'], names: ['Cxf6'], says: /pions f sont doublés.*Cxf6 reprend avec ton cavalier/,
         coach: 'Il fallait reprendre avec le cavalier : là, tes pions f sont doublés et ton roi n’a plus d’abri de ce côté.',
     },
     'capucine-ines/15.Dxd6+': {

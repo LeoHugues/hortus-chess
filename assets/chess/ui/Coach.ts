@@ -17,9 +17,9 @@ import { markTerms, typeset } from '../domain/coach/Terms.ts';
  * - a paged bubble (.coach-paged, the game's review) never grows nor shrinks its words: the line is cut, between
  *   two sentences, into pieces that each fill the bubble; a tap on the bubble shows the next one, then the first
  *   again (a dot for each piece in its corner says there are more);
- * - what he says there may have several parts (the scenes of a move, sayParts()): each starts a page of its own, with
- *   its title and his face, and the screen is told which one is read, to show it on the board. A part with nothing drawn
- *   shares its page with the next one when there is room for both.
+ * - what he says there may have several parts (the scenes of a move, the steps of an answer, sayParts()): each starts a page
+ *   of its own, with its title and his face, and the screen is told which one is read, to show it on the board. A part with
+ *   nothing drawn shares its page with the next one when there is room for both.
  */
 export interface SayOptions {
     /** Types the line (default), or shows it at once. */
@@ -38,6 +38,15 @@ export interface CoachPart {
     titleHtml?: string;
     /** What the board shows meanwhile (domain/coach/Shapes.ts). */
     colour?: InsightTone | undefined;
+}
+
+export interface PartsOptions {
+    /** The reader is at another part than the first (by its index), or back to it. */
+    onPart: (index: number) => void;
+    /** A page has come up: whether there is more to read has changed (`more`). */
+    onPage?: () => void;
+    /** Types the first part, as one types an answer; by default its words are there at once. */
+    animate?: boolean;
 }
 
 /** Michel speaks just after the square and the sound (docs/refonte-ui.md, « Retours »). */
@@ -68,6 +77,7 @@ export class Coach {
     private page = 0;
     private dots: HTMLElement | null = null;
     private onPart: ((index: number) => void) | undefined;
+    private onPage: (() => void) | undefined;
     /** The part the page has been told of. */
     private shown = 0;
     private ending = 0;
@@ -118,20 +128,29 @@ export class Coach {
         this.tell([{ line: typeof line === 'string' ? { text: line, mood: 'neutral', tone: null } : line, ...(options.titleHtml !== undefined ? { titleHtml: options.titleHtml } : {}) }], options.animate !== false);
     }
 
-    /**
-     * Several parts, each from a page of its own, in a paged bubble. They are read at one's own pace: the words are there at
-     * once.
-     * @param onPart the reader is at another part than the first (by its index), or back to it
-     */
-    sayParts(parts: readonly CoachPart[], onPart: (index: number) => void): void {
+    /** Several parts, each from a page of its own, in a paged bubble; they are read at one's own pace. */
+    sayParts(parts: readonly CoachPart[], options: PartsOptions): void {
         window.clearTimeout(this.pending);
-        this.tell(parts, false, onPart);
+        this.tell(parts, options.animate ?? false, options);
     }
 
-    private tell(parts: readonly CoachPart[], animate: boolean, onPart?: (index: number) => void): void {
+    /** Whether there is a page after the one shown. */
+    get more(): boolean {
+        return this.page < this.pages.length - 1;
+    }
+
+    /** The next page, as a tap on the bubble would turn it. @returns false when it was the last one */
+    next(): boolean {
+        if (!this.more) return false;
+        this.turnPage();
+        return true;
+    }
+
+    private tell(parts: readonly CoachPart[], animate: boolean, options?: PartsOptions): void {
         this.stopTyping();
         this.close();
-        this.onPart = onPart;
+        this.onPart = options?.onPart;
+        this.onPage = options?.onPage;
         this.parts = parts.map(({ line, ...part }) => ({ ...part, html: markTerms(line.text), mood: line.mood, tone: line.tone ?? null }));
         this.page = 0;
         this.pages = [];
@@ -311,15 +330,17 @@ export class Coach {
             bubble.setAttribute('role', 'button');
             bubble.setAttribute('aria-description', `Touche pour la suite (${index + 1} sur ${this.pages.length})`);
         } else bubble.removeAttribute('aria-description');
-        if (!this.dots) return;
-        this.dots.hidden = !several;
-        this.dots.replaceChildren(...this.pages.map(({ part }, i) => {
-            const dot = document.createElement('i');
-            const { colour } = this.parts[part]!;
-            if (colour) dot.dataset.tone = colour;
-            if (i === index) dot.className = 'is-on';
-            return dot;
-        }));
+        if (this.dots) {
+            this.dots.hidden = !several;
+            this.dots.replaceChildren(...this.pages.map(({ part }, i) => {
+                const dot = document.createElement('i');
+                const { colour } = this.parts[part]!;
+                if (colour) dot.dataset.tone = colour;
+                if (i === index) dot.className = 'is-on';
+                return dot;
+            }));
+        }
+        this.onPage?.();
     }
 
     /** The next piece of what is said, the first after the last. */

@@ -1,4 +1,5 @@
-import { Chess, type Move } from 'chess.js';
+import type { Move } from 'chess.js';
+import { play } from '../board/Legal.ts';
 import { Position, type Role, type Side } from '../board/Position.ts';
 import type { Phase } from '../GameReport.ts';
 import type { MoveClass } from '../Review.ts';
@@ -41,6 +42,8 @@ export interface Context {
     previous?: PlyInput | null;
     /** The move before that one (the scene of the opponent's move). */
     earlier?: PlyInput | null;
+    /** The position before the first of the captures that `previous` ends on one square, when `earlier` is not the first. */
+    exchange?: string | undefined;
     /** The answer played, if any: whether a mistake was punished. */
     next?: Uci | null;
 }
@@ -55,27 +58,24 @@ export function actor(position: Position, square: Square): Actor | null {
     return piece ? { square, role: piece.role, side: piece.side } : null;
 }
 
-export function play(fen: string, uci: Uci): Move | null {
-    try {
-        return new Chess(fen).move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] });
-    } catch {
-        return null;
-    }
-}
+export { play };
 
-/** The moves of a line in SAN, up to the first that does not fit. */
-export function sansOf(fen: string, moves: readonly Uci[]): string[] {
-    const chess = new Chess(fen);
-    const out: string[] = [];
+/** The moves of a line, up to the first that does not fit. */
+export function playAll(fen: string, moves: readonly Uci[]): Move[] {
+    const out: Move[] = [];
     for (const uci of moves) {
-        try {
-            out.push(chess.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] }).san);
-        } catch {
-            break;
-        }
+        const next = play(out.at(-1)?.after ?? fen, uci);
+        if (!next) break;
+        out.push(next);
     }
     return out;
 }
+
+/** The move the opponent has just played. */
+export const lastMove = ({ previous }: Context): Move | null => (previous ? play(previous.fen, previous.uci) : null);
+
+/** The moves of a line in SAN, up to the first that does not fit. */
+export const sansOf = (fen: string, moves: readonly Uci[]): string[] => playAll(fen, moves).map(({ san }) => san);
 
 export function ideaLine(fen: string, moves: readonly Uci[], plies = 4): IdeaLine {
     const kept = moves.slice(0, plies);

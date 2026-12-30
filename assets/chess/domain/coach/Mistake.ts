@@ -1,11 +1,13 @@
 import { Chess } from 'chess.js';
 import { exposure, isFreeToTake, see } from '../board/Exchange.ts';
-import { between, other, Position, RAY_ROLES, type Role, type Side, stepBetween } from '../board/Position.ts';
+import { legalMoves } from '../board/Legal.ts';
+import { between, other, Position, RAY_ROLES, type Role, type Side } from '../board/Position.ts';
 import { kingShelter } from '../board/Structure.ts';
 import type { Square, Uci } from '../types.ts';
 import type { Cause } from './Causes.ts';
 import { nullMoveFen, type PlyEvidence, type ProbeLine } from './Evidence.ts';
 import { isCastling, type LineNode, playNodes, TacticalLine } from './Line.ts';
+import type { Idea } from './Reasoning.ts';
 import { type Actor, actor, type Context, type IdeaLine, ideaLine, type PlyInput, sideOfFen, winFor } from './Scene.ts';
 import { isTrapped, mateTheme, type Theme } from './Tagger.ts';
 import { balance, evenOut, type Exchange, exchanges, type Toll, tollBetween, tollOf, WORTH } from './Toll.ts';
@@ -129,6 +131,8 @@ export interface Remedy {
     does: 'takes' | 'retakes' | 'retakesWith' | 'removes' | 'saves' | 'guards' | 'covers' | 'castles' | 'queens' | 'check' | 'mate' | 'strikes' | 'plain';
     /** What it takes (`removes`: the piece that was attacking), saves or guards; `retakesWith`: the piece that should have. */
     piece?: Actor;
+    /** With `covers`: the piece it stands in the way of; with `removes`: the one that was attacked. */
+    against?: Actor;
     blow?: Blow;
 }
 
@@ -280,10 +284,11 @@ function guardsOf(position: Position, side: Side, square: Square): Square[] {
     return position.attackers(side, square).filter((from) => isFreeToTake(position, from, square));
 }
 
-/** How many times a piece is attacked, and guarded, by pieces free to take. */
-function oddsOn(position: Position, square: Square): Odds {
+/** How many times a piece is attacked, and guarded, by pieces free to take. @param taker the piece that takes it: a guard it pinned is free again */
+function oddsOn(position: Position, square: Square, taker?: Square): Odds {
     const side = position.at(square)!.side;
-    return { attackers: guardsOf(position, other(side), square).length, guards: guardsOf(position, side, square).length };
+    const taken = taker ? position.with({ [taker]: null, [square]: position.at(taker)! }) : position;
+    return { attackers: guardsOf(position, other(side), square).length, guards: Math.max(guardsOf(position, side, square).length, guardsOf(taken, side, square).length) };
 }
 
 // —— The accounts ——
@@ -348,7 +353,7 @@ function winOf(reel: Reel, exchange: Exchange, by: Side): Win | null {
     const taker = actor(boards[k]!, node.move.from)!;
     const prices = victims.map((s, i) => exposure(boards[i]!, s, true));
     const home = victims[0]!;
-    const taking = (at: number): Blow => ({ ...base, motif: 'take', at, striker: taker, targets: [victim], odds: oddsOn(boards[at]!, square) });
+    const taking = (at: number): Blow => ({ ...base, motif: 'take', at, striker: taker, targets: [victim], odds: oddsOn(boards[at]!, square, takers[at]) });
 
     // Nothing is lost in the end: only a piece there to take from the start, and taken soon, is still worth a word.
     if (!toll.lost.length && !(prices[0]! > 0 && k <= 2)) return null;
@@ -387,8 +392,8 @@ function netToll(reel: Reel, exchange: Exchange, by: Side, first: number): { tol
 }
 
 /** Taking on a square with the least valuable piece, when it wins something. */
-function retaking(fen: string, square: Square): LineNode | null {
-    const takers = new Chess(fen).moves({ verbose: true }).filter((m) => m.to === square && m.captured).sort((a, b) => price(a.piece) - price(b.piece));
+export function retaking(fen: string, square: Square): LineNode | null {
+    const takers = legalMoves(fen).filter((m) => m.to === square && m.captured).sort((a, b) => price(a.piece) - price(b.piece));
     const node = takers[0] ? playNodes(fen, [takers[0].lan])[0] : undefined;
     return node && see(node.before, node.move.from, square, true) > 0 ? node : null;
 }
@@ -484,10 +489,9 @@ function announced(reel: Reel): Blow | null {
     if (!passed) return null;
     const by = first.mover;
     const line = ideaLine(reel.fen, [first.move.lan], 1);
-    const chess = new Chess(passed);
     let found: Blow | null = null;
     let best = 0;
-    for (const move of chess.moves({ verbose: true })) {
+    for (const move of legalMoves(passed)) {
         const after = Position.fromFen(move.after);
         if (move.san.includes('#')) {
             return { by, motif: 'mate', line, at: 0, next: { uci: move.lan, san: move.san }, striker: actor(after, move.to)!, targets: toActors([[after.king(other(by))!, { role: 'k', side: other(by) }]]) };
@@ -517,7 +521,9 @@ function gestureOf(reel: Reel, by: Side): Blow | null {
     }
     if (strike && strike.motif !== 'attack' && strike.motif !== 'trap') return { by, ...strike, at: 0, line: line(2) };
     const coming = announced(reel) ?? nailed(reel);
-    if (coming) return coming;
+    // What it threatens to take is attacked: that is plainer than what taking it would strike.
+    const plain = coming?.motif === 'fork' && strike && isMinorOrMore(strike.targets[0]!) && coming.next?.uci.slice(2, 4) === strike.targets[0]!.square;
+    if (coming && !plain) return coming;
     if (strike && isMinorOrMore(strike.targets[0]!)) {
         const [target] = strike.targets;
         const flees = second?.move.from === target!.square && !second.move.captured;
@@ -537,6 +543,7 @@ function nailed(reel: Reel): Blow | null {
     const used = reel.nodes.findIndex((n, i) => i > 0 && i <= SIGHT && n.mover === first.mover && !!n.move.captured && (n.move.to === pin.pinned || guarded.includes(n.move.to)));
     if (used < 0) return null;
     const prize = trail(reel.nodes, used, takenSquare(reel.nodes[used]!))[1]!;
+    if (prize !== pin.pinned && !guarded.includes(prize)) return null;
     const targets = [pin.pinned, prize].filter((s, i, all) => all.indexOf(s) === i && after.at(s)?.side === side).map((s) => actor(after, s)!);
     return { by: first.mover, motif: 'pin', at: 0, takes: used, line: ideaLine(reel.fen, reel.nodes.map((n) => n.move.lan), used + 1), striker: actor(after, pin.pinner)!, targets, through: actor(after, pin.behind)! };
 }
@@ -708,6 +715,8 @@ export function readMistake(context: Context): Mistake | null {
     // Not taking back what has just been taken comes before anything it leads to.
     const retake = wanted && own.move.to !== wanted.nodes[0]!.move.to ? retakeOf(wanted, previous ?? null) : null;
     if (retake && (!loss || loss.blow!.at > 0 || spoils(loss.blow!) <= spoils(retake.blow!))) return made(retake);
+    // A pawn that could become a queen at once: nothing was plainer to see, short of a queen lost.
+    if (chance?.blow?.motif === 'promotion' && chance.blow.at === 0 && (!loss || spoils(loss.blow!) < WORTH.q)) return made(chance);
     // The piece just put there to be taken comes before a smaller loss elsewhere.
     const hung = hungBy(own, evidence);
     if (hung && (!loss || spoils(hung) >= spoils(loss.blow!))) return made({ cause: 'enPrise', fault: 'put', blow: hung });
@@ -866,6 +875,9 @@ export function takesBack(node: LineNode, previous: PlyInput | null): boolean {
     return !!previous && !!node.move.captured && previous.uci.slice(2, 4) === node.move.to && !!playNodes(previous.fen, [previous.uci])[0]?.move.captured;
 }
 
+/** Whether a move takes the queen that a pawn has just become: it is only that pawn that is won. */
+export const uncrowns = (uci: Uci, previous: PlyInput | null | undefined): boolean => previous?.uci.length === 5 && previous.uci.slice(2, 4) === uci.slice(2, 4);
+
 // —— The end of the game ——
 
 function drawnBy(own: LineNode, evidence: PlyEvidence, by: Side): 'stalemate' | 'material' | null {
@@ -920,6 +932,90 @@ function remedyOf(wanted: Reel, mistake: Pick<Mistake, 'blow'>, own: LineNode, p
     return remedy.does === 'retakes' && own.move.captured && own.move.to === to ? { ...remedy, does: 'retakesWith', piece: actor(wanted.boards[1]!, to)! } : remedy;
 }
 
+// —— The same reading, for a move that is no mistake ——
+
+/**
+ * What a good move strikes, read the way a chance missed is: the mate it leads to, the piece it takes, what comes of taking
+ * back, two targets at once, a piece chased.
+ */
+export function readFeat({ ply, previous }: Context): Blow | null {
+    const own = playNodes(ply.fen, [ply.uci])[0];
+    if (!own) return null;
+    const by = own.mover;
+    const { reply, recaptures } = ply.evidence ?? {};
+    const reel = reelOf(ply.fen, [ply.uci, ...(reply?.moves ?? [])], previous && takesBack(own, previous) ? Position.fromFen(previous.fen) : own.before);
+    const mate = own.mate ? 0 : mateFor(reply, by);
+    if (mate !== null) return mateOf(reel, by, mate + 1);
+    const haul = principal(hauls(settled(exchanges(reel.nodes), reel.nodes.length), by, 0));
+    const win = haul ? winOf(reel, haul.exchange, by) : null;
+    if (win?.blow.takes === 0 && win.since === 0) return win.blow;
+    const branch = recaptures?.find((r) => r.of === 'played')?.line;
+    const trap = branch ? trapOf(reel, branch, by) : null;
+    if (trap && trap.at <= 2) return trap;
+    return win && win.blow.at === 0 ? win.blow : gestureOf(reel, by);
+}
+
+/** What a move of a line strikes once the moves before it are played, and the capture that follows when what it strikes falls. */
+export function strikeIn(fen: string, moves: readonly Uci[], at: number): Blow | null {
+    const reel = reelOf(fen, moves, Position.fromFen(fen));
+    const node = reel.nodes[at];
+    const strike = node ? strikeAt(reel, at) : null;
+    if (!node || !strike) return null;
+    const next = reel.nodes[at + 2];
+    const fallen = next?.move.captured ? trail(reel.nodes, at + 2, takenSquare(next))[at + 1] : null;
+    const takes = strike.targets.some((target) => target.square === fallen) ? { takes: at + 2, ends: at + 2 } : {};
+    return { by: node.mover, ...strike, at, ...takes, ...prelude(reel, at), line: ideaLine(fen, moves, at + 3) };
+}
+
+/** The capture a move of the game makes. @param line it, and what follows */
+export const captureBy = ({ ply, previous }: Context, line: readonly Uci[]): Blow | null => captureIn(ply.fen, line, 0, uncrowns(line[0]!, previous) ? previous!.fen : ply.fen);
+
+/** A capture of a line as a blow, whatever it comes to; up to the last capture that answers it on its square. @param since the board its pieces are counted from */
+export function captureIn(fen: string, moves: readonly Uci[], at = 0, since = fen): Blow | null {
+    const reel = reelOf(fen, moves, Position.fromFen(since));
+    const node = reel.nodes[at];
+    if (!node?.move.captured) return null;
+    const square = takenSquare(node);
+    const board = reel.boards[at]!;
+    let ends = at;
+    while (reel.nodes[ends + 1]?.move.captured && reel.nodes[ends + 1]!.move.to === node.move.to) ends++;
+    // What was given on the way counts.
+    const toll = tollBetween(reel.base, reel.boards[ends + 1]!, other(node.mover), node.move.captured);
+    return { by: node.mover, motif: 'take', at, takes: at, ends, ...(toll?.lost.length ? { toll } : {}), striker: actor(board, node.move.from)!, targets: [actor(board, square)!], odds: oddsOn(board, square, node.move.from), ...prelude(reel, at), line: ideaLine(fen, moves, ends + 1) };
+}
+
+/** The themes that are blows, and the pieces they are told with (Cast.ts). */
+const STRUCK: Partial<Record<Theme, (cast: readonly Actor[], after: Position, moved: Actor) => Pick<Blow, 'motif' | 'striker' | 'targets' | 'through'>>> = {
+    fork: ([striker, ...targets]) => ({ motif: 'fork', striker: striker!, targets }),
+    skewer: ([striker, ...targets]) => ({ motif: 'skewer', striker: striker!, targets }),
+    discoveredAttack: ([striker, target, through, also]) => ({ motif: 'discovery', striker: striker!, targets: [target!, ...(also ? [also] : [])], through: through! }),
+    // Attacked by the piece that moves, or already by another.
+    trappedPiece: ([target], after, moved) => {
+        const from = after.attackers(moved.side, target!.square);
+        return { motif: 'trap', striker: from.length && !from.includes(moved.square) ? actor(after, from[0]!)! : moved, targets: [target!] };
+    },
+};
+
+/** The blow a tactic or a threat of the bubble is about (Reasoning.ts), read on its own line, with the pieces it has named. */
+export function blowIn({ line, at = 1, theme, actors, branch }: Idea): Blow | null {
+    if (!line) return null;
+    const { fen, moves } = line;
+    const strikes = branch && !theme ? 2 : at - 1 - ((at - 1) % 2);
+    const reel = reelOf(fen, moves, Position.fromFen(fen));
+    const node = reel.nodes[strikes];
+    if (!node) return null;
+    const by = node.mover;
+    if (node.mate) return mateOf(reel, by, strikes / 2 + 1);
+    if (node.move.promotion && theme === 'promotion') return { by, motif: 'promotion', at: strikes, line: ideaLine(fen, moves, strikes + 1), striker: actor(node.before, node.move.from)!, targets: [] };
+    const read = theme && theme !== 'hangingPiece' || branch ? strikeIn(fen, moves, strikes) : null;
+    const cast = theme && actors[0] ? STRUCK[theme]?.(actors, node.after, actor(node.after, node.move.to)!) : undefined;
+    const taken = reel.nodes[strikes + 2];
+    const falls = taken?.move.captured && cast?.targets.some(({ square }) => square === takenSquare(taken)) ? { takes: strikes + 2, ends: strikes + 2 } : {};
+    const found = cast && (cast.motif !== read?.motif || theme === 'skewer') ? { ...cast, ...falls, by, at: strikes, line: ideaLine(fen, moves, strikes + 3), ...prelude(reel, strikes) } : read;
+    const blow = found ?? (branch ? null : captureIn(fen, moves)) ?? captureIn(fen, moves, 2);
+    return blow && { ...blow, ...(branch ? { branch: true } : {}) };
+}
+
 /** What the answer to a move does for the one who plays it, seen from what he has in danger once the move is played. */
 export function readAnswer(ply: PlyInput): Remedy | null {
     const own = playNodes(ply.fen, [ply.uci])[0];
@@ -950,10 +1046,11 @@ function purposeOf(reel: Reel, homes: readonly Square[], previous: PlyInput | nu
         const at = home === from ? to : home;
         // Castling has taken it along, or it is still in danger there.
         if (after.at(at)?.side !== by || exposure(after, at, true) > 0) continue;
-        if (taken && danger && home !== from && before.attackers(taken.side, home).includes(taken.square)) return { by, line, does: 'removes', piece: taken };
+        if (taken && danger && home !== from && before.attackers(taken.side, home).includes(taken.square)) return { by, line, does: 'removes', piece: taken, against: actor(before, home)! };
         if (home === from) return { by, line, does: 'saves', piece: actor(after, to)! };
         if (after.attacks(to).includes(home) && !before.attacks(from).includes(home)) return { by, line, does: 'guards', piece: actor(after, home)! };
-        if (danger && stepBetween(home, to)) return { by, line, does: 'covers', piece: actor(after, home)! };
+        const shut = danger ? before.attackers(other(by), home).find((square) => between(square, home).includes(to)) : undefined;
+        if (shut) return { by, line, does: 'covers', piece: actor(after, home)!, against: actor(after, shut)! };
     }
     if (isCastling(node)) return { by, line, does: 'castles' };
     const strike = gestureOf(reel, by);

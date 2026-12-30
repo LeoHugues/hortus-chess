@@ -235,21 +235,16 @@ export function quietMove(line: TacticalLine): boolean {
 }
 
 export function defensiveMove(line: TacticalLine): boolean {
-    if (line.last.legalBefore < 3) return false;
     const node = line.last;
     if (node.after.isCheck() || isCapture(node)) return false;
     if (node.after.attackedEnemies(node.move.to).length) return false;
-    return !isAdvancedPawnMove(node);
+    return !isAdvancedPawnMove(node) && node.legalBefore >= 3;
 }
 
 export function checkEscape(line: TacticalLine): boolean {
-    for (const i of povMoves(line)) {
-        const node = line.nodes[i]!;
-        if (node.after.isCheck() || isCapture(node)) return false;
-        if (node.legalBefore < 3) return false;
-        if (node.before.isCheck()) return true;
-    }
-    return false;
+    const own = povMoves(line).map((i) => line.nodes[i]!);
+    const escape = own.findIndex((node) => node.before.isCheck());
+    return escape >= 0 && own.slice(0, escape + 1).every((node) => !node.after.isCheck() && !isCapture(node) && node.legalBefore >= 3);
 }
 
 export function attraction(line: TacticalLine): boolean {

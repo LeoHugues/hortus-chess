@@ -192,9 +192,19 @@ reste garde sa place dessous (lue une fois par mise en page : l’échiquier ne 
   bien `#5FA2E6`, marron clair pour la théorie `#C9A27A`, puis l’orange et le rouge quand ça se gâte
   (imprécision `#F2B13F`, erreur `#EC7A2F`, occasion manquée `#F47A6C`, gaffe `#DC3B2E`).
 - **Les scènes de Michel** (« Coup par coup », `domain/coach/Staging.ts`) : une scène, c’est une position, un dessin et une
-  phrase, nés de la même idée. Une erreur en a deux, jamais l’une sur l’autre : pourquoi, sur la position d’après ; que
-  jouer, sur celle d’avant (`ui/SceneBoard.ts` reprend le coup, sans bruit, puis le rejoue). Chaque scène a sa page dans
-  la bulle : on la touche pour passer à la suivante, un point par page, à la couleur de son dessin.
+  phrase, nés de la même idée. Chacune a sa page dans la bulle : on la touche pour passer à la suivante, un point par
+  page, à la couleur de son dessin. En arrivant sur un coup, Michel dit ce qui s’est passé ; il ne donne pas la réponse.
+  Elle se demande, à deux boutons toujours sous les coups (`domain/coach/Demonstration.ts`, `ui/SceneBoard.ts`) :
+  - **« Pourquoi ? »**, sur la position d’après : le coup qui punit l’erreur, et ce qu’il rapporte. D’un bon coup : ce
+    qu’il y avait à voir, puis ce qu’il en fait. D’une occasion manquée : l’occasion.
+  - **« Que jouer ? »**, sur la position d’avant (le coup est repris sans bruit) : le bon coup, et ce qui le rend bon.
+    Après un coup de l’adversaire : la réponse à lui faire.
+  - **« À toi »**, dans la barre : chercher ce coup soi-même.
+
+  Une démonstration s’arrête dès que l’idée se voit : quatre demi-coups au plus, sauf pour un mat. Elle ne joue jamais un
+  coup sans dire à quoi il sert, et finit par ce qu’il en reste (« une pièce de gagnée », « un simple échange »). Le
+  bouton est crème tant que Michel y répond, porte une flèche qui tourne quand on peut la revoir, et s’estompe quand il
+  n’y a rien à montrer. « Suivant », seule action terre cuite, passe les pages, puis mène au moment suivant.
 
 ## Composants partagés
 

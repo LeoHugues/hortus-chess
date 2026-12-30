@@ -11,17 +11,15 @@ import { renderMoveTable } from '../chess/ui/MoveTable.ts';
 import { toWhitePov } from '../chess/ui/EvalBar.ts';
 import { StockfishEngine } from '../chess/infrastructure/StockfishEngine.ts';
 import { LichessData, pieceCount, type ExplorerResult } from '../chess/infrastructure/LichessData.ts';
-import { gameAccuracy, LABELS, review, type MoveClass, type PositionEval, type ReviewedPly } from '../chess/domain/Review.ts';
+import { gameAccuracy, isError, LABELS, review, type MoveClass, type PositionEval, type ReviewedPly } from '../chess/domain/Review.ts';
 import { explainMistake, explainMove, isRecapture } from '../chess/domain/Insight.ts';
 import { gameIdea } from '../chess/domain/coach/PuzzleCoach.ts';
-import { type Demonstration, type LineKind, worthSaying } from '../chess/domain/coach/Demonstration.ts';
+import type { Demonstration, Question } from '../chess/domain/coach/Demonstration.ts';
 import { investigate, type LineSearch, type PlyEvidence, type ProbeLine } from '../chess/domain/coach/Evidence.ts';
-import { type CoachedPly, type CoachOptions, commentLineMove, GameCoach } from '../chess/domain/coach/GameCoach.ts';
+import { type CoachedPly, type CoachOptions, GameCoach } from '../chess/domain/coach/GameCoach.ts';
 import { levelOf } from '../chess/domain/coach/Pedagogy.ts';
-import { readLine } from '../chess/domain/coach/LineReading.ts';
-import type { Idea } from '../chess/domain/coach/Reasoning.ts';
-import { lineScenes, type Scene, served } from '../chess/domain/coach/Staging.ts';
-import { betterReason } from '../chess/domain/coach/Words.ts';
+import { PlainCoach } from '../chess/domain/coach/PlainCoach.ts';
+import type { Scene } from '../chess/domain/coach/Staging.ts';
 import { freeCorner } from '../chess/ui/arrowGeometry.ts';
 import { BoardArrows } from '../chess/ui/BoardArrows.ts';
 import { SceneBoard, type Shown } from '../chess/ui/SceneBoard.ts';
@@ -36,8 +34,8 @@ import { postJson } from '../chess/ui/http.ts';
 import { celebrate, confetti, type Reward } from '../chess/ui/Celebration.ts';
 import { toast } from '../chess/ui/Toast.ts';
 import { isReturning, pageAddress, recall, remember } from '../chess/ui/history.ts';
-import { Coach, type CoachPart, REACTION_DELAY, type SayOptions } from '../chess/ui/Coach.ts';
-import { analysing, commentLine, escapeHtml, moveHeadline, moveScenes, type Line, type MoveScene, reviewFailed, reviewOffer, reviewStart, reviewSummary, reviewUnanalysed, reviewVariation } from '../chess/domain/Michel.ts';
+import { Coach, type CoachPart, type PartsOptions, REACTION_DELAY, type SayOptions } from '../chess/ui/Coach.ts';
+import { analysing, escapeHtml, moveHeadline, moveScenes, type Line, type MoveScene, reviewFailed, reviewOffer, reviewStart, reviewSummary, reviewUnanalysed, reviewVariation } from '../chess/domain/Michel.ts';
 import { openSheet } from '../chess/ui/sheets.ts';
 
 /**
@@ -59,15 +57,16 @@ const ICONS: Partial<Record<MoveClass, string>> = {
     excellent: '<svg viewBox="0 0 24 24" width="13" height="13" fill="currentColor" aria-hidden="true"><path d="M7.5 10.5v9H4.75a1.25 1.25 0 0 1-1.25-1.25v-6.5c0-.69.56-1.25 1.25-1.25zm2 9.1V10l3.62-6.04a1.6 1.6 0 0 1 2.93 1.1l-.8 3.94h4.2a2 2 0 0 1 1.97 2.36l-1.27 6.9A2.4 2.4 0 0 1 17.8 20.2H11a1.5 1.5 0 0 1-1.5-.6z"/></svg>',
     book: '<svg viewBox="0 0 24 24" width="13" height="13" fill="currentColor" aria-hidden="true"><path d="M3 5.6c2.9-1 5.9-.9 8 .7v13.1c-2.1-1.5-5.1-1.6-8-.6zM21 5.6c-2.9-1-5.9-.9-8 .7v13.1c2.1-1.5 5.1-1.6 8-.6z"/></svg>',
 };
-const ERRORS: MoveClass[] = ['inaccuracy', 'mistake', 'miss', 'blunder'];
 /** Where « Suivant » stops: the player's slips and feats, the opponent's real mistakes. */
 const STOPS_MINE: MoveClass[] = ['great', 'inaccuracy', 'mistake', 'miss', 'blunder'];
 const STOPS_THEIRS: MoveClass[] = ['great', 'mistake', 'miss', 'blunder'];
 /** The wide screen of review.css: the options beside the board. */
 const WIDE = '(min-width: 960px) and (min-height: 600px)';
-/** How long a line shown by Michel runs, in moves (plies), when the engine has to look for it. */
+/** The height of the row of the two questions (review.css), and the least the panel needs under it (px). */
+const QUESTIONS = 56;
+const PANEL = 96;
+/** How far the free analysis plays the engine's best line on, in moves (plies). */
 const LINE_LENGTH = 8;
-const LINE_TITLES: Record<LineKind, string> = { best: 'La meilleure suite', explain: 'Pourquoi ?', chance: 'L’occasion' };
 /** The share of the review's progress bar for the evaluations; the rest is for the lines that explain them. */
 const SEARCH_SHARE = 80;
 
@@ -80,7 +79,7 @@ type State = 'offer' | 'progress' | 'done' | 'error';
 
 /* stimulusFetch: 'lazy' */
 export default class extends Controller<HTMLElement> {
-    static targets = ['board', 'frame', 'badges', 'arrows', 'bestButton', 'previousButton', 'explainButton', 'retryButton', 'nextHint', 'evalBar', 'moves', 'lines', 'topLines', 'engineToggle', 'engineStatus', 'explorer', 'explorerTab', 'tablebase',
+    static targets = ['board', 'frame', 'badges', 'arrows', 'bestButton', 'previousButton', 'questions', 'questionButton', 'retryButton', 'nextHint', 'evalBar', 'moves', 'lines', 'topLines', 'engineToggle', 'engineStatus', 'explorer', 'explorerTab', 'tablebase',
         'panelTab', 'panelBody', 'panelArea', 'panelCard', 'moveCard', 'miniGraph', 'coach', 'viewTab', 'reviewView', 'summaryView', 'summaryScroll',
         'graph', 'readout', 'readoutText', 'readoutGo', 'phases', 'accuracyHint', 'moments', 'momentsHint', 'classBars', 'classTable',
         'nextMistakes', 'nextMistakesText', 'nextTheme', 'nextThemeTitle', 'nextThemeText', 'rerunButton', 'nextButton',
@@ -91,15 +90,19 @@ export default class extends Controller<HTMLElement> {
     declare readonly frameTarget: HTMLElement;
     declare readonly badgesTarget: HTMLElement;
     declare readonly arrowsTarget: HTMLElement;
+    /** The free analysis's: the engine's best line from here. */
     declare readonly bestButtonTarget: HTMLButtonElement;
+    declare readonly hasBestButtonTarget: boolean;
     declare readonly nextButtonTarget: HTMLButtonElement;
     /** The free analysis's arrow back, beside « next » in the bar (templates/_ui/game.html.twig, « steps »). */
     declare readonly previousButtonTarget: HTMLButtonElement;
     declare readonly hasPreviousButtonTarget: boolean;
     declare readonly nextHintTarget: HTMLElement;
     declare readonly hasNextHintTarget: boolean;
-    declare readonly explainButtonTarget: HTMLButtonElement;
-    declare readonly hasExplainButtonTarget: boolean;
+    /** « Pourquoi ? » and « Que jouer ? », in a row of their own. */
+    declare readonly questionsTarget: HTMLElement;
+    declare readonly questionButtonTargets: HTMLButtonElement[];
+    /** « À toi ». */
     declare readonly retryButtonTarget: HTMLButtonElement;
     declare readonly hasRetryButtonTarget: boolean;
     declare readonly topLinesTarget: HTMLElement;
@@ -170,8 +173,8 @@ export default class extends Controller<HTMLElement> {
     /** Michel's scenes for the move shown, and the board that turns to each. */
     private scenes: MoveScene[] = [];
     private stage!: SceneBoard;
-    /** The line Michel shows (the best one, the punishment of a mistake, the chance missed), when there is one. */
-    private line: Demonstration | null = null;
+    /** His answer to a question about that move, as long as it is on the board; `found`: the move was found by the player. */
+    private answer: (Demonstration & { found: Uci | null }) | null = null;
     private lineId = 0;
     private coach: Coach | null = null;
     private engine: StockfishEngine | null = null;
@@ -203,12 +206,10 @@ export default class extends Controller<HTMLElement> {
     /** « Suivant » playing the moves one by one up to a moment: where it stops, and its timer. */
     private playTarget: number | null = null;
     private playTimer = 0;
-    /** The ply of the move just found again (« Réessayer »), as long as it is shown: Michel praises it. */
-    private praised: number | null = null;
     /** The engine's best move from the position on the board. */
     private engineMove: Uci | null = null;
-    /** « Réessayer »: the player's move to find again (its ply, and the move to find). */
-    private retrying: { ply: number; best: Uci; bestSan: string; played: string } | null = null;
+    /** « À toi »: the player's move to find again (its ply, and the move to find). */
+    private retrying: { ply: number; played: string } | null = null;
     private held = false;
     private selected: number | null = null;
     private miniBoards: Api[] = [];
@@ -238,7 +239,7 @@ export default class extends Controller<HTMLElement> {
             onMove: (_uci, move) => this.onMove(move),
         });
         this.arrows = new BoardArrows(this.arrowsTarget, () => this.board.ground);
-        this.stage = new SceneBoard(this.board, this.arrows, () => this.restaged());
+        this.stage = new SceneBoard(this.board, this.arrows, (shown, seen) => this.restaged(shown, seen));
         if (this.analysisValue.length && this.analysisValue.length <= this.moves.length) {
             this.reviewed = this.analysisValue;
             this.accuracy = this.accuracyValue;
@@ -251,6 +252,8 @@ export default class extends Controller<HTMLElement> {
         // A phone: the options open over the board; a wide screen shows them beside it (layout()).
         this.resizeObserver = new ResizeObserver(() => this.layout());
         this.resizeObserver.observe(this.element);
+        // The room under the board also changes with Michel over it, who is in the page of the report at first.
+        this.resizeObserver.observe(this.panelAreaTarget.parentElement!);
         // A touch on the board closes the panel opened over it.
         this.frameTarget.addEventListener('pointerdown', () => this.closePanel());
         if (this.hasSummaryViewTarget) this.resizeObserver.observe(this.graphTarget);
@@ -390,8 +393,8 @@ export default class extends Controller<HTMLElement> {
     }
 
     /**
-     * « Suivant »: the moves are played one by one, slowly enough to follow the game, up to the next moment
-     * where Michel has something to say (a slip, a feat); else the next move. Tapped again while the moves
+     * « Suivant »: what Michel is showing, up to its end; then the moves, played one by one, slowly enough to follow the game,
+     * up to the next moment where he has something to say (a slip, a feat); else the next move. Tapped again while the moves
      * go by, it goes straight to that moment.
      */
     nextMoment(): void {
@@ -401,6 +404,7 @@ export default class extends Controller<HTMLElement> {
             this.show(target);
             return;
         }
+        if (this.answer && (this.stage.finish() || this.coach?.next())) return;
         const target = this.nextStop();
         if (target === null) return;
         if (target === this.current + 1) {
@@ -433,11 +437,6 @@ export default class extends Controller<HTMLElement> {
         this.element.classList.remove('is-playing');
     }
 
-    private explainable(): boolean {
-        const ply = this.plyAt(this.current);
-        return !!ply && ERRORS.includes(ply.class);
-    }
-
     private nextStop(): number | null {
         if (this.current >= this.moves.length) return null;
         if (this.variationFrom !== null || !this.reviewed || !this.isGame) return this.current + 1;
@@ -449,98 +448,149 @@ export default class extends Controller<HTMLElement> {
         return this.moves.length;
     }
 
-    /** « Meilleur »: the move to play and the line after it; after the opponent's mistake, the answer to it. */
-    async playBest(): Promise<void> {
-        if (this.playDemonstration('best')) return;
-        const ply = this.plyAt(this.current);
-        const played = this.moves[this.current - 1]?.lan;
-        if (this.theirMistake()) await this.playLine(this.current, this.answer()?.uci ?? null, 'best');
-        else if (ply?.best && ply.best !== played) await this.playLine(this.current - 1, ply.best, 'best');
-        else await this.playLine(this.current, null, 'best');
+    // —— « Pourquoi ? », « Que jouer ? », « À toi » ——
+
+    /** A question about the move shown: Michel plays his answer on the board; asked again, from the start. */
+    async ask(event: Event): Promise<void> {
+        const question = (event.currentTarget as HTMLElement).dataset.question as Question;
+        const answer = this.answerTo(question);
+        feedback().play('select');
+        if (answer) this.showAnswer(answer);
+        else if (question === 'play') await this.playEngineMove();
     }
 
-    /** « Expliquer »: after a mistake, the answer that punishes it, or the chance it misses, played out. */
-    async explain(): Promise<void> {
-        if (!this.explainable() || this.playDemonstration('explain')) return;
-        await this.playLine(this.current, this.answer()?.uci ?? null, 'explain');
+    /** The answer kept with the review: the same reasons as in the bubble, at once. */
+    private answerTo(question: Question): Demonstration | null {
+        const at = this.retrying?.ply ?? this.current;
+        if (this.reviewing || !this.isGame || !this.plyAt(at)) return null;
+        return this.answers.demonstrate(at - 1, question);
     }
 
-    /** The line Michel's words are about, kept with the review: the same moves and the same gain as in the bubble, at once. */
-    private playDemonstration(kind: 'best' | 'explain'): boolean {
-        const shown = this.demonstration(kind);
-        if (!shown) return false;
-        this.lineId++;
+    /** Who answers: Michel with the engine's lines, or, for a review older than them, with the board alone. */
+    private get answers(): Pick<GameCoach, 'demonstrate' | 'tried'> {
+        return this.gameCoach() ?? new PlainCoach(this.reviewed!, this.gameMoves, this.player);
+    }
+
+    /** @param found the move just found by the player: it is on the board already */
+    private showAnswer(answer: Demonstration, found: Uci | null = null): void {
+        this.stopPlayback();
         window.clearTimeout(this.commentTimer);
-        // Played on from the move shown, the first move has its own sound.
-        if (shown.from < this.current) feedback().play('select');
-        this.showLine(shown);
-        return true;
+        const at = this.retrying?.ply ?? this.current;
+        const way: Shown[] = [this.shown(at), ...answer.beats.flatMap((beat) => beat.boards)];
+        let place = 0;
+        const stops = answer.beats.map(({ boards, shapes }) => ({ at: (place += boards.length), shapes }));
+        // During a try, the board is back before the move: it is played again, unless the answer starts from there.
+        const here = found ? way.findIndex(({ move }) => move?.lan === found) : this.retrying ? way.findIndex(({ fen }, i) => i < stops[0]!.at && fen === this.fenAt(at - 1)) : undefined;
+        this.endTry();
+        this.answer = { ...answer, found };
+        if (this.current !== at) {
+            this.current = at;
+            this.renderMoves();
+            this.renderMoveCard();
+            this.renderCursor();
+        }
+        this.engineMove = null;
+        this.board.setShapes([]);
+        this.badgesTarget.replaceChildren();
+        this.stage.open(way, stops, here);
+        this.sayAnswer(true);
+        this.renderActions();
     }
 
-    private demonstration(kind: 'best' | 'explain'): Demonstration | null {
-        if (this.reviewing || !this.plyAt(this.current)) return null;
-        return this.gameCoach()?.demonstrate(this.current - 1, kind) ?? null;
-    }
-
-    /** Whether the move shown is a mistake of the opponent: what matters then is the player's answer. */
-    private theirMistake(): boolean {
+    /** The answer in the bubble, a page for each of its steps: turned, it goes on on the board. */
+    private sayAnswer(animate = false): void {
+        const { answer } = this;
         const ply = this.plyAt(this.current);
-        return !!ply && !this.isMine(this.current - 1) && ERRORS.includes(ply.class);
+        if (!answer || !ply) return;
+        const title = this.answerTitle(answer, ply);
+        const mood = answer.found ? 'cheer' : answer.question === 'play' ? 'happy' : 'think';
+        const tone = answer.found || answer.question === 'play' ? 'good' : null;
+        const parts = answer.beats.map(({ phrases, shapes }, i): CoachPart => ({
+            line: { text: `${answer.found && i === 0 ? 'Bravo ! ' : ''}${phrases.join(' ')}`, mood, tone },
+            titleHtml: title,
+            // A step of its own, even with nothing drawn.
+            colour: shapes[0]?.tone ?? 'reply',
+        }));
+        this.sayParts(parts, { animate });
     }
 
-    /** The best answer to the move shown, from the review, and whether it is the one the game went on with. */
-    private answer(): { uci: Uci; san: string; played: boolean } | null {
-        return this.answerTo(this.current);
+    /** Above an answer: the verdict on the move, or whose move is shown instead; and the evaluation it leads to. */
+    private answerTitle({ about, found }: Demonstration & { found: Uci | null }, ply: ReportPly): string {
+        const san = frenchSan(ply.san);
+        const heads = { move: this.verdictHead(ply), instead: this.plainTitle(`À la place de ${san}`), answer: this.plainTitle('Ta réponse'), chance: this.plainTitle('L’occasion') };
+        const from = about === 'instead' || about === 'chance' ? this.current - 1 : this.current;
+        // Nearly as good is not as good: the evaluation is that of the best move.
+        const evaluation = found && found !== ply.best ? '' : frenchEval(this.evalAfter(from));
+        return `${found ? this.plainTitle('Trouvé !') : heads[about]}<span class="coach-head-eval">${evaluation}</span>`;
     }
 
-    private answerTo(at: number): { uci: Uci; san: string; played: boolean } | null {
-        const next = this.plyAt(at) ? this.reviewed?.[at] : undefined;
-        return next?.best && next.bestSan ? { uci: next.best, san: next.bestSan, played: next.best === this.gameMoves[at]?.lan } : null;
+    /** Off the review (a variation, a game not analysed yet), the engine answers « Que jouer ? »: its move, played on. */
+    private async playEngineMove(): Promise<void> {
+        const fen = this.shownFen;
+        if (this.reviewing || new Chess(fen).isGameOver()) return;
+        const id = ++this.lineId;
+        let uci = this.engineMove;
+        if (!uci) {
+            this.setLineBusy(true);
+            try {
+                this.engine ??= new StockfishEngine();
+                uci = (await this.engine.search(fen, { depth: 16, movetime: 1200 })).best;
+            } catch {
+                // Without the engine, nothing to play.
+            }
+            this.setLineBusy(false);
+        }
+        if (uci && id === this.lineId && this.element.isConnected && fen === this.shownFen) this.playUci(uci);
     }
 
-    /**
-     * « Réessayer »: back before one's own mistake, to find a better move. The right one is praised and
-     * played as a variation; another is taken back.
-     */
+    /** The best reply to a move, from the review. */
+    private replyTo(at: number): Uci | null {
+        return (this.plyAt(at) && this.reviewed?.[at]?.best) || null;
+    }
+
+    /** « À toi »: back before one's own mistake, to find a better move. One that is not good enough is taken back. */
     retry(): void {
         const ply = this.plyAt(this.current);
-        if (!this.retryable() || !ply?.best || !ply.bestSan) return;
+        if (!this.retryable() || !ply) return;
         this.stopPlayback();
         const target = this.current;
         this.show(target - 1, true, false);
-        this.retrying = { ply: target, best: ply.best, bestSan: ply.bestSan, played: ply.san };
+        this.retrying = { ply: target, played: ply.san };
         this.element.classList.add('is-retrying');
         // The player's turn to look: nothing is shown on the board.
         this.stage.close();
         feedback().play('select');
         window.clearTimeout(this.commentTimer);
-        this.speak({ text: `À toi de jouer : trouve mieux que <strong>${escapeHtml(frenchSan(ply.san))}</strong>.`, mood: 'think', tone: 'sun' }, this.plainTitle('Nouvelle tentative'));
+        this.speak({ text: `Trouve mieux que <strong>${escapeHtml(frenchSan(ply.san))}</strong> : joue ton coup sur l’échiquier.`, mood: 'think', tone: 'sun' }, this.plainTitle('À toi'));
         this.renderActions();
     }
 
-    /** A move played during « Réessayer »: the right one, or another try. */
-    private tried(move: Move): boolean {
-        const attempt = this.retrying;
-        if (!attempt || this.current !== attempt.ply - 1) return false;
-        if (move.lan === attempt.best) {
-            this.retrying = null;
-            this.element.classList.remove('is-retrying');
+    /** A move played during a try: the right one, or one nearly as good, and what it is for; or another, taken back. */
+    private tried(move: Move): void {
+        const { ply, played } = this.retrying!;
+        const answer = this.answers.tried(ply - 1, move.lan);
+        if (answer) {
             feedback().play('success');
-            return false; // played on as a variation, then praised (renderComment)
+            this.showAnswer(answer, move.lan);
+            return;
         }
-        if (move.lan === this.gameMoves[attempt.ply - 1]?.lan) {
-            this.speak({ text: `C’est le coup de la partie, <strong>${escapeHtml(frenchSan(attempt.played))}</strong> : cherche autre chose !`, mood: 'think', tone: 'sun' }, this.plainTitle('Nouvelle tentative'));
+        if (move.lan === this.gameMoves[ply - 1]?.lan) {
+            this.speak({ text: `C’est le coup de la partie, <strong>${escapeHtml(frenchSan(played))}</strong> : cherche autre chose !`, mood: 'think', tone: 'sun' }, this.plainTitle('À toi'));
         } else {
-            this.speak({ text: `<strong>${escapeHtml(frenchSan(move.san))}</strong> ? Pas tout à fait… Essaie encore.`, mood: 'oops', tone: 'sun' }, this.plainTitle('Nouvelle tentative'));
+            this.speak({ text: `<strong>${escapeHtml(frenchSan(move.san))}</strong> ? Il y a mieux… Essaie encore.`, mood: 'oops', tone: 'sun' }, this.plainTitle('À toi'));
         }
         feedback().play('error');
-        window.setTimeout(() => this.board.setPosition(this.fenAt(this.current), this.current > 0 ? this.moves[this.current - 1]!.lan : null), 450);
-        return true;
+        window.setTimeout(() => this.board.setPosition(...this.position(this.current)), 450);
+    }
+
+    private endTry(): void {
+        this.retrying = null;
+        this.element.classList.remove('is-retrying');
     }
 
     private retryable(): boolean {
         const ply = this.plyAt(this.current);
-        return !!ply && this.isGame && this.isMine(this.current - 1) && ERRORS.includes(ply.class) && !!ply.best;
+        return !!ply && this.isGame && this.isMine(this.current - 1) && isError(ply.class) && !!ply.best;
     }
 
     /** The loupe: this position on the analysis board, to try one's own lines (on that board, its explorer). */
@@ -558,95 +608,56 @@ export default class extends Controller<HTMLElement> {
         visit(`${this.explorerUrlValue}?${params}`);
     }
 
-    /** Plays a line as a variation from a ply: a first move (if known), then the engine's best line. */
-    private async playLine(from: number, first: Uci | null, kind: 'best' | 'explain'): Promise<void> {
-        if (this.reviewing) return;
+    /** The free analysis, « Meilleur coup »: the engine's best line from here, played on; what followed is replaced. */
+    async playBest(): Promise<void> {
+        const ply = this.plyAt(this.current);
+        const better = ply?.best && ply.best !== this.moves[this.current - 1]?.lan ? ply.best : null;
+        const from = better ? this.current - 1 : this.current;
         const fen = this.fenAt(from);
         if (new Chess(fen).isGameOver()) return;
         const id = ++this.lineId;
         feedback().play('select');
-        window.clearTimeout(this.commentTimer);
-        this.speak({ text: kind === 'best' ? 'Je cherche la meilleure suite…' : 'Regarde bien, je te montre…', mood: 'think' }, this.plainTitle(LINE_TITLES[kind]), { animate: false });
         this.setLineBusy(true);
-        let ucis: Uci[] = first ? [first] : [];
-        let end: { cp: number | null; mate: number | null } | null = null;
+        const chess = new Chess(fen);
+        const line: Move[] = [];
+        const add = (uci: Uci) => line.push(chess.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] }));
         try {
+            if (better) add(better);
             this.engine ??= new StockfishEngine();
-            const start = first ? new Chess(fen) : null;
-            start?.move({ from: first!.slice(0, 2), to: first!.slice(2, 4), promotion: first![4] });
-            const searched = start ? start.fen() : fen;
-            const result = await this.engine.search(searched, { depth: 16, movetime: 1200 });
-            const pv = result.lines[0]?.pv ?? (result.best ? [result.best] : []);
-            if (result.lines[0]) end = toWhitePov(result.lines[0], new Chess(searched).turn());
-            ucis = [...ucis, ...pv];
+            const result = await this.engine.search(chess.fen(), { depth: 16, movetime: 1200 });
+            for (const uci of (result.lines[0]?.pv ?? (result.best ? [result.best] : [])).slice(0, LINE_LENGTH - line.length)) add(uci);
         } catch {
             // Without the engine, the first move alone.
         }
         this.setLineBusy(false);
-        if (id !== this.lineId || !this.element.isConnected) return;
-        // Read on the moves shown, so that « à la fin » is where the player arrives.
-        const moves = ucis.slice(0, LINE_LENGTH);
-        this.showLine({ kind, from, moves, outcome: worthSaying(readLine(fen, moves, end, from > 0 ? this.fenAt(from - 1) : fen), fen) });
-    }
-
-    /** A line of Michel's on the board, from a ply: its first move is played, « Suivant » goes on. */
-    private showLine(shown: Demonstration): void {
-        const { from } = shown;
-        const chess = new Chess(this.fenAt(from));
-        const line: Move[] = [];
-        for (const uci of shown.moves) {
-            try {
-                line.push(chess.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] }));
-            } catch {
-                break;
-            }
-        }
-        if (!line.length) {
-            this.renderComment(0);
-            return;
-        }
-        if (!this.isGame) {
-            this.moves = [...this.moves.slice(0, from), ...line];
-            this.gameMoves = this.moves;
-            this.pristine = false;
-            if (this.reviewed && this.reviewed.length > from) this.reviewed = this.reviewed.slice(0, from);
-            this.show(from + 1);
-            return;
-        }
-        if (this.variationFrom === null) this.engineBeforeVariation = this.engineToggleTarget.checked;
-        this.variationFrom = this.variationFrom === null ? from : Math.min(this.variationFrom, from);
+        if (id !== this.lineId || !this.element.isConnected || !line.length) return;
         this.moves = [...this.moves.slice(0, from), ...line];
-        this.line = { ...shown, moves: line.map((m) => m.lan) };
-        this.element.classList.add('is-variation');
-        // The line speaks for itself: the engine's own arrow would cover Michel's.
-        this.engineToggleTarget.checked = false;
+        this.gameMoves = this.moves;
+        this.pristine = false;
+        if (this.reviewed && this.reviewed.length > from) this.reviewed = this.reviewed.slice(0, from);
         this.show(from + 1);
     }
 
     private setLineBusy(busy: boolean): void {
         this.element.classList.toggle('is-searching', busy);
-        this.bestButtonTarget.setAttribute('aria-busy', String(busy));
+        const button = this.hasBestButtonTarget ? this.bestButtonTarget : this.questionButtonTargets.find((b) => b.dataset.question === 'play');
+        button?.setAttribute('aria-busy', String(busy));
     }
 
-    /** The actions that depend on the move shown: what « Meilleur », « Expliquer » and « Suivant » can do. */
+    /** The actions that depend on the move shown, and on what Michel is showing of it. */
     private renderActions(): void {
-        const ply = this.plyAt(this.current);
-        const over = new Chess(this.fenAt(this.current)).isGameOver();
-        const played = this.moves[this.current - 1]?.lan;
-        const theirs = this.theirMistake();
-        const better = !theirs && ply?.best && ply.best !== played;
-        this.bestButtonTarget.disabled = !better && over;
-        this.bestButtonTarget.title = better ? 'Jouer le meilleur coup et sa suite' : theirs ? 'Ta meilleure réponse et sa suite' : 'La meilleure suite depuis ici';
-        // The game over on that move (a stalemate): there is something to show only if a chance was missed.
-        if (this.hasExplainButtonTarget) this.explainButtonTarget.disabled = !this.explainable() || (over && !this.demonstration('explain'));
-        if (this.hasRetryButtonTarget) {
-            this.retryButtonTarget.disabled = !this.retryable() && !this.retrying;
-            this.retryButtonTarget.classList.toggle('is-active', this.retrying !== null);
-        }
         if (!this.hasNextHintTarget) {
             // The free analysis: « Suivant » is the next move.
+            this.bestButtonTarget.disabled = new Chess(this.fenAt(this.current)).isGameOver();
             if (this.hasPreviousButtonTarget) showSteps(this.previousButtonTarget, this.nextButtonTarget, this.current, this.moves.length);
             else this.nextButtonTarget.disabled = this.current >= this.moves.length;
+            return;
+        }
+        this.renderQuestions();
+        if (this.answer && (this.stage.walking || this.coach?.more)) {
+            this.nextButtonTarget.disabled = false;
+            this.nextHintTarget.textContent = 'la suite';
+            this.nextButtonTarget.setAttribute('aria-label', 'Suivant : la suite de l’explication');
             return;
         }
         if (this.playTarget !== null) {
@@ -659,6 +670,27 @@ export default class extends Controller<HTMLElement> {
         this.nextButtonTarget.disabled = target === null;
         this.nextHintTarget.textContent = target !== null && target > this.current + 1 ? this.moveName(target - 1) : '';
         this.nextButtonTarget.setAttribute('aria-label', target !== null && target > this.current + 1 ? `Suivant : les coups jusqu’à ${this.moveName(target - 1)}` : 'Coup suivant');
+    }
+
+    /** Which questions Michel can answer about the move shown, the one he is answering, and whether he has done. */
+    private renderQuestions(): void {
+        const { answer } = this;
+        const over = !this.stage.walking && !this.coach?.more;
+        for (const button of this.questionButtonTargets) {
+            const question = button.dataset.question as Question;
+            const asked = answer?.question === question;
+            button.setAttribute('aria-pressed', String(asked));
+            // Read to its end: it can be seen again.
+            button.classList.toggle('is-read', asked && over);
+            button.disabled = !asked && !this.answerTo(question) && !(question === 'play' && this.engineAnswers());
+        }
+        this.retryButtonTarget.disabled = !this.retryable() && !this.retrying;
+        this.retryButtonTarget.setAttribute('aria-pressed', String(this.retrying !== null));
+    }
+
+    /** Off the review, « Que jouer ? » is for the engine. */
+    private engineAnswers(): boolean {
+        return !this.reviewing && this.current > 0 && !this.plyAt(this.current) && !this.retrying && !new Chess(this.fenAt(this.current)).isGameOver();
     }
 
     /** A long press on « previous » or « next » goes on by itself, a move every 110 ms. */
@@ -741,7 +773,7 @@ export default class extends Controller<HTMLElement> {
     }
 
     copyFen(): void {
-        void navigator.clipboard?.writeText(this.fenAt(this.shownPly)).then(() => toast('FEN copiée.'));
+        void navigator.clipboard?.writeText(this.shownFen).then(() => toast('FEN copiée.'));
     }
 
     copyPgn(): void {
@@ -756,7 +788,6 @@ export default class extends Controller<HTMLElement> {
         const from = this.variationFrom;
         this.moves = this.gameMoves;
         this.variationFrom = null;
-        this.line = null;
         this.lineId++;
         this.element.classList.remove('is-variation');
         this.engineToggleTarget.checked = this.engineBeforeVariation;
@@ -847,7 +878,7 @@ export default class extends Controller<HTMLElement> {
         const reviewedPlies = review(plies, evals);
         const evidence = await this.investigate(reviewedPlies, probes);
         reviewedPlies.forEach((p, i) => {
-            if (ERRORS.includes(p.class) && seconds[i]) evidence[i] = { ...(evidence[i] ?? {}), second: seconds[i]! };
+            if (isError(p.class) && seconds[i]) evidence[i] = { ...(evidence[i] ?? {}), second: seconds[i]! };
         });
         if (!this.element.isConnected) return;
         this.renderProgress(100, positions.length, positions.length, performance.now() - started);
@@ -948,22 +979,21 @@ export default class extends Controller<HTMLElement> {
     }
 
     private onMove(move: Move): void {
-        if (this.stage.on === 'before') {
-            // On the position before the move shown: the move Michel gives there goes on with its line, another replaces the
-            // game's.
-            const ply = this.plyAt(this.current);
-            if (ply?.best === move.lan && this.isMine(this.current - 1)) {
-                feedback().play(moveCue(move));
-                void this.playBest();
-                return;
-            }
-            this.current--;
-            this.stage.close();
+        if (this.retrying && this.current === this.retrying.ply - 1) {
+            this.tried(move);
+            return;
         }
-        const found = this.retrying !== null && this.current === this.retrying.ply - 1 && move.lan === this.retrying.best;
-        if (this.tried(move)) return;
         feedback().play(moveCue(move));
-        if (found) this.praised = this.current + 1;
+        if (this.stage.here > 0) {
+            // On from a position Michel was showing: a variation, by the moves that led there.
+            const { ply, since } = this.standing;
+            this.stage.close();
+            if (since.length) {
+                this.openVariation(ply);
+                this.moves = [...this.moves.slice(0, ply), ...since];
+            }
+            this.current = ply + since.length;
+        }
         const next = this.moves[this.current];
         if (next && next.lan === move.lan) {
             this.show(this.current + 1, false);
@@ -978,42 +1008,42 @@ export default class extends Controller<HTMLElement> {
             this.show(this.current + 1, false);
             return;
         }
-        this.line = null;
         // A game: a move of one's own opens a variation, the game stays as it was.
-        if (this.variationFrom === null || this.current < this.variationFrom) {
-            if (this.variationFrom === null) this.engineBeforeVariation = this.engineToggleTarget.checked;
-            this.variationFrom = this.current;
-        }
+        this.openVariation(this.current);
         this.moves = [...this.moves.slice(0, this.current), move];
-        this.element.classList.add('is-variation');
         this.engineToggleTarget.checked = true;
         this.show(this.current + 1, false);
+    }
+
+    private openVariation(from: number): void {
+        if (this.variationFrom !== null && from >= this.variationFrom) return;
+        if (this.variationFrom === null) this.engineBeforeVariation = this.engineToggleTarget.checked;
+        this.variationFrom = from;
+        this.element.classList.add('is-variation');
     }
 
     /** Shows a ply. `passing`: a move « Suivant » plays on its way to a moment (no word, no drawing). */
     private show(ply: number, setBoard = true, sound = true, passing = false): void {
         if (!passing) this.stopPlayback();
-        if (this.retrying && ply !== this.retrying.ply - 1) {
-            this.retrying = null;
-            this.element.classList.remove('is-retrying');
-        }
+        if (this.retrying && ply !== this.retrying.ply - 1) this.endTry();
         const ahead = ply > this.shownPly;
         if (setBoard) {
-            // Gone back before the move to show a better one: the game's comes first, so that only the next one is seen to move.
-            if (this.stage.on === 'before' && ply > this.current) this.board.setPosition(...this.position(this.current));
-            this.board.setPosition(...this.position(ply));
+            const [fen, last] = this.position(ply);
+            // From an answer of Michel's, back on the game first, so that only the last move is seen.
+            if (fen !== this.stage.fen) this.stage.leave();
+            this.board.setPosition(fen, last);
             if (sound && ahead && ply > 0) feedback().play(moveCue(this.moves[ply - 1]!));
         }
         this.stage.close();
+        this.answer = null;
         this.current = ply;
-        if (this.praised !== ply) this.praised = null;
         this.engineMove = null;
         this.board.setShapes([]);
         this.renderMoves();
         if (passing) this.badgesTarget.replaceChildren();
         else {
             this.scenes = this.scenesOf(ply);
-            this.stage.open(this.scenes, { after: this.shown(ply), before: this.shown(Math.max(0, ply - 1)) }, { settled: !sound });
+            this.stage.open([this.shown(ply)], this.scenes.map(({ shapes }) => ({ at: 0, shapes })));
             this.renderComment();
             this.renderBadge(true);
         }
@@ -1051,23 +1081,45 @@ export default class extends Controller<HTMLElement> {
         });
     }
 
-    /** The board has gone back before the move shown, or returned to it: what goes with a position follows. */
-    private restaged(): void {
+    /** The board has come to another position of what Michel shows: what goes with a position follows. */
+    private restaged({ move }: Shown, seen: boolean): void {
+        if (move && seen) feedback().play(moveCue(move));
         this.engineMove = null;
         this.renderEngineArrow();
         this.renderBadge(true);
+        if (this.hasNextHintTarget) this.renderActions();
         this.analyse();
         if (this.panelShown === 'explorer') void this.explore();
         void this.tablebase();
     }
 
-    /** The ply on the board: the one before the move shown, while Michel shows what to play instead. */
+    /** Where the board stands: the ply of the game it comes from, and the moves Michel has played since. */
+    private get standing(): { ply: number; since: Move[] } {
+        let ply = this.current;
+        let since: Move[] = [];
+        for (const { move } of this.stage?.passed ?? []) {
+            if (move) since.push(move);
+            else {
+                // The move shown, taken back.
+                ply = this.current - 1;
+                since = [];
+            }
+        }
+        return { ply, since };
+    }
+
+    /** The ply of the game the board stands on, or comes from. */
     private get shownPly(): number {
-        return this.stage?.on === 'before' ? this.current - 1 : this.current;
+        return this.standing.ply;
+    }
+
+    /** The position on the board. */
+    private get shownFen(): string {
+        return this.stage?.fen ?? this.fenAt(this.current);
     }
 
     private shown(ply: number): Shown {
-        return { fen: this.fenAt(ply), last: ply > 0 ? this.moves[ply - 1]!.lan : null };
+        return { fen: this.fenAt(ply), last: ply > 0 ? this.moves[ply - 1]!.lan : null, move: this.moves[ply - 1] };
     }
 
     private position(ply: number): [fen: string, last: Uci | null] {
@@ -1101,72 +1153,28 @@ export default class extends Controller<HTMLElement> {
     }
 
     /**
-     * What to see at the move shown: after one's own error, the move it should have been; after the
-     * opponent's, the move that punishes it; after a good move, a better one if there was.
-     */
-    private idea(): { uci: Uci; san: string; label: string; from: number } | null {
-        const ply = this.plyAt(this.current);
-        if (!ply || ply.class === 'forced') return null;
-        const played = this.moves[this.current - 1]?.lan;
-        const answer = this.theirMistake() ? this.answer() : null;
-        if (answer) return { uci: answer.uci, san: answer.san, label: answer.played ? 'Bien répondu :' : 'Ta meilleure réponse :', from: this.current };
-        if (!ply.best || !ply.bestSan || ply.best === played) return null;
-        return { uci: ply.best, san: ply.bestSan, label: ERRORS.includes(ply.class) ? 'Mieux :' : 'Encore mieux :', from: this.current - 1 };
-    }
-
-    /**
-     * What Michel reads in a move: his scenes (domain/coach), with the ideas behind them when the review kept the engine's
+     * What Michel says of a move of the review as one comes to it: his scenes (domain/coach), when the review kept the engine's
      * lines; else what the position alone tells (domain/Insight.ts), and, after a mistake, the answer that punishes it.
      */
-    private reading(at: number): { scenes: Scene[]; phrases: string[]; ideas?: readonly Idea[] } {
+    private reading(at: number): Scene[] {
         const move = this.moves[at - 1];
-        if (!move) return { scenes: [], phrases: [] };
+        if (!move) return [];
         const viewer = this.isGame ? this.player : null;
-        // The same when one comes back to the game from a line he has just shown.
-        const coach = this.gameCoach();
         const ply = this.plyAt(at);
-        const commentary = coach && ply ? coach.commentAt(at - 1) : null;
-        if (commentary) return commentary;
-        if (coach && this.line && at > this.line.from) return commentLineMove(this.moves, at - 1, this.phases, this.coachOptions(), this.line.beyond);
-        if (ply && ERRORS.includes(ply.class)) return explainMistake(move.before, move.lan, this.answerTo(at)?.uci ?? null, { viewer });
-        return explainMove(move.before, move.lan, { viewer });
+        const coach = ply && this.gameCoach();
+        if (coach) return coach.commentAt(at - 1)?.scenes ?? [];
+        return (ply && isError(ply.class) ? explainMistake(move.before, move.lan, this.replyTo(at), { viewer }) : explainMove(move.before, move.lan, { viewer, last: this.moves[at - 2] ?? null })).scenes;
     }
 
     /**
-     * The scenes of a move. A move of the review has them all, the better move included; off the game, or on a board
-     * without Michel's bubble to turn them, there is one: the first drawing on the position shown.
+     * The scenes of a move. A move of the review has them all; off the game, or on a board without Michel's bubble to turn
+     * them, there is one: the first drawing on the position shown.
      */
     private scenesOf(at: number): MoveScene[] {
-        if (this.praised === at) return [this.praise(at)];
-        if (this.coach && this.line && at > this.line.from) return this.lineScenes(this.line, at);
         const ply = this.plyAt(at);
-        const { scenes } = this.reading(at);
-        if (ply && this.coach) {
-            const best = ply.best && ply.bestSan ? { uci: ply.best, san: frenchSan(ply.bestSan) } : null;
-            return moveScenes(ply.class, frenchSan(ply.san), best, this.isMine(at - 1), this.moves[at - 1]!.before, scenes);
-        }
-        return scenes.filter((scene) => scene.on === 'after' && scene.shapes.length).slice(0, 1).map((scene) => ({ ...scene, text: scene.phrases.join(' '), mood: 'think' }));
-    }
-
-    /** The scenes of a move of the line he plays out. */
-    private lineScenes(line: Demonstration, at: number): MoveScene[] {
-        const move = this.moves[at - 1]!;
-        const step = at - 1 - line.from;
-        const voice = this.coachOptions();
-        const own = commentLine(line.kind, frenchSan(move.san), step === 0, line.better ? betterReason(line.better, voice) : '');
-        return lineScenes(line, step, own.text, this.reading(at), move, voice).map(({ on, phrases, shapes }) => ({ ...own, text: phrases.join(' '), on, shapes }));
-    }
-
-    /** The praise of a move found again: the reason Michel had given for it, or what it does. */
-    private praise(at: number): MoveScene {
-        const move = this.moves[at - 1]!;
-        const san = `<strong>${escapeHtml(frenchSan(move.san))}</strong>`;
-        const better = this.gameCoach()?.betterAt(at - 1);
-        const why = better ? betterReason(better, this.coachOptions()) : '';
-        const praise = { mood: 'cheer', tone: 'good', on: 'after' } as const;
-        if (better && why) return { ...praise, text: `Bravo, c’était ${san}, ${why}.`, shapes: served(better, move.after) };
-        const [scene] = this.reading(at).scenes;
-        return { ...praise, text: [`Bravo, ${san} ! C’était le coup à jouer.`, ...(scene?.phrases ?? [])].join(' '), shapes: scene?.shapes ?? [] };
+        const scenes = this.reading(at);
+        if (ply && this.coach) return moveScenes(ply.class, frenchSan(ply.san), this.isMine(at - 1), scenes);
+        return scenes.filter((scene) => scene.shapes.length).slice(0, 1).map((scene) => ({ ...scene, text: scene.phrases.join(' '), mood: 'think' }));
     }
 
     private gameCoach(): GameCoach | null {
@@ -1193,28 +1201,26 @@ export default class extends Controller<HTMLElement> {
         this.coach?.say(line, { ...options, animate: false, titleHtml: title });
     }
 
-    /** The scenes in the bubble, from the first; as the reader turns to one, the board shows it. */
-    private sayScenes(parts: CoachPart[]): void {
-        this.stage.rewind();
-        this.coach?.sayParts(parts, (index) => {
-            this.stage.turnTo(index);
-            this.renderEngineArrow();
+    /** The parts in the bubble, from the first; as the reader turns to one, the board shows it. */
+    private sayParts(parts: CoachPart[], options: Pick<PartsOptions, 'animate'> = {}): void {
+        this.coach?.sayParts(parts, {
+            ...options,
+            onPart: (index) => {
+                this.stage.turnTo(index);
+                this.renderEngineArrow();
+            },
+            onPage: () => this.renderActions(),
         });
     }
 
-    /**
-     * A scene in the bubble. Its headline: the move's badge, « e6 est le meilleur »; what to play « à la place de e6 » when
-     * that comes next; and the evaluation of the position shown.
-     */
-    private scenePart(scene: MoveScene, index: number, ply: ReportPly): CoachPart {
-        const san = frenchSan(ply.san);
-        const instead = index > 0 && scene.on === 'before';
-        const head = instead
-            ? `<span class="coach-head-text">À la place de ${escapeHtml(san)}</span>`
-            : `${classBadge(ply.class, false).outerHTML}<span class="coach-head-text" data-class="${ply.class}">${escapeHtml(moveHeadline(ply.class, san))}</span>`;
-        const evaluation = frenchEval(this.evalAfter(scene.on === 'before' ? this.current - 1 : this.current));
-        const [sign] = scene.shapes;
-        return { line: scene, titleHtml: `${head}<span class="coach-head-eval">${evaluation}</span>`, colour: sign?.tone };
+    /** Above a move of the review: its badge, « e6 est le meilleur ». */
+    private verdictHead(ply: ReportPly): string {
+        return `${classBadge(ply.class, false).outerHTML}<span class="coach-head-text" data-class="${ply.class}">${escapeHtml(moveHeadline(ply.class, frenchSan(ply.san)))}</span>`;
+    }
+
+    /** A scene in the bubble: the verdict on the move and the evaluation above it. */
+    private scenePart(scene: MoveScene, ply: ReportPly): CoachPart {
+        return { line: scene, titleHtml: `${this.verdictHead(ply)}<span class="coach-head-eval">${frenchEval(this.evalAfter(this.current))}</span>`, colour: scene.shapes[0]?.tone };
     }
 
     private plainTitle(text: string): string {
@@ -1230,15 +1236,12 @@ export default class extends Controller<HTMLElement> {
         if (!this.coach || this.viewShown !== 'review') return;
         this.commentTimer = window.setTimeout(() => {
             if (!this.coach) return;
-            if (this.praised === this.current && this.scenes[0]) {
-                this.speak(this.scenes[0], this.plainTitle('Trouvé !'));
+            if (this.answer) {
+                this.sayAnswer();
                 return;
             }
             if (this.variationFrom !== null && this.current > this.variationFrom) {
-                const { line } = this;
-                const title = this.plainTitle(`${line ? LINE_TITLES[line.kind] : 'Ta variante'} · ${this.moveName(this.current - 1)}`);
-                if (line && this.current > line.from) this.sayScenes(this.scenes.map((scene) => ({ line: scene, titleHtml: title, colour: scene.shapes[0]?.tone })));
-                else this.speak(reviewVariation(frenchSan(this.moves[this.current - 1]!.san), this.scenes[0]?.text), title);
+                this.speak(reviewVariation(frenchSan(this.moves[this.current - 1]!.san), this.scenes[0]?.text), this.plainTitle(`Ta variante · ${this.moveName(this.current - 1)}`));
                 return;
             }
             if (!this.reviewed) {
@@ -1255,7 +1258,7 @@ export default class extends Controller<HTMLElement> {
                 this.speak({ text: 'Ce coup n’est pas dans l’analyse : le moteur te dira ce qu’il en pense.', mood: 'think' }, this.plainTitle(this.moveName(this.current - 1)));
                 return;
             }
-            this.sayScenes(this.scenes.map((scene, i) => this.scenePart(scene, i, ply)));
+            this.sayParts(this.scenes.map((scene) => this.scenePart(scene, ply)));
             if (ply.class === 'blunder' && this.isMine(this.current - 1)) feedback().play('heavy');
         }, delay);
     }
@@ -1265,13 +1268,13 @@ export default class extends Controller<HTMLElement> {
         this.badgesTarget.replaceChildren();
         const ply = this.plyAt(this.current);
         const move = this.moves[this.current - 1];
-        if (!ply || !move || this.stage.on === 'before') return;
+        if (!ply || !move || this.stage.here > 0) return;
         const file = move.to.charCodeAt(0) - 97;
         const rank = Number(move.to[1]);
         const white = this.board.orientation === 'white';
         const [column, row] = white ? [file, 8 - rank] : [7 - file, rank - 1];
         // In the corner of the square where it hides none of Michel's arrows; inside the square along the board's edge.
-        const strokes = this.scenes.flatMap(({ on, shapes }) => (on === 'after' ? shapes.filter((shape) => shape.kind !== 'ring') : []));
+        const strokes = this.stage.onMove.filter((shape) => shape.kind !== 'ring');
         const { left, low } = freeCorner(move.to, strokes, this.board.orientation);
         const holder = document.createElement('div');
         holder.className = 'square-badge';
@@ -1285,7 +1288,7 @@ export default class extends Controller<HTMLElement> {
         this.badgesTarget.append(holder);
     }
 
-    /** The panel's « Partie » tab: the move shown, what it cost and what was better. */
+    /** The panel's « Partie » tab: the move shown and what it is worth. */
     private renderMoveCard(): void {
         if (!this.hasMoveCardTarget) return;
         const card = this.moveCardTarget;
@@ -1316,35 +1319,12 @@ export default class extends Controller<HTMLElement> {
         }
         head.append(title, evaluation);
         card.append(head);
-        const best = document.createElement('div');
-        best.className = 'move-card-best';
-        const idea = this.idea();
-        if (idea) {
-            const text = document.createElement('span');
-            text.innerHTML = `${idea.label} <strong>${escapeHtml(frenchSan(idea.san))}</strong>`;
-            const tryIt = document.createElement('button');
-            tryIt.type = 'button';
-            tryIt.className = 'move-card-try';
-            tryIt.textContent = 'Essayer';
-            tryIt.addEventListener('click', () => {
-                if (idea.from !== this.current) this.show(idea.from, true, false);
-                this.playUci(idea.uci);
-            });
-            best.append(text, tryIt);
-        } else {
-            const text = document.createElement('span');
-            text.className = 'muted';
-            text.textContent = this.current === 0 ? 'Touche la courbe pour aller à un coup.' : ply ? (ply.class === 'forced' ? 'Le seul coup possible.' : 'Rien de mieux à jouer.')
-                : this.line ? 'La ligne de Michel : « Suivant » la déroule, la croix te ramène à la partie.' : 'Hors de la partie : le moteur juge.';
-            best.append(text);
-        }
-        card.append(best);
     }
 
     /** The engine's live lines for the position shown, when it is on. */
     private analyse(): void {
         const at = this.shownPly;
-        const fen = this.fenAt(at);
+        const fen = this.shownFen;
         const id = ++this.searchId;
         if (this.reviewing) {
             // The engine is Michel's for now: the bar shows nothing yet.
@@ -1446,7 +1426,7 @@ export default class extends Controller<HTMLElement> {
 
     /** The engine's move, on a board where Michel shows nothing: one message at a time. */
     private renderEngineArrow(): void {
-        const free = !!this.engineMove && !this.stage.drawn && this.praised === null;
+        const free = !!this.engineMove && !this.stage.drawn && !this.answer;
         this.board.setShapes(free ? [this.board.arrow(this.engineMove!, 'hint')] : [], false);
     }
 
@@ -1466,7 +1446,7 @@ export default class extends Controller<HTMLElement> {
     }
 
     private playUci(uci: Uci): void {
-        const chess = new Chess(this.fenAt(this.shownPly));
+        const chess = new Chess(this.shownFen);
         const move = chess.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] });
         this.board.play(uci);
         this.onMove(move);
@@ -1486,24 +1466,32 @@ export default class extends Controller<HTMLElement> {
 
     /**
      * Where the options go. The free analysis: a sheet over the board on a phone, beside it on a wide
-     * screen. A game's review: under the board when they fit, else over it from the last button.
+     * screen. A game's review: under the two questions when they fit, else over the board from the last button; on
+     * the shortest screens, the questions share the row of the bar.
      */
     private layout(): void {
-        const compact = this.isBoardLayout ? !window.matchMedia(WIDE).matches : this.panelAreaTarget.clientHeight < 96;
-        this.element.classList.toggle('is-compact', compact);
-        if (!compact) this.closePanel();
+        if (this.isBoardLayout) this.element.classList.toggle('is-compact', !window.matchMedia(WIDE).matches);
+        else {
+            // The room between the moves and the bar, however it is used now.
+            const [panel, questions] = [this.panelAreaTarget, this.questionsTarget];
+            const rest = panel.parentElement!;
+            const room = [...rest.children].reduce((left, row) => (row === panel || row === questions ? left : left - (row as HTMLElement).offsetHeight), rest.clientHeight);
+            this.element.classList.toggle('is-tight', room < QUESTIONS);
+            this.element.classList.toggle('is-compact', room - QUESTIONS < PANEL);
+        }
+        if (!this.element.classList.contains('is-compact')) this.closePanel();
         if (this.reviewed && this.hasSummaryViewTarget) this.renderCurves();
     }
 
     private async explore(): Promise<void> {
-        const fen = this.fenAt(this.shownPly);
+        const fen = this.shownFen;
         if (this.shownPly > 40) {
             this.explorerTarget.textContent = 'L’explorateur couvre les 20 premiers coups.';
             return;
         }
         if (!this.explorerTarget.childElementCount) this.explorerTarget.textContent = 'Chargement…';
         const result = await this.lichessData.explorer(fen, this.explorerDb);
-        if (fen !== this.fenAt(this.shownPly)) return;
+        if (fen !== this.shownFen) return;
         this.renderExplorer(result);
     }
 
@@ -1531,13 +1519,13 @@ export default class extends Controller<HTMLElement> {
     }
 
     private async tablebase(): Promise<void> {
-        const fen = this.fenAt(this.shownPly);
+        const fen = this.shownFen;
         if (pieceCount(fen) > 7) {
             this.tablebaseTarget.hidden = true;
             return;
         }
         const result = await this.lichessData.tablebase(fen);
-        if (!result || fen !== this.fenAt(this.shownPly)) return;
+        if (!result || fen !== this.shownFen) return;
         const verdict: Record<string, string> = { win: 'Gagnant', loss: 'Perdant', draw: 'Nulle', 'cursed-win': 'Gain (mais 50 coups)', 'blessed-loss': 'Perte (sauvée par les 50 coups)', unknown: 'Inconnu' };
         const side = fen.split(' ')[1] === 'w' ? 'les Blancs' : 'les Noirs';
         this.tablebaseTarget.hidden = false;
@@ -1729,7 +1717,7 @@ export default class extends Controller<HTMLElement> {
         let dots = '';
         if (options.dots && this.reviewed) {
             this.reviewed.forEach((p, i) => {
-                if (!ERRORS.includes(p.class) || (!this.isMine(i) && p.class === 'inaccuracy')) return;
+                if (!isError(p.class) || (!this.isMine(i) && p.class === 'inaccuracy')) return;
                 const r = p.class === 'blunder' ? 5 : p.class === 'mistake' ? 4.5 : 3.5;
                 const delay = options.mode === 'reveal' ? Math.round(150 + ((i + 1) / total) * 450) : 0;
                 dots += `<circle class="curve-dot ${this.isMine(i) ? 'is-mine' : 'is-theirs'}" data-class="${p.class}" cx="${x(i + 1).toFixed(1)}" cy="${y(points[i + 1]!).toFixed(1)}" r="${r}" style="--d:${delay}ms"/>`;
@@ -1785,7 +1773,7 @@ export default class extends Controller<HTMLElement> {
             evaluation.className = 'readout-eval';
             evaluation.textContent = frenchEval({ cp: p.cp, mate: p.mate });
             const parts: Node[] = [name];
-            if (ERRORS.includes(p.class) || p.class === 'best') {
+            if (isError(p.class) || p.class === 'best') {
                 const label = document.createElement('span');
                 label.className = 'move-card-class';
                 label.dataset.class = p.class;
@@ -1897,9 +1885,8 @@ export default class extends Controller<HTMLElement> {
         card.append(boardBox, body, chevron);
 
         // The first drawing of the move, the one the review opens on: the danger, or the chance.
-        const scenes = this.scenesOf(moment.index + 1);
-        const scene = scenes.find(({ shapes }) => shapes.length) ?? scenes[0];
-        const { fen, last } = this.shown(scene?.on === 'before' ? moment.index : moment.index + 1);
+        const shapes = this.scenesOf(moment.index + 1).find((scene) => scene.shapes.length)?.shapes ?? [];
+        const { fen, last } = this.shown(moment.index + 1);
         requestAnimationFrame(() => {
             if (!host.isConnected) return;
             const ground = Chessground(host, {
@@ -1912,7 +1899,7 @@ export default class extends Controller<HTMLElement> {
                 drawable: { enabled: false, visible: false },
             });
             this.miniBoards.push(ground);
-            new BoardArrows(signs, () => ground, true).draw(scene?.shapes ?? [], this.player);
+            new BoardArrows(signs, () => ground, true).draw(shapes, this.player);
         });
         return card;
     }
@@ -2071,6 +2058,6 @@ function countUp(element: Element, value: number | null, duration: number): void
 
 /** What the server keeps of a move: with, for an error, the idea it missed (« Mes erreurs », the session's motifs). */
 function toPayload(ply: ReviewedPly, evidence: PlyEvidence | undefined, before: ReviewedPly | undefined): Record<string, unknown> {
-    const missed = before && evidence?.best && ERRORS.includes(ply.class) ? gameIdea(before.fen, [before.uci, ...evidence.best.moves]) : null;
+    const missed = before && evidence?.best && isError(ply.class) ? gameIdea(before.fen, [before.uci, ...evidence.best.moves]) : null;
     return { fen: ply.fen, san: ply.san, uci: ply.uci, cp: ply.cp, mate: ply.mate, best: ply.best, bestSan: ply.bestSan, class: ply.class, loss: ply.loss, ...(evidence ? { evidence } : {}), ...(missed ? { motif: missed } : {}) };
 }

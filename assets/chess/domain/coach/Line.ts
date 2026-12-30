@@ -1,4 +1,5 @@
-import { Chess, type Move } from 'chess.js';
+import type { Move } from 'chess.js';
+import { legalMoves, play } from '../board/Legal.ts';
 import { Position, type Role, type Side } from '../board/Position.ts';
 import type { Uci } from '../types.ts';
 
@@ -13,7 +14,7 @@ export interface LineNode {
     before: Position;
     after: Position;
     /** The moves that were legal before this one. */
-    legalBefore: number;
+    readonly legalBefore: number;
     /** The move mates. */
     mate: boolean;
     /** The piece standing on the arrival square after the move (the promoted piece for a promotion). */
@@ -94,22 +95,11 @@ export class TacticalLine {
 /** Plays moves from a position, one node each, stopping at the first that does not fit. */
 export function playNodes(fen: string, moves: readonly Uci[]): LineNode[] {
     const nodes: LineNode[] = [];
-    let chess: Chess;
-    try {
-        chess = new Chess(fen);
-    } catch {
-        return nodes;
-    }
     for (const uci of moves) {
-        const legalBefore = chess.moves().length;
-        let move: Move;
-        try {
-            move = chess.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] });
-        } catch {
-            break;
-        }
+        const move = play(nodes.at(-1)?.move.after ?? fen, uci);
+        if (!move) break;
         const after = Position.fromFen(move.after);
-        nodes.push({ move, before: Position.fromFen(move.before), after, legalBefore, mate: chess.isCheckmate(), moved: after.at(move.to)!.role, mover: move.color });
+        nodes.push({ move, before: Position.fromFen(move.before), after, get legalBefore() { return legalMoves(move.before).length; }, mate: move.san.endsWith('#'), moved: after.at(move.to)!.role, mover: move.color });
     }
     return nodes;
 }
@@ -120,5 +110,5 @@ export const isCastling = (node: LineNode): boolean => node.move.flags.includes(
 
 /** Whether a move is legal in a position (chess.js), for the tagger's « the capture was there ». */
 export function isLegal(fen: string, from: string, to: string): boolean {
-    return new Chess(fen).moves({ verbose: true }).some((m) => m.from === from && m.to === to);
+    return legalMoves(fen).some((m) => m.from === from && m.to === to);
 }

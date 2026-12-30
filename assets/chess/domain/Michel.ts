@@ -1,7 +1,7 @@
 import type { InsightShape } from './coach/Shapes.ts';
-import { type Scene, type Stage, tinted, toPlay } from './coach/Staging.ts';
+import type { Scene } from './coach/Staging.ts';
 import type { MoveClass } from './Review.ts';
-import type { Color, Uci } from './types.ts';
+import type { Color } from './types.ts';
 
 /**
  * What Michel says. Michel is the coach of the app: an old moustached enthusiast who has seen every
@@ -282,46 +282,19 @@ export function moveHeadline(cls: MoveClass, san: string): string {
     return cls === 'miss' ? 'Occasion manquée' : `${san} ${VERDICTS[cls]}`;
 }
 
-/** The moves that had a better one, and how Michel gives it. */
-const BETTER: Partial<Record<MoveClass, string>> = { inaccuracy: 'Mieux', mistake: 'Mieux', blunder: 'Mieux', miss: 'Mieux', good: 'Encore mieux' };
-
-/** A scene of the review: Michel's words with the face he makes, the board they are about, what he draws on it. */
+/** A scene of the review: Michel's words with the face he makes, and what he draws on the board the move leaves. */
 export interface MoveScene extends Line {
-    on: Stage;
     shapes: InsightShape[];
 }
 
 /**
- * What Michel says of a move, scene by scene: what it does, or why it is a mistake (domain/coach, domain/Insight.ts);
- * then, for the player's own moves and unless a scene names it already, the better one, on the board before the move.
- * Without ideas, his own comment on the move.
- * @param fen the position before the move
- * @param best the better move, written as Michel writes it
+ * What Michel says of a move as one comes to it, scene by scene: what it does, or why it is a mistake (domain/coach,
+ * domain/Insight.ts). Without ideas, his own comment on the move. What to play instead is not given away: « Que jouer ? ».
  */
-export function moveScenes(cls: MoveClass, san: string, best: { uci: Uci; san: string } | null, mine: boolean, fen: string, scenes: readonly Scene[], random: Random = Math.random): MoveScene[] {
+export function moveScenes(cls: MoveClass, san: string, mine: boolean, scenes: readonly Scene[], random: Random = Math.random): MoveScene[] {
     const line = commentMove(cls, san, mine, random);
-    const told: Scene[] = scenes.length ? [...scenes] : [{ on: 'after', phrases: [line.text], shapes: [] }];
-    const label = mine ? BETTER[cls] : undefined;
-    const named = (scene: Scene) => scene.phrases.some((phrase) => phrase.includes(`>${best?.san}</strong>`));
-    if (label && best && best.san !== san && !told.some(named)) {
-        told.push(tinted({ on: 'before', phrases: [`<b class="tone-best">${label}</b> : <strong>${best.san}</strong>.`], shapes: toPlay(fen, best.uci) }));
-    }
-    // The mistake told, the way out: he cheers up.
-    const cheered = (scene: Scene, index: number): Partial<Line> => (mine && index > 0 && scene.on === 'before' ? { mood: 'happy', tone: 'good' } : {});
-    return told.map((scene, i) => ({ ...line, ...cheered(scene, i), text: scene.phrases.join(' '), on: scene.on, shapes: scene.shapes }));
-}
-
-/**
- * A move of a line shown by Michel (the best line, the punishment, the chance missed), as he names it.
- * @param why the reason of the best move, in a clause: « qui défend ton cavalier d5 »
- */
-export function commentLine(kind: 'best' | 'explain' | 'chance', san: string, first: boolean, why = ''): Line {
-    const heads = {
-        best: `Le meilleur coup : <strong>${san}</strong>${why ? `, ${why}` : ''}.`,
-        explain: `Voilà pourquoi : <strong>${san}</strong> !`,
-        chance: `L’occasion : <strong>${san}</strong> !`,
-    };
-    return { text: first ? heads[kind] : `Puis <strong>${san}</strong>.`, mood: kind === 'best' ? 'happy' : 'think', tone: first && kind === 'best' ? 'good' : null };
+    if (!scenes.length) return [{ ...line, shapes: [] }];
+    return scenes.map(({ phrases, shapes }) => ({ ...line, text: phrases.join(' '), shapes }));
 }
 
 export function reviewStart(): Line {

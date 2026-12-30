@@ -120,7 +120,7 @@ export function explainBest(fen: string, line: readonly Uci[], before: { fen: st
     const steps = next(shapes.filter((shape) => shape.kind === 'arrow').length - 1);
     const meaning = theme ? MEANING[theme] : undefined;
     const idea = theme ? ` L’idée : ${toneTag('idea', small(THEME_NAMES[theme]))}${meaning ? `, ${meaning}` : ''}.` : '';
-    const said = (text: string): Explanation => ({ text: tinted({ on: 'before', phrases: [text], shapes }).phrases[0]!, mood: 'happy', tone: 'good', shapes, theme });
+    const said = (text: string): Explanation => ({ text: tinted({ phrases: [text], shapes }).phrases[0]!, mood: 'happy', tone: 'good', shapes, theme });
 
     if (best.mate) return said(`${it}, et c’est mat !`);
     if (mates) return said(`${it} mène au mat.${steps}${idea}`);

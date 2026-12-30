@@ -1,107 +1,136 @@
+import type { Move } from 'chess.js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { Scene } from '../../assets/chess/domain/coach/Staging.ts';
-import { SceneBoard } from '../../assets/chess/ui/SceneBoard.ts';
+import type { InsightShape } from '../../assets/chess/domain/coach/Shapes.ts';
+import { SceneBoard, type Shown, type Stop } from '../../assets/chess/ui/SceneBoard.ts';
 
-/** What the board and the drawings go through, in order. */
-const shown = { before: { fen: 'avant', last: 'e7e5' }, after: { fen: 'après', last: 'd4e5' } };
-const scene = (on: Scene['on'], square: string): Pick<Scene, 'on' | 'shapes'> => ({ on, shapes: square ? [{ kind: 'ring', square, tone: 'threat' }] : [] });
-const WHY = scene('after', 'f4');
-const PLAY = scene('before', 'g5');
+/** « → a »: played to a, in front of the reader; « ⇒ a »: there at once. What is drawn is told by its square. */
+const board = (fen: string, move?: string): Shown => ({ fen, last: move ?? null, ...(move ? { move: { lan: move } as Move } : {}) });
+const stop = (at: number, square = ''): Stop => ({ at, shapes: square ? [{ kind: 'ring', square, tone: 'threat' } as InsightShape] : [] });
 
-function board() {
+/** The move shown, then the answer to it: one move, and two more. */
+const WAY = [board('coup'), board('un', 'a'), board('deux', 'b'), board('trois', 'c')];
+const STOPS = [stop(1, 'f4'), stop(3, 'g5')];
+/** The move is taken back first. */
+const BACK = [board('coup'), board('avant'), board('mieux', 'd')];
+
+function scenes() {
     const seen: string[] = [];
-    const scenes = new SceneBoard(
-        { orientation: 'white', setPosition: (fen: string, last?: string | null) => void seen.push(`${fen} (${last})`) } as never,
-        { draw: (shapes: Scene['shapes']) => void seen.push(shapes.map((s) => (s.kind === 'ring' ? s.square : '')).join() || 'rien'), clear: () => void seen.push('efface') } as never,
-        (on) => void seen.push(`→ ${on}`),
+    const there = new SceneBoard(
+        { orientation: 'white', setPosition: (fen: string) => void seen.push(fen) },
+        { draw: (shapes: readonly InsightShape[]) => void seen.push(`(${shapes.map((s) => (s.kind === 'ring' ? s.square : '')).join()})`), clear: () => void seen.push('efface') },
+        ({ fen }, played) => void seen.push(`${played ? '→' : '⇒'} ${fen}`),
     );
-    return { scenes, /** What has happened since the last time. */ news: () => seen.splice(0).join(', ') };
+    return { there, /** What has happened since the last time. */ news: () => seen.splice(0).join(', ') };
 }
 
-describe('Michel’s scenes on the board', () => {
+describe('the board while Michel speaks', () => {
     beforeEach(() => void vi.useFakeTimers());
     afterEach(() => void vi.useRealTimers());
 
-    it('draws the first one at once, on the move that has just come', () => {
-        const { scenes, news } = board();
-        scenes.open([WHY, PLAY], shown);
-        expect(news()).toBe('efface, f4');
-        expect(scenes.drawn).toBe(true);
+    it('draws at once what he says of the move shown', () => {
+        const { there, news } = scenes();
+        there.open([board('coup')], [stop(0, 'f4'), stop(0, 'g5'), stop(0)]);
+        expect(news()).toBe('efface, (f4)');
+        expect(there).toMatchObject({ walking: false, drawn: true, fen: 'coup', passed: [] });
+        there.turnTo(1);
+        expect(news()).toBe('(g5)');
+        there.turnTo(2);
+        expect(news()).toBe('()');
+        expect(there.drawn).toBe(false);
+        // The button of the drawings shows them all.
+        expect(there.onMove).toHaveLength(2);
     });
 
-    it('takes the move back for what to play, and plays it again after', () => {
-        const { scenes, news } = board();
-        scenes.open([WHY, PLAY, WHY], shown);
-        news();
-        scenes.turnTo(1);
-        expect(news()).toBe('avant (e7e5), → before, g5');
-        expect(scenes.on).toBe('before');
-        scenes.turnTo(2);
-        expect(news()).toBe('après (d4e5), → after, f4');
-        // Two scenes of the same board: only the drawing changes.
-        scenes.turnTo(0);
-        expect(news()).toBe('f4');
-    });
-
-    it('lets the move be seen before it takes it back', () => {
-        const { scenes, news } = board();
-        scenes.open([PLAY], shown);
-        expect(news()).toBe('efface');
-        // Nothing is drawn meanwhile, even if the board is turned round.
-        scenes.redraw();
-        vi.advanceTimersByTime(800);
+    it('plays the moves one by one, and draws with the last', () => {
+        const { there, news } = scenes();
+        there.open(WAY, STOPS);
+        expect(news()).toBe('efface, efface, un, → un, (f4)');
+        there.turnTo(1);
+        expect(news()).toBe('efface, deux, → deux');
+        expect(there).toMatchObject({ walking: true, drawn: true, fen: 'deux' });
+        // Nothing is drawn on a board he does not speak of, even turned round.
+        there.redraw();
+        vi.advanceTimersByTime(600);
         expect(news()).toBe('');
-        vi.advanceTimersByTime(200);
-        expect(news()).toBe('avant (e7e5), → before, g5');
+        vi.advanceTimersByTime(100);
+        expect(news()).toBe('efface, trois, → trois, (g5)');
+        expect(there).toMatchObject({ walking: false, fen: 'trois' });
+        expect(there.passed.map(({ fen }) => fen)).toEqual(['un', 'deux', 'trois']);
+        vi.runAllTimers();
+        expect(news()).toBe('');
     });
 
-    it('does not wait when nothing is being played', () => {
-        const { scenes, news } = board();
-        scenes.open([PLAY], shown, { settled: true });
-        expect(news()).toBe('efface, avant (e7e5), → before, g5');
+    it('takes the move back before it plays another: two pieces never move at once', () => {
+        const { there, news } = scenes();
+        there.open(BACK, [stop(2, 'd4')]);
+        expect(news()).toBe('efface, efface, avant, → avant');
+        vi.runAllTimers();
+        expect(news()).toBe('efface, mieux, → mieux, (d4)');
+    });
+
+    it('goes straight to the end for who does not wait', () => {
+        const { there, news } = scenes();
+        there.open(WAY, [stop(3, 'g5')]);
+        news();
+        expect(there.finish()).toBe(true);
+        expect(news()).toBe('deux, trois, ⇒ trois, (g5)');
+        expect(there.finish()).toBe(false);
+        vi.runAllTimers();
+        expect(news()).toBe('');
+    });
+
+    it('does not play again what is between, read again from the start or gone on too soon', () => {
+        const { there, news } = scenes();
+        there.open(WAY, STOPS);
+        there.turnTo(1);
+        news();
+        // Back to the first sentence: from the move shown, its own move is played again.
+        there.turnTo(0);
+        expect(news()).toBe('un, coup, ⇒ coup, efface, un, → un, (f4)');
+        there.turnTo(1);
+        news();
+        // The end of the way asked for while it was going: nothing twice.
+        there.turnTo(1);
+        expect(news()).toBe('efface, trois, → trois, (g5)');
+        // Gone on before the first moves were all played.
+        there.open(WAY, [stop(2, 'f4'), stop(3, 'g5')]);
+        news();
+        there.turnTo(1);
+        expect(news()).toBe('deux, ⇒ deux, efface, trois, → trois, (g5)');
+    });
+
+    it('goes back on the move shown, unseen, before another answer', () => {
+        const { there, news } = scenes();
+        there.open(WAY, [stop(3, 'g5')]);
+        vi.runAllTimers();
+        news();
+        there.open(BACK, [stop(1, 'd4')]);
+        expect(news()).toBe('deux, un, coup, efface, efface, avant, → avant, (d4)');
+        there.leave();
+        expect(news()).toBe('coup');
+        expect(there.passed).toEqual([]);
+    });
+
+    it('starts from where the board stands: a move found by the player is not played twice', () => {
+        const { there, news } = scenes();
+        there.open(BACK, [stop(2, 'd4')], 2);
+        expect(news()).toBe('efface, (d4)');
+        // Not on the way yet: it comes on it by its first board.
+        there.open(WAY, STOPS, -1);
+        expect(news()).toBe('efface, efface, coup, → coup');
+        vi.runAllTimers();
+        expect(news()).toBe('efface, un, → un, (f4)');
     });
 
     it('never touches the board of the next move', () => {
-        const { scenes, news } = board();
-        scenes.open([PLAY], shown);
-        scenes.close();
+        const { there, news } = scenes();
+        there.open(WAY, [stop(3, 'g5')]);
+        there.close();
         news();
         vi.runAllTimers();
+        there.turnTo(0);
+        there.redraw();
         expect(news()).toBe('');
-        expect(scenes).toMatchObject({ on: 'after', drawn: false });
-        scenes.turnTo(0);
-        expect(news()).toBe('');
-    });
-
-    it('waits anew for each move', () => {
-        const { scenes, news } = board();
-        scenes.open([PLAY], shown);
-        vi.advanceTimersByTime(600);
-        scenes.open([PLAY], shown);
-        news();
-        // What was left of the first wait does not cut the second one short.
-        vi.advanceTimersByTime(600);
-        expect(news()).toBe('');
-        vi.advanceTimersByTime(400);
-        expect(news()).toBe('avant (e7e5), → before, g5');
-    });
-
-    it('goes back to the first scene, unless it is there', () => {
-        const { scenes, news } = board();
-        scenes.open([WHY, PLAY], shown);
-        news();
-        scenes.rewind();
-        expect(news()).toBe('');
-        scenes.turnTo(1);
-        news();
-        scenes.rewind();
-        expect(news()).toBe('après (d4e5), → after, f4');
-    });
-
-    it('has a scene with nothing to draw', () => {
-        const { scenes, news } = board();
-        scenes.open([scene('after', '')], shown);
-        expect(news()).toBe('efface, rien');
-        expect(scenes.drawn).toBe(false);
+        expect(there).toMatchObject({ walking: false, drawn: false, fen: undefined, passed: [], onMove: [] });
     });
 });

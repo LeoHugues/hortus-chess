@@ -15,7 +15,7 @@ const good = goodMoves as unknown as Record<string, Context>;
 
 const sceneOf = ({ ply, previous }: Context, reader: 'w' | 'b') => ({ fen: ply.fen, uci: ply.uci, previous: previous ? { fen: previous.fen, uci: previous.uci } : null, reader });
 
-describe.each([['a mistake', reference, 300], ['a good move', good, 200]] as const)('what Michel says of %s is on the board', (_, all, expected) => {
+describe.each([['a mistake', reference, 150], ['a good move', good, 250]] as const)('what Michel says of %s is on the board', (_, all, expected) => {
     let read = 0;
 
     it.each(Object.keys(all))('%s', (id) => {
@@ -25,7 +25,7 @@ describe.each([['a mistake', reference, 300], ['a good move', good, 200]] as con
         const ideas = reason(context);
         for (const reader of ['w', 'b'] as const) {
             const { scenes } = comment(context, { viewer: reader === 'w' ? 'white' : 'black', level: 'debutant' }, ideas);
-            const said = moveScenes(context.ply.class!, san, null, reader === mover, context.ply.fen, scenes, () => 0).map((scene) => scene.text).join(' ').replace(/<[^>]+>/g, '');
+            const said = moveScenes(context.ply.class!, san, reader === mover, scenes, () => 0).map((scene) => scene.text).join(' ').replace(/<[^>]+>/g, '');
             const claims = claimsOf(said, sceneOf(context, reader));
             read += claims.length;
             expect(claims.filter((claim) => !claim.holds).map((claim) => claim.text), said).toEqual([]);
@@ -40,11 +40,12 @@ describe.each([['a mistake', reference, 300], ['a good move', good, 200]] as con
 describe('the reader', () => {
     it.each([
         // Said once, and wrong: the move had just taken that bishop, nothing attacked that knight yet.
-        ['capucine-ines/8…gxf6', 'Son fou f6 n’était pas défendu : Cxf6 le prenait.'],
-        ['capucine-leon-2/5…Fa3', 'Ton cavalier f6 était déjà attaqué, et dxe5 l’attaque encore.'],
+        ['capucine-ines/8…gxf6', 'Son fou f6 n’était pas défendu.'],
+        ['capucine-leon-2/5…Fa3', 'Ton cavalier f6 était déjà attaqué deux fois et défendu une seule fois.'],
         ['capucine-leon-2/5…Fa3', 'Tu poses ton fou en a3, où son pion c2 le prend (bxa3).'],
         ['ecole-opera/6…Cf6', 'Db3 attaque ton pion b7 et ton pion a7 en même temps.'],
-        ['ecole-opera/6…Cf6', 'Mieux : Dg6.'],
+        ['ecole-opera/6…Cf6', 'Il y avait mat en un coup.'],
+        ['ecole-opera/6…Cf6', 'Tu pouvais clouer son cavalier b1 sur son roi.'],
     ])('catches what is wrong: %s « %s »', (id, wrong) => {
         const context = reference[id]!;
         const claims = claimsOf(wrong, sceneOf(context, context.ply.fen.split(' ')[1] as 'w' | 'b'));

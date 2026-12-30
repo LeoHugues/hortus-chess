@@ -1,12 +1,16 @@
 import { phaseAt, type PhaseStarts, type ReportPly } from '../GameReport.ts';
 import type { Color, Uci } from '../types.ts';
 import { type Commentary, comment, commentGame, contextAt } from './Commentary.ts';
-import { demonstrate, type Demonstration } from './Demonstration.ts';
+import { demonstrate, type Demonstration, type Question, tried } from './Demonstration.ts';
 import { type PlyEvidence, readEvidence } from './Evidence.ts';
 import { type Feat, featsOf } from './Feats.ts';
 import type { Level } from './Pedagogy.ts';
+import type { Blow } from './Mistake.ts';
 import { type Idea, type PlyInput, reason } from './Reasoning.ts';
+import { sideOfFen } from './Scene.ts';
 import { type Story, storyOf, type StoryPly } from './Story.ts';
+import type { Voice } from './Voice.ts';
+import { lessonText } from './Words.ts';
 
 /** A move of a reviewed game, with the engine's lines that explain it. */
 export interface CoachedPly extends ReportPly {
@@ -39,6 +43,7 @@ export class GameCoach {
         return this.ideas.get(index)!;
     };
     private readonly inputs: StoryPly[];
+    private readonly answers = new Map<string, Demonstration | null>();
 
     private constructor(inputs: StoryPly[], private readonly options: CoachOptions) {
         this.inputs = inputs;
@@ -60,27 +65,42 @@ export class GameCoach {
         return new GameCoach(inputs, options);
     }
 
-    /** The comment of a move of the game (its index from 0). */
+    /** What Michel says of a move of the game as one comes to it (its index from 0). */
     commentAt(index: number): Commentary | null {
         this.comments ??= commentGame(this.inputs, this.options, this.ideasAt);
         return this.comments[index] ?? null;
     }
 
-    /** The line « Meilleur » or « Expliquer » plays out from a move of the game (its index from 0). */
-    demonstrate(index: number, kind: 'best' | 'explain'): Demonstration | null {
-        const ply = this.inputs[index];
-        if (!ply) return null;
-        const mover: Color = ply.fen.split(' ')[1] === 'b' ? 'black' : 'white';
-        const mistake = this.ideasAt(index).find((idea) => idea.mistake)?.mistake ?? null;
-        const shown = demonstrate(this.inputs, index, kind, this.options.viewer === null || this.options.viewer === mover, mistake);
-        // Played instead of the move, or after it: what was better, or the answer to it.
-        const better = shown?.kind !== 'best' ? null : shown.from === index ? this.betterAt(index) : this.ideasAt(index).find((idea) => idea.kind === 'answer');
-        return shown && better ? { ...shown, better } : shown;
+    private voiceAt(index: number): Voice {
+        return { ...this.options, stands: sideOfFen(this.inputs[index]!.fen) };
     }
 
-    /** What was better than a move of the game, as its comment tells it. */
-    betterAt(index: number): Idea | null {
-        return this.ideasAt(index).find((idea) => idea.kind === 'better') ?? null;
+    /** Michel's answer to « Pourquoi ? » or « Que jouer ? » about a move of the game (its index from 0), or null if he has none. */
+    demonstrate(index: number, question: Question): Demonstration | null {
+        const ply = this.inputs[index];
+        if (!ply) return null;
+        const asked = `${question}${index}`;
+        if (!this.answers.has(asked)) {
+            this.answers.set(asked, demonstrate(contextAt(this.inputs, index), this.ideasAt(index), question, this.voiceAt(index), { punishes: this.allowedBefore(index), lesson: this.lessonAt(index) }));
+        }
+        return this.answers.get(asked)!;
+    }
+
+    /** « À toi »: what a move tried in place of the one played is for, or null when it is not a good one. */
+    tried(index: number, uci: Uci): Demonstration | null {
+        return this.inputs[index] ? tried(contextAt(this.inputs, index), this.ideasAt(index), uci, this.voiceAt(index), { lesson: this.lessonAt(index) }) : null;
+    }
+
+    /** The rule to take away, where the comments of the game give it. */
+    private lessonAt(index: number): string {
+        const rule = this.commentAt(index)?.taught;
+        return rule ? lessonText(rule) : '';
+    }
+
+    /** The blow the move before allowed, when a move of the game is the one that strikes it. */
+    private allowedBefore(index: number): Blow | null {
+        const blow = index ? this.ideasAt(index - 1).find((idea) => idea.kind === 'mistake')?.mistake?.blow : undefined;
+        return blow?.line.moves[0] === this.inputs[index]?.uci && blow ? blow : null;
     }
 
     story(player: Color, result: 'win' | 'loss' | 'draw' | null, first: Color = 'white'): Story | null {
@@ -93,7 +113,7 @@ export class GameCoach {
 }
 
 /**
- * The comment of a move of a line Michel plays out (« Meilleur », « Expliquer »): the rest of the line
+ * The comment of a move of a line that is no game's (the solution of a puzzle): the rest of the line
  * stands for the engine's answer, so the tactics it leads to are named.
  * @param moves the moves from the start, the line included
  * @param index the move commented

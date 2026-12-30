@@ -5,6 +5,9 @@ import { play } from './Scene.ts';
 import { type InsightArrow, type InsightShape, type InsightTone, MAX_ARROWS, MAX_LINES, MAX_RINGS } from './Shapes.ts';
 import { frenchMove } from './Voice.ts';
 
+/** « bxa1=D » */
+const PROMOTES: Readonly<Record<string, string>> = { D: 'q', T: 'r', F: 'b', C: 'n' };
+
 /**
  * The drawings of one scene, checked on its board as they are added: what the board does not allow cannot be drawn.
  *
@@ -57,6 +60,15 @@ export class Sketch {
     /** A square that matters, empty or not. */
     spot(square: Square, tone: InsightTone): void {
         if (this.count('ring') < MAX_RINGS) this.add({ kind: 'ring', square, tone });
+    }
+
+    /** The drawing of another board, as far as it holds on this one. @param played the move that led here: it is on the board */
+    again(shapes: readonly InsightShape[], played?: Uci): void {
+        for (const shape of shapes) {
+            if (shape.kind === 'ring') this.spot(shape.square, shape.tone);
+            else if (shape.kind === 'line') this.line(shape.from, shape.to, shape.tone);
+            else if (`${shape.from}${shape.to}` !== played?.slice(0, 4)) this.arrow(`${shape.from}${shape.to}${PROMOTES[shape.san?.split('=')[1]?.[0] ?? ''] ?? ''}`, shape.tone);
+        }
     }
 
     /** The moves are numbered as soon as there are two of them. */
