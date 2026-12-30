@@ -1,7 +1,8 @@
 import { Chess } from 'chess.js';
 import { describe, expect, it } from 'vitest';
 import { puzzleStart } from '../../assets/chess/domain/LichessPuzzle.ts';
-import { readPuzzle } from '../../assets/chess/domain/coach/PuzzleCoach.ts';
+import type { Level } from '../../assets/chess/domain/coach/Pedagogy.ts';
+import { puzzleHints, readPuzzle } from '../../assets/chess/domain/coach/PuzzleCoach.ts';
 import { faults } from './drawings.ts';
 
 // Real puzzles of Lichess (/api/puzzle/next, with their themes; the daily one, with the theme our tagger finds).
@@ -39,6 +40,12 @@ function read(id: keyof typeof PUZZLES) {
     return readPuzzle(start.fen, start.moves, puzzle.themes, 'intermediaire');
 }
 
+/** The hints at a move to find: what is said, and the squares it lights. */
+function hints(id: keyof typeof PUZZLES, at: number, level: Level = 'intermediaire') {
+    const start = puzzleStart(PUZZLES[id]);
+    return puzzleHints(start, at, PUZZLES[id].themes, { viewer: start.fen.split(' ')[1] === 'w' ? 'black' : 'white', level }).map(({ text, marks }) => [plain(text), ...marks]);
+}
+
 const plain = (html: string) => html.replace(/<[^>]+>/g, '');
 
 describe('readPuzzle', () => {
@@ -51,7 +58,7 @@ describe('readPuzzle', () => {
         expect(plain(reading.steps[2]!.text)).toContain('son fou d5 protégeait sa tour b7');
         expect(reading.steps[2]!.shapes.length).toBeGreaterThan(0);
         expect(plain(reading.steps[3]!.text)).toBe('Il répond c6.');
-        expect(plain(reading.steps[4]!.text)).toBe('Élimination du défenseur : on prend la pièce qui en protégeait une autre. Tout part de Txd5, et tu gagnes une tour et un fou.');
+        expect(plain(reading.steps[4]!.text)).toBe('Élimination du défenseur. Tout part de Txd5, et tu gagnes une tour et un fou. À retenir : repère l’unique défenseur, puis élimine-le.');
         expect(reading.steps[4]!.mood).toBe('cheer');
     });
 
@@ -69,11 +76,10 @@ describe('readPuzzle', () => {
         expect(chess.isCheckmate() ? faults(steps.at(-1)!, chess.fen()) : []).toEqual([]);
     });
 
-    it('names the idea as a hint, without the move', () => {
-        const hint = read('wMo3A').hint!;
-        expect(hint.text).toBe('Cherche une fourchette, une pièce qui attaque deux cibles à la fois.');
-        expect(hint.text).not.toContain('De3');
-        expect(read('Kg8Cv').hint!.text).toBe('Une pièce adverse en protège une autre : et si tu la supprimais ?');
+    it('ends with the rule the review has for the same idea', () => {
+        expect(Object.keys(PUZZLES).map((id) => read(id as keyof typeof PUZZLES).rule)).toEqual([
+            'Repère l’unique défenseur, puis élimine-le.', 'Cherche le coup qui attaque deux pièces à la fois.', 'Échecs, prises, attaques : toujours dans cet ordre.', 'Cherche le coup qui attaque deux pièces à la fois.',
+        ]);
     });
 
     it('names the tactic at the key move, with its pieces: the last capture of the solution is won', () => {
@@ -86,13 +92,29 @@ describe('readPuzzle', () => {
         const reading = read('URZQ5');
         expect(reading.theme).toBe('mateIn2');
         expect(plain(reading.steps[3]!.text)).toContain('Il doit parer l’échec : Rd1.');
-        expect(plain(reading.steps.at(-1)!.text)).toBe('Mat en 2 : deux coups forcés jusqu’au mat. Tout part de Fc3+, et c’est mat.');
+        expect(plain(reading.steps.at(-1)!.text)).toBe('Mat en 2. Tout part de Fc3+, et c’est mat. À retenir. Échecs, prises, attaques : toujours dans cet ordre.');
     });
 
     it('tells what is won with its pieces, against what is given', () => {
         const reading = read('9zUn0');
         expect(reading.theme).toBeNull();
-        expect(reading.hint).toBeNull();
-        expect(plain(reading.steps.at(-1)!.text)).toBe('Tout part de Dg4+, et tu gagnes la dame et un cavalier contre une tour.');
+        expect(plain(reading.steps.at(-1)!.text)).toBe('Tout part de Dg4+, et tu gagnes la dame et un cavalier contre une tour. À retenir : cherche le coup qui attaque deux pièces à la fois.');
+    });
+});
+
+describe('puzzleHints', () => {
+    it('goes one step at a time: what there is to find, its target, the piece that plays; never the move', () => {
+        expect(hints('wMo3A', 1)).toEqual([['Il y a une fourchette. Trouve-la.'], ['La cible est son fou d3.', 'd3'], ['C’est ta dame qui joue.', 'c1']]);
+        expect(hints('Kg8Cv', 1)).toEqual([['Une de ses pièces n’a qu’un défenseur.'], ['La cible est sa tour b7.', 'b7'], ['C’est ta tour d2 qui joue.', 'd2']]);
+        // A beginner is shown the target as well.
+        expect(hints('Kg8Cv', 1, 'debutant')).toEqual(hints('Kg8Cv', 1));
+    });
+
+    it('is there at every move of the solution', () => {
+        expect(hints('URZQ5', 1)).toEqual([['Tu peux mater en deux coups. Trouve le premier.'], ['Regarde tous tes échecs.'], ['C’est ton fou d4 qui joue.', 'd4']]);
+        expect(hints('URZQ5', 3)[0]).toEqual(['Tu peux mater tout de suite. Trouve comment.']);
+        expect([1, 3, 5].map((at) => hints('9zUn0', at)[0])).toEqual([['Il y a une fourchette. Trouve-la.'], ['Une de ses pièces est en prise. Prends-la.'], ['Il vient de prendre. Trouve la bonne reprise.']]);
+        // Nothing left to find.
+        expect(hints('URZQ5', 5)).toEqual([]);
     });
 });

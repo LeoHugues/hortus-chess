@@ -8,12 +8,17 @@ import { toast } from '../chess/ui/Toast.ts';
 import { Coach, lines, REACTION_DELAY } from '../chess/ui/Coach.ts';
 import { confetti } from '../chess/ui/Celebration.ts';
 import { BoardArrows } from '../chess/ui/BoardArrows.ts';
-import { Refuter } from '../chess/ui/Refuter.ts';
-import { playerSettings } from '../chess/ui/page.ts';
+import { feedback, moveCue, playerSettings } from '../chess/ui/page.ts';
+import { SceneBoard } from '../chess/ui/SceneBoard.ts';
+import { headline, judged, musing, playedOn, probing, refutation } from '../chess/ui/Telling.ts';
+import { StockfishEngine } from '../chess/infrastructure/StockfishEngine.ts';
+import { Again, missedIn } from '../chess/domain/coach/Again.ts';
 import { escapeHtml, type Line, type PuzzleStreak, puzzleTrait } from '../chess/domain/Speech.ts';
 import { puzzleStart, type LichessPuzzleData, type PuzzleStart } from '../chess/domain/LichessPuzzle.ts';
-import { type PuzzleReading, readPuzzle } from '../chess/domain/coach/PuzzleCoach.ts';
-import { levelOf } from '../chess/domain/coach/Pedagogy.ts';
+import { puzzleHints, type PuzzleReading, readPuzzle } from '../chess/domain/coach/PuzzleCoach.ts';
+import { type Level, LEVELS, levelOf } from '../chess/domain/coach/Pedagogy.ts';
+import type { Voice } from '../chess/domain/coach/Voice.ts';
+import { lessonText } from '../chess/domain/coach/Words.ts';
 import { parseUci, type Uci } from '../chess/domain/types.ts';
 import { showSteps } from '../chess/ui/steps.ts';
 import { Chess } from 'chess.js';
@@ -72,7 +77,7 @@ interface ResultAnswer {
 /* stimulusFetch: 'lazy' */
 export default class extends Controller<HTMLElement> {
     static targets = ['board', 'arrows', 'coach', 'playing', 'failed', 'done', 'rating', 'ratingDiff', 'explore', 'backButton', 'forwardButton', 'streak', 'streakCount', 'levelNumber', 'xpBar', 'xpText', 'xpNeed', 'explainButton'];
-    static values = { puzzle: Object, resultUrl: String, nextUrl: String, analysisUrl: String, themes: Array };
+    static values = { puzzle: Object, resultUrl: String, nextUrl: String, analysisUrl: String, themes: Array, reader: Object };
 
     declare readonly boardTarget: HTMLElement;
     declare readonly arrowsTarget: HTMLElement;
@@ -99,14 +104,20 @@ export default class extends Controller<HTMLElement> {
     declare readonly resultUrlValue: string;
     declare readonly nextUrlValue: string;
     declare readonly analysisUrlValue: string;
+    /** The level the player gave, or their rating: the coach speaks as in the review of their games. */
+    declare readonly readerValue: { level: string | null; rating: number | null };
 
     private puzzle!: PuzzleBoard;
     private coach!: Coach;
     private arrows!: BoardArrows;
     private start!: PuzzleStart;
-    private readonly refuter = new Refuter();
+    /** What a wrong move allows, played out on the board. */
+    private stage!: SceneBoard;
+    /** Started at the first mistake: most puzzles never need it. */
+    private engine: StockfishEngine | null = null;
     private reading: PuzzleReading | null = null;
     private recorded = false;
+    /** The hints given for the move to find. */
     private hints = 0;
     /** The moves found by the player. */
     private found = 0;
@@ -123,8 +134,8 @@ export default class extends Controller<HTMLElement> {
         this.start = puzzleStart(this.puzzleValue);
         const saved = isReturning() ? recall<SavedPuzzle>('puzzle', this.address) : null;
         const back = saved?.id === this.puzzleValue.id ? saved : null;
+        this.arrows = new BoardArrows(this.arrowsTarget, () => this.puzzle?.board.ground);
         this.puzzle = this.mount(back ?? undefined);
-        this.arrows = new BoardArrows(this.arrowsTarget, () => this.puzzle.board.ground);
         if (back) {
             // As it was left: the result already sent, the same buttons, the coach's last words (in the snapshot).
             this.recorded = back.recorded;
@@ -152,21 +163,24 @@ export default class extends Controller<HTMLElement> {
                 verdict: this.verdict, found: this.found, explaining: this.explaining, again: this.again,
             } satisfies SavedPuzzle, this.address);
         }
+        this.stage?.close();
         this.puzzle?.destroy();
-        this.refuter.destroy();
+        this.engine?.terminate();
+        this.engine = null;
     }
 
     /** The puzzle on the board: from the start, or as it was left (back from the explorer). */
     private mount(replay?: SavedPuzzle): PuzzleBoard {
-        return new PuzzleBoard(this.boardTarget, this.start.fen, this.start.moves, {
+        const puzzle = new PuzzleBoard(this.boardTarget, this.start.fen, this.start.moves, {
             onCorrect: (progress) => {
                 this.found = progress.found;
+                this.hints = 0;
                 this.coach.say(lines().puzzleCorrect(), { delay: REACTION_DELAY });
             },
-            onWrong: (uci, fen) => {
+            onWrong: (uci) => {
                 this.coach.say(lines().puzzleWrong(), { delay: REACTION_DELAY });
                 this.show('failed');
-                void this.refute(fen, uci);
+                void this.refute(uci);
                 void this.record(false);
             },
             onSolved: () => {
@@ -178,52 +192,69 @@ export default class extends Controller<HTMLElement> {
                     this.finish(this.verdict ?? 'shown');
                     return;
                 }
-                this.coach.say(this.withThemes(lines().puzzleSolved(clean)), { delay: REACTION_DELAY });
+                this.coach.say(this.withThemes(this.withRule(lines().puzzleSolved(clean))), { delay: REACTION_DELAY });
                 if (clean) window.setTimeout(() => confetti(40), REWARD_DELAY);
                 this.finish(clean ? 'solved' : 'helped');
                 void this.record(true);
             },
             onView: () => this.renderView(),
         }, replay ? { replay } : {});
-    }
-
-    /** What the wrong move allows: the coach says it, the answer drawn on the board. */
-    private async refute(fen: string, wrong: Uci): Promise<void> {
-        const puzzle = this.puzzle;
-        const said = await this.refuter.explain(fen, wrong);
-        // Tried again, or the solution asked for, meanwhile.
-        if (!said || !this.element.isConnected || this.puzzle !== puzzle || puzzle.wrongMove !== wrong || this.element.dataset.state !== 'failed') return;
-        this.coach.say(said);
-        if (puzzle.shown === puzzle.line.length) this.arrows.draw(said.shapes, puzzle.board.orientation);
+        this.stage = new SceneBoard(puzzle.board, this.arrows, ({ move }, seen) => {
+            if (move && seen) feedback().play(moveCue(move));
+        });
+        return puzzle;
     }
 
     /**
-     * Help, a step at a time: first the idea, in the coach's words (when the puzzle has one that can be told
-     * without the move), then the piece to move, then the move's arrow. Each counts as help.
+     * What the wrong move allows, told as the review of a game would and played out on the board (domain/coach/Again.ts); when
+     * the only thing to say of it is the move to find, where to look.
      */
-    hint(): void {
-        const idea = this.read().hint;
-        const steps = idea ? 3 : 2;
-        if (this.hints >= steps) return;
-        this.hints++;
-        if (idea && this.hints === 1) {
-            this.puzzle.session.hint();
-            this.coach.say(idea);
+    private async refute(wrong: Uci): Promise<void> {
+        const { puzzle } = this;
+        const again = Again.of(missedIn(this.start, puzzle.played, wrong), this.voice);
+        // Tried again, or the solution asked for, meanwhile: it is not wanted any more.
+        const wanted = () => this.element.isConnected && this.puzzle === puzzle && puzzle.wrongMove === wrong && this.element.dataset.state === 'failed';
+        const { holds, shown, moment } = await judged(again, wrong, probing(() => (this.engine ??= new StockfishEngine()), wanted));
+        if (!wanted()) return;
+        puzzle.view(puzzle.line.length);
+        if (!shown || !moment || holds) {
+            const text = again.ask(false)?.wrong(wrong);
+            if (text) this.coach.say(musing(text), { titleHtml: headline('Cherche encore') });
             return;
         }
-        const level = (idea ? this.hints - 1 : this.hints) as 1 | 2;
-        this.puzzle.hint(level);
-        this.coach.say(lines().puzzleHint(level));
+        const { before, lan } = again.played;
+        const { way, stops, pages } = refutation(playedOn({ fen: before, last: null }, [lan])[1]!.move!, shown, moment);
+        this.stage.open(way, stops, 0);
+        this.coach.sayParts(pages, { animate: true, onPart: (index) => this.stage.turnTo(index) });
+    }
+
+    /**
+     * Help with the move to find, one step at a time, as in the review: what there is to find, where to look, the piece that
+     * plays; at last, the move's arrow. Each counts as help.
+     */
+    hint(): void {
+        const hint = puzzleHints(this.start, this.puzzle.played, this.puzzleValue.themes ?? [], this.voice)[this.hints];
+        if (!hint) {
+            this.puzzle.pointOut();
+            this.coach.say(lines().puzzleArrow());
+            return;
+        }
+        this.hints++;
+        this.puzzle.hint(hint.marks);
+        this.coach.say(musing(hint.text));
     }
 
     retry(): void {
+        this.stage.close();
         this.puzzle.retry();
         this.show('playing');
+        this.showTrait();
         this.coach.say(lines().puzzleRetry());
     }
 
     /** « Refaire », once it is over: the puzzle again from the opponent's move, for learning (the result is kept). */
     restart(): void {
+        this.stage.close();
         this.puzzle.destroy();
         this.again = true;
         this.explaining = false;
@@ -238,6 +269,7 @@ export default class extends Controller<HTMLElement> {
     }
 
     async solution(): Promise<void> {
+        this.stage.close();
         this.finish('shown');
         this.coach.say(this.withThemes(lines().puzzleSolution()));
         if (!this.recorded) void this.record(false);
@@ -266,13 +298,21 @@ export default class extends Controller<HTMLElement> {
 
     /** One move back, to look at the opponent's move again; once it is over, each move is told. */
     back(): void {
+        this.leaveScene();
         this.explainWhenOver();
         this.puzzle.back();
     }
 
     forward(): void {
+        this.leaveScene();
         this.explainWhenOver();
         this.puzzle.forward();
+    }
+
+    /** The moves played again: the board is no longer the coach's. */
+    private leaveScene(): void {
+        this.stage.leave();
+        this.stage.close();
     }
 
     private explainWhenOver(): void {
@@ -281,8 +321,24 @@ export default class extends Controller<HTMLElement> {
 
     /** The coach's reading of the puzzle, worked out once (domain/coach/PuzzleCoach.ts). */
     private read(): PuzzleReading {
-        this.reading ??= readPuzzle(this.start.fen, this.start.moves, this.puzzleValue.themes ?? [], levelOf(this.puzzleValue.rating), playerSettings().coach);
+        this.reading ??= readPuzzle(this.start.fen, this.start.moves, this.puzzleValue.themes ?? [], this.level, playerSettings().coach);
         return this.reading;
+    }
+
+    /** Whom the coach speaks to, and which one speaks. */
+    private get voice(): Voice {
+        return { viewer: this.puzzle.session.playerColor, level: this.level, coach: playerSettings().coach };
+    }
+
+    private get level(): Level {
+        const { level, rating } = this.readerValue;
+        return LEVELS.includes(level as Level) ? (level as Level) : levelOf(rating ?? this.puzzleValue.rating);
+    }
+
+    /** The praise, then what to take from it to the next game: the rule of the review, for the same idea. */
+    private withRule(line: Line): Line {
+        const { rule } = this.read();
+        return rule ? { ...line, text: `${lines().FOUND} ${lessonText(rule, playerSettings())}` } : line;
     }
 
     /** A move played or another position shown: the arrows, the pips, the walk-through. */

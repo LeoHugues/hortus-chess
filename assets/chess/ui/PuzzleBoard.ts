@@ -150,17 +150,25 @@ export class PuzzleBoard {
         this.view(this.shown + 1);
     }
 
-    /** First a circle on the piece to move, then the arrow of the move. */
-    hint(level: 1 | 2): void {
+    /** A hint, on the puzzle as it stands: the squares it is about, ringed. */
+    hint(marks: readonly string[]): void {
+        if (!this.session.hint()) return;
+        this.goLive();
+        this.board.setShapes([]);
+        this.board.mark(marks);
+    }
+
+    /** The last hint: the move itself, as an arrow. */
+    pointOut(): void {
         const move = this.session.hint();
         if (!move) return;
         this.goLive();
-        if (level === 1) {
-            this.board.setShapes([]);
-            this.board.mark([move.slice(0, 2)]);
-        } else {
-            this.board.setShapes([this.board.arrow(move, 'hint')]);
-        }
+        this.board.setShapes([this.board.arrow(move, 'hint')]);
+    }
+
+    /** How many moves have been played, the opponent's first one included; without the wrong one still on the board. */
+    get played(): number {
+        return this.session.chess.history().length;
     }
 
     /** After a wrong move: the pieces back where they were, and the player's turn again. */
@@ -238,14 +246,16 @@ export class PuzzleBoard {
             // The sound and the verdict at once (Michel speaks just after), while the piece goes back.
             feedback().play('error');
             this.setLiveMovable('none');
+            if (!this.bounceWrong) {
+                // The wrong move stays, in red, until « Réessayer » (retry()).
+                this.wrong = uci;
+                this.board.markWrong(uci);
+            }
             this.events.onWrong?.(uci, this.session.chess.fen());
             if (this.bounceWrong) {
                 await this.board.bounce(uci).catch(() => undefined);
                 this.board.setPosition(this.session.chess.fen());
             } else {
-                // The wrong move stays, in red, until « Réessayer » (retry()).
-                this.wrong = uci;
-                this.board.markWrong(uci);
                 this.events.onView?.();
             }
             return;

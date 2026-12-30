@@ -151,8 +151,10 @@ export function noMoment(why: 'old' | 'subtle' | 'clean'): HTMLElement {
 /**
  * Under the board, at a stop: where one is on the way; then, once the stop is understood, its rule. For a strong player, the two
  * moves compared: what the best one is worth is said from the start, which one it is only at the end.
+ * @param place where one is, or whose move it is; empty when the moves compared say it
+ * @param note under the rule: when the position comes back (« Mes erreurs »)
  */
-export function ruleCard(moment: Moment, place: string, open: boolean): HTMLElement {
+export function ruleCard(moment: Pick<Moment, 'compared' | 'rule' | 'teaser'>, place: string, open: boolean, note = ''): HTMLElement {
     const card = el('div', 'rule-card');
     card.classList.toggle('is-open', open);
     if (moment.compared.length) {
@@ -166,10 +168,12 @@ export function ruleCard(moment: Moment, place: string, open: boolean): HTMLElem
         // The rule on the lines left under the table, its label before it.
         const rule = el('p', 'rule-text', moment.rule);
         if (open) rule.prepend(el('span', 'rule-tag', 'À retenir'), ' ');
-        card.append(table, open ? rule : el('span', 'rule-label', place));
+        card.append(table);
+        if (open || place) card.append(open ? rule : el('span', 'rule-label', place));
         return card;
     }
     card.append(el('span', 'rule-label', open ? 'À retenir' : place), el('p', 'rule-text', open ? moment.rule : moment.teaser));
+    if (open && note) card.append(el('p', 'rule-note', note));
     return card;
 }
 

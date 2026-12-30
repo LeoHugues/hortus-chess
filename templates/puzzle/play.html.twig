@@ -18,6 +18,7 @@
           data-puzzle-next-url-value="{{ next_url }}"
           data-puzzle-analysis-url-value="{{ path('analysis_board') }}"
           data-puzzle-themes-value="{{ themes|json_encode }}"
+          data-puzzle-reader-value="{{ reader|json_encode }}"
           data-action="keydown@window->puzzle#key">
 
         {% set me = level(app.user) %}
@@ -43,7 +44,7 @@
            verdict, and in his words the puzzle's themes. #}
         {{ include('_ui/coach.html.twig', {
             size: 'dock',
-            class: 'coach-puzzle',
+            class: 'coach-puzzle coach-paged coach-grows',
             heading_html: '<span class="trait-piece piece-img king ' ~ color ~ '" aria-hidden="true"></span>' ~ (color == 'white' ? 'Trait aux Blancs' : 'Trait aux Noirs'),
             text: '',
             attrs: 'data-puzzle-target="coach" data-trait="' ~ color ~ '"',

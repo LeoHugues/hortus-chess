@@ -1,49 +1,41 @@
-import { describe, expect, it } from 'vitest';
-import { type Cause, lessonOf } from '../../assets/chess/domain/coach/Causes.ts';
+import { describe, expect, it, vi } from 'vitest';
+import { Again, missedIn } from '../../assets/chess/domain/coach/Again.ts';
 import { comment } from '../../assets/chess/domain/coach/Commentary.ts';
 import { demonstrate } from '../../assets/chess/domain/coach/Demonstration.ts';
 import { LEVELS } from '../../assets/chess/domain/coach/Pedagogy.ts';
-import { PlainCoach } from '../../assets/chess/domain/coach/PlainCoach.ts';
-import { hintOf, MEANING, readPuzzle } from '../../assets/chess/domain/coach/PuzzleCoach.ts';
+import { MEANING, puzzleHints, readPuzzle } from '../../assets/chess/domain/coach/PuzzleCoach.ts';
 import { type Context, reason } from '../../assets/chess/domain/coach/Reasoning.ts';
-import { explainBest, explainWrong } from '../../assets/chess/domain/coach/Refutation.ts';
 import { FINDS, SLIPS, told as saidAt } from '../../assets/chess/domain/coach/Rules.ts';
 import { COACHES, type CoachName } from '../../assets/chess/domain/coach/Voice.ts';
 import { type Lines, linesOf } from '../../assets/chess/domain/coaches.ts';
 import type { MoveClass } from '../../assets/chess/domain/Review.ts';
 import type { Line, PuzzleStreak, Random } from '../../assets/chess/domain/Speech.ts';
+import { engineOf, puzzleOf } from './again.ts';
 import { plain, QUESTIONS, VIEWERS } from './answers.ts';
 import goodMoves from './fixtures/good-moves.json';
 import moments from './fixtures/moments.json';
-import { plies, stopOf } from './journeys.ts';
+import { stopOf } from './journeys.ts';
 import { shown, stated, told } from './vera.ts';
 
 /**
  * The two coaches say the same things, each in their own way: every reason has its words in both voices, on the same boards,
  * with the same drawings and at the same moments. Whether the words are true is not judged here, but on the board, for the
- * one as for the other (facts.test.ts, answers.test.ts, stops.test.ts).
+ * one as for the other (facts.test.ts, answers.test.ts, stops.test.ts, asked-again.test.ts).
  */
+vi.mock('../../assets/chess/domain/coach/Reasoning.ts', async (original) => (await import('./again.ts')).once(await original()));
+
 const both = <T>(say: (coach: CoachName) => T): [T, T] => [say('michel'), say('vera')];
 /** Two words that no coach would say otherwise. */
 const SHARED = ['Échec et mat'];
 /** Véra never shouts. */
 const quiet = (said: string) => expect(said).not.toContain('!');
 
-/** Every cause there is: a new one does not compile until it is written here, and fails until both have their words for it. */
-const CAUSES = Object.keys({
-    mate: 1, wasted: 1, enPrise: 1, exchange: 1, threat: 1, guard: 1, pinned: 1, double: 1, trapped: 1, king: 1, time: 1, endgame: 1, chance: 1,
-} satisfies Record<Exclude<Cause, 'subtle'>, 1>) as Cause[];
+const reference = moments as unknown as Record<string, Context>;
+/** Those that can be served as a puzzle: it starts with the opponent's move. */
+const PUZZLES = Object.entries(reference).filter(([, { previous }]) => previous);
 
 describe('a reason has its words in both voices', () => {
-    it.each(CAUSES)('a cause: %s', (cause) => {
-        for (const fault of [undefined, 'left']) {
-            const [michel, vera] = both((coach) => lessonOf({ cause, ...(fault ? { fault } : {}) }, { coach })!);
-            expect(vera).toMatch(/^\p{Lu}.+[.?]$/u);
-            expect(vera).not.toBe(michel);
-        }
-    });
-
-    it('the ones a game is told by: a title, a rule, for each and at every level', () => {
+    it('what a mistake teaches, what there was to find: a title, a rule, for each and at every level', () => {
         for (const tables of [SLIPS, FINDS]) {
             expect(Object.keys(tables.vera)).toEqual(Object.keys(tables.michel));
             for (const [reason, words] of Object.entries(tables.michel)) for (const [part, michel] of Object.entries(words)) for (const level of LEVELS) {
@@ -54,11 +46,15 @@ describe('a reason has its words in both voices', () => {
         }
     });
 
-    it('the idea of a puzzle', () => {
+    it('the idea of a puzzle: where to look for it, whatever Lichess calls it', () => {
+        const puzzle = puzzleOf(PUZZLES[0]![1]);
         for (const theme of Object.keys(MEANING)) {
-            const [michel, vera] = both((coach) => hintOf(theme, coach));
-            expect(vera?.mood).toBe(michel?.mood);
-            if (vera) expect(vera.text, theme).not.toBe(michel!.text);
+            const [michel, vera] = both((coach) => puzzleHints(puzzle, 1, [theme], { viewer: 'white', level: 'intermediaire', coach }));
+            expect(vera.map(({ marks }) => marks), theme).toEqual(michel.map(({ marks }) => marks));
+            vera.forEach(({ text }, i) => {
+                expect(text, theme).not.toBe(michel[i]!.text);
+                quiet(text);
+            });
         }
     });
 });
@@ -120,27 +116,20 @@ describe('where there is no review to read', () => {
         return [michel, vera];
     };
 
-    it('a puzzle: why a move is not the one, why the right one is, and the line read step by step', () => {
-        const heard = Object.values(moments as unknown as Record<string, Context>).flatMap(({ ply, previous }) => {
-            const { best, reply } = ply.evidence!;
-            const before = previous ? { fen: previous.fen, uci: previous.uci } : null;
-            const theirs = ply.fen.split(' ')[1] === 'w' ? -1 : 1;
-            const answer = { pv: reply?.moves ?? [], cp: reply?.cp == null ? null : theirs * reply.cp, mate: reply?.mate == null ? null : theirs * reply.mate };
-            return [
-                compared((coach) => explainWrong(ply.fen, ply.uci, answer, coach)),
-                compared((coach) => explainBest(ply.fen, best!.moves, before, coach)),
-                ...(before ? LEVELS.map((level) => compared((coach) => readPuzzle(before.fen, [before.uci, ...best!.moves.slice(0, 3)], [], level, coach))) : []),
-            ];
-        });
-        // « Td8# : c’est mat. » is said the same way by both.
-        expect(heard.filter(([michel, vera]) => michel === vera).length / heard.length).toBeLessThan(0.1);
-    });
-
-    it('a review made before the engine’s lines were kept', () => {
-        const moves = plies.map(({ fen, uci }) => ({ before: fen, lan: uci }));
-        const [michel, vera] = [...VIEWERS, null].flatMap((viewer) => plies.flatMap((_, index) => QUESTIONS.map((question) => compared((coach) => new PlainCoach(plies, moves, viewer, coach).demonstrate(index, question)))))
-            .reduce(([a, b], [c, d]) => [a + c, b + d]);
-        expect(vera).not.toBe(michel);
+    it.each(PUZZLES)('a puzzle: why a move is not the one, where to look, and the line read step by step: %s', async (_, context) => {
+        const [puzzle, search] = [puzzleOf(context), engineOf(context)];
+        const viewer = context.ply.fen.split(' ')[1] === 'w' ? 'white' : 'black';
+        for (const level of LEVELS) {
+            const said = new Map<CoachName, unknown>();
+            for (const coach of COACHES) {
+                const again = Again.of(missedIn(puzzle, 1, context.ply.uci), { viewer, level, coach });
+                await again.prepare(search);
+                const { shown: allows, moment } = await again.judge(context.ply.uci, search);
+                const looking = again.ask(false)!;
+                said.set(coach, { allows, lesson: moment!.lesson, rule: moment!.rule, hints: looking.hints, title: looking.title, text: looking.wrong(context.ply.uci) });
+            }
+            for (const [michel, vera] of [compared((coach) => said.get(coach)), compared((coach) => readPuzzle(puzzle.fen, puzzle.moves.slice(0, 4), [], level, coach))]) expect(vera).not.toBe(michel);
+        }
     });
 });
 
@@ -161,13 +150,13 @@ const SAID: { [Name in keyof Lines]: (lines: Lines, random: Random) => ReadonlyA
     puzzleWrong: ({ puzzleWrong }, random) => [puzzleWrong(random)],
     puzzleSolved: ({ puzzleSolved }, random) => [puzzleSolved(true, random), puzzleSolved(false, random)],
     puzzleStreakLine: ({ puzzleStreakLine }) => [STREAK, { ...STREAK, milestone: true }, { ...STREAK, record: true }, { ...STREAK, milestone: true, record: true }, { ...STREAK, broken: 7 }].map(puzzleStreakLine),
-    puzzleHint: ({ puzzleHint }) => [puzzleHint(1), puzzleHint(2)],
+    puzzleArrow: ({ puzzleArrow }) => [puzzleArrow()],
     puzzleSolution: ({ puzzleSolution }) => [puzzleSolution()],
     puzzleAgain: ({ puzzleAgain }, random) => [puzzleAgain(true, random), puzzleAgain(false, random)],
     puzzleRetry: ({ puzzleRetry }) => [puzzleRetry()],
     mistakeStart: ({ mistakeStart }, random) => [mistakeStart('Tim', 'Cf3', random), mistakeStart('Tim', 'Cf3', random, 'Léa')],
     mistakeChecking: ({ mistakeChecking }) => [mistakeChecking()],
-    mistakeFound: ({ mistakeFound }) => [mistakeFound(true, false), mistakeFound(false, false, 7), mistakeFound(true, true), mistakeFound(true, false, 3)],
+    mistakeFound: ({ mistakeFound }) => [mistakeFound()],
     mistakeAnswer: ({ mistakeAnswer }) => [mistakeAnswer('Cf3')],
     rushStart: ({ rushStart }, random) => [rushStart(3, random)],
     rushSolved: ({ rushSolved }, random) => [rushSolved(1, 1, random), rushSolved(5, 5, random), rushSolved(7, 2, random)],
@@ -188,6 +177,7 @@ const SAID: { [Name in keyof Lines]: (lines: Lines, random: Random) => ReadonlyA
     journeyOverTitle: ({ journeyOverTitle }) => [journeyOverTitle(false), journeyOverTitle(true)],
     stopIntro: ({ stopIntro }) => [stopIntro('Cf3', true), stopIntro('Cf3', false)],
     ONE_OF_TWO: ({ ONE_OF_TWO }) => [ONE_OF_TWO],
+    oneOfTwo: ({ oneOfTwo }) => [oneOfTwo()],
     FOUND: ({ FOUND }) => [FOUND],
     foundTitle: ({ foundTitle }) => [foundTitle(), foundTitle('Cf3')],
     retryStart: ({ retryStart }) => [retryStart('Cf3')],

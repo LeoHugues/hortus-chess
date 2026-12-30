@@ -62,7 +62,7 @@ export function puzzleCorrect(random: Random = Math.random): Line {
     };
 }
 
-/** At once, before the engine has found the answer to the move (domain/coach/Refutation.ts says it then). */
+/** At once, before the engine has found the answer to the move (domain/coach/Again.ts says it then). */
 export function puzzleWrong(random: Random = Math.random): Line {
     return {
         text: pick(['Pas celui-là. Que peut-il répondre ?', 'Pas tout à fait. Que va-t-il jouer ?', 'Ce n’est pas le bon coup. Regarde sa réponse.'], random),
@@ -88,10 +88,9 @@ export function puzzleStreakLine(streak: PuzzleStreak): Line | null {
     return null;
 }
 
-export function puzzleHint(level: 1 | 2): Line {
-    return level === 1
-        ? { text: 'Quelle pièce doit bouger ? Celle de la case dorée. Et où ?', mood: 'think', tone: 'sun' }
-        : { text: 'Voici la flèche. Sais-tu pourquoi ce coup ?', mood: 'think', tone: 'sun' };
+/** The last hint: the move itself. */
+export function puzzleArrow(): Line {
+    return { text: 'Voici la flèche. Sais-tu pourquoi ce coup ?', mood: 'think', tone: 'sun' };
 }
 
 export function puzzleSolution(): Line {
@@ -129,17 +128,13 @@ export function mistakeChecking(): Line {
     return { text: 'Ce coup-là ? Laisse-moi vérifier…', mood: 'think' };
 }
 
-/** @param rest the days before the position comes back, when the find counted */
-export function mistakeFound(exact: boolean, mastered: boolean, rest: number | null = null): Line {
-    const base = exact ? 'Exact. C’est le coup qu’il fallait.' : 'Bien. Pas le coup du moteur, mais tout aussi bon.';
-    const then = mastered
-        ? ' Erreur corrigée : elle quitte ta liste.'
-        : rest ? ` T’en souviendras-tu ? Je te la remontre dans ${rest === 7 ? 'une semaine' : `${rest} jours`}.` : '';
-    return { text: `${base}${then}`, mood: 'cheer', tone: 'good' };
+/** Without the engine, nothing can be shown of the move found, nor of the one to play: they are only named. */
+export function mistakeFound(): Line {
+    return { text: 'Exact. C’est le coup qu’il fallait.', mood: 'cheer', tone: 'good' };
 }
 
 export function mistakeAnswer(best: string): Line {
-    return { text: `La réponse : ${best}. Pourquoi ? Touche « Comprendre ».`, mood: 'neutral', tone: 'sun' };
+    return { text: `Quel était le coup ? <strong>${best}</strong>.`, mood: 'neutral', tone: 'sun' };
 }
 
 // —— The rush ——
@@ -277,6 +272,9 @@ export function stopIntro(san: string, chance: boolean): Line {
 
 /** The first of the two pieces asked for. */
 export const ONE_OF_TWO: string = 'Une sur deux';
+export function oneOfTwo(): Line {
+    return { text: 'En voilà une. Où est l’autre ? Touche-la.', mood: 'happy', tone: 'sun' };
+}
 
 /** The move the player has just found: before the reason, and above it. */
 export const FOUND: string = 'Exact.';

@@ -1,15 +1,13 @@
 import type { Move } from 'chess.js';
 import { between, other, Position, RAY_ROLES, type Side } from '../board/Position.ts';
 import type { Square, Uci } from '../types.ts';
-import type { Cast } from './Cast.ts';
 import { hinted } from './BeatWords.ts';
 import type { Blow, Mistake } from './Mistake.ts';
 import { reasonSentences } from './MistakeWords.ts';
 import type { Idea } from './Reasoning.ts';
-import { type Actor, type IdeaLine, ideaLine, play } from './Scene.ts';
+import { type Actor, type IdeaLine, play } from './Scene.ts';
 import { type InsightArrow, type InsightShape, type InsightTone, MAX_ARROWS } from './Shapes.ts';
 import { Sketch } from './Sketch.ts';
-import type { Theme } from './Tagger.ts';
 import { move, toneFor, type Voice } from './Voice.ts';
 import { sentence } from './Words.ts';
 
@@ -73,13 +71,6 @@ export function sceneOf(idea: Idea, fen: string, voice: Voice, answer?: Uci): Sc
     // The trap closed: the move that wins is the one to play.
     draw(sketch, idea, tone, tone === 'idea' && idea.branch === 'fell' && idea.line?.moves[2] === answer ? 'best' : tone);
     return { phrases: said ? [said] : [], shapes: sketch.done() };
-}
-
-/** A tactic that starts with the first move of a line, on the board before it: the reader's to play, or the opponent's to fear. */
-export function tacticAhead(fen: string, moves: readonly Uci[], by: Side, theme: Theme, cast: Cast, tone: 'idea' | 'threat'): InsightShape[] {
-    const sketch = new Sketch(fen);
-    tactic(sketch, { kind: 'tactic', by, ...cast, theme, line: ideaLine(fen, moves) }, tone, tone === 'idea' ? 'best' : tone);
-    return sketch.done();
 }
 
 // —— A mistake ——

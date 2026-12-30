@@ -19,6 +19,7 @@ import { playerSettings } from './page.ts';
  * - a paged bubble (.coach-paged, the game's review) never grows nor shrinks its words: the line is cut, between
  *   two sentences, into pieces that each fill the bubble; a tap on the bubble shows the next one, then the first
  *   again (a dot for each piece in its corner says there are more);
+ * - one that has room below it (.coach-grows, a puzzle's) grows all the same for a line that comes alone;
  * - what is said there may have several parts (the scenes of a move, the steps of an answer, sayParts()): each starts a page
  *   of its own, with its title and its face, and the screen is told which one is read, to show it on the board. A part with
  *   nothing drawn shares its page with the next one when there is room for both.
@@ -64,6 +65,8 @@ const STOP_MS = 260;
 /** What is said as one word: a move, a term, a tone, a link, a chip. */
 const WHOLE = 'strong, b, a, .coach-chip';
 const FIT_STEPS = 3;
+/** An exclamation, at most (characters). */
+const SHORT = 12;
 /** The smallest a headline gets to keep its end (px). */
 const SMALLEST_TITLE = 12.5;
 /** As small as it gets beside an evaluation. */
@@ -78,6 +81,7 @@ export class Coach {
     private readonly title: HTMLElement | null;
     private readonly fixed: boolean;
     private readonly paged: boolean;
+    private readonly grows: boolean;
     /** A paged bubble: what is said, part by part; its pieces, the one shown, and their dots. */
     private parts: (Omit<CoachPart, 'line'> & Pick<Line, 'mood' | 'tone'> & { html: string })[] = [];
     private pages: { html: string; fit: number; part: number }[] = [];
@@ -97,6 +101,7 @@ export class Coach {
         this.title = element.querySelector<HTMLElement>('.coach-title');
         this.fixed = element.matches('.coach-dock, .coach-lg, .coach-home');
         this.paged = this.fixed && element.matches('.coach-paged');
+        this.grows = !this.paged || element.matches('.coach-grows');
         // The words of the game, set apart in what the page already says.
         const first = markTerms(this.text?.innerHTML ?? '');
         if (this.text) this.text.innerHTML = typeset(first);
@@ -248,11 +253,13 @@ export class Coach {
         if (!this.fixed || !bubble || !text) return;
         this.grow(0);
         if (text.clientHeight === 0) return;
-        if (this.paged) {
+        const room = this.grows ? this.room() : 0;
+        if (this.paged && !(this.grows && this.parts.length === 1 && this.holds(text, room))) {
             this.paginate(bubble, text);
             return;
         }
-        const room = this.room();
+        if (this.dots) this.dots.hidden = true;
+        bubble.classList.remove('has-pages');
         let overflowing = true;
         for (let step = 0; step < FIT_STEPS && overflowing; step++) {
             bubble.dataset.fit = String(step);
@@ -264,6 +271,14 @@ export class Coach {
             }
         }
         this.overflowing(bubble, overflowing);
+    }
+
+    /** Whether the only line there is fits, the bubble grown as far as it goes. */
+    private holds(text: HTMLElement, room: number): boolean {
+        this.bubble!.dataset.fit = '0';
+        this.bubble!.classList.remove('has-pages');
+        text.innerHTML = typeset(this.parts[0]!.html);
+        return text.scrollHeight - text.clientHeight <= Math.max(1, room);
     }
 
     /** A line too long even so: « … », and the bubble opens on a tap. */
@@ -303,11 +318,16 @@ export class Coach {
             let page = '';
             for (const sentence of sentences(html).flatMap((whole) => breathe(breaths(whole)))) {
                 const longer = page ? `${page} ${sentence}` : sentence;
-                if (!page || fits(longer, 0)) page = longer;
-                else {
-                    pages.push(page);
-                    page = sentence;
+                if (!page || fits(longer, 0)) {
+                    page = longer;
+                    continue;
                 }
+                // « Bravo ! », « Fc5 ? » do not take a page of their own: the start of what follows goes with them.
+                const parts = page.replace(/<[^>]+>/g, '').length <= SHORT ? breaths(sentence) : [];
+                let share = parts.length - 1;
+                while (share > 0 && !fits(`${page} ${parts.slice(0, share).join(' ')}`, 0)) share--;
+                pages.push(share > 0 ? `${page} ${parts.slice(0, share).join(' ')}` : page);
+                page = share > 0 ? parts.slice(share).join(' ') : sentence;
             }
             return page || !pages.length ? [...pages, page] : pages;
         };

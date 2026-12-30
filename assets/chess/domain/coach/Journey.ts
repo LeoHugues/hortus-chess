@@ -5,7 +5,7 @@ import type { Uci } from '../types.ts';
 import type { Cause } from './Causes.ts';
 import { contextAt } from './Commentary.ts';
 import { AS_GOOD } from './Evidence.ts';
-import { allowedTitle, doneTitle, type Find, findOf, findRule, lessonOf, missedTitle, preyOf, remedyTitle, type Slip, slipOf, slipRule, slipTitle, teaserOf } from './Lessons.ts';
+import { allowedTitle, doneTitle, type Find, findOf, findRule, keyOf, lessonOf, missedTitle, preyOf, remedyTitle, ruleOf, type Slip, slipTitle, teaserOf } from './Lessons.ts';
 import { type Blow, type Mistake, readFeat } from './Mistake.ts';
 import type { Level } from './Pedagogy.ts';
 import { parried, type Praise, praiseOf } from './Praise.ts';
@@ -70,6 +70,9 @@ export interface Background {
 /** The rule in the words of the one who speaks, and what it teaches. */
 const ruled = (rule: (voice: Voice) => string, voice: Voice): { rule: string; teaches: string } => ({ rule: rule(voice), teaches: rule({ ...voice, coach: 'michel' }) });
 
+/** What a mistake teaches, and its rule. */
+const teachingOf = (mistake: Mistake, voice: Voice) => ({ kind: mistake.cause === 'chance' && mistake.blow ? 'chance' as const : 'fault' as const, key: keyOf(mistake), ...ruled((by) => ruleOf(mistake, by), voice) });
+
 /** How many stops a player can take in: three for a beginner, five beyond. */
 export const STOPS: Readonly<Record<Level, number>> = { debutant: 3, intermediaire: 5, confirme: 5 };
 
@@ -115,7 +118,7 @@ function reachOf(blow: Blow | null | undefined, cause?: Cause): Reach {
 const mistakeIn = (ideas: readonly Idea[]) => ideas.find((idea) => idea.kind === 'mistake')?.mistake;
 
 /** The tactics of the bubble (Tagger.ts), by what they teach; the others are read in the blow. */
-const THEMES: Readonly<Partial<Record<Theme, Find>>> = {
+export const THEMES: Readonly<Partial<Record<Theme, Find>>> = {
     fork: 'fork', discoveredAttack: 'discovery', doubleCheck: 'discovery', skewer: 'skewer', pin: 'pin', trappedPiece: 'trap', capturingDefender: 'defender', deflection: 'defender',
     hangingPiece: 'loose', promotion: 'promotion', exposedKing: 'checks',
 };
@@ -166,12 +169,10 @@ function pickMoments(plies: readonly StoryPly[], me: Side, voice: Voice, ideasAt
             if (ply.class !== 'inaccuracy') made.set(lesson, (made.get(lesson) ?? 0) + 1);
             if (!why(index)) return [];
             const { cause, blow = null } = mistake;
-            const missed = cause === 'chance' && blow;
-            const key = missed ? findOf(missed) : slipOf(mistake);
-            if (missed && isTrade(missed)) return [];
+            if (cause === 'chance' && blow && isTrade(blow)) return [];
             const often = before >= OFTEN ? HABIT : 1;
             const score = ply.loss * worth[reachOf(blow, cause)] * often * (ply.class === 'inaccuracy' ? 0.5 : 1);
-            return [{ index, kind: missed ? 'chance' : 'fault', key, ...ruled((by) => (missed ? findRule(key as Find, by) : slipRule(key as Slip, mistake, by)), voice), gift: 0, turning: false, times, score, mistake, blow }];
+            return [{ index, ...teachingOf(mistake, voice), gift: 0, turning: false, times, score, mistake, blow }];
         }
         if (!(index === turn ? SOUND : GOOD).has(ply.class!) || !why(index)) return [];
         const before = plies[index - 1];
@@ -308,12 +309,22 @@ const IN_BETWEEN: Each<string> = { michel: 'Après une prise, cherche la prise i
 export function journeyOf(plies: readonly StoryPly[], voice: Voice, ideasAt: (index: number) => Idea[], answers: Answers, background: Background = {}): Moment[] {
     const me: Side = voice.viewer === 'black' ? 'b' : 'w';
     return pickMoments(plies, me, voice, ideasAt, answers, background).map(({ mistake, blow, punished, ...pick }): Moment => {
-        const ply = plies[pick.index]!;
+        if (mistake) return stopAt(pick, mistake, plies, answers.play(pick.index), voice);
         const context = contextAt(plies, pick.index);
-        const explained = !!mistake && answers.play(pick.index);
-        return mistake ? { ...pick, ...missed(mistake, ply, explained, voice), quiz: quizOf(context, mistake, { explained, rival: rivalOf(plies[pick.index + 1]) }, voice) } : { ...pick, ...admired(pick.key as Find, blow, punished, plies, pick.index, ideasAt(pick.index), voice), ...(voice.level === 'confirme' ? further(followUp(context, voice), voice) : { quiz: null }) };
+        return { ...pick, ...admired(pick.key as Find, blow, punished, plies, pick.index, ideasAt(pick.index), voice), ...(voice.level === 'confirme' ? further(followUp(context, voice), voice) : { quiz: null }) };
     });
 }
+
+/**
+ * A mistake as a stop, whether or not the way goes by it: wherever it is met again (« Mes erreurs », a session, a puzzle
+ * missed), it has the same title, the same question, the same rule.
+ * @param explained whether anything can be said of the move to play
+ */
+export const momentOf = (plies: readonly StoryPly[], index: number, mistake: Mistake, explained: boolean, voice: Voice): Moment =>
+    stopAt({ index, ...teachingOf(mistake, voice), gift: 0, turning: false, times: 1, score: plies[index]!.loss }, mistake, plies, explained, voice);
+
+const stopAt = (pick: Pick, mistake: Mistake, plies: readonly StoryPly[], explained: boolean, voice: Voice): Moment =>
+    ({ ...pick, ...missed(mistake, plies[pick.index]!, explained, voice), quiz: quizOf(contextAt(plies, pick.index), mistake, { explained, rival: rivalOf(plies[pick.index + 1]) }, voice) });
 
 /** What else would have punished the move: the opponent's second choice, when it is as good as the first. */
 function rivalOf(next: StoryPly | undefined): Uci | null {

@@ -1,6 +1,7 @@
 import type { Move } from 'chess.js';
 import { type Context, reason } from '../../assets/chess/domain/coach/Reasoning.ts';
 import { demonstrate, type Demonstration, type Question } from '../../assets/chess/domain/coach/Demonstration.ts';
+import { type Level, LOAD } from '../../assets/chess/domain/coach/Pedagogy.ts';
 import { COACHES, frenchMove } from '../../assets/chess/domain/coach/Voice.ts';
 import type { Color } from '../../assets/chess/domain/types.ts';
 import { judge } from './beats.ts';
@@ -24,7 +25,7 @@ export const written = (answer: Demonstration | null): string[] => (answer?.beat
 const NEVER = /\bmoteur\b|coup attendu|\b(?:undefined|null|NaN)\b|\s\s/;
 
 /** @returns what is wrong with an answer; nothing when all is right */
-export function wrongs(answer: Demonstration, context: Context, viewer: Color): string[] {
+export function wrongs(answer: Demonstration, context: Context, viewer: Color, level: Level = 'debutant'): string[] {
     const { faults, unread } = judge(answer, context, viewer === 'white' ? 'w' : 'b');
     const moves = played(answer);
     return [
@@ -32,8 +33,8 @@ export function wrongs(answer: Demonstration, context: Context, viewer: Color): 
         ...unread.map((sentence) => `une tournure que beats.ts ne lit pas : ${sentence}`),
         ...answer.beats.flatMap(({ phrases }, i) => (phrases.some((phrase) => plain(phrase).trim()) ? [] : [`rien n’est dit au temps ${i + 1}`])),
         ...sentencesOf(answer).filter((sentence) => sentence.length > 130 || NEVER.test(sentence)).map((sentence) => `phrase à revoir : ${sentence}`),
-        // As far as the idea shows, and no further; a mate goes to its end.
-        ...(moves.length > 4 && !moves.at(-1)!.san.includes('#') ? [`${moves.length} demi-coups`] : []),
+        // As far as the idea shows, and no further: four moves, or what the level can follow; a mate goes to its end.
+        ...(moves.length > Math.max(4, LOAD[level].moves) && !moves.at(-1)!.san.includes('#') ? [`${moves.length} demi-coups`] : []),
     ];
 }
 

@@ -9,8 +9,7 @@ import { createRequire } from 'node:module';
 import { readFileSync } from 'node:fs';
 import { Chess } from 'chess.js';
 import { investigate, type LineSearch, type ProbeLine } from '../assets/chess/domain/coach/Evidence.ts';
-import { isRecapture } from '../assets/chess/domain/Insight.ts';
-import { review, type PositionEval } from '../assets/chess/domain/Review.ts';
+import { isRecapture, review, type PositionEval } from '../assets/chess/domain/Review.ts';
 
 const [pgnPath, player = 'white'] = process.argv.slice(2).filter((a) => a !== '--');
 if (!pgnPath) throw new Error('Usage: record-review.ts <pgn> <white|black>');

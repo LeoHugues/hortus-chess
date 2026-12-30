@@ -142,8 +142,19 @@ reste garde sa place dessous (lue une fois par mise en page : l’échiquier ne 
 - **Ta séance** : une pastille par position, à la couleur de ce qu’elle est (corail : tes parties ; soleil : à
   refaire ; prune : le motif du jour ; terre cuite : le défi), puis à celle de son résultat (sauge trouvée, soleil
   avec un indice, corail manquée). Les mêmes pastilles sur la carte, au pied de l’en-tête et au bilan.
-- **Un coup manqué** (problèmes, séance, Mes erreurs) : la bulle passe en corail, les cases du coup en rouge, une flèche
-  rouge montre ce que l’adversaire répond, et Michel dit ce qu’on y perd (`domain/coach/Refutation.ts`). On réessaie, ou on regarde.
+- **Mes erreurs** : la liste est rangée par leçon, la plus fréquente d’abord ; ce qui n’est là qu’une fois va dans « Et
+  aussi », son nom sur sa ligne. Tant qu’une position n’a pas été trouvée, la question du bilan d’abord (la pièce à
+  toucher, ou le coup de l’adversaire), puis « À toi » : le coup à trouver. Ensuite, elle revient avec le coup seul. À la
+  fin, « Pourquoi ? », « Que jouer ? » et la règle, comme au bilan.
+- **Un même coup, une même explication** : le bilan, « Mes erreurs », la séance et les problèmes disent la même cause, avec
+  les mêmes dessins et la même règle. Une phrase ne s’écrit donc pas pour un écran, mais pour une raison
+  (`domain/coach/`) ; un écran choisit seulement ce qu’il en montre, et quand.
+- **Un coup manqué** (problèmes, séance, Mes erreurs, « À toi » du bilan) : la bulle passe en corail, les cases du coup en
+  rouge, et l’adversaire répond sur l’échiquier, une page de la bulle par étape, comme pour « Pourquoi ? » au bilan
+  (`domain/coach/Again.ts`). Quand la seule chose à en dire est le coup à trouver, le coach ne le montre pas : il dit où
+  regarder. On réessaie, ou on regarde la réponse.
+- **Un indice** en dit un peu plus à chaque fois : ce qu’il faut regarder, puis la pièce qui joue, entourée. Il ne nomme
+  jamais le coup ; dans un problème, celui-ci ne vient qu’après, en flèche.
 - **Barre du bas** : la même partout où l’on s’exerce. À gauche les aides, sans relief ; à droite le geste principal.
   « Suivant » est toujours en terre cuite, y compris dans la revue d’une partie.
 - **Une série, un niveau, un badge** gagnés au milieu d’un exercice attendent la fin de l’exercice pour s’afficher

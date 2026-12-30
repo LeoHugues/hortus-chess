@@ -102,7 +102,7 @@ describe('Michel reads the reference game', () => {
     it('gives the rule of a mistake once a game', () => {
         const taught = (viewer: 'white' | 'black') => plies.flatMap((_, i) => coach(viewer).commentAt(i)!.taught ?? []);
         for (const viewer of ['white', 'black'] as const) expect(new Set(taught(viewer)).size).toBe(taught(viewer).length);
-        expect(coach('black').commentAt(at(9, true))!.taught).toBe('Avant de jouer, demande-toi ce qu’il menace.');
+        expect(coach('black').commentAt(at(9, true))!.taught).toBe('Il menace ? Pare, prends l’attaquant, ou menace plus fort.');
         // The opponent's mistakes teach nothing to the player's face.
         expect(plies.some((_, i) => i % 2 === 1 && coach().commentAt(i)!.taught)).toBe(false);
     });

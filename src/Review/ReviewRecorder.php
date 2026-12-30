@@ -8,6 +8,7 @@ use App\Progress\Reward;
 use App\Progress\Rewarder;
 use App\Puzzle\PuzzleThemes;
 use App\Repository\MistakeRepository;
+use App\Training\Lessons;
 use Doctrine\ORM\EntityManagerInterface;
 
 /**
@@ -29,9 +30,6 @@ final readonly class ReviewRecorder
 
     /** At most this many mentions a game (MAX_FEATS of Feats.ts). */
     public const MAX_FEATS = 5;
-
-    /** What a mistake teaches, as lessonOf (Lessons.ts) names it: « threat », « chance:fork ». */
-    private const LESSON = '/^(?:chance:)?[a-zA-Z]{3,20}$/';
 
     /** The longest line kept (LINE_PLIES of Evidence.ts). */
     private const LINE_PLIES = 10;
@@ -90,7 +88,7 @@ final readonly class ReviewRecorder
                 continue;
             }
             $motif = \is_string($ply['motif'] ?? null) && PuzzleThemes::exists($ply['motif']) ? $ply['motif'] : null;
-            $lesson = \is_string($ply['lesson'] ?? null) && preg_match(self::LESSON, $ply['lesson']) ? $ply['lesson'] : null;
+            $lesson = Lessons::exists($ply['lesson'] ?? null) ? $ply['lesson'] : null;
             $mistake = $known[$plyNumber] ?? null;
             // A game's moves never change: the same ply is the same mistake.
             if (null !== $mistake) {

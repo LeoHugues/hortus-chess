@@ -2,15 +2,17 @@ import { phaseAt, type PhaseStarts, type ReportPly } from '../GameReport.ts';
 import type { Color, Uci } from '../types.ts';
 import { type Commentary, comment, commentGame, contextAt } from './Commentary.ts';
 import { demonstrate, type Demonstration, type Question, tried } from './Demonstration.ts';
-import { type PlyEvidence, readEvidence } from './Evidence.ts';
+import { type PlyEvidence, type ProbeLine, readEvidence } from './Evidence.ts';
 import { type Feat, featsOf } from './Feats.ts';
-import { type Answers, type Habits, journeyOf, type Moment } from './Journey.ts';
+import { type Answers, type Habits, journeyOf, type Moment, momentOf } from './Journey.ts';
 import { lessonOf } from './Lessons.ts';
-import type { Blow, Mistake } from './Mistake.ts';
+import { type Blow, type Mistake, readMistake } from './Mistake.ts';
 import type { Level } from './Pedagogy.ts';
+import { askAgain, type Quiz } from './Quiz.ts';
 import { type Idea, type PlyInput, reason } from './Reasoning.ts';
 import { sideOfFen } from './Scene.ts';
 import { type Story, storyOf, type StoryPly } from './Story.ts';
+import { net } from './Toll.ts';
 import type { CoachName, Voice } from './Voice.ts';
 import { lessonText } from './Words.ts';
 
@@ -36,12 +38,14 @@ export interface CoachOptions {
     /** How the game ended for him, and who moved first: what it is told by (Story.ts). */
     result?: 'win' | 'loss' | 'draw' | null;
     first?: Color;
+    /** One mistake of the game served again (Again.ts), its index from 0: the only stop there is. */
+    only?: number | undefined;
 }
 
 /**
  * The coach's reading of a reviewed game: the comment of each move, the word of the game, the player's
  * fine moves. Computed once, when the review is shown; only for a review that kept the engine's lines
- * (the older ones are commented the old way, domain/Insight.ts).
+ * (an older one has its verdicts alone, until it is made again).
  */
 export class GameCoach {
     private comments: Commentary[] | null = null;
@@ -96,8 +100,12 @@ export class GameCoach {
     }
 
     private choose(): Moment[] {
-        const { viewer, habits, result, first } = this.options;
+        const { viewer, habits, result, first, only } = this.options;
         if (!viewer) return [];
+        if (only !== undefined) {
+            const mistake = this.mistakeMet(only);
+            return mistake ? [momentOf(this.inputs, only, mistake, this.known.play(only), this.options)] : [];
+        }
         const told = result === undefined ? {} : { told: this.story(viewer, result, first)?.ply ?? null };
         return journeyOf(this.inputs, this.options, this.ideasAt, this.known, { habits, ...told });
     }
@@ -117,9 +125,18 @@ export class GameCoach {
         return this.answers.get(asked)!;
     }
 
-    /** « À toi »: what a move tried in place of the one played is for, or null when it is not a good one. */
-    tried(index: number, uci: Uci): Demonstration | null {
-        return this.inputs[index] ? tried(contextAt(this.inputs, index), this.ideasAt(index), uci, this.voiceAt(index), { lesson: this.lessonAt(index) }) : null;
+    /**
+     * « À toi »: what a move tried in place of the one played is for, or null when it is not a good one.
+     * @param line the engine's, when it has just judged it good
+     */
+    tried(index: number, uci: Uci, line?: ProbeLine): Demonstration | null {
+        return this.inputs[index] ? tried(contextAt(this.inputs, index), this.ideasAt(index), uci, this.voiceAt(index), { lesson: this.lessonAt(index), line }) : null;
+    }
+
+    /** The move to find in place of a mistake, asked again (Quiz.ts, askAgain). */
+    askAgain(index: number, named: boolean): Quiz | null {
+        const mistake = this.mistakeMet(index);
+        return mistake ? askAgain(contextAt(this.inputs, index), mistake, named, this.voiceAt(index)) : null;
     }
 
     /** The rule to take away, where the comments of the game give it; a stop of the way has its own, apart (Moment.rule). */
@@ -131,6 +148,17 @@ export class GameCoach {
 
     private mistakeAt(index: number): Mistake | undefined {
         return this.ideasAt(index).find((idea) => idea.kind === 'mistake')?.mistake;
+    }
+
+    /** The mistake there was, even where the comments of the game have something plainer to say (the pawns it ruins). */
+    private mistakeMet(index: number): Mistake | null {
+        return this.mistakeAt(index) ?? readMistake(contextAt(this.inputs, index));
+    }
+
+    /** Whether a mistake loses a piece, or the game: what there is to see of it when the better move is not to be told (Again.ts). */
+    losesAt(index: number): boolean {
+        const { cause, blow } = this.mistakeMet(index) ?? {};
+        return cause === 'mate' || (!!blow?.toll && net(blow.toll) >= 2);
     }
 
     /** What a mistake of the game teaches (its index from 0), to be kept with it: the same thing from one game to the next. */

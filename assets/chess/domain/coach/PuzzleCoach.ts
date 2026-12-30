@@ -1,20 +1,28 @@
 import { Chess } from 'chess.js';
 import { phaseStarts } from '../GameReport.ts';
+import type { PuzzleStart } from '../LichessPuzzle.ts';
 import type { Line } from '../Speech.ts';
+import { play } from '../board/Legal.ts';
 import { VALUE, type Role } from '../board/Position.ts';
 import type { Color, Uci } from '../types.ts';
+import { lookFor } from './Finding.ts';
 import { commentLineMove, type PlayedMove } from './GameCoach.ts';
+import { THEMES } from './Journey.ts';
+import { type Find, findOf, findRule } from './Lessons.ts';
 import { TacticalLine } from './Line.ts';
+import { type Blow, readChance } from './Mistake.ts';
 import type { Level } from './Pedagogy.ts';
+import { clues, type Hint } from './Quiz.ts';
+import { type Context, playAll, type PlyInput } from './Scene.ts';
 import type { InsightShape } from './Shapes.ts';
 import { cook, type Theme } from './Tagger.ts';
-import { capital, type CoachName, type Each, gainText, move, piecesText, speaker, speaking, toneTag } from './Voice.ts';
-import { THEME_NAMES } from './Words.ts';
+import { type CoachName, type Each, gainText, move, piecesText, speaker, speaking, toneTag, type Voice } from './Voice.ts';
+import { lessonText, THEME_NAMES } from './Words.ts';
 
 /**
  * The coach reads a puzzle: its idea (the theme Lichess gives it, else the one the tagger finds), what it wins,
  * and a word on each move of its line, with its drawing. The player walks through the solution once the
- * puzzle is over (« Comprendre »), and the idea is the first hint while they look for the move.
+ * puzzle is over (« Comprendre »); while they look for the move, the hints are those of a chance missed in a game.
  *
  * Nothing here needs the engine: the solution is known, the tactics are read from the moves themselves
  * (Reasoning.ts, through commentLineMove, the rest of the line standing for the engine's answer).
@@ -28,8 +36,8 @@ export interface PuzzleReading {
     theme: Theme | null;
     /** The coach's word on each position of the line: 0 before the opponent's move, the last one the idea. */
     steps: PuzzleStep[];
-    /** The idea as a hint, before the piece and the arrow; null when it cannot be told without the move. */
-    hint: Line | null;
+    /** What to take from it to the next game, as the review has it for the same idea; empty when nothing can be read in it. */
+    rule: string;
 }
 
 /** The themes that make the idea of a puzzle, the most telling first. */
@@ -81,85 +89,97 @@ export const MEANING: Partial<Record<Theme, string>> = {
     advancedPawn: 'un pion avancé change tout',
 };
 
-/** The idea as a hint: where to look, never the move. */
-const HINT: Each<Partial<Record<Theme, string>>> = {
+/** The ideas the review has no name for, or not one that says as much. */
+type OwnIdea = 'smotheredMate' | 'backRankMate' | 'anastasiaMate' | 'arabianMate' | 'hookMate' | 'bodenMate' | 'doubleBishopMate' | 'dovetailMate'
+    | 'deflection' | 'attraction' | 'xRayAttack' | 'intermezzo' | 'interference' | 'clearance' | 'overloading' | 'underPromotion' | 'sacrifice'
+    | 'quietMove' | 'defensiveMove' | 'attackingF2F7' | 'advancedPawn';
+
+/** Where to look for them, never the move. */
+const WHERE: Each<Readonly<Record<OwnIdea, string>>> = {
     michel: {
-        smotheredMate: 'le roi est cerné par ses propres pièces… un cavalier pourrait l’étouffer',
-        backRankMate: 'regarde la dernière rangée : son roi y est enfermé derrière ses pions',
-        anastasiaMate: 'son roi est au bord : un cavalier et une tour peuvent l’y enfermer',
-        arabianMate: 'son roi est dans le coin : ta tour et ton cavalier peuvent s’y entendre',
-        hookMate: 'ta tour, ton cavalier et un pion peuvent se protéger pour mater',
-        bodenMate: 'tes deux fous peuvent croiser leurs diagonales devant son roi',
-        doubleBishopMate: 'tes deux fous peuvent fermer toutes les cases de son roi',
-        dovetailMate: 'ta dame peut coller son roi, que ses pièces empêchent de fuir',
-        mateIn1: 'il y a un mat en un coup',
-        mateIn2: 'il y a un mat en deux coups, et le premier force la réponse',
-        mateIn3: 'il y a un mat en trois coups. Cherche les échecs',
-        mateIn4: 'il y a un mat au bout d’une suite forcée. Cherche les échecs',
-        mateIn5: 'il y a un mat au bout d’une longue suite. Cherche les coups qui forcent',
-        capturingDefender: 'une pièce adverse en protège une autre : et si tu la supprimais ?',
-        fork: 'cherche une fourchette, une pièce qui attaque deux cibles à la fois',
-        skewer: 'pense à l’enfilade, une pièce attaquée qui découvre celle qui est derrière',
-        discoveredAttack: 'une de tes pièces peut s’écarter et démasquer l’attaque d’une autre',
-        doubleCheck: 'deux de tes pièces peuvent donner échec en même temps',
-        pin: 'pense au clouage, une pièce qui ne peut pas bouger sans exposer plus précieux',
-        deflection: 'un défenseur adverse garde une case importante. Détourne-le',
-        attraction: 'attire une pièce adverse sur une case où elle sera perdue',
-        trappedPiece: 'une pièce adverse n’a presque plus de cases. Enferme-la',
-        xRayAttack: 'une de tes pièces agit à travers une autre',
-        intermezzo: 'avant de faire le coup évident, cherche un coup plus fort',
-        interference: 'coupe la ligne entre un défenseur et ce qu’il protège',
-        clearance: 'une de tes pièces gêne une autre. Libère-lui la place',
-        overloading: 'un défenseur adverse a trop de travail. Profites-en',
-        promotion: 'un pion n’est pas loin de devenir dame',
-        underPromotion: 'un pion va à promotion… mais pas forcément en dame',
-        sacrifice: 'n’aie pas peur de donner du matériel',
-        hangingPiece: 'une pièce adverse n’est pas défendue. Trouve-la',
-        quietMove: 'le coup gagnant n’est ni un échec ni une prise',
-        defensiveMove: 'd’abord, regarde ce que menace ton adversaire',
-        exposedKing: 'son roi est mal abrité. Va le chercher',
-        attackingF2F7: 'regarde la case f2 ou f7, défendue par le seul roi',
-        advancedPawn: 'ton pion avancé est la clé',
+        smotheredMate: 'Son roi est cerné par ses propres pièces… un cavalier pourrait l’étouffer.',
+        backRankMate: 'Regarde la dernière rangée : son roi y est enfermé derrière ses pions.',
+        anastasiaMate: 'Son roi est au bord : un cavalier et une tour peuvent l’y enfermer.',
+        arabianMate: 'Son roi est dans le coin : ta tour et ton cavalier peuvent s’y entendre.',
+        hookMate: 'Ta tour, ton cavalier et un pion peuvent se protéger pour mater.',
+        bodenMate: 'Tes deux fous peuvent croiser leurs diagonales devant son roi.',
+        doubleBishopMate: 'Tes deux fous peuvent fermer toutes les cases de son roi.',
+        dovetailMate: 'Ta dame peut coller son roi, que ses pièces empêchent de fuir.',
+        deflection: 'Un de ses défenseurs garde une case importante. Détourne-le.',
+        attraction: 'Attire une de ses pièces sur une case où elle sera perdue.',
+        xRayAttack: 'Une de tes pièces agit à travers une autre.',
+        intermezzo: 'Avant de faire le coup évident, cherche un coup plus fort.',
+        interference: 'Coupe la ligne entre un défenseur et ce qu’il protège.',
+        clearance: 'Une de tes pièces gêne une autre. Libère-lui la place.',
+        overloading: 'Un de ses défenseurs a trop de travail. Profites-en.',
+        underPromotion: 'Un pion va à promotion… mais pas forcément en dame.',
+        sacrifice: 'N’aie pas peur de donner du matériel.',
+        quietMove: 'Le coup gagnant n’est ni un échec ni une prise.',
+        defensiveMove: 'D’abord, regarde ce qu’il menace.',
+        attackingF2F7: 'Regarde la case f2 ou f7, défendue par le seul roi.',
+        advancedPawn: 'Ton pion avancé est la clé.',
     },
     vera: {
-        smotheredMate: 'son roi est cerné par ses propres pièces. Laquelle des tiennes saute par-dessus ?',
-        backRankMate: 'par où son roi peut-il quitter la dernière rangée ? Regarde ses pions',
-        anastasiaMate: 'son roi est au bord. Ta tour et ton cavalier peuvent-ils l’y enfermer ?',
-        arabianMate: 'son roi est dans le coin. Ta tour et ton cavalier peuvent-ils s’entendre ?',
-        hookMate: 'qui peut protéger ta tour près de son roi ? Ton cavalier. Et lui ? Un pion',
-        bodenMate: 'et si tes deux fous croisaient leurs diagonales devant son roi ?',
-        doubleBishopMate: 'tes deux fous peuvent-ils fermer toutes les cases de son roi ?',
-        dovetailMate: 'où peut fuir son roi ? Ses propres pièces le gênent : pense à ta dame',
-        mateIn1: 'quels échecs as-tu ? L’un d’eux est mat',
-        mateIn2: 'quel coup ne lui laisse qu’une réponse ? Le suivant est mat',
-        mateIn3: 'quels échecs as-tu ? Le mat est au bout de trois coups',
-        mateIn4: 'quels échecs as-tu ? Le mat est au bout d’une suite forcée',
-        mateIn5: 'quels coups le forcent à répondre ? Le mat est au bout d’une longue suite',
-        capturingDefender: 'une de ses pièces en protège une autre. Et si elle disparaissait ?',
-        fork: 'laquelle de tes pièces peut viser deux cibles à la fois ?',
-        skewer: 'deux de ses pièces sur la même ligne : si la première s’écarte, que reste-t-il derrière ?',
-        discoveredAttack: 'laquelle de tes pièces peut s’écarter et ouvrir la ligne d’une autre ?',
-        doubleCheck: 'deux de tes pièces peuvent-elles donner échec en même temps ?',
-        pin: 'laquelle de ses pièces ne peut pas bouger ? Regarde ce qu’il y a derrière elle',
-        deflection: 'un de ses défenseurs garde une case importante. Comment l’en éloigner ?',
-        attraction: 'sur quelle case une de ses pièces serait-elle perdue ? Attire-la là',
-        trappedPiece: 'laquelle de ses pièces n’a presque plus de cases ?',
-        xRayAttack: 'laquelle de tes pièces agit à travers une autre ?',
-        intermezzo: 'le coup évident peut-il attendre ? Cherche plus fort d’abord',
-        interference: 'quelle ligne relie son défenseur à ce qu’il protège ? Coupe-la',
-        clearance: 'laquelle de tes pièces en gêne une autre ? Fais-lui quitter sa place',
-        overloading: 'lequel de ses défenseurs a deux tâches à la fois ?',
-        promotion: 'combien de pas reste-t-il à ton pion avant la dernière rangée ?',
-        underPromotion: 'ton pion arrive au bout. Faut-il vraiment une dame ?',
-        sacrifice: 'et si tu donnais du matériel ? Regarde ce qui s’ouvre',
-        hangingPiece: 'laquelle de ses pièces n’est pas défendue ?',
-        quietMove: 'ni échec ni prise. Quel coup ne lui laisse rien ?',
-        defensiveMove: 'avant tout : que veut-il ?',
-        exposedKing: 'qui protège son roi ? Presque personne : va le chercher',
-        attackingF2F7: 'qui défend la case f2 ou f7 ? Le roi, et lui seul',
-        advancedPawn: 'jusqu’où peut aller ton pion avancé ?',
+        smotheredMate: 'Son roi est cerné par ses propres pièces. Laquelle des tiennes saute par-dessus ?',
+        backRankMate: 'Par où son roi peut-il quitter la dernière rangée ? Regarde ses pions.',
+        anastasiaMate: 'Son roi est au bord. Ta tour et ton cavalier peuvent-ils l’y enfermer ?',
+        arabianMate: 'Son roi est dans le coin. Ta tour et ton cavalier peuvent-ils s’entendre ?',
+        hookMate: 'Qui peut protéger ta tour près de son roi ? Ton cavalier. Et lui ? Un pion.',
+        bodenMate: 'Et si tes deux fous croisaient leurs diagonales devant son roi ?',
+        doubleBishopMate: 'Tes deux fous peuvent-ils fermer toutes les cases de son roi ?',
+        dovetailMate: 'Où peut fuir son roi ? Ses propres pièces le gênent : pense à ta dame.',
+        deflection: 'Un de ses défenseurs garde une case importante. Comment l’en éloigner ?',
+        attraction: 'Sur quelle case une de ses pièces serait-elle perdue ? Attire-la là.',
+        xRayAttack: 'Laquelle de tes pièces agit à travers une autre ?',
+        intermezzo: 'Le coup évident peut-il attendre ? Cherche plus fort d’abord.',
+        interference: 'Quelle ligne relie son défenseur à ce qu’il protège ? Coupe-la.',
+        clearance: 'Laquelle de tes pièces en gêne une autre ? Fais-lui quitter sa place.',
+        overloading: 'Lequel de ses défenseurs a deux tâches à la fois ?',
+        underPromotion: 'Ton pion arrive au bout. Faut-il vraiment une dame ?',
+        sacrifice: 'Et si tu donnais du matériel ? Regarde ce qui s’ouvre.',
+        quietMove: 'Ni échec ni prise. Quel coup ne lui laisse rien ?',
+        defensiveMove: 'Avant tout : que veut-il ?',
+        attackingF2F7: 'Qui défend la case f2 ou f7 ? Le roi, et lui seul.',
+        advancedPawn: 'Jusqu’où peut aller ton pion avancé ?',
     },
 };
+
+/** The idea of a puzzle as Lichess has it, the most telling of its themes. */
+const givenIdea = (themes: readonly string[]): Theme | undefined => IDEAS.find((theme) => themes.includes(theme));
+
+/** A position of the puzzle as the review would have it, the rest of the solution standing for the engine's line; and what it reads there. */
+function chanceAt(moves: readonly PlayedMove[], at: number): { context: Context; blow: Blow | null } {
+    const input = ({ before, lan }: PlayedMove, evidence: PlyInput['evidence']): PlyInput => ({ fen: before, uci: lan, class: null, phase: 'middlegame', evidence });
+    const [led, key, last] = [moves[at - 1], moves[at]!, moves.at(-1)!];
+    const line = moves.slice(at).map(({ lan }) => lan);
+    const mate = play(last.before, last.lan)?.san.endsWith('#') ? Math.ceil(line.length / 2) * (sideOf(key.before) === 'white' ? 1 : -1) : null;
+    // Nobody has played there yet.
+    const context: Context = { ply: input({ before: key.before, lan: '' }, { best: { moves: line, cp: null, mate } }), previous: led ? input(led, {}) : null };
+    return { context, blow: readChance(context) };
+}
+
+/** The idea by the name of its lesson: Lichess's own word for it, else what the review would read in a chance like this one. */
+function findIn(moves: readonly PlayedMove[], themes: readonly string[]): Find | null {
+    const given = givenIdea(themes);
+    if (given && THEMES[given]) return THEMES[given]!;
+    const blow = moves.length > 1 ? chanceAt(moves, 1).blow : null;
+    return blow && findOf(blow);
+}
+
+/**
+ * Help with the move to find, a hint at a time: the same as at a stop of the review about a chance (Finding.ts), what there is
+ * to find, its target, the piece that plays. The first move comes with the idea of the whole puzzle, which Lichess knows.
+ * @param at how many moves have been played, the opponent's first one included
+ */
+export function puzzleHints({ fen, moves }: Pick<PuzzleStart, 'fen' | 'moves'>, at: number, themes: readonly string[], voice: Voice): Hint[] {
+    const line = playAll(fen, moves);
+    if (!line[at]) return [];
+    const { context, blow } = chanceAt(line, at);
+    const given = at === 1 ? givenIdea(themes) : undefined;
+    const lesson = given && THEMES[given];
+    const named = given && given in WHERE.michel ? WHERE[speaking(voice)][given as OwnIdea] : lesson && lesson !== (blow && findOf(blow)) ? lookFor(lesson, voice) : null;
+    return clues(context, blow, named, voice);
+}
 
 const sideOf = (fen: string): Color => (fen.split(' ')[1] === 'b' ? 'black' : 'white');
 
@@ -198,7 +218,7 @@ function wonText(moves: readonly PlayedMove[], me: 'w' | 'b', gain: number): str
 
 /** The idea: the most telling of Lichess's themes, else of the tagger's. */
 export function mainIdea(fen: string, moves: readonly Uci[], themes: readonly string[] = []): Theme | null {
-    const given = IDEAS.find((theme) => themes.includes(theme));
+    const given = givenIdea(themes);
     if (given) return given;
     const line = TacticalLine.play(fen, moves);
     if (!line) return null;
@@ -223,20 +243,9 @@ export function gameIdea(fen: string, moves: readonly Uci[]): Theme | null {
  */
 export function readPuzzle(fen: string, moves: readonly Uci[], themes: readonly string[], level: Level, coach?: CoachName): PuzzleReading {
     const say = speaker({ coach });
-    const chess = new Chess(fen);
-    const played: PlayedMove[] = [];
-    const sans: string[] = [];
-    const fens = [fen];
-    for (const lan of moves) {
-        const before = chess.fen();
-        try {
-            sans.push(chess.move({ from: lan.slice(0, 2), to: lan.slice(2, 4), promotion: lan[4] }).san);
-        } catch {
-            break;
-        }
-        played.push({ before, lan });
-        fens.push(chess.fen());
-    }
+    const played = playAll(fen, moves);
+    const sans = played.map(({ san }) => san);
+    const fens = [fen, ...played.map(({ after }) => after)];
     const player: Color = sideOf(fen) === 'white' ? 'black' : 'white';
     const theme = mainIdea(fen, played.map((m) => m.lan), themes);
     const phases = phaseStarts(fens);
@@ -277,7 +286,10 @@ export function readPuzzle(fen: string, moves: readonly Uci[], themes: readonly 
     const gain = material(end, me) - material(end, them) - (material(faced, me) - material(faced, them));
     const key = sans[1] ? move(sans[1]) : null;
     const name = theme ? toneTag('idea', THEME_NAMES[theme]) : null;
-    const meaning = theme ? MEANING[theme] : undefined;
+    const find = findIn(played, themes);
+    const rule = find ? findRule(find, options) : '';
+    // The rule says what to do of it: the idea has its name only.
+    const meaning = theme && !rule ? MEANING[theme] : undefined;
     const idea = name ? `${say('', 'L’idée ? ')}${name}${meaning ? ` : ${meaning}` : ''}. ` : '';
     const result = !key
         ? ''
@@ -286,13 +298,7 @@ export function readPuzzle(fen: string, moves: readonly Uci[], themes: readonly 
             : gain >= 1
                 ? `Tout part de ${key}, et tu gagnes ${wonText(played.slice(1), me, gain)}.`
                 : `Tout part de ${key} : ta position devient gagnante.`;
-    if (played.length > 1) steps[steps.length - 1] = { text: `${idea}${result}`.trim(), mood: 'cheer', tone: 'good', shapes: end.isCheckmate() ? steps.at(-1)!.shapes : [] };
+    if (played.length > 1) steps[steps.length - 1] = { text: `${idea}${result} ${rule && lessonText(rule, options)}`.trim(), mood: 'cheer', tone: 'good', shapes: end.isCheckmate() ? steps.at(-1)!.shapes : [] };
 
-    return { theme, steps, hint: hintOf(theme, coach) };
-}
-
-/** An idea as a hint: where to look, never the move. */
-export function hintOf(theme: string | null | undefined, coach?: CoachName): Line | null {
-    const text = theme ? HINT[speaking({ coach })][theme as Theme] : undefined;
-    return text ? { text: `${capital(text)}${/[?!.]$/.test(text) ? '' : '.'}`, mood: 'think', tone: 'sun' } : null;
+    return { theme, steps, rule };
 }

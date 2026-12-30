@@ -128,31 +128,37 @@ export async function investigate(plies: PlyToInvestigate[], lines: Array<ProbeL
     }
     // The recaptures that do not work.
     for (const [i, ply] of plies.entries()) {
-        const mine = evidence[i]!;
-        const mover = ply.fen.split(' ')[1] as 'w' | 'b';
-        const after = play(ply.fen, ply.uci)?.after;
-        if (!after) continue;
-        const asks: Array<{ of: RecaptureOf; fen: string; moves: Uci[] }> = [];
-        const error = isError(ply.class);
-        if (!error) asks.push({ of: 'played', fen: ply.fen, moves: [ply.uci, ...(mine.reply?.moves ?? [])] });
-        if (error && mine.reply) asks.push({ of: 'reply', fen: after, moves: mine.reply.moves });
-        if (error && mine.best) asks.push({ of: 'best', fen: ply.fen, moves: mine.best.moves });
-        if (mine.threat && mine.reply && scoreFor(mine.threat, mover) - scoreFor(mine.reply, mover) >= THREAT_GAIN) {
-            const flipped = nullMoveFen(after);
-            if (flipped) asks.push({ of: 'threat', fen: flipped, moves: mine.threat.moves });
-        }
-        for (const ask of asks) {
-            const afterFirst = leavesRecapture(ask.fen, ask.moves);
-            if (!afterFirst) continue;
-            const recapture = naturalRecapture(afterFirst, ask.moves[0]!.slice(2, 4))!;
-            const afterRecapture = play(afterFirst, recapture)?.after;
-            if (!afterRecapture) continue;
-            const found = new Chess(afterRecapture).isGameOver() ? null : await search(afterRecapture, BRANCH_SEARCH);
-            const outcome = found ?? { cp: 0, mate: null, pv: [] };
-            (mine.recaptures ??= []).push({ of: ask.of, line: trim({ moves: [ask.moves[0]!, recapture, ...outcome.pv], ...whitePov(afterRecapture, outcome) }) });
-        }
+        const recaptures = await retakes(ply, evidence[i]!, search);
+        if (recaptures.length) evidence[i]!.recaptures = recaptures;
     }
     return evidence;
+}
+
+/** The lines where the opponent takes back the obvious way, of a move whose lines are known. */
+export async function retakes(ply: PlyToInvestigate, { best, reply, threat }: PlyEvidence, search: LineSearch): Promise<Array<{ of: RecaptureOf; line: ProbeLine }>> {
+    const found: Array<{ of: RecaptureOf; line: ProbeLine }> = [];
+    const mover = ply.fen.split(' ')[1] as 'w' | 'b';
+    const after = play(ply.fen, ply.uci)?.after;
+    if (!after) return found;
+    const asks: Array<{ of: RecaptureOf; fen: string; moves: Uci[] }> = [];
+    const error = isError(ply.class);
+    if (!error) asks.push({ of: 'played', fen: ply.fen, moves: [ply.uci, ...(reply?.moves ?? [])] });
+    if (error && reply) asks.push({ of: 'reply', fen: after, moves: reply.moves });
+    if (error && best) asks.push({ of: 'best', fen: ply.fen, moves: best.moves });
+    if (threat && reply && scoreFor(threat, mover) - scoreFor(reply, mover) >= THREAT_GAIN) {
+        const flipped = nullMoveFen(after);
+        if (flipped) asks.push({ of: 'threat', fen: flipped, moves: threat.moves });
+    }
+    for (const ask of asks) {
+        const afterFirst = leavesRecapture(ask.fen, ask.moves);
+        if (!afterFirst) continue;
+        const recapture = naturalRecapture(afterFirst, ask.moves[0]!.slice(2, 4))!;
+        const afterRecapture = play(afterFirst, recapture)?.after;
+        if (!afterRecapture) continue;
+        const outcome = (new Chess(afterRecapture).isGameOver() ? null : await search(afterRecapture, BRANCH_SEARCH)) ?? { cp: 0, mate: null, pv: [] };
+        found.push({ of: ask.of, line: trim({ moves: [ask.moves[0]!, recapture, ...outcome.pv], ...whitePov(afterRecapture, outcome) }) });
+    }
+    return found;
 }
 
 /**

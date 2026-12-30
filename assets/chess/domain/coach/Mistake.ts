@@ -94,6 +94,8 @@ export interface Blow {
     odds?: Odds;
     /** Where the targets stand on the board the line starts from: what to point at. */
     marks?: Square[];
+    /** The piece the line takes, there as well, when it is none of those attacked. */
+    falls?: Actor;
 }
 
 export interface Odds {
@@ -360,7 +362,7 @@ function winOf(reel: Reel, exchange: Exchange, by: Side): Win | null {
     // Guarded, and taken all the same: the guard cannot take back, or the capture itself strikes.
     if (!prices[k]) {
         const strike = strikeAt(reel, k);
-        if (strike) return { blow: { ...base, ...strike, at: k, ...prelude(reel, k) }, since: k + 1, home };
+        if (strike && !isAside(strike, victim)) return { blow: { ...base, ...strike, at: k, ...prelude(reel, k) }, since: k + 1, home };
         return { blow: { ...taking(k), ...prelude(reel, k) }, since: k + 1, home };
     }
     let since = k;
@@ -369,7 +371,7 @@ function winOf(reel: Reel, exchange: Exchange, by: Side): Win | null {
 
     const turned = since - 1;
     const found = nodes[turned]!.mover === by ? struck(reel, turned, victims[turned + 1]!, takers[turned + 1]!) : yielded(reel, turned, victims, takers);
-    if (!found) return { blow: { ...taking(k), ...prelude(reel, k) }, since, home };
+    if (!found || isAside(found.strike, victim)) return { blow: { ...taking(k), ...prelude(reel, k) }, since, home };
     return { blow: { ...base, ...found.strike, at: found.at, ...prelude(reel, found.at) }, since, home };
 }
 
@@ -399,6 +401,9 @@ export function retaking(fen: string, square: Square): LineNode | null {
 }
 
 type Strike = Pick<Blow, 'motif' | 'striker' | 'targets' | 'through' | 'front'>;
+
+/** A pawn attacked on the way, when it is a piece that the line takes: not what the move was for. */
+const isAside = ({ motif, targets }: Strike, victim: Actor): boolean => motif === 'attack' && targets[0]!.role === 'p' && isMinorOrMore(victim);
 
 /** A move of the side that wins made the piece takeable: how. */
 function struck(reel: Reel, at: number, victim: Square, taker: Square): { strike: Strike; at: number } | null {
@@ -456,7 +461,8 @@ function yielded(reel: Reel, turned: number, victims: readonly Square[], takers:
         if (strike) return { strike: strike.motif === 'attack' || strike.motif === 'trap' ? { motif: 'guard', striker: actor(board, taker)!, targets: [prize], through: moved } : strike, at };
     }
     const strike = strikeAt(reel, at);
-    return strike ? { strike, at } : null;
+    // What a check attacks along with the king is not what it wins when another piece falls: the check alone was needed.
+    return strike && !(board.isCheck() && !strike.targets.some(({ square }) => square === victim)) ? { strike, at } : null;
 }
 
 /** What the first move does when the blow comes later. */
@@ -675,7 +681,7 @@ export function readMistake(context: Context): Mistake | null {
     const made = (mistake: Omit<Mistake, 'by' | 'moved' | 'from'>): Mistake => {
         const remedy = mistake.cause === 'chance' || !wanted ? null : remedyOf(wanted, mistake, own, previous ?? null);
         const reel = mistake.cause === 'chance' ? wanted : mistake.blow?.branch ? reelOf(mistake.blow.line.fen, mistake.blow.line.moves, own.before) : answer;
-        const blow = mistake.blow && reel ? { blow: { ...mistake.blow, marks: marksOf(reel, mistake.blow) } } : {};
+        const blow = mistake.blow && reel ? { blow: placed(reel, mistake.blow) } : {};
         const [struck] = mistake.blow?.targets ?? [];
         const pressed = mistake.fault === 'before' && !!struck && own.before.attackers(theirs, origin(own, struck.square)).length > 0;
         return { ...base, ...mistake, ...blow, ...(pressed ? { pressed } : {}), ...(remedy ? { remedy } : {}) };
@@ -726,6 +732,8 @@ export function readMistake(context: Context): Mistake | null {
         // Nearest first: a piece there to take before one lost later, two targets at once before what comes of it.
         if (later && chance?.blow?.takes === 0) return made(chance);
         if (later && struck && (named(gesture!) || struck.cause === 'guard') && spoils(gesture!) >= spoils(loss.blow!)) return made(struck);
+        // A piece that one move wins counts for more than the pawn that goes instead.
+        if (chance?.blow?.at === 0 && spoils(chance.blow) >= spoils(loss.blow!) + 2) return made(chance);
         return made(loss);
     }
     if (chance) return made(chance);
@@ -742,11 +750,15 @@ export function readMistake(context: Context): Mistake | null {
     return made({ cause: 'subtle' });
 }
 
-/** Where the targets of a blow stand as its line starts. */
-function marksOf(reel: Reel, blow: Blow): Square[] {
+/** A blow, and where its targets stand as its line starts; the piece that falls too, when it is another. */
+function placed(reel: Reel, blow: Blow): Blow {
     // A piece taken stands where it is before the capture; the others are struck once the move is played.
     const k = blow.motif === 'take' || blow.motif === 'retake' ? blow.at : blow.at + 1;
-    return blow.targets.map((t) => trail(reel.nodes, Math.min(k, reel.nodes.length), t.square)[0]!);
+    const marks = blow.targets.map((t) => trail(reel.nodes, Math.min(k, reel.nodes.length), t.square)[0]!);
+    const taken = reel.nodes.map((node, i) => (node.mover === blow.by && node.move.captured ? trail(reel.nodes, i, takenSquare(node))[0]! : null));
+    const home = blow.takes === undefined || blow.motif === 'mate' || marks.some((square) => taken.includes(square)) ? null : taken[blow.takes];
+    const falls = home && actor(reel.boards[0]!, home);
+    return { ...blow, marks, ...(falls ? { falls } : {}) };
 }
 
 /** What the two lines do not have in common: the piece that falls in both is no reason. */
@@ -953,6 +965,19 @@ export function readFeat({ ply, previous }: Context): Blow | null {
     const trap = branch ? trapOf(reel, branch, by) : null;
     if (trap && trap.at <= 2) return trap;
     return win && win.blow.at === 0 ? win.blow : gestureOf(reel, by);
+}
+
+/** What there is to find in a position nobody has played yet (a puzzle), read as a chance missed would be: the best line is known. */
+export function readChance({ ply: { fen, evidence }, previous }: Context): Blow | null {
+    const best = evidence?.best;
+    const [first] = best ? playNodes(fen, best.moves.slice(0, 1)) : [];
+    if (!best || !first) return null;
+    const by = first.mover;
+    const wanted = reelOf(fen, best.moves, previous && takesBack(first, previous) ? Position.fromFen(previous.fen) : first.before);
+    const mate = mateFor(best, by);
+    const due = settled(exchanges(wanted.nodes), wanted.nodes.length);
+    const blow = mate !== null ? mateOf(wanted, by, mate) : retakeOf(wanted, previous ?? null)?.blow ?? chanceOf(wanted, principal(hauls(due, by, 0)))?.blow ?? gestureOf(wanted, by) ?? checksOf(wanted, by);
+    return blow && placed(wanted, blow);
 }
 
 /** What a move of a line strikes once the moves before it are played, and the capture that follows when what it strikes falls. */

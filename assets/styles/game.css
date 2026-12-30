@@ -470,6 +470,15 @@ body.is-screen .page > * { animation: none; transform: none; }
 .puzzle-explain > [hidden] { display: none; }
 .puzzle-explain > span { display: flex; flex-direction: column; align-items: center; gap: 4px; }
 
+/* « Mes erreurs »: the board right under the coach, as in a review; under it the two questions, the rule, the bar. */
+.mistake-screen { --deck: transparent; }
+.mistake-screen .board-area { --rest-min: calc(108px + var(--safe-bottom)); }
+.mistake-screen .puzzle-deck { padding-inline: 0; }
+.mistake-screen .puzzle-deck > .puzzle-actions { flex: none; padding-inline: 12px; }
+.mistake-screen .rule-slot { padding: 2px 12px 10px; }
+.mistake-screen .review-questions { padding: 8px 12px 6px; height: 64px; }
+.mistake-screen .bar-main .next-text > span { font-size: inherit; }
+
 /* Much room (a tall phone): everything a notch larger. */
 @container deck (min-height: 176px) {
   .puzzle-panel { --rows: 120px; height: 64px; }
@@ -493,6 +502,7 @@ body.is-screen .page > * { animation: none; transform: none; }
   .puzzle-panel > .bar-steps { height: 42px; }
   .puzzle-deck .bar-key, .puzzle-deck .bar-main { height: 46px; }
   .puzzle-deck .bar-key { gap: 3px; }
+  .mistake-screen .review-questions { height: 52px; padding-block: 4px; }
 }
 /* A narrow phone: the panel tightens, so that the puzzle's bars stay in sight. */
 @media (max-width: 419px) {

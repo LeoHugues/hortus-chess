@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { Chess } from 'chess.js';
 import type { InsightShape } from '../../assets/chess/domain/coach/Shapes.ts';
-import { explainMistake, explainMove } from '../../assets/chess/domain/Insight.ts';
+import { claimsOf } from './facts.ts';
+import { explainMove } from '../../assets/chess/domain/Insight.ts';
 
 /** The position before the n-th move (from 1) of a line, and that move in UCI. */
 function at(sans: string, ply: number): { fen: string; uci: string } {
@@ -62,14 +63,17 @@ describe('Insight', () => {
         expect(drawn(insight)).toContainEqual({ kind: 'ring', square: 'h8', tone: 'idea' });
     });
 
-    it('explains a mistake by its punishment', () => {
-        const { fen, uci } = at(GAME, 12); // 6… Df6
-        const insight = explainMistake(fen, uci, 'g2g4', { viewer: 'black' });
-        expect(drawn(insight)).toContainEqual({ kind: 'arrow', from: 'g2', to: 'g4', tone: 'threat', san: 'g4' });
-        expect(drawn(insight)).toContainEqual({ kind: 'ring', square: 'h5', tone: 'threat' });
-        expect(insight.phrases[0]).toContain('g4');
-        // The same for the one who punishes it: the move to play.
-        expect(drawn(explainMistake(fen, uci, 'g2g4', { viewer: 'white' }))[0]).toMatchObject({ kind: 'arrow', to: 'g4', tone: 'best' });
+    it.each([
+        // The bishop pinned can take the one that pins it.
+        ['a pin the pinned piece can undo', '4k3/8/8/b7/8/8/3B4/3QK3 b - - 0 1', 'a5c3', false],
+        // The rook would cost more than the queen behind, who is guarded: nobody takes.
+        ['a pin that costs more than it wins', '4k3/8/8/3q4/8/3N4/2P5/3QK3 b - - 0 1', 'd5d4', false],
+        ['a knight on its king', '4k3/8/2n5/8/8/8/8/4KB2 w - - 0 1', 'f1b5', true],
+        ['a knight on a rook nobody guards', '6k1/3r4/2n5/8/8/8/8/4KB2 w - - 0 1', 'f1b5', true],
+    ])('sees a pin where there is one: %s', (_, fen, uci, pinned) => {
+        const insight = explainMove(fen, uci, { viewer: 'white' });
+        expect(insight.motifs.map((m) => m.kind).includes('pin'), insight.phrases.join(' ')).toBe(pinned);
+        expect(claimsOf(insight.phrases.join(' ').replace(/<[^>]+>/g, ''), { fen, uci, previous: null, reader: 'w' }).filter(({ holds }) => !holds).map(({ text }) => text)).toEqual([]);
     });
 
     it('sees a fork', () => {

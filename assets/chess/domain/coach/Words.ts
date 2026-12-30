@@ -2,7 +2,7 @@ import { other, Position, type Role } from '../board/Position.ts';
 import type { Actor, Idea } from './Reasoning.ts';
 import { actor, play } from './Scene.ts';
 import type { Toll } from './Toll.ts';
-import { capital, FEMININE, gainText, given, isMine, list, move, nameOf, NOUN, PLURAL, says, speaker, supposing, THEME_NAMES, toneFor, toneTag, type Voice, wants, winText } from './Voice.ts';
+import { capital, FEMININE, gainText, given, isMine, list, move, nameOf, NOUN, PLURAL, says, speaker, speaking, supposing, THEME_NAMES, toneFor, toneTag, type Voice, wants, winText } from './Voice.ts';
 
 /**
  * The coach's words for an idea (Reasoning.ts); what is drawn for it is in Staging.ts. They speak to the player
@@ -16,7 +16,7 @@ export { frenchMove, gainText, nameOf, THEME_NAMES, type Voice } from './Voice.t
 
 /** « À retenir : avant de prendre, compte qui peut reprendre. », « À retenir. Avant de prendre : qui peut reprendre ? » */
 export const lessonText = (lesson: string, voice: Pick<Voice, 'coach'>): string =>
-    speaker(voice)(`<em>À retenir :</em> ${lesson.charAt(0).toLowerCase()}${lesson.slice(1)}`, `<em>À retenir.</em> ${lesson}`);
+    speaking(voice) === 'vera' || lesson.includes(' : ') ? `<em>À retenir.</em> ${lesson}` : `<em>À retenir :</em> ${lesson.charAt(0).toLowerCase()}${lesson.slice(1)}`;
 
 /** What a move does, in a clause: « qui sort ton cavalier ». */
 export function simpleClause(idea: Idea, voice: Voice): string {

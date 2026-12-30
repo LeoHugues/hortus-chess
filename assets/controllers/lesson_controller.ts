@@ -98,7 +98,7 @@ export default class extends Controller<HTMLElement> {
     hint(): void {
         const step = this.step();
         if (step.type === 'move' && this.puzzle) {
-            this.puzzle.hint(2);
+            this.puzzle.pointOut();
             if (step.hint) this.say('Indice', step.hint, 'think', 'sun');
         }
     }

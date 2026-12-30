@@ -1,8 +1,8 @@
 import { Chess } from 'chess.js';
 import type { InsightShape, InsightTone } from './coach/Shapes.ts';
-import { Sketch } from './coach/Sketch.ts';
-import { type Scene, stage, tinted } from './coach/Staging.ts';
-import { type CoachName, frenchMove, speaker } from './coach/Voice.ts';
+import { type Scene, stage } from './coach/Staging.ts';
+import { type CoachName, speaker } from './coach/Voice.ts';
+import { isRecapture } from './Review.ts';
 import type { Color, Square, Uci } from './types.ts';
 
 /**
@@ -10,9 +10,9 @@ import type { Color, Square, Uci } from './types.ts';
  * the pieces it attacks or protects, the line it opens, the fork, the skewer, the pin, the check. Read
  * from the position alone (no engine): the engine says how good a move is, this says why.
  *
- * Serves the moves that have no evidence of the engine (older reviews, variations played by hand); the
- * others are read by the coach (domain/coach). Both speak and draw the same way: scenes (coach/Staging.ts),
- * in the colours of coach/Shapes.ts.
+ * For the moves no review speaks of: a free analysis, a variation played by hand. Those of a game, of « Mes erreurs »
+ * and of the puzzles are read by the coach, in the engine's lines (coach/GameCoach.ts). Both speak and draw the same
+ * way: scenes (coach/Staging.ts), in the colours of coach/Shapes.ts.
  */
 export type MotifKind = 'mate' | 'check' | 'fork' | 'skewer' | 'pin' | 'discovered' | 'threat' | 'capture' | 'defends' | 'opens' | 'center' | 'castle' | 'develops' | 'promotes';
 
@@ -22,10 +22,6 @@ export interface Motif {
     phrase: string;
     shapes: InsightShape[];
 }
-
-/** What does no harm by itself: none of it tells why the move before was a mistake. */
-const HARMLESS: readonly MotifKind[] = ['center', 'develops', 'opens', 'castle', 'defends'];
-export const hurts = ({ kind }: Motif): boolean => !HARMLESS.includes(kind);
 
 export interface Insight {
     motifs: Motif[];
@@ -109,17 +105,6 @@ function attackersOf(board: Board, square: Square, side: Side): Square[] {
         if (piece.side === side && attacks(board, from).includes(square)) out.push(from);
     }
     return out;
-}
-
-/** Whether a piece can be taken with profit: attacked and not defended, or attacked by something cheaper. */
-function isHanging(board: Board, square: Square): boolean {
-    const piece = board.get(square);
-    if (!piece) return false;
-    const enemy: Side = piece.side === 'w' ? 'b' : 'w';
-    const attackers = attackersOf(board, square, enemy);
-    if (attackers.length === 0) return false;
-    if (attackersOf(board, square, piece.side).length === 0) return true;
-    return Math.min(...attackers.map((s) => VALUE[board.get(s)!.role])) < VALUE[piece.role];
 }
 
 // —— The words ——
@@ -214,6 +199,8 @@ export function explainMove(fen: string, uci: Uci, options: ExplainOptions = {})
 
     // Lines through a first piece to a second: the skewer and the pin.
     const lined = new Set<Square>();
+    /** A piece that can take the one pinning it is not pinned; nor is it by what costs more than what stands behind, guarded. */
+    const nailed = (front: Square, behind: Square): boolean => !attacks(b1, front).includes(to) && (VALUE[b1.get(behind)!.role] > VALUE[piece.role] || attackersOf(b1, behind, enemy).length === 0);
     if (['b', 'r', 'q'].includes(piece.role)) {
         for (const [df, dr] of directions(piece.role)) {
             let first: Square | null = null;
@@ -237,7 +224,7 @@ export function explainMove(fen: string, uci: Uci, options: ExplainOptions = {})
                         phrase: `${key('Enfilade')} : ${me} traverse ${nameOf(front, first, viewer)} jusqu’à ${nameOf(p, s, viewer)}.`,
                         shapes: [line(to, s), ring(first), ring(s)],
                     });
-                } else if (VALUE[p.role] > VALUE[front.role] && (p.role === 'k' || p.role === 'q' || (p.role === 'r' && VALUE[front.role] < 5)) && front.role !== 'p') {
+                } else if (VALUE[p.role] > VALUE[front.role] && (p.role === 'k' || p.role === 'q' || (p.role === 'r' && VALUE[front.role] < 5)) && front.role !== 'p' && nailed(first, s)) {
                     lined.add(first);
                     motifs.push({
                         kind: 'pin',
@@ -367,52 +354,4 @@ export function explainMove(fen: string, uci: Uci, options: ExplainOptions = {})
     if (motifs[0]?.kind === 'mate') motifs.splice(1);
     const told = motifs.slice(0, 2);
     return { motifs, scenes: stage(told.map((motif) => ({ phrases: [motif.phrase], shapes: motif.shapes }))), phrases: told.map((motif) => motif.phrase) };
-}
-
-/**
- * Why a move was a mistake: the answer that punishes it, and what that answer attacks. What should have been played is
- * a scene of its own (coach/PlainCoach.ts).
- * @param fen the position before the mistake
- * @param played the mistake
- * @param reply the best answer to the mistake, if known
- */
-export function explainMistake(fen: string, played: Uci, reply: Uci | null, options: ExplainOptions = {}): Insight {
-    const chess = new Chess(fen);
-    const move = (uci: Uci) => {
-        try {
-            return chess.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] });
-        } catch {
-            return null;
-        }
-    };
-    const before = move(played);
-    const after = before?.after;
-    const answer = after && reply ? move(reply) : null;
-    // An answer that does not fit the position: nothing to show.
-    if (!after || !answer || !reply) return { motifs: [], scenes: [], phrases: [] };
-    const viewer = options.viewer ?? null;
-    const { motifs } = explainMove(after, reply, { ...options, last: before });
-    const idea = motifs.find(hurts);
-    if (!idea) return { motifs, scenes: [], phrases: [] };
-    const mine = viewer !== null && (answer.color === 'w') === (viewer === 'white');
-    const sketch = new Sketch(after);
-    sketch.arrow(reply, mine ? 'best' : 'threat');
-    if (answer.captured) sketch.ring(answer.to, mine ? 'idea' : 'threat');
-    for (const shape of idea.shapes) {
-        if (shape.kind === 'line') sketch.line(shape.from, shape.to, shape.tone);
-        else if (shape.kind === 'ring') sketch.ring(shape.square, shape.tone);
-    }
-    const phrase = `Après <strong>${frenchMove(answer.san)}</strong>, ${lowerFirst(idea.phrase)}`;
-    const scene = tinted({ phrases: [phrase], shapes: sketch.done() });
-    return { motifs, scenes: [scene], phrases: scene.phrases };
-}
-
-export function lowerFirst(phrase: string): string {
-    // « Ton fou… » → « ton fou… », but a tag first (« <b…>Fourchette</b> ») keeps its word in the tag.
-    return phrase.replace(/^(<b[^>]*>)?([A-ZÉ])/, (_, tag: string | undefined, letter: string) => `${tag ?? ''}${letter.toLowerCase()}`);
-}
-
-/** Whether a move is the capture back of a piece just taken on that square (often the only move, never a feat). */
-export function isRecapture(previous: { to: string; captured?: string | undefined } | null, move: { to: string; captured?: string | undefined }): boolean {
-    return previous !== null && previous.captured !== undefined && move.captured !== undefined && previous.to === move.to;
 }

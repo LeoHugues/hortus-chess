@@ -7,6 +7,7 @@ use App\Progress\Level;
 use App\Progress\StreakKeeper;
 use App\Puzzle\PuzzleThemes;
 use App\Settings\Settings;
+use App\Training\Lessons;
 use Twig\Extension\AbstractExtension;
 use Twig\TwigFilter;
 use Twig\TwigFunction;
@@ -32,6 +33,7 @@ final class ChessExtension extends AbstractExtension
             new TwigFunction('board_pieces', self::boardPieces(...)),
             new TwigFunction('board_place', self::boardPlace(...)),
             new TwigFunction('theme_name', PuzzleThemes::name(...)),
+            new TwigFunction('lesson_name', Lessons::name(...)),
             new TwigFunction('puzzle_motifs', PuzzleThemes::motifs(...)),
             new TwigFunction('player_settings', static fn (User $user): array => Settings::of($user)),
         ];

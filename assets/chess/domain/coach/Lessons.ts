@@ -18,7 +18,7 @@ import { agreed, capital, frenchMove, he, it, NOUN, NUMBER, one, own, piecesText
  */
 
 /** What a mistake teaches: the habit that was missing, or the name of the blow that was not seen coming. */
-export type Slip = Exclude<Cause, 'chance' | 'double'> | 'loneGuard' | 'fork' | 'discovery' | 'skewer' | 'attack';
+export type Slip = Exclude<Cause, 'chance' | 'double'> | 'loneGuard' | 'fork' | 'discovery' | 'skewer' | 'attack' | 'passer';
 
 /** What there was to find: what a chance teaches, and a fine move too. */
 export type Find =
@@ -47,9 +47,11 @@ export const preyOf = ({ targets, striker }: Pick<Blow, 'targets' | 'striker'>):
 
 const AT_ONCE: ReadonlySet<Blow['motif']> = new Set<Blow['motif']>(['fork', 'discovery', 'skewer']);
 
-export function slipOf({ cause, fault, blow }: Pick<Mistake, 'cause' | 'fault' | 'blow'>): Slip {
+function slipOf({ cause, fault, blow }: Pick<Mistake, 'cause' | 'fault' | 'blow'>): Slip {
     if (cause === 'guard') return fault ? 'guard' : 'loneGuard';
     if (cause === 'double') return blow && AT_ONCE.has(blow.motif) ? blow.motif as Slip : 'attack';
+    // His pawn gets through; else it is our king that stayed behind.
+    if (cause === 'endgame' && blow) return 'passer';
     return cause === 'chance' ? 'subtle' : cause;
 }
 
@@ -76,7 +78,7 @@ const isTakenBack = ({ took, moved, blow }: Mistake): boolean => !!took && blow?
 /** Still in the middle, on its own side: it has not castled. */
 const isAtHome = ({ square, side }: Actor): boolean => rankOf(square) === (side === 'w' ? 0 : 7) && fileOf(square) >= 2 && fileOf(square) <= 5;
 
-export function slipRule(key: Slip, mistake: Mistake, voice: Voice): string {
+function slipRule(key: Slip, mistake: Mistake, voice: Voice): string {
     const { level } = voice;
     const say = speaker(voice);
     const { blow, uncastled, fault } = mistake;
@@ -90,6 +92,12 @@ export function slipRule(key: Slip, mistake: Mistake, voice: Voice): string {
 }
 
 export const findRule = (key: Find, voice: Voice): string => told(FINDS[speaking(voice)][key].rule, voice.level);
+
+/** What a mistake teaches: what there was to find when something was there to take, else the habit that was missing. */
+export const keyOf = (mistake: Mistake): Slip | Find => (mistake.cause === 'chance' && mistake.blow ? findOf(mistake.blow) : slipOf(mistake));
+
+/** The rule it leaves, the same wherever it is met: at a stop, with what to play, among « Mes erreurs », in a puzzle missed. */
+export const ruleOf = (mistake: Mistake, voice: Voice): string => (mistake.cause === 'chance' && mistake.blow ? findRule(findOf(mistake.blow), voice) : slipRule(slipOf(mistake), mistake, voice));
 
 // —— Training ——
 
@@ -106,7 +114,7 @@ const TRAINING: Readonly<Partial<Record<Slip | Find, Training>>> = {
     fork: ['fork', 'fourchettes'], discovery: ['discoveredAttack', 'découvertes'], skewer: ['skewer', 'enfilades'], pin: ['pin', 'clouages'], pinned: ['pin', 'clouages'],
     trap: ['trappedPiece', 'pièces piégées'], trapped: ['trappedPiece', 'pièces piégées'],
     king: EXPOSED, checks: EXPOSED, shelter: EXPOSED, mate: MATES, wasted: MATES,
-    promotion: ['promotion', 'promotions'], endgame: ['endgame', 'les finales'],
+    promotion: ['promotion', 'promotions'], passer: ['promotion', 'promotions'], endgame: ['endgame', 'les finales'],
 };
 export const trainingFor = (key: Slip | Find): Training | null => TRAINING[key] ?? null;
 
@@ -147,6 +155,7 @@ export function slipTitle(mistake: Mistake, san: string, voice: Voice): string {
         case 'king': return say('Ton roi est à découvert', 'Qui garde ton roi ?');
         case 'time': return say(`Il ${blow?.motif === 'attack' ? 'attaque' : 'chasse'} ${own(target, voice)}`, 'Un coup pour rien ?');
         case 'endgame': return say('Le roi d’abord', 'Le roi, puis le pion');
+        case 'passer': return say('Son pion va à dame', 'Qui arrête son pion ?');
         case 'subtle': return say('Un coup à revoir', 'Y avait-il mieux ?');
     }
 }
