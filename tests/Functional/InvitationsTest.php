@@ -336,7 +336,8 @@ final class InvitationsTest extends WebTestCase
         $this->client->request('GET', '/');
         self::assertResponseRedirects('/bienvenue');
         $this->client->followRedirect();
-        self::assertSelectorTextContains('.coach-text', 'Bienvenue '.$newcomer->getUsername());
+        self::assertSelectorTextContains('.page', 'Bienvenue '.$newcomer->getUsername());
+        self::assertSelectorTextContains('h1', 'Choisis ton coach');
         $this->client->request('GET', '/bienvenue?etape=lichess');
         self::assertSelectorTextContains('h1', 'Ton compte Lichess');
         self::assertSelectorExists('form[action="/lichess/connexion"] input[name="back"][value="/bienvenue?etape=chesscom"]');
@@ -347,7 +348,9 @@ final class InvitationsTest extends WebTestCase
         self::assertSelectorExists('[data-controller="notifications"][data-action="notifications#tap"]');
 
         $crawler = $this->client->request('GET', '/bienvenue?etape=chesscom');
-        $this->client->submit($crawler->selectButton('Pas de compte Chess.com')->form());
+        $crawler = $this->client->click($crawler->selectLink('Pas de compte Chess.com')->link());
+        self::assertSelectorTextContains('h1', 'Choisis ta table');
+        $this->client->submit($crawler->selectButton('C’est parti !')->form());
         self::assertResponseRedirects('/');
         $this->client->followRedirect();
         self::assertResponseIsSuccessful();

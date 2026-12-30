@@ -56,6 +56,17 @@
 @keyframes michel-burst { from { opacity: 0; transform: scale(.3); } }
 @keyframes michel-drop { from { opacity: 0; transform: translateY(-3px); } 30% { opacity: 1; } to { transform: translateY(2px); } }
 
+/* —— Véra (templates/_ui/vera.html.twig): the same moods, the same poses ——
+   No moustache: her mouth does the work when she talks. Her earrings hang straight whatever her head does, and swing a
+   little before they come to rest. */
+.vera .earring { transform-box: fill-box; transform-origin: 50% 0; transition: transform .7s cubic-bezier(.3, 2.4, .5, .8); }
+.vera[data-mood="happy"] .earring { transform: rotate(-3deg); }
+.vera[data-mood="think"] .earring { transform: rotate(6deg); }
+.vera[data-mood="oops"] .earring { transform: rotate(-2.5deg); }
+.vera[data-mood="cheer"] .earring { transform: rotate(3deg); }
+.vera.is-talking .mouth { animation: vera-mouth .19s ease-in-out infinite alternate; }
+@keyframes vera-mouth { from { transform: scale(1); } to { transform: scale(.9, .62); } }
+
 /* —— The coach: Michel's bust, and his bubble ——
    Out of any vignette, Michel stands on the floor of his slot: a soft terracotta halo behind his head stands
    for the arch, his shoulders fade into the ground. He has one size everywhere (the review's, the reference):
@@ -106,6 +117,8 @@
 .coach-text strong.move { color: var(--color-ink); padding: 0 4px; margin: -2px 1px; border-radius: 5px; background: #FFFDF8; box-shadow: inset 0 0 0 1.25px #2E241C, 1.5px 1.5px 0 #2E241C; -webkit-box-decoration-break: clone; box-decoration-break: clone; white-space: nowrap; }
 /* A move and the signs around it, on one line (domain/coach/Terms.ts, typeset). */
 .coach-keep { white-space: nowrap; }
+/* A sign right after a move clears the shadow of its tile. */
+.coach-keep > strong.move { margin-right: 2.5px; }
 .coach-text :is(.term, b[class*="tone-"]) { font-weight: 800; background-image: linear-gradient(transparent 58%, var(--marker, rgba(232, 105, 44, .3)) 58%, var(--marker, rgba(232, 105, 44, .3)) 92%, transparent 92%); background-repeat: no-repeat; background-size: 100% 100%; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
 .coach-text .term { color: #A13D0C; }
 .coach-text b[class*="tone-"] { --marker: color-mix(in srgb, currentColor 22%, transparent); }
@@ -122,6 +135,23 @@
 .coach-chip:active { transform: translate(1px, 1px); box-shadow: inset 0 0 0 1.25px #2E241C, .5px .5px 0 #2E241C; }
 .coach-text.is-typing .coach-chip.coach-w { animation: coach-word .34s var(--ease-out) var(--d, 0ms) forwards, coach-chip .42s var(--ease-spring) var(--d, 0ms) both; }
 @keyframes coach-chip { from { transform: scale(.6) rotate(-4deg); } }
+
+/* The choice of a coach (Thème): a larger bust, its bubble under it, the pointer up. The one chosen smiles. */
+.table-card.coach-card { --bust: 144px; gap: 0; padding: 4px 10px 12px; background: var(--color-sheet); }
+.coach-card .coach-face { width: 100%; height: var(--bust); }
+.coach-card .coach-face::before { left: 50%; right: auto; width: 136px; transform: translateX(-50%); }
+.coach-card-line { position: relative; display: block; min-height: 70px; margin: -8px 0 10px; padding: 8px 10px; border-radius: 14px; background: var(--color-text); color: var(--color-ink); font-size: 14px; line-height: 18px; font-weight: 600; box-shadow: 0 2px 5px -1px rgba(0, 0, 0, .3), inset 0 1px 0 rgba(255, 255, 255, .7); }
+.coach-card-line::before { content: ""; position: absolute; left: 50%; top: -6px; width: 14px; height: 7px; margin-left: -7px; background: inherit; clip-path: polygon(50% 0, 100% 100%, 0 100%); }
+.coach-card:has(input:checked) .michel :is(.m-neutral, .m-happy) { display: none; }
+.coach-card:has(input:checked) .michel .m-happy { display: inline; }
+.coach-card:has(input:checked) .michel .tilt { transform: rotate(3deg); }
+.coach-card:has(input:checked) .michel .head { animation: michel-hop .62s var(--ease-out); }
+.coach-card:has(input:checked) .vera .earring { transform: rotate(-3deg); }
+/* The button under the cards names the one chosen (templates/onboarding/step.html.twig). The one to hide is named: with « :not() »
+   alone, the whole page was styled again at each word shown anywhere in the app (tests/js/styles.test.ts). */
+form:has([name="settings[coach]"][value="michel"]:checked) .coach-chosen [data-coach="vera"],
+form:has([name="settings[coach]"][value="vera"]:checked) .coach-chosen [data-coach="michel"] { display: none; }
+.coach-card:has(input:focus-visible) { outline: 2px solid var(--color-text); outline-offset: 4px; }
 
 /* —— Fixed heights: a dock on the screens, the large coach (dialogs), the home page ——
    The bubble keeps room for its lines and its headline, never less than Michel's height; the text takes

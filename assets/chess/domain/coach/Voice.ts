@@ -7,7 +7,17 @@ import type { Theme } from './Tagger.ts';
 import type { Toll } from './Toll.ts';
 
 /**
- * How Michel speaks: to the player (« ton fou », « tu menaces »), of the opponent in the third person (« son cavalier »,
+ * The two coaches (App\Settings\Settings::COACHES). Michel reassures and tells; Véra asks, then answers, in short sentences,
+ * with a sober word when it is well done. What they say of a move is the same, and what they draw; only the words change.
+ */
+export type CoachName = 'michel' | 'vera';
+export const COACHES: readonly CoachName[] = ['michel', 'vera'];
+
+/** What each of them says: there is no third coach without words for everything. */
+export type Each<T> = Readonly<Record<CoachName, T>>;
+
+/**
+ * How a coach speaks: to the player (« ton fou », « tu menaces »), of the opponent in the third person (« son cavalier »,
  * « il reprend »); on a board that is nobody's, of « les Blancs » and « les Noirs ». The names of the pieces and of the
  * moves, the French way (Fxf6), for the sentences of Words.ts and MistakeWords.ts.
  */
@@ -17,11 +27,35 @@ export interface Voice {
     level: Level;
     /** On a board that is nobody's: the side the colours take, the one that has just moved. */
     stands?: Side;
+    /** Who speaks: Michel, unless told otherwise. */
+    coach?: CoachName | undefined;
 }
+
+export const speaking = ({ coach = 'michel' }: Pick<Voice, 'coach'>): CoachName => coach;
+
+/** The same thing in the words of each, side by side: `say('Que menace-t-il ?', 'Que veut-il ?')`. */
+export const speaker = (voice: Pick<Voice, 'coach'>) => <T>(michel: T, vera: T): T => (speaking(voice) === 'vera' ? vera : michel);
 
 export const NOUN: Readonly<Record<Role, string>> = { p: 'pion', n: 'cavalier', b: 'fou', r: 'tour', q: 'dame', k: 'roi' };
 export const PLURAL: Readonly<Record<Role, string>> = { p: 'pions', n: 'cavaliers', b: 'fous', r: 'tours', q: 'dames', k: 'rois' };
 export const FEMININE: ReadonlySet<Role> = new Set<Role>(['r', 'q']);
+
+const isFeminine = ({ role }: Pick<Actor, 'role'>): boolean => FEMININE.has(role);
+/** « attaqué », « attaquée ». */
+export const agreed = (piece: Pick<Actor, 'role'>, word: string): string => (isFeminine(piece) ? `${word}e` : word);
+/** « un fou », « une tour ». */
+export const one = (piece: Pick<Actor, 'role'>): string => `${isFeminine(piece) ? 'une' : 'un'} ${NOUN[piece.role]}`;
+/** « ce fou », « cette tour ». */
+export const that = (piece: Pick<Actor, 'role'>): string => `${isFeminine(piece) ? 'cette' : 'ce'} ${NOUN[piece.role]}`;
+/** « le prend », « la prend »; « le fou », « la tour ». */
+export const it = (piece: Pick<Actor, 'role'>): string => (isFeminine(piece) ? 'la' : 'le');
+/** « il », « elle ». */
+export const he = (piece: Pick<Actor, 'role'>): string => (isFeminine(piece) ? 'elle' : 'il');
+/** « ton fou »: without its square. */
+export const own = (piece: Pick<Actor, 'role' | 'side'>, voice: Voice): string => `${determiner(piece, voice)} ${NOUN[piece.role]}`;
+
+/** « attaqué deux fois et défendu une seule fois ». */
+export const times = (n: number): string => (n === 1 ? 'une seule fois' : `${NUMBER[n] ?? n} fois`);
 
 /** The names Lichess gives its themes in French. */
 export const THEME_NAMES: Record<Theme, string> = {
@@ -47,6 +81,8 @@ export function frenchMove(san: string): string {
 export const aside = (san: string, side: Side): string => `${side === 'b' ? '…' : ''}${frenchMove(san)}`;
 
 export const capital = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1);
+/** A clause that starts a sentence. Its first letter may come after the tag of a word in colour; a move keeps its own (« c5 attaque… »). */
+export const starting = (clause: string): string => clause.replace(/^(<b [^>]+>)?(\p{L})/u, (_, tag: string | undefined, first: string) => (tag ?? '') + first.toUpperCase());
 export const toneTag = (kind: InsightTone, text: string): string => `<b class="tone-${kind}">${text}</b>`;
 export const move = (san: string): string => `<strong>${frenchMove(san)}</strong>`;
 /** The words that matter, in the colour of the side that strikes. */
@@ -85,8 +121,21 @@ export function says(side: Side, voice: Voice, verbs: { tu: string; il: string; 
     return isMine(side, voice) ? `tu ${verbs.tu}` : `il ${verbs.il}`;
 }
 
+/** The same, asked: « peux-tu », « peut-il », « les Blancs peuvent-ils ». */
+export function asks(side: Side, voice: Voice, verbs: { tu: string; il: string; ils: string }): string {
+    if (voice.viewer === null) return `${side === 'w' ? 'les Blancs' : 'les Noirs'} ${verbs.ils}`;
+    return isMine(side, voice) ? verbs.tu : verbs.il;
+}
+
+/** « que veut-il ? »: what Véra asks of every move of his; of one's own threats, « quelle est ta menace ? ». */
+export const wants = (side: Side, voice: Voice): string =>
+    (voice.viewer === null ? `que veulent ${side === 'w' ? 'les Blancs' : 'les Noirs'} ?` : isMine(side, voice) ? 'quelle est ta menace ?' : 'que veut-il ?');
+
 /** A clause supposed: « si tu reprends », « s’il reprend », « si les Blancs reprennent ». */
 export const supposing = (clause: string): string => (clause.startsWith('il ') ? `s’${clause}` : `si ${clause}`);
+/** What comes of it: « s’il reprend (gxf6), Fxg4 prend son fou ». Véra asks: « il reprend (gxf6) ? Fxg4 prend son fou ». */
+export const given = (condition: string, next: string, voice: Voice): string =>
+    speaker(voice)(`${condition}, ${next}`, `${condition.replace(/^(?:si |s’)/, '').replace(/^même (?=s)/, 'et ')} ? ${starting(next)}`);
 
 /** What a side may answer: « sur g6 »; a beginner would look for the square: « si tu joues g6 ». */
 export function onto(san: string, side: Side, voice: Voice, past = false): string {

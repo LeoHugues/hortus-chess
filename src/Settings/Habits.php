@@ -36,8 +36,14 @@ final class Habits
     /** How hard the puzzles are (App\Puzzle\Difficulty), for the training and the themes. */
     public const PUZZLE_DIFFICULTY = 'puzzle-difficulty';
 
-    /** The level the player says is theirs, for Michel (App\Review\CoachLevel): none until they correct what he took them for. */
+    /** The level the player says is theirs, for the coach (App\Review\CoachLevel): none until they correct what he took them for. */
     public const COACH_LEVEL = 'coach-level';
+
+    /**
+     * The last coach who introduced themselves to the player (Settings::COACHES): Véra does it once on the home page,
+     * for those who were here before her. Known from then on, as she is to those who chose at the welcome or in « Thème ».
+     */
+    public const COACH_MET = 'coach-met';
 
     /** The last game asked for on Lichess (App\Play\OnlineSetup): against whom, rated or not, with which pieces. */
     public const OPPONENT = 'opponent';
@@ -58,6 +64,18 @@ final class Habits
         $settings = $user->getSettings();
         $settings[self::KEY] = [$habit => $value] + (\is_array($settings[self::KEY] ?? null) ? $settings[self::KEY] : []);
         $user->setSettings($settings);
+    }
+
+    /** Whether the coaches have still to be introduced: Véra came after the player, who has not chosen since. */
+    public static function hasToMeetVera(User $player): bool
+    {
+        return 'vera' !== self::get($player, self::COACH_MET) && 'vera' !== Settings::coachOf($player)['id'];
+    }
+
+    /** To be flushed by the caller. */
+    public static function metTheCoaches(User $player): void
+    {
+        self::keep($player, self::COACH_MET, 'vera');
     }
 
     /** @return list<GameSource> the sites the player linked, Lichess first */

@@ -8,15 +8,15 @@ import { lessonDrawing } from '../chess/domain/coach/Sketch.ts';
 import { feedback, moveCue, playerSettings } from '../chess/ui/page.ts';
 import { postJson } from '../chess/ui/http.ts';
 import { celebrate, confetti, type Reward } from '../chess/ui/Celebration.ts';
-import { Coach, REACTION_DELAY } from '../chess/ui/Coach.ts';
+import { Coach, lines, REACTION_DELAY } from '../chess/ui/Coach.ts';
 import { boardPill } from '../chess/ui/BoardPill.ts';
-import { escapeHtml, type Mood, type Tone } from '../chess/domain/Michel.ts';
+import { escapeHtml, type Mood, type Tone } from '../chess/domain/Speech.ts';
 import { Chess } from 'chess.js';
 import { openSheet } from '../chess/ui/sheets.ts';
 
 /**
  * A lesson, step by step: explanations on a position, moves to find, and positions to finish against
- * the engine. Michel reads each step and reacts to the moves. Each step reached is saved; the last one
+ * the engine. The coach reads each step and reacts to the moves. Each step reached is saved; the last one
  * completes the lesson.
  */
 interface Step {
@@ -107,11 +107,11 @@ export default class extends Controller<HTMLElement> {
         this.show();
     }
 
-    /** The last step done: the lesson's ending sheet, Michel proud. */
+    /** The last step done: the lesson's ending sheet, the coach proud. */
     finish(): void {
         if (this.finishTarget.open) return;
         openSheet(this.finishTarget);
-        new Coach(this.finishCoachTarget).say({ text: 'Bravo ! Tu as tout compris. Maintenant, à toi de le placer dans tes parties !', mood: 'cheer' });
+        new Coach(this.finishCoachTarget).say(lines().lessonOver());
         confetti();
     }
 
@@ -139,9 +139,9 @@ export default class extends Controller<HTMLElement> {
             // The lesson's position is the one to solve: the player starts, no opponent move first.
             this.board = null;
             this.puzzle = new PuzzleBoard(this.boardTarget, step.fen, step.solution ?? [], {
-                onCorrect: () => this.say('Bien vu, continue !', step.body, 'happy', 'good'),
+                onCorrect: () => this.say(lines().STEP.goOn, step.body, 'happy', 'good'),
                 onWrong: () => {
-                    this.say('Pas tout à fait. Réessaie !', step.body, 'oops', 'bad');
+                    this.say(lines().STEP.wrong, step.body, 'oops', 'bad');
                     // « Recommencer » takes the place of the hint: the board waits for it.
                     this.hintTarget.hidden = true;
                     this.retryTarget.hidden = false;
@@ -204,8 +204,8 @@ export default class extends Controller<HTMLElement> {
     private solved(step: Step): void {
         feedback().play('success');
         this.completed.add(this.index);
-        this.say('Bravo !', step.success ?? step.body, 'cheer', 'good');
-        boardPill(this.frameTarget, 'Bravo !', 'good', 900);
+        this.say(lines().STEP.solved, step.success ?? step.body, 'cheer', 'good');
+        boardPill(this.frameTarget, lines().STEP.solved, 'good', 900);
         this.nextTarget.disabled = false;
         this.finishButtonTarget.disabled = false;
         this.hintTarget.disabled = true;
@@ -224,7 +224,7 @@ export default class extends Controller<HTMLElement> {
     }
 
     /**
-     * Michel reads the step: its title (or how the move went) on the bubble's first line, its text below.
+     * The coach reads the step: its title (or how the move went) on the bubble's first line, its text below.
      * A reaction to a move comes just after the move's sound.
      */
     private say(title: string, body: string, mood: Mood, tone: Tone = null, how: 'react' | 'read' | 'update' = 'react'): void {

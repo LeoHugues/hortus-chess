@@ -37,17 +37,17 @@ import { postJson } from '../chess/ui/http.ts';
 import { celebrate, confetti, type Reward } from '../chess/ui/Celebration.ts';
 import { toast } from '../chess/ui/Toast.ts';
 import { isReturning, pageAddress, recall, remember } from '../chess/ui/history.ts';
-import { Coach, type CoachPart, type PartsOptions, REACTION_DELAY, type SayOptions } from '../chess/ui/Coach.ts';
-import { analysing, escapeHtml, journeyLeft, journeyOver, moveHeadline, moveScenes, type Line, type MoveScene, reviewFailed, reviewOffer, reviewStart, reviewSummary, reviewUnanalysed, reviewVariation } from '../chess/domain/Michel.ts';
+import { Coach, type CoachPart, lines, type PartsOptions, REACTION_DELAY, type SayOptions } from '../chess/ui/Coach.ts';
+import { escapeHtml, type Line, momentsText, moveHeadline, type MoveScene, moveScenes } from '../chess/domain/Speech.ts';
 import { openSheet } from '../chess/ui/sheets.ts';
 
 /**
- * The analysis screen. For a game: its report first (the result, Michel's verdict, the accuracies, the
+ * The analysis screen. For a game: its report first (the result, the coach's verdict, the accuracies, the
  * curve, the key moments, the moves by class, what to do next), computed in the browser with Stockfish
- * the first time; then the review move by move, each move commented by Michel with its badge on the
+ * the first time; then the review move by move, each move commented by the coach with its badge on the
  * board, the engine, the opening explorer and the tablebase. For a position or a PGN: the free analysis.
  *
- * The board never changes size nor place (review.css): the report is a view laid over it, Michel speaks
+ * The board never changes size nor place (review.css): the report is a view laid over it, the coach speaks
  * in a slot of fixed height, and every strip around the board has its own.
  */
 const START = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
@@ -174,7 +174,7 @@ export default class extends Controller<HTMLElement> {
     declare readonly autoReviewValue: boolean;
     declare readonly playerValue: string; // the reviewed player's colour ("white"/"black"), or "" for a free analysis
     declare readonly resultValue: string;
-    declare readonly ratingValue: number; // the reviewed player's rating then, 0 if unknown (Michel speaks to their level)
+    declare readonly ratingValue: number; // the reviewed player's rating then, 0 if unknown (the coach speaks to their level)
     declare levelValue: string; // the level the reader says is theirs, "" if they never did
     declare readonly levelUrlValue: string;
     declare readonly namesValue: { me?: string; opponent?: string };
@@ -183,7 +183,7 @@ export default class extends Controller<HTMLElement> {
 
     private board!: BoardView;
     private arrows!: BoardArrows;
-    /** Michel's scenes for the move shown, and the board that turns to each. */
+    /** The scenes of the move shown, and the board that turns to each. */
     private scenes: MoveScene[] = [];
     private stage!: SceneBoard;
     /** His answer to a question about that move, as long as it is on the board; `found`: the move was found by the player. */
@@ -219,7 +219,7 @@ export default class extends Controller<HTMLElement> {
     private words: CoachPart[] | null = null;
     private path = ''; // the same without its query: the game's, to note the stops gone through (chess/ui/seenStops.ts)
     private reviewed: CoachedPly[] | null = null;
-    /** Michel's reading of the review (domain/coach), for the review it was made from. */
+    /** The coach's reading of the review (domain/coach), for the review it was made from. */
     private coachCache: { for: CoachedPly[]; coach: GameCoach | null } | null = null;
     private accuracy: Accuracy = {};
     private phases: PhaseStarts = { middlegame: null, endgame: null };
@@ -244,8 +244,8 @@ export default class extends Controller<HTMLElement> {
     private timers: number[] = [];
     private resizeObserver: ResizeObserver | null = null;
     private verdictSaid = false;
-    private verdict: ReturnType<typeof reviewSummary> | null = null;
-    /** Where Michel stands in the review, over the board: the report takes him into its page (placeCoach()). */
+    private verdict: Line | null = null;
+    /** Where the coach stands in the review, over the board: the report takes it into its page (placeCoach()). */
     private coachSlot: Comment | null = null;
 
     connect(): void {
@@ -256,7 +256,7 @@ export default class extends Controller<HTMLElement> {
         this.load(this.pgnValue, this.fenValue);
         this.gameMoves = this.moves;
         if (this.hasCoachTarget) {
-            this.coachSlot = document.createComment(' Michel ');
+            this.coachSlot = document.createComment(' coach ');
             this.coachTarget.before(this.coachSlot);
             this.coach = new Coach(this.coachTarget);
         }
@@ -275,14 +275,14 @@ export default class extends Controller<HTMLElement> {
             this.accuracy = this.accuracyValue;
         }
         this.phases = phaseStarts([this.startFen, ...this.gameMoves.map((m) => m.after)]);
-        // The engine runs by itself on a free analysis; on a game, Michel's review comes first.
+        // The engine runs by itself on a free analysis; on a game, the coach's review comes first.
         this.engineToggleTarget.checked = !this.isGame;
         this.selectPanel('engine');
         this.element.addEventListener('keydown', this.onKey);
         // A phone: the options open over the board; a wide screen shows them beside it (layout()).
         this.resizeObserver = new ResizeObserver(() => this.layout());
         this.resizeObserver.observe(this.element);
-        // The room under the board also changes with Michel over it, who is in the page of the report at first.
+        // The room under the board also changes with the coach over it, who is in the page of the report at first.
         this.resizeObserver.observe(this.panelAreaTarget.parentElement!);
         // A touch on the board closes the panel opened over it.
         this.frameTarget.addEventListener('pointerdown', () => this.closePanel());
@@ -314,7 +314,7 @@ export default class extends Controller<HTMLElement> {
             this.setState('offer');
             const estimate = formatDuration(estimateSeconds(this.moves.length + 1));
             if (this.hasEstimateTarget) this.estimateTarget.textContent = `≈ ${estimate}`;
-            this.speak(reviewOffer(estimate), this.plainTitle('Analyse de la partie'), { animate: false });
+            this.speak(lines().reviewOffer(estimate), this.plainTitle('Analyse de la partie'), { animate: false });
         }
     }
 
@@ -333,7 +333,7 @@ export default class extends Controller<HTMLElement> {
     }
 
     /**
-     * Michel at the top of the report, a part of its page that scrolls away with it; in the review, in his place
+     * The coach at the top of the report, a part of its page that scrolls away with it; in the review, in its place
      * over the board, which never moves.
      */
     private placeCoach(view: View): void {
@@ -430,7 +430,7 @@ export default class extends Controller<HTMLElement> {
     }
 
     /**
-     * « Suivant »: what Michel is showing, up to its end; then the moves, played one by one, slowly enough to follow the game,
+     * « Suivant »: what the coach is showing, up to its end; then the moves, played one by one, slowly enough to follow the game,
      * up to the next moment where he has something to say (a slip, a feat); else the next move. Tapped again while the moves
      * go by, it goes straight to that moment.
      */
@@ -546,8 +546,7 @@ export default class extends Controller<HTMLElement> {
     private introduce({ kind, teaser }: Moment): void {
         window.clearTimeout(this.commentTimer);
         this.stage.open([this.shown(this.current)], [{ at: 0, shapes: [] }]);
-        const played = `Tu as joué <strong>${escapeHtml(frenchSan(this.moves[this.current - 1]!.san))}</strong>.`;
-        this.speak({ text: `${played} ${kind === 'chance' ? 'Tu avais mieux : regarde.' : 'Regarde la suite.'}`, mood: 'think', tone: 'sun' }, this.plainTitle(teaser));
+        this.speak(lines().stopIntro(escapeHtml(frenchSan(this.moves[this.current - 1]!.san)), kind === 'chance'), this.plainTitle(teaser));
     }
 
     private askQuiz({ index }: Moment, quiz: Quiz): void {
@@ -571,7 +570,7 @@ export default class extends Controller<HTMLElement> {
         this.speak({ text: quiz.text, mood: 'think', tone: 'sun' }, this.plainTitle(quiz.title));
     }
 
-    /** A square touched while Michel asks for a piece. */
+    /** A square touched while the coach asks for a piece. */
     private touched(square: string): void {
         const { quiz } = this;
         if (!quiz || quiz.done || quiz.quiz.does !== 'touch' || !new Chess(this.shownFen).get(square as ChessSquare)) return;
@@ -586,7 +585,7 @@ export default class extends Controller<HTMLElement> {
         if (all && quiz.found.length < answers.length) {
             feedback().play('select');
             this.board.mark(quiz.found);
-            this.speak({ text: 'En voilà une. Et l’autre ? Touche-la.', mood: 'happy', tone: 'sun' }, this.plainTitle('Oui !'));
+            this.speak({ text: 'En voilà une. Et l’autre ? Touche-la.', mood: 'happy', tone: 'sun' }, this.plainTitle(lines().ONE_OF_TWO));
             return;
         }
         feedback().play('success');
@@ -600,7 +599,7 @@ export default class extends Controller<HTMLElement> {
         const { answers, after, shown } = quiz.quiz;
         if (answers.includes(move.lan)) {
             feedback().play('success');
-            // Michel goes on from the move just found, when it is the one he shows.
+            // The coach goes on from the move just found, when it is the one shown.
             const answer = shown && move.lan === answers[0] ? this.answerTo(shown) : null;
             if (answer) this.showAnswer(answer, move);
             else this.settle(move.lan);
@@ -709,7 +708,7 @@ export default class extends Controller<HTMLElement> {
 
     // —— « Pourquoi ? », « Que jouer ? », « À toi » ——
 
-    /** A question about the move shown: Michel plays his answer on the board; asked again, from the start. */
+    /** A question about the move shown: the coach plays the answer on the board; asked again, from the start. */
     async ask(event: Event): Promise<void> {
         const question = (event.currentTarget as HTMLElement).dataset.question as Question;
         const answer = this.answerTo(question);
@@ -725,9 +724,9 @@ export default class extends Controller<HTMLElement> {
         return this.answers.demonstrate(at - 1, question);
     }
 
-    /** Who answers: Michel with the engine's lines, or, for a review older than them, with the board alone. */
+    /** Who answers: the coach with the engine's lines, or, for a review older than them, with the board alone. */
     private get answers(): Pick<GameCoach, 'demonstrate' | 'tried'> {
-        return this.gameCoach() ?? new PlainCoach(this.reviewed!, this.gameMoves, this.player);
+        return this.gameCoach() ?? new PlainCoach(this.reviewed!, this.gameMoves, this.player, playerSettings().coach);
     }
 
     /** @param found the move just found by the player: it is on the board already */
@@ -768,7 +767,7 @@ export default class extends Controller<HTMLElement> {
         const tone = answer.found || answer.question === 'play' ? 'good' : null;
         // Straight from the question: the move played comes first.
         const own = answer.question === 'why' && this.quiz && !this.quiz.quiz.after.length ? `Tu as joué <strong>${escapeHtml(frenchSan(ply.san))}</strong>. ` : '';
-        const first = answer.found && answer.question === 'play' ? 'Bravo ! ' : own;
+        const first = answer.found && answer.question === 'play' ? `${lines().FOUND} ` : own;
         const parts = answer.beats.map(({ phrases, shapes }, i): CoachPart => ({
             line: { text: `${i === 0 ? first : ''}${phrases.join(' ')}`, mood, tone },
             titleHtml: title,
@@ -798,7 +797,7 @@ export default class extends Controller<HTMLElement> {
             const at = about === 'move' || about === 'answer' ? this.current : this.current - 1;
             // Nearly as good is not as good: the evaluation is that of the best move.
             const other = !!found && about === 'instead' && found.lan !== ply.best;
-            const lesson = found ? `Oui, ${frenchSan(found.san)} !` : this.answer?.question === 'play' ? moment.remedy ?? moment.lesson : moment.lesson;
+            const lesson = found ? lines().foundTitle(frenchSan(found.san)) : this.answer?.question === 'play' ? moment.remedy ?? moment.lesson : moment.lesson;
             // The sign of the move beside what it costs; not where the lines compared say it already.
             const sign = this.answer?.question === 'why' ? classBadge(ply.class, false).outerHTML : '';
             return `${this.plainTitle(lesson)}${other ? '' : moment.compared.length && this.level === 'confirme' ? sign : this.shownEval(at) || sign}`;
@@ -806,7 +805,7 @@ export default class extends Controller<HTMLElement> {
         const heads = { move: this.verdictHead(ply), instead: this.plainTitle(`À la place de ${san}`), answer: this.plainTitle('Ta réponse'), chance: this.plainTitle('L’occasion') };
         const from = about === 'instead' || about === 'chance' ? this.current - 1 : this.current;
         const evaluation = found && found.lan !== ply.best ? '' : frenchEval(this.evalAfter(from));
-        return `${found ? this.plainTitle('Trouvé !') : heads[about]}<span class="coach-head-eval">${evaluation}</span>`;
+        return `${found ? this.plainTitle(lines().foundTitle()) : heads[about]}<span class="coach-head-eval">${evaluation}</span>`;
     }
 
     /** Off the review (a variation, a game not analysed yet), the engine answers « Que jouer ? »: its move, played on. */
@@ -853,7 +852,7 @@ export default class extends Controller<HTMLElement> {
         this.stage.close();
         feedback().play('select');
         window.clearTimeout(this.commentTimer);
-        this.speak({ text: `Trouve mieux que <strong>${escapeHtml(frenchSan(ply.san))}</strong> : joue ton coup sur l’échiquier.`, mood: 'think', tone: 'sun' }, this.plainTitle('À toi'));
+        this.speak(lines().retryStart(escapeHtml(frenchSan(ply.san))), this.plainTitle('À toi'));
         this.renderActions();
     }
 
@@ -867,10 +866,10 @@ export default class extends Controller<HTMLElement> {
             return;
         }
         if (move.lan === this.gameMoves[ply - 1]?.lan) {
-            this.speak({ text: `C’est le coup de la partie, <strong>${escapeHtml(frenchSan(played))}</strong> : cherche autre chose !`, mood: 'think', tone: 'sun' }, this.plainTitle('À toi'));
+            this.speak(lines().retrySame(escapeHtml(frenchSan(played))), this.plainTitle('À toi'));
         } else {
-            const text = this.quiz?.quiz.wrong(move.lan) ?? `<strong>${escapeHtml(frenchSan(move.san))}</strong> ? Il y a mieux… Essaie encore.`;
-            this.speak({ text, mood: 'oops', tone: 'sun' }, this.plainTitle(this.quiz ? 'Cherche encore' : 'À toi'));
+            const said = lines().retryWrong(escapeHtml(frenchSan(move.san)));
+            this.speak({ ...said, text: this.quiz?.quiz.wrong(move.lan) ?? said.text }, this.plainTitle(this.quiz ? 'Cherche encore' : 'À toi'));
         }
         feedback().play('error');
         window.setTimeout(() => this.board.setPosition(...this.position(this.current)), 450);
@@ -937,7 +936,7 @@ export default class extends Controller<HTMLElement> {
         button?.setAttribute('aria-busy', String(busy));
     }
 
-    /** The actions that depend on the move shown, and on what Michel is showing of it. */
+    /** The actions that depend on the move shown, and on what the coach is showing of it. */
     private renderActions(): void {
         if (!this.hasNextHintTarget) {
             // The free analysis: « Suivant » is the next move.
@@ -1004,7 +1003,7 @@ export default class extends Controller<HTMLElement> {
         keepSeenStops(this.path, []);
     }
 
-    /** Which questions Michel can answer about the move shown, the one he is answering, and whether he has done. */
+    /** Which questions the coach can answer about the move shown, the one being answered, and whether it is done. */
     private renderQuestions(): void {
         const { answer } = this;
         const over = !this.stage.walking && !this.coach?.more;
@@ -1130,7 +1129,7 @@ export default class extends Controller<HTMLElement> {
         this.show(from, true, false);
     }
 
-    // —— The review of the game by Michel and Stockfish ——
+    // —— The review of the game by the coach and Stockfish ——
 
     async runReview(): Promise<void> {
         if (!this.gameMoves.length || this.reviewing) return;
@@ -1153,7 +1152,7 @@ export default class extends Controller<HTMLElement> {
 
         const positions = [this.startFen, ...this.gameMoves.map((m) => m.after)];
         const evals: PositionEval[] = [];
-        // The engine's best line in each position: what Michel reads the moves with (domain/coach/Evidence.ts).
+        // The engine's best line in each position: what the coach reads the moves with (domain/coach/Evidence.ts).
         const probes: Array<ProbeLine | null> = [];
         // The engine's second choice: a simpler move nearly as good, offered after a mistake.
         const seconds: Array<ProbeLine | null> = [];
@@ -1167,7 +1166,7 @@ export default class extends Controller<HTMLElement> {
                 const newStage = progress < 30 ? 0 : progress < 70 ? 1 : 2;
                 if (newStage !== stage) {
                     stage = newStage;
-                    this.speak(analysing(progress), this.plainTitle('Analyse en cours'));
+                    this.speak(lines().analysing(progress), this.plainTitle('Analyse en cours'));
                 }
                 this.renderProgress(progress, i, positions.length, performance.now() - started);
                 const chess = new Chess(fen);
@@ -1199,7 +1198,7 @@ export default class extends Controller<HTMLElement> {
             this.engineToggleTarget.disabled = false;
             this.rerunButtonTargets.forEach((b) => (b.disabled = false));
             this.setState('error');
-            this.speak(reviewFailed(), this.plainTitle('Analyse interrompue'));
+            this.speak(lines().reviewFailed(), this.plainTitle('Analyse interrompue'));
             feedback().play('error');
             return;
         }
@@ -1240,7 +1239,7 @@ export default class extends Controller<HTMLElement> {
 
     /**
      * After the evaluations, the lines that explain the moves (domain/coach/Evidence.ts): the threat each
-     * move makes, the recaptures that lose. Without them, Michel comments the old way.
+     * move makes, the recaptures that lose. Without them, the moves are commented the old way.
      */
     private async investigate(plies: ReviewedPly[], probes: Array<ProbeLine | null>): Promise<Array<PlyEvidence | undefined>> {
         const engine = this.engine;
@@ -1256,7 +1255,7 @@ export default class extends Controller<HTMLElement> {
                 this.progressFillTarget.style.transform = `scaleX(${progress / 100})`;
                 this.progressValueTarget.textContent = `${progress} %`;
                 this.progressTarget.setAttribute('aria-valuenow', String(progress));
-                this.progressTextTarget.textContent = 'Michel cherche les idées de chaque coup…';
+                this.progressTextTarget.textContent = `${lines().NAME} cherche les idées de chaque coup…`;
             });
         } catch {
             return [];
@@ -1321,7 +1320,7 @@ export default class extends Controller<HTMLElement> {
         }
         feedback().play(moveCue(move));
         if (this.stage.here > 0) {
-            // On from a position Michel was showing: a variation, by the moves that led there.
+            // On from a position the coach was showing: a variation, by the moves that led there.
             const { ply, since } = this.standing;
             this.stage.close();
             if (since.length) {
@@ -1365,7 +1364,7 @@ export default class extends Controller<HTMLElement> {
         const ahead = ply > this.shownPly;
         if (setBoard) {
             const [fen, last] = this.position(ply);
-            // From an answer of Michel's, back on the game first, so that only the last move is seen.
+            // From an answer of the coach's, back on the game first, so that only the last move is seen.
             if (fen !== this.stage.fen) this.stage.leave();
             this.board.setPosition(fen, last);
             if (sound && ahead && ply > 0) feedback().play(moveCue(this.moves[ply - 1]!));
@@ -1424,7 +1423,7 @@ export default class extends Controller<HTMLElement> {
         });
     }
 
-    /** The board has come to another position of what Michel shows: what goes with a position follows. */
+    /** The board has come to another position of what the coach shows: what goes with a position follows. */
     private restaged({ move }: Shown, seen: boolean): void {
         if (move && seen) feedback().play(moveCue(move));
         this.engineMove = null;
@@ -1436,7 +1435,7 @@ export default class extends Controller<HTMLElement> {
         void this.tablebase();
     }
 
-    /** Where the board stands: the ply of the game it comes from, and the moves Michel has played since. */
+    /** Where the board stands: the ply of the game it comes from, and the moves the coach has played since. */
     private get standing(): { ply: number; since: Move[] } {
         let ply = this.current;
         let since: Move[] = [];
@@ -1496,21 +1495,21 @@ export default class extends Controller<HTMLElement> {
     }
 
     /**
-     * What Michel says of a move of the review as one comes to it: his scenes (domain/coach), when the review kept the engine's
+     * What is said of a move of the review as one comes to it: its scenes (domain/coach), when the review kept the engine's
      * lines; else what the position alone tells (domain/Insight.ts), and, after a mistake, the answer that punishes it.
      */
     private reading(at: number): Scene[] {
         const move = this.moves[at - 1];
         if (!move) return [];
-        const viewer = this.isGame ? this.player : null;
+        const options = { viewer: this.isGame ? this.player : null, coach: playerSettings().coach };
         const ply = this.plyAt(at);
         const coach = ply && this.gameCoach();
         if (coach) return coach.commentAt(at - 1)?.scenes ?? [];
-        return (ply && isError(ply.class) ? explainMistake(move.before, move.lan, this.replyTo(at), { viewer }) : explainMove(move.before, move.lan, { viewer, last: this.moves[at - 2] ?? null })).scenes;
+        return (ply && isError(ply.class) ? explainMistake(move.before, move.lan, this.replyTo(at), options) : explainMove(move.before, move.lan, { ...options, last: this.moves[at - 2] ?? null })).scenes;
     }
 
     /**
-     * The scenes of a move. A move of the review has them all; off the game, or on a board without Michel's bubble to turn
+     * The scenes of a move. A move of the review has them all; off the game, or on a board without the coach's bubble to turn
      * them, there is one: the first drawing on the position shown.
      */
     private scenesOf(at: number): MoveScene[] {
@@ -1518,7 +1517,7 @@ export default class extends Controller<HTMLElement> {
         const praise = ply && this.coach ? this.moments.find(({ index }) => index + 1 === at)?.praise : null;
         if (praise) return [{ text: praise.text, mood: 'cheer', tone: 'good', shapes: praise.shapes }];
         const scenes = this.reading(at);
-        if (ply && this.coach) return moveScenes(ply.class, frenchSan(ply.san), this.isMine(at - 1), scenes);
+        if (ply && this.coach) return moveScenes(lines().commentMove(ply.class, frenchSan(ply.san), this.isMine(at - 1)), scenes);
         return scenes.filter((scene) => scene.shapes.length).slice(0, 1).map((scene) => ({ ...scene, text: scene.phrases.join(' '), mood: 'think' }));
     }
 
@@ -1531,16 +1530,13 @@ export default class extends Controller<HTMLElement> {
     }
 
     private coachOptions(): CoachOptions {
-        return { viewer: this.isGame ? this.player : null, level: this.level, habits: this.habitsValue, result: this.result, first: this.firstColor };
+        return { viewer: this.isGame ? this.player : null, level: this.level, coach: playerSettings().coach, habits: this.habitsValue, result: this.result, first: this.firstColor };
     }
 
     /**
-     * Michel speaks in the review's bubble: a headline (the move's quality and the evaluation, or what
-     * the line is), then his words.
-     */
-    /**
-     * Michel's words in the review and the report are read, move after move: they are there at once, with
-     * the board, not written word by word.
+     * The coach speaks in the review's bubble: a headline (the move's quality and the evaluation, or what the line is), then
+     * the words. In the review and the report they are read, move after move: they are there at once, with the board, not
+     * written word by word.
      */
     private speak(line: Line, title: string, options: SayOptions = {}): void {
         this.words = null;
@@ -1581,7 +1577,7 @@ export default class extends Controller<HTMLElement> {
     }
 
     /**
-     * Michel's word on the move shown, with the board; while a long press runs through the moves, once they
+     * The coach's word on the move shown, with the board; while a long press runs through the moves, once they
      * stop going by (120 ms).
      */
     private renderComment(delay = this.held ? TIMING.coach : 0): void {
@@ -1594,16 +1590,16 @@ export default class extends Controller<HTMLElement> {
                 return;
             }
             if (this.variationFrom !== null && this.current > this.variationFrom) {
-                this.speak(reviewVariation(frenchSan(this.moves[this.current - 1]!.san), this.scenes[0]?.text), this.plainTitle(`Ta variante · ${this.moveName(this.current - 1)}`));
+                this.speak(lines().reviewVariation(frenchSan(this.moves[this.current - 1]!.san), this.scenes[0]?.text), this.plainTitle(`Ta variante · ${this.moveName(this.current - 1)}`));
                 return;
             }
             if (!this.reviewed) {
                 const [scene] = this.scenes;
-                this.speak(scene ?? reviewUnanalysed(), this.current > 0 ? this.plainTitle(this.moveName(this.current - 1)) : '');
+                this.speak(scene ?? lines().reviewUnanalysed(), this.current > 0 ? this.plainTitle(this.moveName(this.current - 1)) : '');
                 return;
             }
             if (this.current === 0) {
-                this.speak(reviewStart(this.moments.length > 0), this.plainTitle('Position de départ'));
+                this.speak(lines().reviewStart(this.moments.length > 0), this.plainTitle('Position de départ'));
                 return;
             }
             const ply = this.plyAt(this.current);
@@ -1626,7 +1622,7 @@ export default class extends Controller<HTMLElement> {
         const rank = Number(move.to[1]);
         const white = this.board.orientation === 'white';
         const [column, row] = white ? [file, 8 - rank] : [7 - file, rank - 1];
-        // In the corner of the square where it hides none of Michel's arrows; inside the square along the board's edge.
+        // In the corner of the square where it hides none of the coach's arrows; inside the square along the board's edge.
         const strokes = this.stage.onMove.filter((shape) => shape.kind !== 'ring');
         const { left, low } = freeCorner(move.to, strokes, this.board.orientation);
         const holder = document.createElement('div');
@@ -1680,7 +1676,7 @@ export default class extends Controller<HTMLElement> {
         const fen = this.shownFen;
         const id = ++this.searchId;
         if (this.reviewing) {
-            // The engine is Michel's for now: the bar shows nothing yet.
+            // The engine is the coach's for now: the bar shows nothing yet.
             this.renderEval(null);
             return;
         }
@@ -1777,7 +1773,7 @@ export default class extends Controller<HTMLElement> {
         this.renderEngineArrow();
     }
 
-    /** The engine's move, on a board where Michel shows nothing: one message at a time. */
+    /** The engine's move, on a board where the coach shows nothing: one message at a time. */
     private renderEngineArrow(): void {
         const free = !!this.engineMove && !this.stage.drawn && !this.answer;
         this.board.setShapes(free ? [this.board.arrow(this.engineMove!, 'hint')] : [], false);
@@ -1904,7 +1900,7 @@ export default class extends Controller<HTMLElement> {
             ring.querySelector<SVGCircleElement>('.value')!.style.strokeDashoffset = '100';
             ring.querySelector('strong')!.textContent = '—';
         }
-        this.accuracyHintTarget.textContent = 'Michel compte…';
+        this.accuracyHintTarget.textContent = `${lines().NAME} compte…`;
         this.phasesTarget.replaceChildren();
         this.phasesTarget.classList.add('is-waiting');
         this.graphTarget.replaceChildren();
@@ -1916,7 +1912,7 @@ export default class extends Controller<HTMLElement> {
     }
 
     /**
-     * The report, revealed in order: Michel speaks at once, the rings fill and count (0 ms, then 120 ms),
+     * The report, revealed in order: the coach speaks at once, the rings fill and count (0 ms, then 120 ms),
      * the mistakes pop on the curve from left to right (up to 600 ms), the phases, then the moments and
      * the counts rise below (from 120 ms: nothing to read waits long). « light » when the page opens on a
      * report already made.
@@ -1928,7 +1924,7 @@ export default class extends Controller<HTMLElement> {
         this.element.style.setProperty('--reveal', mode === 'full' ? '1' : '0');
         this.element.classList.toggle('is-revealing', mode === 'full');
         this.accuracyHintTarget.textContent = '';
-        // Michel's verdict.
+        // The coach's verdict.
         this.sayVerdict(false);
         // The rings fill up, and the numbers count.
         ([player, opponent] as Color[]).forEach((color, index) => {
@@ -1960,11 +1956,11 @@ export default class extends Controller<HTMLElement> {
         if (!this.coach) return;
         const state = this.element.dataset.state as State;
         if (state === 'offer') {
-            this.speak(reviewOffer(formatDuration(estimateSeconds(this.gameMoves.length + 1, 1.1))), this.plainTitle('Analyse de la partie'), { animate });
+            this.speak(lines().reviewOffer(formatDuration(estimateSeconds(this.gameMoves.length + 1, 1.1))), this.plainTitle('Analyse de la partie'), { animate });
             return;
         }
         if (state === 'error') {
-            this.speak(reviewFailed(), this.plainTitle('Analyse interrompue'), { animate });
+            this.speak(lines().reviewFailed(), this.plainTitle('Analyse interrompue'), { animate });
             return;
         }
         if (state === 'progress' || !this.reviewed) return;
@@ -1972,21 +1968,22 @@ export default class extends Controller<HTMLElement> {
         const { result } = this;
         // The verdict is drawn once; going back to the report shows it again as it was.
         if (this.journeyDone) {
-            this.speak(journeyOver(this.keptStops().length, this.overBefore), this.plainTitle(this.overBefore ? 'À retenir' : 'C’est fini !'), { animate });
+            this.speak(lines().journeyOver(this.keptStops().length, this.overBefore), this.plainTitle(lines().journeyOverTitle(this.overBefore)), { animate });
             return;
         }
         if (this.passed.size) {
-            this.speak(journeyLeft(this.moments.length - this.passed.size), this.plainTitle('On continue ?'), { animate });
+            this.speak(lines().journeyLeft(this.moments.length - this.passed.size), this.plainTitle('On continue ?'), { animate });
             return;
         }
-        if (!this.verdictSaid) this.verdict = reviewSummary(this.accuracy[this.player] ?? null, mine.filter((p) => p.class === 'blunder').length, mine.filter((p) => p.class === 'mistake').length, result);
+        if (!this.verdictSaid) this.verdict = lines().reviewSummary(this.accuracy[this.player] ?? null, mine.filter((p) => p.class === 'blunder').length, mine.filter((p) => p.class === 'mistake').length, result);
         const story = this.gameCoach()?.story(this.player, result, this.firstColor);
         if (story) {
-            const [first = '', second = ''] = story.text.match(/(?:[^.!?]|\.(?=\S))+[.!?]+(?:\s|$)/g) ?? [story.text];
+            const sentences = story.text.match(/(?:[^.!?]|\.(?=\S))+[.!?]+(?:\s|$)/g) ?? [story.text];
+            // Two sentences, and the answer if the second one asks.
+            const word = sentences.slice(0, /\?\s*$/.test(sentences[1] ?? '') ? 3 : 2).join('').trim();
             const told = this.moments.find(({ index }) => index === story.ply);
-            const count = this.moments.length;
-            const chosen = count ? `J’ai choisi ${count > 1 ? `${['', '', 'deux', 'trois', 'quatre', 'cinq'][count]} moments` : 'un moment'} à revoir.` : '';
-            this.speak({ text: `${first}${second}${chosen}`.trim(), mood: story.mood, tone: null }, this.plainTitle(this.level === 'debutant' && told?.kind === 'fine' ? told.lesson : story.title), { animate: animate && !this.verdictSaid });
+            const chosen = this.moments.length ? ` J’ai choisi ${momentsText(this.moments.length)} à revoir.` : '';
+            this.speak({ text: `${word}${chosen}`, mood: story.mood, tone: null }, this.plainTitle(this.level === 'debutant' && told?.kind === 'fine' ? told.lesson : story.title), { animate: animate && !this.verdictSaid });
         } else this.speak(this.verdict!, this.plainTitle('Le bilan'), { animate: animate && !this.verdictSaid });
         this.verdictSaid = true;
     }
@@ -2200,11 +2197,11 @@ export default class extends Controller<HTMLElement> {
         this.element.dataset.level = this.level;
         this.levelNameTarget.textContent = LEVEL_NAMES[this.level];
         this.momentsTitleTarget.textContent = done || !moments.length ? 'Les moments' : moments.length > 1 ? `${moments.length} moments à revoir` : 'Un moment à revoir';
-        this.dockLabelTarget.textContent = this.passed.size && !done ? 'Continuer avec Michel' : 'Revoir avec Michel';
+        this.dockLabelTarget.textContent = `${this.passed.size && !done ? 'Continuer' : 'Revoir'} avec ${lines().NAME}`;
         const stops = moments.map((moment, i) => this.cardOf(moment, i));
         this.keepersTarget.replaceChildren(...(done ? this.keptStops().map((moment) => this.cards!.keeper(stops[moments.indexOf(moment)]!, moments.indexOf(moment), this.habitOf(moment))) : []));
         if (moments.length) this.momentsTarget.replaceChildren(...this.cards.list(stops));
-        // Reviewed before Michel read the engine's lines, or nothing there that he can explain, or nothing wrong.
+        // Reviewed before the engine's lines were read, or nothing there that can be explained, or nothing wrong.
         else this.momentsTarget.replaceChildren(noMoment(!this.gameCoach() ? 'old' : this.reviewed.some((ply, i) => this.isMine(i) && isError(ply.class) && ply.class !== 'inaccuracy') ? 'subtle' : 'clean'));
         this.renderTraining();
     }

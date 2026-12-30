@@ -5,12 +5,13 @@ import { isReturning, pageAddress, recall, remember } from '../chess/ui/history.
 import { postJson } from '../chess/ui/http.ts';
 import { celebrate, type Reward } from '../chess/ui/Celebration.ts';
 import { toast } from '../chess/ui/Toast.ts';
-import { Coach, REACTION_DELAY } from '../chess/ui/Coach.ts';
+import { Coach, lines, REACTION_DELAY } from '../chess/ui/Coach.ts';
 import { confetti } from '../chess/ui/Celebration.ts';
 import { BoardArrows } from '../chess/ui/BoardArrows.ts';
 import { Refuter } from '../chess/ui/Refuter.ts';
-import { escapeHtml, type Line, puzzleAgain, puzzleCorrect, puzzleHint, puzzleRetry, puzzleSolution, puzzleSolved, puzzleStart, type PuzzleStreak, puzzleStreakLine, puzzleTrait, puzzleWrong } from '../chess/domain/Michel.ts';
-import { puzzleStart as lichessPuzzleStart, type LichessPuzzleData, type PuzzleStart } from '../chess/domain/LichessPuzzle.ts';
+import { playerSettings } from '../chess/ui/page.ts';
+import { escapeHtml, type Line, type PuzzleStreak, puzzleTrait } from '../chess/domain/Speech.ts';
+import { puzzleStart, type LichessPuzzleData, type PuzzleStart } from '../chess/domain/LichessPuzzle.ts';
 import { type PuzzleReading, readPuzzle } from '../chess/domain/coach/PuzzleCoach.ts';
 import { levelOf } from '../chess/domain/coach/Pedagogy.ts';
 import { parseUci, type Uci } from '../chess/domain/types.ts';
@@ -22,16 +23,16 @@ import { Chess } from 'chess.js';
  * the first verdict: solved, or the first mistake (as on Lichess); going on afterwards is for learning
  * only. The server sends it on to Lichess, which moves the rating.
  */
-/** The reward (XP, confetti) comes after the square, the sound and Michel (docs/refonte-ui.md, « Retours »). */
+/** The reward (XP, confetti) comes after the square, the sound and the coach (docs/refonte-ui.md, « Retours »). */
 const REWARD_DELAY = 450;
-/** Michel's word on the streak comes once he has said the verdict. */
+/** The coach's word on the streak comes after the one on the puzzle. */
 const STREAK_DELAY = 1600;
 
 type State = 'playing' | 'failed' | 'done';
 /** How it ended: solved alone, solved with help (a hint, a mistake), or the solution shown. */
 type Verdict = 'solved' | 'helped' | 'shown';
 
-/** The verdict, at the top of Michel's bubble once it is over. */
+/** The verdict, at the top of the bubble once it is over. */
 const VERDICT: Record<Verdict, string> = {
     solved: 'Réussi du premier coup',
     helped: 'Réussi avec de l’aide',
@@ -50,7 +51,7 @@ interface SavedPuzzle extends PuzzleReplay {
     again?: boolean;
 }
 
-/** A theme of the puzzle (App\Puzzle\PuzzleThemes::labels), said by Michel once it is over. */
+/** A theme of the puzzle (App\Puzzle\PuzzleThemes::labels), said once it is over. */
 interface PuzzleTheme {
     tag: string;
     name: string;
@@ -110,7 +111,7 @@ export default class extends Controller<HTMLElement> {
     /** The moves found by the player. */
     private found = 0;
     private verdict: Verdict | null = null;
-    /** Michel walks through the solution: each position shown gets his word and his drawings. */
+    /** The coach walks through the solution: each position shown gets its word and its drawings. */
     private explaining = false;
     /** The puzzle done again from the start, once it is over: for learning only, the verdict stays the first one. */
     private again = false;
@@ -119,13 +120,13 @@ export default class extends Controller<HTMLElement> {
     connect(): void {
         this.address = pageAddress();
         this.coach = new Coach(this.coachTarget);
-        this.start = lichessPuzzleStart(this.puzzleValue);
+        this.start = puzzleStart(this.puzzleValue);
         const saved = isReturning() ? recall<SavedPuzzle>('puzzle', this.address) : null;
         const back = saved?.id === this.puzzleValue.id ? saved : null;
         this.puzzle = this.mount(back ?? undefined);
         this.arrows = new BoardArrows(this.arrowsTarget, () => this.puzzle.board.ground);
         if (back) {
-            // As it was left: the result already sent, the same buttons, Michel's last words (in the snapshot).
+            // As it was left: the result already sent, the same buttons, the coach's last words (in the snapshot).
             this.recorded = back.recorded;
             this.hints = back.hints;
             this.found = back.found ?? 0;
@@ -137,7 +138,7 @@ export default class extends Controller<HTMLElement> {
                 if (back.verdict) this.showTrait();
             }
         } else {
-            this.coach.say(puzzleStart());
+            this.coach.say(lines().puzzleStart());
         }
         this.renderView();
     }
@@ -160,10 +161,10 @@ export default class extends Controller<HTMLElement> {
         return new PuzzleBoard(this.boardTarget, this.start.fen, this.start.moves, {
             onCorrect: (progress) => {
                 this.found = progress.found;
-                this.coach.say(puzzleCorrect(), { delay: REACTION_DELAY });
+                this.coach.say(lines().puzzleCorrect(), { delay: REACTION_DELAY });
             },
             onWrong: (uci, fen) => {
-                this.coach.say(puzzleWrong(), { delay: REACTION_DELAY });
+                this.coach.say(lines().puzzleWrong(), { delay: REACTION_DELAY });
                 this.show('failed');
                 void this.refute(fen, uci);
                 void this.record(false);
@@ -172,12 +173,12 @@ export default class extends Controller<HTMLElement> {
                 const clean = !this.puzzle.session.wasHelped();
                 this.found = this.puzzle.session.progress.total;
                 if (this.again) {
-                    // Done again: Michel says so, the first verdict stays.
-                    this.coach.say(this.withThemes(puzzleAgain(clean)), { delay: REACTION_DELAY });
+                    // Done again: it is said, the first verdict stays.
+                    this.coach.say(this.withThemes(lines().puzzleAgain(clean)), { delay: REACTION_DELAY });
                     this.finish(this.verdict ?? 'shown');
                     return;
                 }
-                this.coach.say(this.withThemes(puzzleSolved(clean)), { delay: REACTION_DELAY });
+                this.coach.say(this.withThemes(lines().puzzleSolved(clean)), { delay: REACTION_DELAY });
                 if (clean) window.setTimeout(() => confetti(40), REWARD_DELAY);
                 this.finish(clean ? 'solved' : 'helped');
                 void this.record(true);
@@ -186,7 +187,7 @@ export default class extends Controller<HTMLElement> {
         }, replay ? { replay } : {});
     }
 
-    /** What the wrong move allows: Michel says it, the answer drawn on the board. */
+    /** What the wrong move allows: the coach says it, the answer drawn on the board. */
     private async refute(fen: string, wrong: Uci): Promise<void> {
         const puzzle = this.puzzle;
         const said = await this.refuter.explain(fen, wrong);
@@ -197,7 +198,7 @@ export default class extends Controller<HTMLElement> {
     }
 
     /**
-     * Help, a step at a time: first the idea, in Michel's words (when the puzzle has one he can tell
+     * Help, a step at a time: first the idea, in the coach's words (when the puzzle has one that can be told
      * without the move), then the piece to move, then the move's arrow. Each counts as help.
      */
     hint(): void {
@@ -212,13 +213,13 @@ export default class extends Controller<HTMLElement> {
         }
         const level = (idea ? this.hints - 1 : this.hints) as 1 | 2;
         this.puzzle.hint(level);
-        this.coach.say(puzzleHint(level));
+        this.coach.say(lines().puzzleHint(level));
     }
 
     retry(): void {
         this.puzzle.retry();
         this.show('playing');
-        this.coach.say(puzzleRetry());
+        this.coach.say(lines().puzzleRetry());
     }
 
     /** « Refaire », once it is over: the puzzle again from the opponent's move, for learning (the result is kept). */
@@ -232,19 +233,19 @@ export default class extends Controller<HTMLElement> {
         this.puzzle = this.mount();
         this.show('playing');
         this.showTrait();
-        this.coach.say(puzzleRetry());
+        this.coach.say(lines().puzzleRetry());
         this.renderView();
     }
 
     async solution(): Promise<void> {
         this.finish('shown');
-        this.coach.say(this.withThemes(puzzleSolution()));
+        this.coach.say(this.withThemes(lines().puzzleSolution()));
         if (!this.recorded) void this.record(false);
         await this.puzzle.showSolution();
     }
 
     /**
-     * « Comprendre »: Michel walks through the solution from the opponent's move, a move at each tap, then
+     * « Comprendre »: the coach walks through the solution from the opponent's move, a move at each tap, then
      * says the idea of the puzzle; at the end, « Revoir » starts again.
      */
     explain(): void {
@@ -263,7 +264,7 @@ export default class extends Controller<HTMLElement> {
         visit(this.nextUrlValue, { action: 'replace' });
     }
 
-    /** One move back, to look at the opponent's move again; once it is over, Michel tells each move. */
+    /** One move back, to look at the opponent's move again; once it is over, each move is told. */
     back(): void {
         this.explainWhenOver();
         this.puzzle.back();
@@ -278,9 +279,9 @@ export default class extends Controller<HTMLElement> {
         if (this.element.dataset.state === 'done') this.explaining = true;
     }
 
-    /** Michel's reading of the puzzle, worked out once (domain/coach/PuzzleCoach.ts). */
+    /** The coach's reading of the puzzle, worked out once (domain/coach/PuzzleCoach.ts). */
     private read(): PuzzleReading {
-        this.reading ??= readPuzzle(this.start.fen, this.start.moves, this.puzzleValue.themes ?? [], levelOf(this.puzzleValue.rating));
+        this.reading ??= readPuzzle(this.start.fen, this.start.moves, this.puzzleValue.themes ?? [], levelOf(this.puzzleValue.rating), playerSettings().coach);
         return this.reading;
     }
 
@@ -290,7 +291,7 @@ export default class extends Controller<HTMLElement> {
         this.renderExplanation();
     }
 
-    /** Walking through the solution: Michel's word and drawings on the position shown. */
+    /** Walking through the solution: the coach's word and drawings on the position shown. */
     private renderExplanation(): void {
         const done = this.element.dataset.state === 'done';
         const shown = this.puzzle.shown;
@@ -309,7 +310,7 @@ export default class extends Controller<HTMLElement> {
     }
 
     /**
-     * Michel's word at the end, and under it the puzzle's themes, each a way to more puzzles of the same: they would
+     * The coach's word at the end, and under it the puzzle's themes, each a way to more puzzles of the same: they would
      * have given it away before.
      */
     private withThemes(line: Line): Line {
@@ -318,11 +319,11 @@ export default class extends Controller<HTMLElement> {
         return { ...line, text: `${line.text} <span class="coach-chips">${chips.join(' ')}</span>` };
     }
 
-    /** The puzzle is over: the verdict at the top of Michel's bubble, the themes under the board, the level under the header. */
+    /** The puzzle is over: the verdict at the top of the bubble, the themes under the board, the level under the header. */
     private finish(verdict: Verdict): void {
         this.verdict = verdict;
         this.show('done');
-        // Michel's line comes with its own delay: only the top of the bubble changes here, in the verdict's colour.
+        // The coach's line comes with its own delay: only the top of the bubble changes here, in the verdict's colour.
         delete this.coachTarget.dataset.trait;
         this.coachTarget.dataset.verdict = verdict;
         this.setTitle(VERDICT[verdict]);
@@ -385,10 +386,10 @@ export default class extends Controller<HTMLElement> {
             }
             this.renderStreak(answer.streak);
             this.renderXp(answer.reward);
-            // After a miss, Michel is explaining it: the streak in the header says it is over.
-            const word = solved ? puzzleStreakLine(answer.streak) : null;
+            // After a miss, the coach is explaining it: the streak in the header says it is over.
+            const word = solved ? lines().puzzleStreakLine(answer.streak) : null;
             if (word) this.coach.say(this.withThemes(word), { delay: STREAK_DELAY });
-            // The reward comes last, once Michel has spoken.
+            // The reward comes last, once the coach has spoken.
             window.setTimeout(() => celebrate(answer.reward, { later: true }), Math.max(0, REWARD_DELAY - (performance.now() - verdictAt)));
         } catch (error) {
             toast(error instanceof Error ? error.message : 'Le résultat n’a pas été enregistré.', 'error');

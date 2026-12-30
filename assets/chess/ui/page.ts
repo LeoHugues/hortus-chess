@@ -1,3 +1,4 @@
+import type { CoachName } from '../domain/coach/Voice.ts';
 import type { BoardSettings } from './BoardView.ts';
 import { WebFeedback } from '../infrastructure/WebFeedback.ts';
 import type { Feedback } from '../ports/Feedback.ts';
@@ -7,6 +8,8 @@ import type { Feedback } from '../ports/Feedback.ts';
  * App\Settings\Settings::of): their board preferences, sounds and vibrations.
  */
 export interface PlayerSettings extends BoardSettings {
+    /** Who speaks to them (App\Settings\Settings::COACHES). */
+    coach: CoachName;
     board: string;
     pieces: string;
     table: string;
@@ -18,7 +21,7 @@ export interface PlayerSettings extends BoardSettings {
 
 export function playerSettings(): PlayerSettings {
     const raw = document.querySelector<HTMLMetaElement>('meta[name="player-settings"]')?.content;
-    const defaults: PlayerSettings = { board: 'hortus', pieces: 'hortus', table: 'hortus', coordinates: true, legalMoves: true, lastMove: true, animation: true, autoQueen: false, premove: true, effects: 'classique', sound: true, haptics: true, confirmResign: true, zen: false };
+    const defaults: PlayerSettings = { coach: 'michel', board: 'hortus', pieces: 'hortus', table: 'hortus', coordinates: true, legalMoves: true, lastMove: true, animation: true, autoQueen: false, premove: true, effects: 'classique', sound: true, haptics: true, confirmResign: true, zen: false };
     try {
         return { ...defaults, ...(raw ? (JSON.parse(raw) as Partial<PlayerSettings>) : {}) };
     } catch {

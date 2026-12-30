@@ -5,6 +5,7 @@ import type { GameCoach } from '../../assets/chess/domain/coach/GameCoach.ts';
 import { type Context, reason } from '../../assets/chess/domain/coach/Reasoning.ts';
 import { isError } from '../../assets/chess/domain/Review.ts';
 import type { Color } from '../../assets/chess/domain/types.ts';
+import { COACHES } from '../../assets/chess/domain/coach/Voice.ts';
 import { answersOf, played, QUESTIONS, sentencesOf, VIEWERS, written, wrongs } from './answers.ts';
 import moments from './fixtures/moments.json';
 import { coachOf, LEVELS, plies } from './journeys.ts';
@@ -48,8 +49,8 @@ describe('the reference game', () => {
     const why = (move: string, viewer?: Color) => written(asked(move, 'why', viewer));
     const play = (move: string, viewer?: Color) => written(asked(move, 'play', viewer));
 
-    it.each(VIEWERS.flatMap((viewer) => LEVELS.map((level) => [viewer, level] as const)))('is right from one end to the other, read by %s, %s', (viewer, level) => {
-        const coach = coachOf(viewer, level);
+    it.each(COACHES.flatMap((name) => VIEWERS.flatMap((viewer) => LEVELS.map((level) => [name, viewer, level] as const))))('is right from one end to the other: %s, to %s, %s', (name, viewer, level) => {
+        const coach = coachOf(viewer, level, { coach: name });
         for (const question of QUESTIONS) {
             plies.forEach(({ san }, i) => {
                 const answer = coach.demonstrate(i, question);

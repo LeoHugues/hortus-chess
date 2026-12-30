@@ -1,9 +1,11 @@
-# Les ouvertures à apprendre (onglet « Apprendre »). "color" est le camp que l’on joue ; Michel joue l’autre.
+# Les ouvertures à apprendre (onglet « Apprendre »). "color" est le camp que l’on joue ; le coach joue l’autre.
 # Les coups sont en notation algébrique anglaise (SAN), comme les donne chess.js.
-#   reasons : l’idée de chaque coup, dans l’ordre des coups ; Michel la dit quand le coup est joué (deux courtes à la
+#   reasons : l’idée de chaque coup, dans l’ordre des coups ; le coach la dit quand le coup est joué (deux courtes à la
 #             fois tiennent dans sa bulle : rester sous 90 signes) ;
 #   others  : à la place d’un coup de l’élève (son rang, à partir de 0), les autres bons coups. Joués, ils ne comptent
-#             pas comme une erreur : Michel dit ce qu’ils sont, puis on revient à la ligne.
+#             pas comme une erreur : le coach dit ce qu’ils sont, puis on revient à la ligne ;
+#   vera    : les mots de Véra, à la place du résumé et de certaines raisons (le rang du coup, à partir de 0) ; les autres
+#             lui vont telles quelles (LessonCatalog::toldBy).
 - slug: italienne
   name: Partie italienne
   eco: C54
@@ -20,6 +22,13 @@
     - "Il prépare d4 : si on prend, un autre pion viendra au centre."
     - "Le cavalier sort en attaquant e4."
     - "Le centre avance et bouscule le fou : c’est toute l’idée de l’italienne."
+  vera:
+    summary: "Que vise le fou ? f7. Que prépare le pion c3 ? d4 : le centre et l’initiative."
+    reasons:
+      0: "Pourquoi e4 ? Pour le centre, et pour libérer le fou et la dame."
+      4: "Que vise le fou ? f7, la case que seul le roi protège."
+      6: "Pourquoi c3 ? Pour d4 : si on prend, un autre pion viendra au centre."
+      8: "Et maintenant ? Le centre bouscule le fou : c’est toute l’idée de l’italienne."
   others:
     0: { d4: "l’autre grand premier coup", c4: "la partie anglaise", Nf3: "un début souple" }
     2: { Nc3: "la partie viennoise", Bc4: "le fou d’abord, cela se joue", f4: "le gambit du roi, plus risqué" }
@@ -49,6 +58,13 @@
     - "Le pion consolide e5."
     - "Il prépare d4, et une case de repli au fou."
     - "Les deux rois sont à l’abri : la vraie partie commence."
+  vera:
+    summary: "Qui défend e5 ? Le cavalier c6 : on le presse, lentement. La plus classique des ouvertures."
+    reasons:
+      0: "Pourquoi e4 ? Pour le centre, et pour libérer le fou et la dame."
+      4: "Qui défend e5 ? Ce cavalier. Alors le fou le presse."
+      8: "Et si les Noirs prennent e4 ? On le regagne. D’abord, le roi à l’abri."
+      14: "Pourquoi c3 ? Pour d4, et pour une case de repli au fou."
   others:
     0: { d4: "l’autre grand premier coup", c4: "la partie anglaise", Nf3: "un début souple" }
     2: { Nc3: "la partie viennoise", Bc4: "le fou d’abord, cela se joue" }
@@ -79,6 +95,14 @@
     - "La dame défend e5, et le cavalier doit partir."
     - "Le cavalier se réfugie au centre."
     - "Et on le chasse encore : du temps gagné."
+  vera:
+    summary: "Pourquoi attendre ? On ouvre le centre tout de suite, et on chasse les pièces noires."
+    reasons:
+      0: "Pourquoi e4 ? Pour le centre, et pour libérer le fou et la dame."
+      4: "Pourquoi attendre ? On ouvre le centre."
+      8: "Pourquoi cet échange ? Pour pouvoir pousser e5."
+      12: "Qui défend e5 ? La dame. Et le cavalier doit partir."
+      14: "Que gagne-t-on à le chasser encore ? Du temps."
   others:
     0: { d4: "l’autre grand premier coup", c4: "la partie anglaise", Nf3: "un début souple" }
     2: { Nc3: "la partie viennoise", Bc4: "le fou d’abord, cela se joue" }
@@ -103,6 +127,13 @@
     - "Le pion ouvre la voie à l’autre fou, et tient d4."
     - "Le roi noir se met à l’abri."
     - "Le dernier cavalier sort : tout est prêt pour le roque."
+  vera:
+    summary: "Que fait le pion c4 ? Il conteste le centre. Les Noirs le refusent, et tiennent d5."
+    reasons:
+      0: "Qui défend ce pion, au centre ? La dame, déjà."
+      2: "On attaque d5. Le pion c4 est-il donné ? Pas vraiment."
+      6: "Qui défend d5 ? Ce cavalier. Alors le fou le cloue."
+      8: "À quoi sert e3 ? À libérer l’autre fou, et à tenir d4."
   others:
     0: { e4: "l’autre grand premier coup", c4: "la partie anglaise", Nf3: "un début souple" }
     2: { Nf3: "le cavalier d’abord, c4 viendra", Bf4: "le système de Londres" }
@@ -130,6 +161,14 @@
     - "Le cavalier vise e5, la grande case du Londres."
     - "Les Noirs proposent d’échanger ton bon fou."
     - "On le garde : si on prend, la colonne h s’ouvre pour toi."
+  vera:
+    summary: "Contre quoi jouer ce système ? Presque tout : la structure est solide."
+    reasons:
+      0: "Qui défend ce pion, au centre ? La dame, déjà."
+      2: "Pourquoi le fou si tôt ? Parce que e3 l’enfermerait."
+      6: "Qui tient d4 ? Une pyramide de pions : il ne bougera plus."
+      10: "Que vise le cavalier ? e5, la grande case du Londres."
+      12: "On le garde. Et si les Noirs le prennent ? La colonne h s’ouvre pour toi."
   others:
     0: { e4: "l’autre grand premier coup", c4: "la partie anglaise", Nf3: "un début souple" }
     2: { c4: "le gambit dame", Nf3: "le cavalier d’abord, le fou suivra" }
@@ -157,6 +196,13 @@
     - "Il se retire, et surveille c4."
     - "Le cavalier sort en attaquant e5."
     - "Les Noirs défendent e5."
+  vera:
+    summary: "Que domine le fou g2 ? La grande diagonale : une sicilienne avec les Blancs."
+    reasons:
+      0: "Que surveille ce pion de côté ? d5."
+      4: "Où ira le fou ? En g2, sur la grande diagonale."
+      6: "Un pion de côté contre un pion du centre : qui y gagne ? Toi."
+      8: "Que vise aussitôt le fou ? Le cavalier."
   others:
     0: { e4: "un grand premier coup, mais une autre partie", d4: "un grand premier coup, mais une autre partie", Nf3: "un début souple" }
     2: { g3: "le fou d’abord, cela revient au même", Nf3: "jouable, le cavalier attaque e5" }
@@ -180,6 +226,12 @@
     - "Le cavalier sort en attaquant e4."
     - "Les Blancs défendent e4."
     - "Le coup de Najdorf : plus de pièce blanche en b5, et b5 se prépare."
+  vera:
+    summary: "À quoi sert a6 ? À préparer e5 ou b5. La défense combative par excellence."
+    reasons:
+      1: "Que surveille ce pion de côté ? d4 : pas de symétrie, de la bagarre."
+      5: "Un pion de côté contre un pion du centre : qui y gagne ? Toi."
+      9: "Pourquoi a6 ? Plus de pièce blanche en b5, et b5 se prépare : le coup de Najdorf."
   others:
     1: { e5: "la réponse classique, une autre partie", e6: "la défense française", c6: "la Caro-Kann", d5: "la scandinave" }
     3: { Nc6: "une autre grande sicilienne", e6: "la sicilienne avec e6, très jouée", g6: "le dragon accéléré" }
@@ -202,6 +254,12 @@
     - "Le fou lève le clouage."
     - "Le pion avance et chasse le cavalier."
     - "Il se replie : ensuite, c5 attaquera la base de la chaîne."
+  vera:
+    summary: "Une chaîne de pions solide. Où attaquer, ensuite ? À la base, en d4."
+    reasons:
+      1: "Pourquoi e6 ? Pour jouer d5, bien soutenu."
+      3: "À qui est le centre ? On conteste e4 aussitôt."
+      9: "Il se replie. Et ensuite ? c5 attaquera la base de la chaîne."
   others:
     1: { e5: "la réponse classique, une autre partie", c5: "la sicilienne", c6: "la Caro-Kann", d5: "la scandinave" }
     3: { c5: "jouable, mais cela mène à une sicilienne" }
@@ -228,6 +286,15 @@
     - "Une case de fuite, h7, pour le fou."
     - "Le cavalier vise e5."
     - "On empêche justement Ce5."
+  vera:
+    summary: "Et le fou ? Il sort avant que la chaîne ne se ferme : une défense solide et saine."
+    reasons:
+      1: "Pourquoi c6 ? Pour jouer d5, sans enfermer le fou."
+      3: "À qui est le centre ? On conteste e4 aussitôt."
+      5: "Pourquoi prendre ? Pour libérer le fou."
+      10: "Que veulent les Blancs ? Enfermer le fou avec h5."
+      11: "Où fuira le fou ? En h7, maintenant."
+      13: "Que voulait ce cavalier ? Ce5. On l’empêche, justement."
   others:
     1: { e5: "la réponse classique, une autre partie", c5: "la sicilienne", e6: "la défense française", d5: "la scandinave" }
     7: { Nd7: "la variante Karpov, très solide", Nf6: "jouable, avec des pions doublés" }
@@ -249,6 +316,13 @@
     - "Un cavalier sort et surveille e4."
     - "Un développement naturel."
     - "Une case de repli pour la dame, et un pion solide."
+  vera:
+    summary: "Quand contester e4 ? Dès le premier coup. Et la dame ? Elle se réfugie en a5."
+    reasons:
+      1: "Quand l’attaquer ? Dès le premier coup."
+      3: "La dame reprend. Trop tôt ? Un peu : elle devra bouger."
+      4: "Que veut ce cavalier ? Ta dame."
+      9: "Que donne c6 ? Une case de repli à la dame, et un pion solide."
   others:
     1: { e5: "la réponse classique, une autre partie", c5: "la sicilienne", e6: "la défense française", c6: "la Caro-Kann" }
     3: { Nf6: "la scandinave moderne : le cavalier reprendra" }
@@ -273,6 +347,13 @@
     - "Les Blancs prennent le centre."
     - "Un pion soutient le cavalier, bien planté en e4."
     - "Le fou vient contester ce cavalier."
+  vera:
+    summary: "Reprendre e4 tout de suite ? Non : c’est le piège à connaître, dans cette symétrie."
+    reasons:
+      3: "Faut-il défendre ? Non : on attaque e4."
+      5: "Prendre e4 tout de suite ? Un piège. D’abord, on chasse le cavalier."
+      7: "Et maintenant ? On peut reprendre le pion."
+      9: "Qui soutient le cavalier e4 ? Un pion : il est bien planté."
   others:
     1: { c5: "la sicilienne", e6: "la défense française", c6: "la Caro-Kann", d5: "la scandinave" }
     3: { Nc6: "la défense la plus classique", d6: "la défense Philidor, plus passive" }
@@ -296,6 +377,14 @@
     - "Le roi à l’abri avant la bataille."
     - "Les Blancs préparent leur roque."
     - "Et on frappe : prendre en e5 ne gagnerait pas de pion."
+  vera:
+    summary: "Pourquoi laisser le centre aux Blancs ? Pour mieux le frapper ensuite."
+    reasons:
+      1: "Que veulent les Blancs ? e4. Le cavalier l’empêche, pour l’instant."
+      3: "Où ira le fou ? En g7, sur la grande diagonale."
+      5: "Que vise le fou ? d4, à travers tout l’échiquier."
+      7: "Que veulent les Blancs ? e5. On l’empêche, et on prépare notre riposte."
+      11: "On frappe. Et si les Blancs prennent en e5 ? Ils n’y gagnent pas de pion."
   others:
     1: { d5: "la réponse classique, une autre partie", f5: "la hollandaise", e6: "souple : plusieurs défenses restent possibles" }
     3: { e6: "la voie de la nimzo-indienne", c6: "la voie de la slave" }
@@ -321,6 +410,12 @@
     - "On prend notre part du centre."
     - "Un développement naturel."
     - "Et on attaque d4 par le côté."
+  vera:
+    summary: "Comment empêcher e4 ? Le fou cloue le cavalier c3."
+    reasons:
+      1: "Que veulent les Blancs ? e4. Le cavalier l’empêche, pour l’instant."
+      5: "Et e4 ? Plus possible : le fou cloue le cavalier."
+      11: "Par où attaquer d4 ? Par le côté."
   others:
     1: { d5: "la réponse classique, une autre partie", f5: "la hollandaise", e6: "souple, le cavalier suivra" }
     3: { g6: "la voie de l’est-indienne", c6: "la voie de la slave" }
@@ -345,6 +440,13 @@
     - "Maintenant on prend : b5 défendrait le pion."
     - "Les Blancs empêchent b5."
     - "Le fou sort avant e6, et surveille e4."
+  vera:
+    summary: "Comment tenir d5 ? Avec c6. Et le fou dame ? Il sort avant e6."
+    reasons:
+      3: "Comment tenir d5 sans enfermer le fou dame ? Ainsi."
+      7: "Pourquoi prendre maintenant ? Parce que b5 défendrait le pion."
+      8: "Que veulent les Blancs ? Empêcher b5."
+      9: "Quand sortir le fou ? Avant e6. Et il surveille e4."
   others:
     1: { Nf6: "la voie des défenses indiennes", f5: "la hollandaise" }
     3: { e6: "le gambit dame refusé", dxc4: "le gambit dame accepté" }
@@ -370,6 +472,12 @@
     - "Le nôtre aussi : f5 l’a un peu découvert."
     - "Les Blancs gagnent de l’espace."
     - "Il prépare e5, la grande poussée des Noirs."
+  vera:
+    summary: "Que contrôle le pion f5 ? e4. Et il prépare une attaque à l’aile roi."
+    reasons:
+      1: "Que contrôle ce pion de côté ? e4. Et il annonce l’attaque."
+      9: "Et le nôtre ? À l’abri, même si f5 l’a un peu découvert."
+      11: "Que prépare d6 ? e5, la grande poussée des Noirs."
   others:
     1: { d5: "la réponse classique, une autre partie", Nf6: "la voie des défenses indiennes", e6: "souple, f5 peut suivre" }
     3: { g6: "la hollandaise de Leningrad", e6: "l’ordre des coups importe peu ici" }

@@ -1,0 +1,17 @@
+{# The coaches to choose from, side by side: a face, a line in their own voice; the one chosen smiles (michel.css). For the
+   page « Thème » and the welcome of a new player: the form around sends settings[coach]. chosen: the id of the coach. #}
+{% from '_ui/icons.html.twig' import icon %}
+<div class="grid grid-cols-2 gap-2.5" role="radiogroup" aria-label="Ton coach">
+    {% for id, coach in constant('App\\Settings\\Settings::COACHES') %}
+        <label class="table-card coach-card">
+            <input type="radio" name="settings[coach]" value="{{ id }}" {{ chosen == id ? 'checked' }}>
+            <span class="coach-face">{{ include('_ui/' ~ id ~ '.html.twig') }}</span>
+            <span class="coach-card-line">{{ coach.line }}</span>
+            <span class="flex flex-col px-0.5">
+                <span class="font-bold text-[17px] leading-tight">{{ coach.label }}</span>
+                <span class="text-[12px] text-[var(--color-muted)] leading-tight">{{ coach.text }}</span>
+            </span>
+            <span class="table-check">{{ icon('check', 14) }}</span>
+        </label>
+    {% endfor %}
+</div>

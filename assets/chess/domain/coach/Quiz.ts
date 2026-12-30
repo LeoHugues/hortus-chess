@@ -9,7 +9,7 @@ import type { InsightShape } from './Shapes.ts';
 import type { Voice } from './Voice.ts';
 
 /**
- * Look before you read: on a mistake the player could have seen, Michel asks first, on the board. One question a stop, the
+ * Look before you read: on a mistake the player could have seen, the coach asks first, on the board. One question a stop, the
  * one a coach would ask at this level.
  *
  *   - A beginner learns to see: he touches a piece (Looking.ts), the one in danger, the one that can take.
@@ -44,7 +44,7 @@ export interface Quiz {
     /** All of them are to be found, one after the other: the two targets of a fork. */
     all?: boolean;
     hints: Hint[];
-    /** The answer to it is one of Michel's own (Demonstration.ts), and not what `tell` says. */
+    /** The answer to it is one of the coach's own (Demonstration.ts), and not what `tell` says. */
     shown: Question | null;
     /** What is said of an answer; of null, once the player gives up. */
     tell(answer: string | null): Said;

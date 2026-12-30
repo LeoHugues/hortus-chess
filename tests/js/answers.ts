@@ -1,12 +1,12 @@
 import type { Move } from 'chess.js';
 import { type Context, reason } from '../../assets/chess/domain/coach/Reasoning.ts';
 import { demonstrate, type Demonstration, type Question } from '../../assets/chess/domain/coach/Demonstration.ts';
-import { frenchMove } from '../../assets/chess/domain/coach/Voice.ts';
+import { COACHES, frenchMove } from '../../assets/chess/domain/coach/Voice.ts';
 import type { Color } from '../../assets/chess/domain/types.ts';
 import { judge } from './beats.ts';
 
 /**
- * What must hold for any answer of Michel's (« Pourquoi ? », « Que jouer ? »): every sentence true on its board (beats.ts),
+ * What must hold for any answer of a coach's (« Pourquoi ? », « Que jouer ? »): every sentence true on its board (beats.ts),
  * something said of each board, sentences one can read, and no more moves than the idea needs.
  */
 export const VIEWERS: readonly Color[] = ['white', 'black'];
@@ -37,11 +37,11 @@ export function wrongs(answer: Demonstration, context: Context, viewer: Color): 
     ];
 }
 
-/** The answers about a moment kept in the fixtures, for both players, with what is wrong with each. */
+/** The answers about a moment kept in the fixtures, by both coaches and for both players, with what is wrong with each. */
 export function answersOf(context: Context): Array<{ answer: Demonstration; asked: string; wrong: string[] }> {
     const ideas = reason(context);
-    return VIEWERS.flatMap((viewer) => QUESTIONS.flatMap((question) => {
-        const answer = demonstrate(context, ideas, question, { viewer, level: 'debutant', stands: context.ply.fen.split(' ')[1] as 'w' | 'b' });
-        return answer ? [{ answer, asked: `${viewer}, ${question} : ${written(answer).join(' ')}`, wrong: wrongs(answer, context, viewer) }] : [];
-    }));
+    return COACHES.flatMap((coach) => VIEWERS.flatMap((viewer) => QUESTIONS.flatMap((question) => {
+        const answer = demonstrate(context, ideas, question, { viewer, level: 'debutant', coach, stands: context.ply.fen.split(' ')[1] as 'w' | 'b' });
+        return answer ? [{ answer, asked: `${coach}, ${viewer}, ${question} : ${written(answer).join(' ')}`, wrong: wrongs(answer, context, viewer) }] : [];
+    })));
 }

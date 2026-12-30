@@ -1,0 +1,12 @@
+{# Once, for a player who was here before her (Habits::hasToMeetVera): Véra introduces herself, in her own words. Either answer
+   is kept (SettingsController::coach) and the card goes. No clay button: the coach's advice above has the page's. #}
+<section class="sheet flex flex-col gap-3" aria-labelledby="meet-vera">
+    <h2 class="section-title" id="meet-vera">Véra rejoint Michel</h2>
+    {{ include('_ui/coach.html.twig', {who: 'vera', mood: 'happy', text: 'Michel raconte. Moi, je demande : que veut ton adversaire ? On essaie ?'}) }}
+    <p class="meta text-pretty">Les mêmes explications, dites autrement. Tu changes quand tu veux, dans Thème.</p>
+    <form method="post" action="{{ path('settings_coach') }}" class="grid grid-cols-2 items-center gap-2">
+        <input type="hidden" name="_token" value="{{ csrf_token('settings') }}">
+        <button class="btn btn-ghost" name="coach" value="michel">Garder Michel</button>
+        <button class="btn btn-sheet" name="coach" value="vera">Essayer Véra</button>
+    </form>
+</section>

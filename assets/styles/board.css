@@ -12,6 +12,7 @@
   .board-edge { margin-inline: -20px; }
 
   /* —— Tables (themes) —— */
+  .table-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
   .table-card { position: relative; display: flex; flex-direction: column; gap: 8px; padding: 10px; border-radius: 18px; background: var(--table-room); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .06); cursor: pointer; transition: var(--press); }
   .table-card:active { transform: scale(.96); }
   .table-card:has(input:checked) { box-shadow: 0 0 0 2.5px var(--color-clay), 0 8px 20px rgba(0, 0, 0, .35); }
@@ -20,6 +21,16 @@
   .table-board > span { position: relative; background-size: 86%; background-position: center; background-repeat: no-repeat; }
   .table-check { position: absolute; top: 6px; right: 6px; width: 22px; height: 22px; border-radius: 11px; background: var(--color-clay); color: var(--color-ink); display: none; align-items: center; justify-content: center; animation: var(--animate-pop); }
   .table-card:has(input:checked) .table-check { display: inline-flex; }
+  .table-words { display: flex; flex-direction: column; padding: 0 2px; line-height: 1.25; }
+  .table-name { font-size: 14px; font-weight: 700; }
+  .table-text { font-size: 12px; color: var(--color-muted); }
+  /* Nine tables on one screen of a phone (the welcome): three in a row, a name of two lines at most. */
+  .table-grid.is-small { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  .is-small .table-card { gap: 6px; padding: 7px 7px 8px; border-radius: 14px; }
+  .is-small .table-board { border-radius: 6px; }
+  .is-small .table-words { min-height: 2.5em; font-size: 12px; justify-content: center; text-align: center; text-wrap: balance; }
+  .is-small .table-name { font-size: 12px; }
+  .is-small .table-check { top: 3px; right: 3px; }
   .option-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
   .option { position: relative; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 8px 4px; border-radius: 14px; cursor: pointer; transition: var(--press); text-align: center; }
   .option:active { transform: scale(.93); }

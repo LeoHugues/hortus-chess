@@ -1,5 +1,7 @@
-{# Michel speaking: his bust (michel.css, the same size everywhere) and a speech bubble. assets/chess/ui/Coach.ts makes him talk from the page.
+{# The coach of the player speaking (Michel or Véra: coach_of; Michel for a visitor): their bust (michel.css, the same size everywhere)
+   and a speech bubble. assets/chess/ui/Coach.ts makes them talk from the page. A text written in a template: say('Michel', 'Véra').
    Parameters:
+   - who: another coach than the player's (Véra, who introduces herself on the home page);
    - text, mood (default "neutral"), tone ("good", "bad", "sun" or none), class, attrs (raw HTML attributes);
    - size: "page" (default: in a page, as tall as its text), "dock" (on a screen, under the header) or "lg"
      (a dialog, the end of a game). A dock and "lg" have a fixed height: the text fits in it,
@@ -8,13 +10,14 @@
    - heading: a short line above the text (a lesson's step), its room kept even when empty ('');
      heading_html: the same, as the app's own HTML (a piece drawn before the words). #}
 {% set size = size|default('coach-lg' in class|default('') ? 'lg' : 'page') %}
+{% set coach = who is defined ? {id: who, label: constant('App\\Settings\\Settings::COACHES')[who].label} : coach_of(app.user) %}
 {% set titled = (heading is defined and heading is not null) or heading_html is defined %}
 <div class="coach coach-{{ size }} {{ class|default('') }}"
      {%- if size == 'dock' %} style="--coach-lines: {{ lines|default(3) }}"{% endif %} {{ attrs|default('')|raw }}>
-    <div class="coach-face">{{ include('_ui/michel.html.twig', {mood: mood|default('neutral')}) }}</div>
+    <div class="coach-face">{{ include('_ui/' ~ coach.id ~ '.html.twig', {mood: mood|default('neutral')}) }}</div>
     <p class="coach-bubble{{ titled ? ' is-titled' }}" {% if tone|default(false) %}data-tone="{{ tone }}"{% endif %} aria-live="polite">
-        <span class="coach-name">Michel</span>
+        <span class="coach-name">{{ coach.label }}</span>
         {%- if heading_html is defined %}<span class="coach-title">{{ heading_html|raw }}</span>{% elseif titled %}<span class="coach-title">{{ heading }}</span>{% endif -%}
-        <span class="coach-text">{{ text|default('') }}</span>
+        <span class="coach-text">{{ text|default('')|typeset }}</span>
     </p>
 </div>

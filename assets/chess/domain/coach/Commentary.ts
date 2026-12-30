@@ -4,10 +4,10 @@ import { type Level, select } from './Pedagogy.ts';
 import { type Context, type Idea, type IdeaKind, type PlyInput, reason } from './Reasoning.ts';
 import { play, sideOfFen } from './Scene.ts';
 import { type Scene, sceneOf, stage, tinted } from './Staging.ts';
-import { isMine, type Voice } from './Voice.ts';
+import { type CoachName, isMine, type Voice } from './Voice.ts';
 
 /**
- * Michel's commentary on a move, as one comes to it: the reasoning (Reasoning.ts), the choice for the player's level
+ * The coach's commentary on a move, as one comes to it: the reasoning (Reasoning.ts), the choice for the player's level
  * (Pedagogy.ts), the scenes that show it, words and drawings together (Staging.ts). Of a mistake, why it is one; of a chance
  * missed, what there was to see. What to play is left for the reader to ask (Demonstration.ts), or to find.
  *
@@ -25,6 +25,8 @@ export interface Commentary {
 export interface CommentOptions {
     viewer: Color | null;
     level: Level;
+    /** Who speaks: Michel, unless told otherwise. */
+    coach?: CoachName | undefined;
     /** The kinds of ideas said on the last moves. */
     recent?: readonly IdeaKind[];
     /** The rules given already: once a game is enough. */
@@ -36,7 +38,7 @@ export function comment(context: Context, options: CommentOptions, reasoned: Ide
     const viewer = options.viewer === null ? null : options.viewer === 'white' ? 'w' : 'b';
     const ideas = select(reasoned, options.level, options.recent ?? [], viewer);
     const { fen, uci, evidence } = context.ply;
-    const voice: Voice = { viewer: options.viewer, level: options.level, stands: sideOfFen(fen) };
+    const voice: Voice = { viewer: options.viewer, level: options.level, coach: options.coach, stands: sideOfFen(fen) };
     const after = play(fen, uci)?.after ?? fen;
     const scenes = stage(ideas.map((idea) => sceneOf(idea, after, voice, evidence?.reply?.moves[0]))).map(tinted);
     const rule = lessonFor(ideas, context.ply, voice);
@@ -47,7 +49,7 @@ export function comment(context: Context, options: CommentOptions, reasoned: Ide
 function lessonFor(ideas: readonly Idea[], ply: PlyInput, voice: Voice): string | undefined {
     const mistake = ideas.find((idea) => idea.kind === 'mistake')?.mistake;
     if (!mistake || ply.class === 'inaccuracy' || voice.level === 'confirme' || !isMine(mistake.by, voice)) return undefined;
-    return lessonOf(mistake);
+    return lessonOf(mistake, voice);
 }
 
 /** How many of its own moves back an idea of a side counts as « just said ». */

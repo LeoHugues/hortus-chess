@@ -2,6 +2,7 @@
 
 namespace App\Tests\Unit\Settings;
 
+use App\Entity\User;
 use App\Settings\Settings;
 use PHPUnit\Framework\TestCase;
 
@@ -38,6 +39,18 @@ final class SettingsTest extends TestCase
         $previous = Settings::sanitize(['table' => Settings::CUSTOM_TABLE, 'board' => 'ardoise']);
         $settings = Settings::applyChange($previous, ['table' => Settings::CUSTOM_TABLE, 'board' => 'marbre', 'pieces' => 'mpchess']);
         self::assertSame('palais', $settings['table']);
+    }
+
+    public function testTheCoachChosenSpeaks(): void
+    {
+        $player = (new User())->setSettings(['coach' => 'vera']);
+        self::assertSame('Et maintenant ?', Settings::speaker($player)('On reprend ?', 'Et maintenant ?'));
+        self::assertSame('ta coach', Settings::coachOf($player)['role']);
+        // Michel for a visitor, for a player who chose nothing, and for a choice that is not one.
+        foreach ([null, new User(), (new User())->setSettings(['coach' => 'personne'])] as $other) {
+            self::assertSame('On reprend ?', Settings::speaker($other)('On reprend ?', 'Et maintenant ?'));
+            self::assertSame('ton coach', Settings::coachOf($other)['role']);
+        }
     }
 
     public function testEveryTableUsesAKnownBoardAndPieces(): void

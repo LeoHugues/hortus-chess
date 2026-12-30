@@ -15,13 +15,13 @@
     {% set lp = progress['lesson:' ~ l.slug] ?? null %}
     {# Two columns on a computer (.is-wide); on a phone, one after the other. #}
     <div class="page-col">
-    {# Michel, who gives the lessons, introduces the next one; once all are done, one to go over again. #}
+    {# The coach, who gives the lessons, introduces the next one; once all are done, one to go over again. #}
     {% if lp and lp.completed %}
-        {{ include('_ui/coach.html.twig', {mood: 'cheer', tone: 'good', text: 'Toutes les leçons sont faites, bravo ! On en revoit une, ou tu apprends une ouverture ?'}) }}
+        {{ include('_ui/coach.html.twig', {mood: 'cheer', tone: 'good', text: say('Toutes les leçons sont faites, bravo ! On en revoit une, ou tu apprends une ouverture ?', 'Toutes les leçons sont faites, beau travail. Laquelle revoir ? Celle que tu ne saurais pas expliquer.')}) }}
     {% elseif lp and lp.step > 0 %}
-        {{ include('_ui/coach.html.twig', {mood: 'think', text: 'On reprend « ' ~ l.title ~ ' » là où on l’avait laissée ? Il te reste ' ~ (l.steps|length - lp.step) ~ ' étape' ~ (l.steps|length - lp.step > 1 ? 's') ~ '.'}) }}
+        {{ include('_ui/coach.html.twig', {mood: 'think', text: say('On reprend « ' ~ l.title ~ ' » là où on l’avait laissée ?', '« ' ~ l.title ~ ' » : t’en souviens-tu ?') ~ ' Il te reste ' ~ (l.steps|length - lp.step) ~ ' étape' ~ (l.steps|length - lp.step > 1 ? 's') ~ '.'}) }}
     {% else %}
-        {{ include('_ui/coach.html.twig', {mood: 'happy', text: 'Je t’apprends « ' ~ l.title ~ ' ». ' ~ l.minutes ~ ' minutes, et tu ne verras plus l’échiquier pareil.'}) }}
+        {{ include('_ui/coach.html.twig', {mood: 'happy', text: say('Je t’apprends « ' ~ l.title ~ ' ». ' ~ l.minutes ~ ' minutes, et tu ne verras plus l’échiquier pareil.', '« ' ~ l.title ~ ' » : que sais-tu déjà ? ' ~ l.minutes ~ ' minutes pour le vérifier.')}) }}
     {% endif %}
     {% set start = lp and lp.completed ? 'Revoir' : (lp and lp.step > 0 ? 'Reprendre' : 'Commencer') %}
     <a class="sheet flex flex-col gap-4 lesson-today" href="{{ path('learn_lesson', {slug: l.slug}) }}">

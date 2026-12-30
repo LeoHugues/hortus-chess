@@ -4,15 +4,21 @@
 {% block title %}Thème · Hortus Chess{% endblock %}
 
 {#
- # The look of the app, apart from the settings: a ready-made table, or a board and pieces of one's own, and what
- # a move leaves on the board.
+ # The look of the app, apart from the settings: the coach, a ready-made table, or a board and pieces of one's own, and
+ # what a move leaves on the board.
  # Each choice is saved at once (SettingsController::theme); the board above shows it.
  #}
 {% block body %}
-    {{ include('_ui/header.html.twig', {title: 'Thème', back: path('profile_me'), subtitle: 'L’échiquier et les pièces à ton goût'}) }}
+    {{ include('_ui/header.html.twig', {title: 'Thème', back: path('profile_me'), subtitle: 'Ton coach et ton échiquier, à ton goût'}) }}
 
     <form method="post" class="flex flex-col gap-5" data-controller="autosubmit" data-action="change->autosubmit#submit">
         <input type="hidden" name="_token" value="{{ csrf_token('settings') }}">
+
+        {# —— The coach: a face, a line in their own voice; the one chosen smiles (michel.css) —— #}
+        <section class="flex flex-col gap-3">
+            <h2 class="section-title">{{ icon('chat', 22) }} Ton coach</h2>
+            {{ include('settings/_coaches.html.twig', {chosen: settings.coach}) }}
+        </section>
 
         {# —— The table: a ready-made ambiance, or a board and pieces of one's own —— #}
         <section class="flex flex-col gap-3">
@@ -25,26 +31,7 @@
                 {%- else %}{{ tables[settings.table].label }} · {{ tables[settings.table].text|lower }}{% endif -%}
             </p>
 
-            {% set mini = {1: 'bK', 6: 'bP', 9: 'wN', 14: 'wK'} %}
-            <div class="grid grid-cols-2 gap-2.5">
-                {% for id, table in tables %}
-                    {% set colors = boards[table.board] %}
-                    <label class="table-card" style="--table-room: {{ table.room }}">
-                        <input type="radio" name="settings[table]" value="{{ id }}" {{ settings.table == id ? 'checked' }}>
-                        <span class="table-board">
-                            {%- for i in 0..15 -%}
-                                {%- set dark = ((i // 4) + (i % 4)) % 2 == 1 -%}
-                                <span style="background-color: {{ dark ? colors.dark : colors.light }};{{ mini[i] is defined ? ' background-image: url(/pieces/' ~ table.pieces ~ '/' ~ mini[i] ~ '.svg)' }}"></span>
-                            {%- endfor -%}
-                        </span>
-                        <span class="flex flex-col px-0.5">
-                            <span class="font-bold text-[14px] leading-tight">{{ table.label }}</span>
-                            <span class="text-[12px] text-[var(--color-muted)] leading-tight">{{ table.text }}</span>
-                        </span>
-                        <span class="table-check">{{ icon('check', 14) }}</span>
-                    </label>
-                {% endfor %}
-            </div>
+            {{ include('settings/_tables.html.twig', {chosen: settings.table}) }}
             {# Not a choice: checked when the board and pieces below were chosen one by one. #}
             <input class="sr-only" type="radio" name="settings[table]" value="sur-mesure" {{ settings.table == 'sur-mesure' ? 'checked' }} tabindex="-1" aria-hidden="true">
         </section>

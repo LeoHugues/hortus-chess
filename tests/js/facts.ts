@@ -1,9 +1,9 @@
 import { Chess, type Color, type Move, type PieceSymbol, type Square } from 'chess.js';
 
 /**
- * Michel's sentences read back, as a player with the board in front of him would: each claim is checked with chess.js
- * alone, never with the code that wrote it. Here, what he says of a move as one comes to it; his answers, played out on the
- * board, are read in beats.ts.
+ * A coach's sentences read back, as a player with the board in front of him would: each claim is checked with chess.js
+ * alone, never with the code that wrote it. Here, what is said of a move as one comes to it; the answers, played out on the
+ * board, are read in beats.ts. The wordings are Michel's: what Véra says is put back into them first (vera.ts).
  *
  * Only the wordings listed below are read. The test counts them, so that a sentence written another way tomorrow does not
  * slip out unread: it then has to be added here.
@@ -50,6 +50,9 @@ function kept<T>(find: (fen: string) => T): (fen: string) => T {
     };
 }
 
+/** A board to look at, never to play on: the same one comes back. */
+export const seen = kept((fen): Chess => new Chess(fen));
+
 /** Every move that can be played on a board. */
 export const legal = kept((fen): readonly Move[] => new Chess(fen).moves({ verbose: true }));
 
@@ -91,7 +94,7 @@ export class Board {
     private readonly chess: Chess;
 
     constructor(readonly fen: string, private readonly reader: Color) {
-        this.chess = new Chess(fen);
+        this.chess = seen(fen);
     }
 
     /** Where « ton cavalier f6 », « sa dame », « tes pions b7 et f7 » stand. */

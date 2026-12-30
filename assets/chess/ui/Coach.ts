@@ -1,13 +1,15 @@
-import type { Line, Mood, Tone } from '../domain/Michel.ts';
+import { type Lines, linesOf } from '../domain/coaches.ts';
+import type { Line, Mood, Tone } from '../domain/Speech.ts';
 import type { InsightTone } from '../domain/coach/Shapes.ts';
 import { markTerms, typeset } from '../domain/coach/Terms.ts';
+import { playerSettings } from './page.ts';
 
 /**
- * Michel on the page (templates/_ui/coach.html.twig): his face takes the mood of the line, the bubble
- * takes its tone, and the words come one after the other while his moustache moves.
- * The lines are the app's own (domain/Michel.ts), with <strong> for the moves: they are shown as HTML.
+ * The player's coach on the page (templates/_ui/coach.html.twig), Michel or Véra: the face takes the mood of the line,
+ * the bubble takes its tone, and the words come one after the other while the mouth moves (Michel: his moustache).
+ * The lines are the app's own (lines(), domain/coach), with <strong> for the moves: they are shown as HTML.
  *
- * Nothing around him moves when he talks:
+ * Nothing around the coach moves meanwhile:
  * - the bubble of a dock (.coach-dock, .coach-lg, .coach-home) has a fixed height, whatever the line;
  * - the whole line is laid out at once, the words not yet said are only transparent: they come one after the
  *   other (a fade, a breath after each sentence), the words of the game set apart (domain/coach/Terms.ts);
@@ -17,8 +19,8 @@ import { markTerms, typeset } from '../domain/coach/Terms.ts';
  * - a paged bubble (.coach-paged, the game's review) never grows nor shrinks its words: the line is cut, between
  *   two sentences, into pieces that each fill the bubble; a tap on the bubble shows the next one, then the first
  *   again (a dot for each piece in its corner says there are more);
- * - what he says there may have several parts (the scenes of a move, the steps of an answer, sayParts()): each starts a page
- *   of its own, with its title and his face, and the screen is told which one is read, to show it on the board. A part with
+ * - what is said there may have several parts (the scenes of a move, the steps of an answer, sayParts()): each starts a page
+ *   of its own, with its title and its face, and the screen is told which one is read, to show it on the board. A part with
  *   nothing drawn shares its page with the next one when there is room for both.
  */
 export interface SayOptions {
@@ -32,7 +34,7 @@ export interface SayOptions {
     titleHtml?: string;
 }
 
-/** A part of what Michel says: a line on its own pages, the title above it, the colour of its dots. */
+/** A part of what the coach says: a line on its own pages, the title above it, the colour of its dots. */
 export interface CoachPart {
     line: Line;
     titleHtml?: string;
@@ -49,7 +51,10 @@ export interface PartsOptions {
     animate?: boolean;
 }
 
-/** Michel speaks just after the square and the sound (docs/refonte-ui.md, « Retours »). */
+/** What the player's coach says outside a game reviewed (domain/Michel.ts, domain/Vera.ts). */
+export const lines = (): Lines => linesOf(playerSettings().coach);
+
+/** The coach speaks just after the square and the sound (docs/refonte-ui.md, « Retours »). */
 export const REACTION_DELAY = 120;
 
 /** The time between two words, and the breath after a comma and after a sentence (ms). */
@@ -115,7 +120,7 @@ export class Coach {
             this.fitTitle();
             this.fit();
         });
-        // Michel inside a button (the home page) answers that button's tap instead.
+        // The coach inside a button (the home page) answers that button's tap instead.
         if (element.matches('button, button *')) return;
         this.bubble.addEventListener('click', () => this.toggle());
         this.bubble.addEventListener('keydown', (event) => {
@@ -492,11 +497,11 @@ export class Coach {
     }
 }
 
-/** Tags that may hold a sentence's end (Michel's lines are the app's own HTML: Michel.ts). */
+/** Tags that may hold a sentence's end (the lines are the app's own HTML). */
 const INLINE = /<(\/?)(strong|span|b|em)\b[^>]*>/g;
 
 /**
- * A line of Michel's in sentences, each whole (a tag opened in one is closed in it): « Échec et mat. Une partie
+ * A line in sentences, each whole (a tag opened in one is closed in it): « Échec et mat. Une partie
  * conclue en beauté ! » → two. A move number (« 4.Dxf7# ») is no sentence's end.
  */
 export function sentences(html: string): string[] {
@@ -529,13 +534,4 @@ function closed(parts: readonly string[]): string[] {
     }
     if (open) whole.push(open.trim());
     return whole.filter(Boolean);
-}
-
-/** A drawing of Michel for the parts the script builds (celebrations): a copy of the layout's template. */
-export function michelDrawing(mood: Mood = 'happy'): SVGElement | null {
-    const template = document.getElementById('michel-template') as HTMLTemplateElement | null;
-    const svg = template?.content.querySelector('svg')?.cloneNode(true) as SVGElement | undefined;
-    if (!svg) return null;
-    svg.dataset.mood = mood;
-    return svg;
 }

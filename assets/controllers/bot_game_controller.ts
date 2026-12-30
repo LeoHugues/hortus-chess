@@ -16,8 +16,7 @@ import { toast } from '../chess/ui/Toast.ts';
 import { renderCaptured } from '../chess/ui/Captured.ts';
 import { boardPill } from '../chess/ui/BoardPill.ts';
 import { renderClocks, renderTurn, type StripSide } from '../chess/ui/PlayerStrips.ts';
-import { Coach } from '../chess/ui/Coach.ts';
-import { gameOver } from '../chess/domain/Michel.ts';
+import { Coach, lines } from '../chess/ui/Coach.ts';
 import { cheerEnd, endSaved, reviewReady, showFigures } from '../chess/ui/GameEnd.ts';
 import { openSheet } from '../chess/ui/sheets.ts';
 
@@ -164,7 +163,7 @@ export default class extends Controller<HTMLElement> {
         const result = await this.engine.search(this.game.fen(), { depth: 14 });
         if (result.best) {
             this.board.setShapes([this.board.arrow(result.best, 'hint')]);
-            boardPill(this.frameTarget, 'Le conseil de Michel', 'sun');
+            boardPill(this.frameTarget, `Le conseil de ${lines().NAME}`, 'sun');
         }
     }
 
@@ -283,7 +282,7 @@ export default class extends Controller<HTMLElement> {
         await new Promise((resolve) => setTimeout(resolve, 650));
         // Left already, there is no one to tell; the game is saved all the same.
         if (openSheet(this.resultTarget)) {
-            new Coach(this.coachTarget).say(gameOver(result));
+            new Coach(this.coachTarget).say(lines().gameOver(result));
             cheerEnd(result);
         }
         try {

@@ -2,6 +2,8 @@
 #  - text     : une explication sur une position (flèches et cases mises en valeur facultatives) ;
 #  - move     : un coup (ou une suite) à trouver. "solution" alterne les coups du joueur et les réponses ;
 #  - practice : finir la position contre le moteur (goal: mate) en un nombre de coups maximal.
+# vera : les mots de Véra au même endroit, à la place de body, hint et success (LessonCatalog::toldBy). Les mêmes faits ;
+# elle pose la question d’abord, et n’écrit jamais de point d’exclamation.
 # Les coups sont en UCI (e2e4, e7e8q). tests/js/content.test.ts vérifie qu'ils sont tous légaux,
 # scripts/check-lessons.mjs que Stockfish trouve bien les mêmes.
 - slug: la-piece-en-prise
@@ -18,6 +20,8 @@
       fen: 6k1/pp3ppp/8/2b5/8/8/PP3PPP/2R3K1 w - - 0 1
       arrows: [c1c5]
       highlights: [c5]
+      vera:
+        body: "La tour attaque le fou noir. Qui le protège ? Personne : il est « en prise ». La plupart des parties se décident là-dessus."
     - type: move
       title: Elle est loin, mais seule
       body: Une pièce noire n’est gardée par personne. Trouve-la, et prends-la.
@@ -25,6 +29,10 @@
       solution: [d1h5]
       hint: Regarde les pièces au bord de l’échiquier.
       success: Un cavalier gratuit. Avant chaque coup, cherche ce qui n’est pas gardé.
+      vera:
+        body: "Quelle pièce noire n’est gardée par personne ? Trouve-la, et prends-la."
+        hint: "As-tu regardé les pièces au bord de l’échiquier ?"
+        success: "Un cavalier gratuit. Avant chaque coup : qu’est-ce qui n’est pas gardé ?"
     - type: move
       title: Gardée… mais par plus cher
       body: Le cavalier g4 est protégé. Pourtant, il est perdu. Pourquoi ?
@@ -32,6 +40,10 @@
       solution: [h3g4]
       hint: Un pion vaut un point, un cavalier trois.
       success: Même repris, le pion gagne au change. Compte toujours la valeur de ce qui attaque.
+      vera:
+        body: "Le cavalier g4 est protégé. Avec quoi le prendre quand même ?"
+        hint: "Combien vaut un pion ? Un point. Et un cavalier ? Trois."
+        success: "Et si on reprend le pion ? Tu gagnes au change. Regarde toujours ce que vaut ce qui attaque."
 
 - slug: la-fourchette
   title: La fourchette
@@ -46,6 +58,8 @@
       body: Le cavalier blanc attaque à la fois le roi et la tour noirs. Le roi doit fuir… et la tour tombe. C'est une fourchette.
       fen: r3k3/2N5/8/8/8/8/8/4K3 b - - 0 1
       arrows: [c7e8, c7a8]
+      vera:
+        body: "Que vise le cavalier blanc ? Le roi et la tour noirs, à la fois. Le roi doit fuir, et la tour tombe : c’est une fourchette."
     - type: move
       title: À toi
       body: Trouve le coup de cavalier qui attaque le roi et la tour.
@@ -53,6 +67,10 @@
       solution: [d5c7]
       hint: Cherche la case d'où le cavalier touche e8 et a8.
       success: Échec et fourchette ! La tour a8 est perdue.
+      vera:
+        body: "Quel coup de cavalier attaque le roi et la tour ?"
+        hint: "De quelle case le cavalier touche-t-il e8 et a8 ?"
+        success: "Échec et fourchette. Qui sauvera la tour a8 ? Personne."
     - type: move
       title: Le pion aussi
       body: Même un pion peut faire une fourchette. Trouve-la.
@@ -60,6 +78,10 @@
       solution: [d4d5]
       hint: Un pion prend en diagonale, des deux côtés.
       success: "Le pion attaque le cavalier et le fou : l’un des deux tombera."
+      vera:
+        body: "Un pion peut-il faire une fourchette ? Oui. Laquelle ?"
+        hint: "Comment prend un pion ? En diagonale, des deux côtés."
+        success: "Le pion attaque le cavalier et le fou. Lequel tombera ? L’un des deux, forcément."
 
 - slug: le-clouage
   title: Le clouage
@@ -75,6 +97,8 @@
       fen: r1bqkbnr/ppp2ppp/2np4/1B2p3/4P3/5N2/PPPP1PPP/RNBQK2R w KQkq - 0 4
       arrows: [b5e8]
       highlights: [c6]
+      vera:
+        body: "Et si le cavalier c6 bougeait ? Le fou b5 mettrait le roi e8 en échec. Le cavalier reste donc là : il est cloué."
     - type: move
       title: Profite du clouage
       body: Le cavalier e5 est cloué par la tour. Attaque-le avec moins précieux que lui.
@@ -82,13 +106,21 @@
       solution: [d2d4]
       hint: Un simple pion suffit.
       success: Le cavalier ne peut pas fuir. Il tombe au coup suivant.
+      vera:
+        body: "La tour cloue le cavalier e5. Avec quoi l’attaquer ? Avec moins précieux que lui."
+        hint: "Qu’as-tu de moins précieux ? Un simple pion."
+        success: "Où peut fuir le cavalier ? Nulle part. Il tombe au coup suivant."
     - type: move
       title: Crée le clouage
       body: La dame noire et son roi sont sur la même diagonale. Cloue la dame !
       fen: 6k1/pp4pp/8/3q4/8/1P6/P4PPP/5BK1 w - - 0 1
       solution: [f1c4]
-      hint: Le fou peut se placer entre les deux… protégé par un pion.
+      hint: Le fou peut se placer sur cette diagonale… protégé par un pion.
       success: La dame est clouée au roi et attaquée. Elle est perdue contre un fou.
+      vera:
+        body: "La dame noire et son roi sont sur la même diagonale. Qui peut clouer la dame ?"
+        hint: "Sur cette diagonale, quelle case un de tes pions protège-t-il ?"
+        success: "La dame peut-elle s’écarter ? Non : elle est clouée au roi. Elle est perdue contre un fou."
 
 - slug: l-enfilade
   title: L'enfilade
@@ -99,11 +131,13 @@
   theme: skewer
   steps:
     - type: text
-      title: Devant, la pièce la plus précieuse
+      title: Devant, la plus précieuse
       body: Dans une enfilade, la pièce attaquée est la plus précieuse. Elle s'écarte… et découvre celle qui était derrière.
       fen: 4q3/p5pp/8/4k3/8/8/PP3PPP/4R1K1 b - - 0 1
       arrows: [e1e8]
       highlights: [e5, e8]
+      vera:
+        body: "Que vise la tour ? Le roi. Et derrière lui ? La dame. Il s’écarte, et elle tombe : c’est une enfilade."
     - type: move
       title: À toi
       body: Le roi et la dame noirs sont sur la même colonne. Donne l'échec qui les met en enfilade.
@@ -111,6 +145,10 @@
       solution: [a1e1]
       hint: La tour sur la colonne e.
       success: Le roi doit s'écarter, et la tour prend la dame.
+      vera:
+        body: "Le roi et la dame noirs sont sur la même colonne. Quel échec les met en enfilade ?"
+        hint: "Quelle est cette colonne ? La colonne e. Et ta tour ?"
+        success: "Que peut faire le roi ? S’écarter. Et ta tour prend la dame."
     - type: move
       title: L’enfilade cachée
       body: Ta tour est coincée devant son pion. Libère-la… avec une enfilade en réserve.
@@ -118,6 +156,10 @@
       solution: [a8h8, a2a7, h8h7]
       hint: Si la tour noire prend le pion, elle sera sur la même rangée que son roi.
       success: Sinon, le pion allait à dame. Un piège à connaître par cœur.
+      vera:
+        body: "Ta tour est coincée devant son pion. Comment la libérer, avec une enfilade en réserve ?"
+        hint: "Et si la tour noire prend le pion ? Elle sera sur la même rangée que son roi."
+        success: "Et si la tour noire laissait le pion ? Il allait à dame. Un piège à connaître par cœur."
 
 - slug: l-attaque-a-la-decouverte
   title: L'attaque à la découverte
@@ -133,6 +175,8 @@
       fen: rn1q2k1/5ppp/8/8/8/3B3P/5PP1/3Q2K1 w - - 0 1
       arrows: [d1d8]
       highlights: [d3]
+      vera:
+        body: "Que cache le fou d3 ? La dame d1, face à la dame d8. S’il bouge avec échec, l’adversaire a-t-il le temps de sauver la sienne ? Non."
     - type: move
       title: À toi
       body: Bouge le fou avec échec.
@@ -140,6 +184,10 @@
       solution: [d3h7, g8h7, d1d8]
       hint: Un échec en prenant un pion devant le roi.
       success: Le roi devait répondre à l'échec ; la dame d8 tombe.
+      vera:
+        body: "Où le fou peut-il aller avec échec ?"
+        hint: "Quel pion, devant le roi, peut-il prendre ?"
+        success: "À quoi devait répondre le roi ? À l’échec. Et la dame d8 tombe."
     - type: move
       title: La dame trop curieuse
       body: La dame noire a pris un pion en d4. Fais-le lui regretter.
@@ -147,6 +195,10 @@
       solution: [d3b5]
       hint: Le fou d3 cache encore ta dame.
       success: Échec ! Le temps de parer, et ta dame prend la sienne. Un piège classique de la défense française.
+      vera:
+        body: "La dame noire a pris un pion en d4. Avait-elle tout regardé ?"
+        hint: "Que cache encore le fou d3 ? Ta dame."
+        success: "Échec. Qui a le temps de sauver la dame noire ? Personne. Un piège classique de la défense française."
 
 - slug: l-echec-double
   title: L’échec double
@@ -157,10 +209,12 @@
   theme: doubleCheck
   steps:
     - type: text
-      title: Rien à prendre, rien à mettre devant
+      title: Le roi doit bouger
       body: Le cavalier et la tour donnent échec ensemble. Prendre l’un laisse l’autre. Le roi doit bouger, quoi qu’il en coûte.
       fen: 4k3/pppq1ppp/1b3N2/8/8/8/PPP2PPP/4R1K1 b - - 0 1
       arrows: [e1e8, f6e8]
+      vera:
+        body: "Le cavalier et la tour donnent échec ensemble. Que faire ? Prendre l’un laisse l’autre : le roi doit bouger, quoi qu’il en coûte."
     - type: move
       title: À toi
       body: Donne un échec double qui attaque aussi la dame.
@@ -168,6 +222,10 @@
       solution: [e4f6, e8d8, f6d7]
       hint: Le cavalier démasque la tour, et donne échec lui-même.
       success: Le pion g7 pouvait prendre le cavalier, mais la tour donnait échec aussi !
+      vera:
+        body: "Quel échec double attaque aussi la dame ?"
+        hint: "Que démasque le cavalier ? La tour. Et lui, peut-il donner échec ?"
+        success: "Le pion g7 pouvait-il prendre le cavalier ? Non : la tour donnait échec aussi."
     - type: move
       title: Le chef-d’œuvre de Réti
       body: Vienne, 1910. Réti mate Tartakover en trois coups, en commençant par donner sa dame.
@@ -175,6 +233,10 @@
       solution: [d3d8, e8d8, d2g5, d8c7, g5d8]
       hint: Attire le roi en d8, puis démasque la tour avec échec.
       success: Mat ! Contre un échec double, une armée entière ne sert à rien.
+      vera:
+        body: "Vienne, 1910. Réti donne d’abord sa dame, et mate Tartakover en trois coups. Où la donne-t-il ?"
+        hint: "Où veux-tu le roi ? En d8. Attire-le, puis démasque la tour avec échec."
+        success: "Mat. À quoi sert une armée entière, contre un échec double ? À rien."
 
 - slug: eliminer-le-defenseur
   title: Éliminer le défenseur
@@ -190,6 +252,8 @@
       fen: r4rk1/ppp2ppp/2n5/1B2b3/8/5N2/PPP2PPP/3R1RK1 w - - 0 1
       arrows: [f3e5, b5c6]
       highlights: [c6]
+      vera:
+        body: "Ton cavalier attaque le fou e5. Qui le protège ? Le cavalier c6, et lui seul. Et s’il n’était plus là ?"
     - type: move
       title: À toi
       body: Supprime le défenseur, puis prends le fou.
@@ -197,6 +261,10 @@
       solution: [b5c6, b7c6, f3e5]
       hint: Le fou b5 vise justement ce cavalier.
       success: Un échange, et une pièce de plus.
+      vera:
+        body: "Comment supprimer le défenseur, puis prendre le fou ?"
+        hint: "Que vise ton fou b5 ? Ce cavalier, justement."
+        success: "Qui défendait encore le fou ? Personne. Un échange, et une pièce de plus."
     - type: move
       title: Le gardien du roi
       body: Le cavalier f6 est seul à garder h7. Mate en deux coups.
@@ -204,6 +272,10 @@
       solution: [g5f6, e7f6, d3h7]
       hint: Prends le gardien. La dame et le fou visent déjà h7.
       success: Mat ! Le cavalier f6 est souvent le meilleur ami du roi roqué.
+      vera:
+        body: "Qui garde h7 ? Le cavalier f6, et lui seul. Mate en deux coups."
+        hint: "Que visent déjà ta dame et ton fou ? h7. Et le gardien ? Prends-le."
+        success: "Mat. Qui est le meilleur ami du roi roqué ? Souvent, le cavalier f6."
 
 - slug: la-deviation
   title: La déviation
@@ -219,6 +291,8 @@
       fen: 3r2k1/pp3pp1/7p/3q4/8/7P/PP1Q1PP1/4R1K1 w - - 0 1
       arrows: [d8d5]
       highlights: [d8]
+      vera:
+        body: "Qui protège la dame d5 ? La tour d8. Oblige-la à partir, avec un échec par exemple : la dame reste seule."
     - type: move
       title: À toi
       body: Attire la tour noire loin de la colonne d.
@@ -226,6 +300,10 @@
       solution: [e1e8, d8e8, d2d5]
       hint: Un échec que la tour est obligée de prendre.
       success: Une tour contre une dame. Quand une pièce garde tout, dérange-la.
+      vera:
+        body: "Comment attirer la tour noire loin de la colonne d ?"
+        hint: "Quel échec la tour est-elle obligée de prendre ?"
+        success: "Une tour contre une dame. Une pièce garde tout ? Dérange-la."
 
 - slug: l-attraction
   title: L’attraction
@@ -241,6 +319,8 @@
       fen: 6k1/pp3pp1/2pq4/4N3/8/8/PPP2PP1/2K4R w - - 0 1
       arrows: [e5f7]
       highlights: [h8]
+      vera:
+        body: "Et si le roi noir était en h8 ? Il ne garderait plus f7, et le cavalier y ferait une fourchette. On donne une pièce pour l’y amener."
     - type: move
       title: À toi
       body: Attire le roi en h8, puis fais la fourchette.
@@ -248,6 +328,10 @@
       solution: [h1h8, g8h8, e5f7]
       hint: Donne la tour, avec échec.
       success: La tour est rendue au centuple. La dame tombe.
+      vera:
+        body: "Comment attirer le roi en h8, pour faire la fourchette ?"
+        hint: "Que peux-tu donner avec échec ? La tour."
+        success: "Que t’a coûté l’appât ? Une tour. Et la dame tombe."
     - type: move
       title: Le mat de Damiano
       body: Mate en trois coups. Le pion g6 garde déjà h7 et f7.
@@ -255,6 +339,10 @@
       solution: [h1h8, g8h8, b5h5, h8g8, h5h7]
       hint: Libère la colonne h pour ta dame… en y attirant le roi.
       success: Mat ! Ce sacrifice est connu depuis cinq siècles.
+      vera:
+        body: "Que garde déjà le pion g6 ? h7 et f7. Mate en trois coups."
+        hint: "Comment libérer la colonne h pour ta dame ? En y attirant le roi."
+        success: "Mat. Depuis quand connaît-on ce sacrifice ? Depuis cinq siècles."
 
 - slug: la-piece-piegee
   title: La pièce piégée
@@ -269,6 +357,8 @@
       body: Le fou noir a pris un pion en a2. Un simple coup de pion va lui fermer la porte.
       fen: r4rk1/ppp2ppp/8/8/8/5N2/bPP2PPP/2KR3R w - - 0 1
       highlights: [a2]
+      vera:
+        body: "Le fou noir a pris un pion en a2. Par où repartira-t-il ? Un simple coup de pion va lui fermer la porte."
     - type: move
       title: Ferme la porte
       body: Enferme le fou.
@@ -276,6 +366,10 @@
       solution: [b2b3]
       hint: Le fou ne peut repartir que par une diagonale.
       success: Le fou est pris au piège. Ton roi viendra le cueillir.
+      vera:
+        body: "Comment enfermer le fou ?"
+        hint: "Par où le fou peut-il repartir ? Par une seule diagonale."
+        success: "Le fou est pris au piège. Qui viendra le cueillir ? Ton roi."
     - type: move
       title: Le cavalier au bord
       body: Compte les cases du cavalier a5. Puis attaque-le.
@@ -283,6 +377,10 @@
       solution: [b2b4]
       hint: Un pion, tout simplement.
       success: Un cavalier au bord a peu de cases. Celui-ci n’en avait plus aucune de bonne.
+      vera:
+        body: "Combien de cases reste-t-il au cavalier a5 ? Compte-les, puis attaque-le."
+        hint: "Avec quoi l’attaquer ? Un pion, tout simplement."
+        success: "Combien de bonnes cases avait ce cavalier, au bord ? Plus aucune."
 
 - slug: le-mat-du-couloir
   title: Le mat du couloir
@@ -297,12 +395,17 @@
       body: Le roi noir a roqué, ses trois pions devant lui. Une tour ou une dame sur la dernière rangée, et il n'a nulle part où aller.
       fen: 3R2k1/5ppp/8/8/8/8/5PPP/6K1 b - - 0 1
       arrows: [d8g8]
+      vera:
+        body: "Le roi noir a roqué, ses trois pions devant lui. Une tour ou une dame arrive sur la dernière rangée : où va-t-il ? Nulle part."
     - type: move
       title: À toi
       body: Mate en un coup.
       fen: 6k1/5ppp/8/8/8/8/5PPP/3R2K1 w - - 0 1
       solution: [d1d8]
       success: Mat ! Les pions noirs bloquent leur propre roi.
+      vera:
+        body: "Où est le mat en un coup ?"
+        success: "Mat. Qui bloque le roi noir ? Ses propres pions."
     - type: move
       title: Éliminer le gardien
       body: La tour e8 garde la dernière rangée. Mate en deux coups.
@@ -310,6 +413,10 @@
       solution: [e2e8, d8e8, e1e8]
       hint: Sacrifie la dame pour attirer la défense.
       success: Mat du couloir, après un sacrifice de dame.
+      vera:
+        body: "Qui garde la dernière rangée ? La tour e8. Mate en deux coups."
+        hint: "Que sacrifier pour attirer la défense ? La dame."
+        success: "Mat du couloir. Le prix ? Une dame."
 
 - slug: le-mat-a-l-etouffee
   title: Le mat à l'étouffée
@@ -324,6 +431,8 @@
       body: Le roi noir est entouré de ses pièces. Seul un cavalier peut l'atteindre, et rien ne peut s'interposer.
       fen: 6rk/5Npp/8/8/8/8/6PP/6K1 b - - 0 1
       arrows: [f7h8]
+      vera:
+        body: "Le roi noir est entouré de ses pièces. Qui peut l’atteindre ? Seul un cavalier, et rien ne peut s’interposer."
     - type: move
       title: À toi
       body: Mate en un coup.
@@ -331,6 +440,10 @@
       solution: [g5f7]
       hint: Le roi ne peut déjà plus bouger.
       success: Mat ! Seul le cavalier saute par-dessus.
+      vera:
+        body: "Où est le mat en un coup ?"
+        hint: "Le roi peut-il encore bouger ? Non. Il ne manque que l’échec."
+        success: "Mat. Qui peut sauter par-dessus ? Le cavalier, et lui seul."
     - type: move
       title: Le mat de Philidor
       body: Sacrifie la dame pour boucher la dernière case du roi, puis mate avec le cavalier.
@@ -338,6 +451,10 @@
       solution: [d5g8, f8g8, h6f7]
       hint: La dame en g8 est protégée par le cavalier.
       success: Mat à l'étouffée, le plus élégant des mats.
+      vera:
+        body: "Quelle est la dernière case du roi ? Sacrifie la dame pour la boucher, puis mate avec le cavalier."
+        hint: "Qui protège la dame en g8 ? Le cavalier."
+        success: "Mat à l’étouffée. En connais-tu un plus élégant ?"
 
 - slug: la-promotion
   title: La promotion
@@ -352,6 +469,8 @@
       body: Les pions se font face, le roi noir est loin. Un seul d’entre eux doit passer. Pour ouvrir le chemin, on en donne deux.
       fen: 6k1/ppp5/8/PPP5/8/8/8/6K1 w - - 0 1
       highlights: [a5, b5, c5]
+      vera:
+        body: "Les pions se font face, le roi noir est loin. Combien doivent passer ? Un seul : pour lui, on en donne deux."
     - type: move
       title: La percée
       body: Sacrifie deux pions pour que le troisième aille à dame.
@@ -359,6 +478,10 @@
       solution: [b5b6, a7b6, c5c6, b7c6, a5a6]
       hint: Celui du milieu commence.
       success: Plus personne ne peut arrêter le pion a.
+      vera:
+        body: "Quels pions sacrifier pour que le troisième aille à dame ?"
+        hint: "Lequel commence ? Celui du milieu."
+        success: "Qui peut encore arrêter le pion a ? Personne."
     - type: move
       title: Pas toujours une dame
       body: Le pion arrive au bout. Mais en quoi le changer ?
@@ -366,6 +489,10 @@
       solution: [e7e8n, g7f7, e8c7]
       hint: Quelle pièce, en e8, attaquerait le roi et la dame ?
       success: Un cavalier ! Cela s’appelle une sous-promotion.
+      vera:
+        body: "Le pion arrive au bout. Une dame, vraiment ?"
+        hint: "En e8, qui attaquerait à la fois le roi et la dame ?"
+        success: "Un cavalier. Comment appelle-t-on cela ? Une sous-promotion."
 
 - slug: mater-avec-la-dame
   title: Mater avec la dame
@@ -379,6 +506,8 @@
       title: Repousser le roi vers le bord
       body: La dame se place à un saut de cavalier du roi adverse et réduit sa cage. Quand il est au bord, ton roi vient en renfort. Attention au pat !
       fen: 8/8/8/4k3/8/8/8/3QK3 w - - 0 1
+      vera:
+        body: "Où placer la dame ? À un saut de cavalier du roi adverse : sa cage rétrécit. Quand il est au bord, ton roi vient en renfort. Attention au pat."
     - type: move
       title: Le coup de grâce
       body: Les deux rois se font face. Mate en un coup.
@@ -386,6 +515,10 @@
       solution: [g1g8]
       hint: Ton roi garde déjà les trois cases devant lui.
       success: Mat ! C’est la position à obtenir.
+      vera:
+        body: "Les deux rois se font face. Où est le mat en un coup ?"
+        hint: "Que garde déjà ton roi ? Les trois cases devant lui."
+        success: "Mat. Quelle position faut-il obtenir ? Celle-ci."
     - type: move
       title: Attention au pat
       body: Le roi noir est dans le coin. Mate en un coup, sans le laisser sans coup.
@@ -393,6 +526,10 @@
       solution: [g1g7]
       hint: La dame peut aller tout contre lui si ton roi la protège.
       success: Mat. Une dame en f7, elle, aurait fait pat.
+      vera:
+        body: "Le roi noir est dans le coin. Mat ou pat ? Mate en un coup : il faut lui faire échec."
+        hint: "La dame peut-elle aller tout contre lui ? Oui, si ton roi la protège."
+        success: "Mat. Et une dame en f7 ? C’était pat."
     - type: practice
       title: À toi
       body: Mate le roi noir en moins de 20 coups.
@@ -400,6 +537,9 @@
       goal: mate
       moves: 20
       success: Mat ! Tu sais gagner avec une dame de plus.
+      vera:
+        body: "Sauras-tu mater le roi noir en moins de 20 coups ?"
+        success: "Mat. Une dame de plus ? Tu sais gagner."
 
 - slug: mater-avec-la-tour
   title: Mater avec la tour
@@ -413,6 +553,8 @@
       title: La boîte
       body: La tour coupe le roi adverse et rétrécit son espace rangée après rangée, avec l'aide de ton roi. Le mat se donne sur le bord, les deux rois face à face.
       fen: 8/8/8/4k3/8/8/8/R3K3 w - - 0 1
+      vera:
+        body: "Que fait la tour ? Elle coupe le roi adverse et rétrécit sa cage, avec l’aide de ton roi. Et le mat ? Sur le bord, les deux rois face à face."
     - type: move
       title: Le coup de grâce
       body: Les deux rois se font face, au bord. Mate en un coup.
@@ -420,6 +562,10 @@
       solution: [a1a8]
       hint: Ton roi lui prend trois cases, la tour les autres.
       success: Mat ! Pour y arriver, coupe, attends, et rapproche ton roi.
+      vera:
+        body: "Les deux rois se font face, au bord. Où est le mat en un coup ?"
+        hint: "Que lui prend ton roi ? Trois cases. Et la tour ? Les autres."
+        success: "Mat. Comment y arriver ? Coupe, attends, et rapproche ton roi."
     - type: practice
       title: À toi
       body: Mate le roi noir en moins de 30 coups.
@@ -427,3 +573,6 @@
       goal: mate
       moves: 30
       success: Mat ! La finale la plus utile à connaître.
+      vera:
+        body: "Sauras-tu mater le roi noir en moins de 30 coups ?"
+        success: "Mat. Quelle finale faut-il connaître avant les autres ? Celle-ci."

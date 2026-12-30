@@ -5,16 +5,17 @@ import { playNodes } from '../../assets/chess/domain/coach/Line.ts';
 import { readMistake } from '../../assets/chess/domain/coach/Mistake.ts';
 import { type Level, LEVELS } from '../../assets/chess/domain/coach/Pedagogy.ts';
 import { type Context, type Idea, reason } from '../../assets/chess/domain/coach/Reasoning.ts';
-import { frenchMove } from '../../assets/chess/domain/coach/Voice.ts';
-import { moveScenes } from '../../assets/chess/domain/Michel.ts';
+import { COACHES, type CoachName, frenchMove } from '../../assets/chess/domain/coach/Voice.ts';
+import { linesOf } from '../../assets/chess/domain/coaches.ts';
+import { moveScenes } from '../../assets/chess/domain/Speech.ts';
 import type { Color } from '../../assets/chess/domain/types.ts';
 import { plain, played, QUESTIONS, sentencesOf } from './answers.ts';
 import moments from './fixtures/moments.json';
 import { REASONS } from './reasons.ts';
 
 /**
- * Why a move is a mistake: Michel's answer against a coach's (reasons.ts), on eighty-four moments: the cause, the pieces, the
- * moves; and what must hold for every sentence, whoever reads it.
+ * Why a move is a mistake: the answer of Michel and of Véra against a real coach's (reasons.ts), on eighty-four moments: the
+ * cause, the pieces, the moves; and what must hold for every sentence, whoever says it and whoever reads it.
  */
 const reference = moments as unknown as Record<string, Context>;
 const ids = Object.keys(REASONS);
@@ -23,13 +24,15 @@ const mover = (context: Context): Color => (context.ply.fen.split(' ')[1] === 'w
 const against = (color: Color): Color => (color === 'white' ? 'black' : 'white');
 
 /** What the bubble says of the move, to one of the players. `ideas`: the move's own, worked out once. */
-function bubble(context: Context, ideas: Idea[], viewer: Color, level: Level = 'debutant'): string {
-    const { scenes } = comment(context, { viewer, level }, ideas);
+function bubble(context: Context, ideas: Idea[], viewer: Color, coach: CoachName, level: Level = 'debutant'): string {
+    const { scenes } = comment(context, { viewer, level, coach }, ideas);
     const san = frenchMove(playNodes(context.ply.fen, [context.ply.uci])[0]!.move.san);
-    return plain(moveScenes(context.ply.class!, san, viewer === mover(context), scenes, () => 0).map((scene) => scene.text).join(' '));
+    return plain(moveScenes(linesOf(coach).commentMove(context.ply.class!, san, viewer === mover(context), () => 0), scenes).map((scene) => scene.text).join(' '));
 }
 
-const answer = (context: Context, ideas: Idea[], question: Question, viewer: Color, level: Level = 'debutant'): Demonstration | null => demonstrate(context, ideas, question, { viewer, level });
+const answer = (context: Context, ideas: Idea[], question: Question, viewer: Color, coach: CoachName = 'michel', level: Level = 'debutant'): Demonstration | null => demonstrate(context, ideas, question, { viewer, level, coach });
+
+const answered = (shown: Demonstration | null): string[] => (shown ? sentencesOf(shown) : []);
 
 describe('the reference', () => {
     it('has a reason for every moment, and a moment for every reason', () => {
@@ -44,8 +47,8 @@ describe.each(ids)('%s', (id) => {
     const ideas = reason(context);
     const me = mover(context);
     const [why, play] = QUESTIONS.map((question) => answer(context, ideas, question, me));
-    /** All he says to the one who made it: the bubble, « Pourquoi ? », « Que jouer ? ». */
-    const said = [bubble(context, ideas, me), ...[why, play].flatMap((shown) => (shown ? sentencesOf(shown) : []))].join(' ');
+    /** All that is said to the one who made it: the bubble, « Pourquoi ? », « Que jouer ? ». */
+    const said = (coach: CoachName): string => [bubble(context, ideas, me, coach), ...QUESTIONS.flatMap((question) => answered(answer(context, ideas, question, me, coach)))].join(' ');
     const after = playedOf(context);
 
     it('finds the reason a coach gives', () => {
@@ -56,13 +59,13 @@ describe.each(ids)('%s', (id) => {
         if (mistake.cause === expected.causes[0]) for (const square of expected.pieces ?? []) expect(squares).toContain(square);
     });
 
-    it('says it with the moves and the pieces', () => {
+    it.each(COACHES)('says it with the moves and the pieces: %s', (coach) => {
         if (mistake.cause !== expected.causes[0]) return;
         for (const names of expected.names ?? []) {
             const either = typeof names === 'string' ? [names] : names;
-            expect(either.some((san) => said.includes(san)), `${said} : ${either.join(' ou ')}`).toBe(true);
+            expect(either.some((san) => said(coach).includes(san)), `${said(coach)} : ${either.join(' ou ')}`).toBe(true);
         }
-        if (expected.says) expect(said).toMatch(expected.says);
+        if (expected.says) expect(said(coach)).toMatch(expected.says);
     });
 
     it('shows only moves that can be played', () => {
@@ -87,15 +90,12 @@ describe.each(ids)('%s', (id) => {
         expect([theirs?.before, theirs?.lan]).toEqual([after, reply!.moves[0]]);
     });
 
-    it('speaks plainly to both players, at every level', () => {
+    it.each(COACHES)('speaks plainly to both players, at every level: %s', (coach) => {
         // The answer found, or not.
         const found = reason({ ...context, next: context.ply.evidence?.reply?.moves[0] ?? null });
         const heard = (level: Level, viewer: Color, all: Idea[]) => [
-            bubble(context, all, viewer, level),
-            ...QUESTIONS.flatMap((question) => {
-                const shown = answer(context, all, question, viewer, level);
-                return shown ? [sentencesOf(shown).join(' ')] : [];
-            }),
+            bubble(context, all, viewer, coach, level),
+            ...QUESTIONS.map((question) => answered(answer(context, all, question, viewer, coach, level)).join(' ')).filter(Boolean),
         ];
         const texts = LEVELS.flatMap((level) => [...heard(level, me, ideas), ...heard(level, against(me), ideas), ...heard(level, against(me), found)]);
         for (const words of texts) {

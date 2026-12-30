@@ -15,7 +15,7 @@ import { type Context, lastMove, play, sansOf, sideOfFen, winFor } from './Scene
 import type { StoryPly } from './Story.ts';
 import type { Theme } from './Tagger.ts';
 import { pays, taleOf } from './Unfolding.ts';
-import { aside, frenchMove, type Voice } from './Voice.ts';
+import { aside, type Each, frenchMove, speaking, type Voice } from './Voice.ts';
 
 /**
  * The way through a reviewed game: the few moves of the player worth a stop, chosen as a coach would. What a move costs is
@@ -35,9 +35,11 @@ export interface Pick {
     /** The player's move (its index from 0). */
     index: number;
     kind: MomentKind;
-    /** What it teaches (Lessons.ts), and the rule to take away: two stops with the same rule teach the same thing. */
+    /** What it teaches (Lessons.ts), and the rule to take away. */
     key: Slip | Find;
     rule: string;
+    /** That rule as Michel has it, whoever speaks: two stops that share it teach the same thing, and both coaches stop at the same moves. */
+    teaches: string;
     /** What the opponent's mistake it punishes was worth, when there is one (the move before). */
     gift: number;
     /** The move the game turned on. */
@@ -64,6 +66,9 @@ export interface Background {
     /** The move the game is told by (Story.ts); null when it is told by none, undefined when it is not told. */
     told?: number | null;
 }
+
+/** The rule in the words of the one who speaks, and what it teaches. */
+const ruled = (rule: (voice: Voice) => string, voice: Voice): { rule: string; teaches: string } => ({ rule: rule(voice), teaches: rule({ ...voice, coach: 'michel' }) });
 
 /** How many stops a player can take in: three for a beginner, five beyond. */
 export const STOPS: Readonly<Record<Level, number>> = { debutant: 3, intermediaire: 5, confirme: 5 };
@@ -134,7 +139,7 @@ const isTrade = ({ motif, takes, line }: Blow): boolean => motif === 'take' && t
 /** What the answer to a mistake teaches: his capture did not hold, or the blow he allowed. */
 const answerOf = ({ fault }: Mistake, blow: Blow): Find => (fault === 'took' && blow.takes === 0 ? 'retake' : findOf(blow));
 
-/** What Michel can say of a move of the game (its index from 0): why, and what to play. */
+/** What the coach can say of a move of the game (its index from 0): why, and what to play. */
 export interface Answers {
     why(index: number): boolean;
     play(index: number): boolean;
@@ -166,7 +171,7 @@ function pickMoments(plies: readonly StoryPly[], me: Side, voice: Voice, ideasAt
             if (missed && isTrade(missed)) return [];
             const often = before >= OFTEN ? HABIT : 1;
             const score = ply.loss * worth[reachOf(blow, cause)] * often * (ply.class === 'inaccuracy' ? 0.5 : 1);
-            return [{ index, kind: missed ? 'chance' : 'fault', key, rule: missed ? findRule(key as Find, voice) : slipRule(key as Slip, mistake, voice), gift: 0, turning: false, times, score, mistake, blow }];
+            return [{ index, kind: missed ? 'chance' : 'fault', key, ...ruled((by) => (missed ? findRule(key as Find, by) : slipRule(key as Slip, mistake, by)), voice), gift: 0, turning: false, times, score, mistake, blow }];
         }
         if (!(index === turn ? SOUND : GOOD).has(ply.class!) || !why(index)) return [];
         const before = plies[index - 1];
@@ -178,7 +183,7 @@ function pickMoments(plies: readonly StoryPly[], me: Side, voice: Voice, ideasAt
         const blow = answered ?? readFeat(context);
         const key = answered ? answerOf(punished!, answered) : featOf(ideas, blow, me);
         if (!key || !isKept(key, blow, context, ideas)) return [];
-        return [{ index, kind: 'fine', key, rule: findRule(key, voice), gift, turning: false, times: 0, score: (gift || FEAT) * worth[reachOf(blow)] * (key === 'retake' ? OBVIOUS : 1), blow, punished: answered ? punished : undefined }];
+        return [{ index, kind: 'fine', key, ...ruled((by) => findRule(key, by), voice), gift, turning: false, times: 0, score: (gift || FEAT) * worth[reachOf(blow)] * (key === 'retake' ? OBVIOUS : 1), blow, punished: answered ? punished : undefined }];
     });
     // Where the game turned: the move it is told by; when it is not told, the heaviest swing, whoever made it.
     const swing = ({ index, gift }: Pick) => gift || plies[index]!.loss;
@@ -195,8 +200,8 @@ function pickMoments(plies: readonly StoryPly[], me: Side, voice: Voice, ideasAt
         for (const pick of left) {
             if (kept.some((other) => isSame(other, pick))) continue;
             // What a fine move goes on to win is told with it; the same thing seen twice is told once.
-            if (pick.kind === 'fine' && kept.some((k) => k.kind === 'fine' && (k.rule === pick.rule || (!pick.gift && Math.abs(k.index - pick.index) <= WAKE)))) continue;
-            const score = pick.score * (kept.some(({ rule }) => rule === pick.rule) ? AGAIN : 1);
+            if (pick.kind === 'fine' && kept.some((k) => k.kind === 'fine' && (k.teaches === pick.teaches || (!pick.gift && Math.abs(k.index - pick.index) <= WAKE)))) continue;
+            const score = pick.score * (kept.some(({ teaches }) => teaches === pick.teaches) ? AGAIN : 1);
             if (score >= most && (!best || score > most)) [best, most] = [pick, score];
         }
         if (!best) break;
@@ -242,19 +247,19 @@ function quietly(plies: readonly StoryPly[], mine: readonly number[], why: Answe
         // Taking back a piece for the one just lost is no exploit.
         if (!wins && (only < AS_GOOD || (lastMove(context)?.captured && play(ply.fen, ply.uci)?.captured))) return [];
         const key: Find | null = blow ? findOf(blow) : parried(context, own, voice) ? 'parry' : null;
-        return key ? [{ index, kind: 'fine', key, rule: findRule(key, voice), gift: 0, turning: false, times: 0, score: only, blow }] : [];
+        return key ? [{ index, kind: 'fine', key, ...ruled((by) => findRule(key, by), voice), gift: 0, turning: false, times: 0, score: only, blow }] : [];
     });
     const [soundest] = sound.sort((a, b) => b.score - a.score);
     if (soundest) return { ...soundest, score: LEAST };
     const castled = voice.level === 'debutant' ? mine.find((index) => index < EARLY && SOUND.has(plies[index]!.class!) && plies[index]!.san.startsWith('O-O')) : undefined;
-    return castled === undefined ? null : { index: castled, kind: 'fine', key: 'castles', rule: findRule('castles', voice), gift: 0, turning: false, times: 0, score: LEAST, blow: null };
+    return castled === undefined ? null : { index: castled, kind: 'fine', key: 'castles', ...ruled((by) => findRule('castles', by), voice), gift: 0, turning: false, times: 0, score: LEAST, blow: null };
 }
 
 /** The two rules of the game: the one to work on first, then the one to keep, of the fine move one remembers it for. */
 export function keepers<T extends Pick>(moments: readonly T[]): T[] {
     const byScore = [...moments].sort((a, b) => Number(b.kind === 'fine' && b.turning) - Number(a.kind === 'fine' && a.turning) || b.score - a.score);
     const work = byScore.find((moment) => moment.kind !== 'fine');
-    const others = byScore.filter((moment) => moment !== work && moment.rule !== work?.rule);
+    const others = byScore.filter((moment) => moment !== work && moment.teaches !== work?.teaches);
     const keep = others.find((moment) => moment.kind === 'fine') ?? others[0];
     return [work, keep].filter((moment): moment is T => !!moment);
 }
@@ -279,7 +284,7 @@ export interface Moment extends Pick {
     lesson: string;
     /** The title of what to play instead; none for a fine move, or when nothing can be said of it. */
     remedy: string | null;
-    /** What Michel says of a fine move as one comes to it, where the bubble has less to say. */
+    /** What the coach says of a fine move as one comes to it, where the bubble has less to say. */
     praise: Praise | null;
     quiz: Quiz | null;
     /** The best move, and the one played. */
@@ -296,8 +301,8 @@ function compare(ply: StoryPly): Compared[] {
 }
 
 /** What a strong player is told of a fine move, when it comes from the wrong recapture, or when there was more to see. */
-const RETAKES = 'Plusieurs façons de reprendre ? Compare ce que chacune abandonne.';
-const IN_BETWEEN = 'Après une prise, cherche la prise intermédiaire avant de reprendre.';
+const RETAKES: Each<string> = { michel: 'Plusieurs façons de reprendre ? Compare ce que chacune abandonne.', vera: 'Avec quoi reprendre ? Compare ce que chaque pièce abandonne.' };
+const IN_BETWEEN: Each<string> = { michel: 'Après une prise, cherche la prise intermédiaire avant de reprendre.', vera: 'Avant de reprendre : une autre prise menace-t-elle plus fort ?' };
 
 /** The stops of a game, ready to be told. */
 export function journeyOf(plies: readonly StoryPly[], voice: Voice, ideasAt: (index: number) => Idea[], answers: Answers, background: Background = {}): Moment[] {
@@ -306,7 +311,7 @@ export function journeyOf(plies: readonly StoryPly[], voice: Voice, ideasAt: (in
         const ply = plies[pick.index]!;
         const context = contextAt(plies, pick.index);
         const explained = !!mistake && answers.play(pick.index);
-        return mistake ? { ...pick, ...missed(mistake, ply, explained, voice), quiz: quizOf(context, mistake, { explained, rival: rivalOf(plies[pick.index + 1]) }, voice) } : { ...pick, ...admired(pick.key as Find, blow, punished, plies, pick.index, ideasAt(pick.index), voice), ...(voice.level === 'confirme' ? further(followUp(context, voice)) : { quiz: null }) };
+        return mistake ? { ...pick, ...missed(mistake, ply, explained, voice), quiz: quizOf(context, mistake, { explained, rival: rivalOf(plies[pick.index + 1]) }, voice) } : { ...pick, ...admired(pick.key as Find, blow, punished, plies, pick.index, ideasAt(pick.index), voice), ...(voice.level === 'confirme' ? further(followUp(context, voice), voice) : { quiz: null }) };
     });
 }
 
@@ -333,10 +338,10 @@ function missed(mistake: Mistake, ply: StoryPly, explained: boolean, voice: Voic
 }
 
 /** A fine move. */
-function admired(key: Find, blow: Blow | null, punished: Mistake | undefined, plies: readonly StoryPly[], index: number, ideas: readonly Idea[], voice: Voice): Omit<Moment, keyof Pick | 'quiz'> & { rule?: string } {
+function admired(key: Find, blow: Blow | null, punished: Mistake | undefined, plies: readonly StoryPly[], index: number, ideas: readonly Idea[], voice: Voice): Omit<Moment, keyof Pick | 'quiz'> & Partial<ReturnType<typeof ruled>> {
     const context = contextAt(plies, index);
     const slip = voice.level === 'confirme' && punished && blow && (blow.takes === 0 || blow.motif === 'mate') ? plies[index - 1]! : null;
-    const title = (slip && allowedTitle(blow!, punished!, aside(slip.san, sideOfFen(slip.fen)))) ?? doneTitle(key, blow, voice);
+    const title = (slip && allowedTitle(blow!, punished!, aside(slip.san, sideOfFen(slip.fen)), voice)) ?? doneTitle(key, blow, voice);
     return {
         cause: null,
         teaser: title,
@@ -344,9 +349,9 @@ function admired(key: Find, blow: Blow | null, punished: Mistake | undefined, pl
         remedy: null,
         praise: key === 'parry' ? parried(context, ideas, voice) : blow && praiseOf(key, blow, punished, context, ideas, voice),
         compared: [],
-        ...(slip && punished!.remedy?.does === 'retakesWith' ? { rule: RETAKES } : {}),
+        ...(slip && punished!.remedy?.does === 'retakesWith' ? ruled((by) => RETAKES[speaking(by)], voice) : {}),
     };
 }
 
 /** The rest of a combination, for one who has played its first move: the question has its own rule. */
-const further = (quiz: Quiz | null): { quiz: Quiz | null; rule?: string } => (quiz ? { quiz, rule: IN_BETWEEN } : { quiz });
+const further = (quiz: Quiz | null, voice: Voice): { quiz: Quiz | null } & Partial<ReturnType<typeof ruled>> => (quiz ? { quiz, ...ruled((by) => IN_BETWEEN[speaking(by)], voice) } : { quiz });

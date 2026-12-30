@@ -1,11 +1,11 @@
 import { Controller } from '@hotwired/stimulus';
-import { Coach } from '../chess/ui/Coach.ts';
-import { advice, type Mood, tip } from '../chess/domain/Michel.ts';
+import { Coach, lines } from '../chess/ui/Coach.ts';
+import type { Mood } from '../chess/domain/Speech.ts';
 
 /**
- * Michel on the home page: he says hello and the one useful thing of the moment, with the button that does it. The
+ * The coach on the home page (Michel or Véra): hello, and the one useful thing of the moment, with the button that does it. The
  * server finds it (App\Home\Advisor); what Lichess tells a little later (a challenge, a turn to play) takes its place
- * when it lands. On a tap, he gives one of his tips.
+ * when it lands. On a tap, a tip.
  */
 /* stimulusFetch: 'lazy' */
 export default class extends Controller<HTMLElement> {
@@ -41,12 +41,12 @@ export default class extends Controller<HTMLElement> {
         this.actionTarget.querySelector('span')!.textContent = label ?? '';
         if (!text || text === this.said) return;
         // Hello, once.
-        this.coach?.say(advice(text, (mood ?? 'happy') as Mood, this.said ? null : { hour: new Date().getHours(), name: this.nameValue }));
+        this.coach?.say(lines().advice(text, (mood ?? 'happy') as Mood, this.said ? null : { hour: new Date().getHours(), name: this.nameValue }));
         this.said = text;
     }
 
-    /** Tapping Michel: a tip. */
+    /** Tapping the coach: a tip. */
     next(): void {
-        this.coach?.say(tip());
+        this.coach?.say(lines().tip());
     }
 }

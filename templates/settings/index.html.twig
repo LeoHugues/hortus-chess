@@ -23,7 +23,7 @@
             <h2 class="section-title">{{ icon('eye', 22) }} Affichage</h2>
             <div class="sheet sheet-list">
                 {# The look of the app has its own page (settings/theme.html.twig), a door at the top of the profile too. #}
-                <a class="row" href="{{ path('settings_theme') }}"><span class="row-icon">{{ icon('swatches', 20) }}</span><span class="row-main"><span class="row-title">Thème</span><span class="meta">Table : {{ constant('App\\Settings\\Settings::TABLES')[settings.table].label ?? 'sur mesure' }}</span></span><span class="chevron">{{ icon('chevron', 18) }}</span></a>
+                <a class="row" href="{{ path('settings_theme') }}"><span class="row-icon">{{ icon('swatches', 20) }}</span><span class="row-main"><span class="row-title">Thème</span><span class="meta">{{ coach_of(app.user).label }} · table {{ constant('App\\Settings\\Settings::TABLES')[settings.table].label ?? 'sur mesure' }}</span></span><span class="chevron">{{ icon('chevron', 18) }}</span></a>
                 {% for key, label in {
                     coordinates: ['Coordonnées', 'Les lettres et chiffres au bord'],
                     legalMoves: ['Coups possibles', 'Des points sur les cases accessibles'],

@@ -53,7 +53,7 @@ function merited(context: Context, ideas: readonly Idea[], punishes: Blow | null
     }
     if (main.kind === 'promotes' && !move.captured) {
         const tone = toneFor(side, voice);
-        return [{ moves: [], phrases: [sentenceOf(tell.nearsTheEnd(move))], draw: (sketch) => { sketch.line(move.from, move.to, tone); sketch.ring(move.from, tone); } }, ...crowning(playAll(ply.fen, line.slice(0, 3)), tell)];
+        return [{ moves: [], phrases: [sentenceOf(tell.nearsTheEnd(move))], draw: (sketch) => { sketch.line(move.from, move.to, tone); sketch.ring(move.from, tone); } }, ...crowning(playAll(ply.fen, line.slice(0, 3)), tell, voice)];
     }
     if (main.kind === 'trade' && main.detail === 'even' && last?.captured) {
         return [{ moves: [], phrases: [sentenceOf(tell.hasTaken(last))], draw: (sketch) => sketch.ring(last.to, toneFor(side, voice)) }, { moves: [move], phrases: [sentenceOf(`${tell.trades(move)} : ${tell.settles()}`)] }];
@@ -157,10 +157,10 @@ export function drawGuard(sketch: Sketch, from: Square, { square }: Actor, tone:
     sketch.ring(square, tone);
 }
 
-/** « Ton fou lui barre la route, et attaque sa dame. » */
+/** « Ton fou lui barre la route, et attaque sa dame. » A question answered stands by itself. */
 function joined(said: string, move: Move, [first = '', ...others]: readonly string[]): string[] {
     const own = `${moveText(move.san)} `;
-    if (!first.startsWith(own)) return [sentenceOf(said), first, ...others];
+    if (!first.startsWith(own) || said.includes(' ? ')) return [sentenceOf(said), first, ...others];
     const rest = first.slice(own.length);
     return [sentenceOf(`${said}, et ${rest.replace(/^prend .*? et /, '').replace(/\.$/, '')}`), ...others];
 }

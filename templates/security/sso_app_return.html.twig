@@ -12,7 +12,7 @@
         {% if error %}
             {{ include('_ui/coach.html.twig', {mood: 'oops', tone: 'bad', text: error ~ ' Reviens dans l’appli pour réessayer.'}) }}
         {% else %}
-            {{ include('_ui/coach.html.twig', {mood: 'cheer', tone: 'good', text: 'C’est bon, ton compte ' ~ sso_name ~ ' est reconnu ! Je te ramène dans l’appli.'}) }}
+            {{ include('_ui/coach.html.twig', {mood: 'cheer', tone: 'good', text: say('C’est bon, ton compte ' ~ sso_name ~ ' est reconnu !', 'Ton compte ' ~ sso_name ~ ' est reconnu.') ~ ' Je te ramène dans l’appli.'}) }}
         {% endif %}
         <a class="btn btn-primary btn-lg w-full" href="{{ return_url }}" data-turbo="false" id="back-to-app">{{ icon('back', 20) }} Revenir à l’appli</a>
     </div>

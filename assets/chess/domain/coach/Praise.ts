@@ -1,7 +1,7 @@
 import type { Move } from 'chess.js';
 import { Position } from '../board/Position.ts';
 import { sentenceOf, Telling } from './BeatWords.ts';
-import { agreed, type Find, he, one, own, preyOf, times } from './Lessons.ts';
+import { type Find, preyOf } from './Lessons.ts';
 import { drawParry } from './Merits.ts';
 import type { Blow, Mistake } from './Mistake.ts';
 import { strikeSentence } from './MistakeWords.ts';
@@ -12,14 +12,14 @@ import type { InsightShape } from './Shapes.ts';
 import { Sketch } from './Sketch.ts';
 import { sceneOf, strike } from './Staging.ts';
 import { net } from './Toll.ts';
-import { aside, capital, lossText, move, nameOf, NUMBER, toneFor, type Voice, winText } from './Voice.ts';
+import { agreed, aside, capital, he, lossText, move, nameOf, NUMBER, one, own, speaker, times, toneFor, type Voice, winText } from './Voice.ts';
 import { sentence } from './Words.ts';
 
 /**
- * What Michel says of a fine move as one comes to it: what the player has seen, so that he looks for it again. A beginner
+ * What the coach says of a fine move as one comes to it: what the player has seen, so that he looks for it again. A beginner
  * hears what stood on the board (who attacked, who guarded); a club player, the count and what it wins; a strong one, the
  * choice the opponent got wrong. It is read in the same blow as the title and the rule (Lessons.ts), so that the three of
- * them tell one story.
+ * them tell one story: Véra's title asks, and this is the answer.
  */
 export interface Praise {
     text: string;
@@ -67,7 +67,7 @@ export function parried({ ply }: Context, ideas: readonly Idea[], voice: Voice):
     drawParry(sketch, played, passed, parry, voice);
     const seen = new Telling(passed.color, voice, true).threatens(passed, then);
     const done = new Telling(played.color, voice).parries(played, menace, parry);
-    return { text: `${sentenceOf(seen)} ${sentenceOf(done)}${voice.level === 'debutant' ? ' Bien vu !' : ''}`, shapes: sketch.done() };
+    return { text: `${sentenceOf(seen)} ${sentenceOf(done)}${voice.level === 'debutant' ? speaker(voice)(' Bien vu !', ' Tu l’as vu à temps.') : ''}`, shapes: sketch.done() };
 }
 
 /** The blow itself, and what it wins; or that it has to be answered. */
@@ -80,7 +80,7 @@ function struck(blow: Blow, ideas: readonly Idea[], voice: Voice): string {
     const won = toll && blow.takes !== undefined ? { won: toll.lost, lost: toll.won } : read?.toll ?? null;
     const gain = won ? net({ won: won.lost, lost: won.won }) : 0;
     if (won && gain > 0.5) return `${said} Tu gagnes ${winText(won, gain)}.`;
-    return motif === 'chase' || motif === 'attack' ? `${said} Il doit s’en occuper tout de suite.` : said;
+    return motif === 'chase' || motif === 'attack' ? `${said} ${speaker(voice)('Il doit s’en occuper tout de suite.', 'À lui de répondre.')}` : said;
 }
 
 /** @param to where the move played has put its piece */
@@ -113,33 +113,47 @@ function plainly(key: Find, blow: Blow, punished: Mistake | undefined, san: stri
     const was = capital(nameOf(prey, voice));
     const took = `Tu l’as ${agreed(prey, 'pris')} : bien vu !`;
     const mine = capital(nameOf(striker, voice));
-    if (key === 'checkFirst') return wins(blow) && blow.takes !== undefined ? `Un échec d’abord : il doit y répondre, et ${own(prey, voice)} tombe ensuite.` : null;
+    const say = speaker(voice);
+    if (key === 'checkFirst') return wins(blow) && blow.takes !== undefined ? say(`Un échec d’abord : il doit y répondre, et ${own(prey, voice)} tombe ensuite.`, `Il doit d’abord répondre. Pendant ce temps, ${own(prey, voice)} tombe.`) : null;
     if (at > 0 || !target) return null;
     switch (key) {
-        case 'loose': return wins(blow) ? `${was} n’avait aucun défenseur. ${took}` : null;
-        case 'counted': return odds && odds.attackers > odds.guards ? `${was} était ${agreed(prey, 'attaqué')} ${times(odds.attackers)} et ${agreed(prey, 'défendu')} ${times(odds.guards)}. ${took}` : null;
-        case 'cheaper': return `${mine} attaquait ${nameOf(prey, voice)}. Même ${agreed(prey, 'défendu')}, ${one(prey)} vaut plus qu’${one(striker)} : bien vu !`;
-        case 'retake': return punished?.took && blow.toll ? `Il a pris ${own(punished.took.piece, voice)} avec ${own(punished.moved, voice)}. Tu reprends : il perd ${lossText(blow.toll, net(blow.toll), punished.by, voice)}.` : null;
-        case 'defender': return through ? `${capital(nameOf(through, voice))} protégeait ${nameOf(prey, voice)}. Tu l’as ${agreed(through, 'pris')} : ${own(prey, voice)} n’a plus de défenseur.` : null;
+        case 'loose': return wins(blow) ? say(`${was} n’avait aucun défenseur. ${took}`, `Personne. ${was} était ${agreed(prey, 'seul')}, tu l’as ${agreed(prey, 'pris')}.`) : null;
+        case 'counted': return odds && odds.attackers > odds.guards ? say(`${was} était ${agreed(prey, 'attaqué')} ${times(odds.attackers)} et ${agreed(prey, 'défendu')} ${times(odds.guards)}. ${took}`, `${capital(NUMBER[odds.attackers] ?? String(odds.attackers))} attaquants sur ${prey.square}, ${guardsText(odds.guards)}. Tu as pris au bon moment.`) : null;
+        case 'cheaper': return say(`${mine} attaquait ${nameOf(prey, voice)}. Même ${agreed(prey, 'défendu')}, ${one(prey)} vaut plus qu’${one(striker)} : bien vu !`, `${capital(one(prey))} vaut plus qu’${one(striker)}. ${capital(he(prey))} était ${agreed(prey, 'défendu')} ? Peu importe, tu y gagnes.`);
+        case 'retake': {
+            if (!punished?.took || !blow.toll) return null;
+            const [swapped, cost] = [`l a pris ${own(punished.took.piece, voice)} avec ${own(punished.moved, voice)}. Tu reprends`, lossText(blow.toll, net(blow.toll), punished.by, voice)];
+            return say(`I${swapped} : il perd ${cost}.`, `Non : i${swapped}, et il perd ${cost}.`);
+        }
+        case 'defender': return through ? say(`${capital(nameOf(through, voice))} protégeait ${nameOf(prey, voice)}. Tu l’as ${agreed(through, 'pris')} : ${own(prey, voice)} n’a plus de défenseur.`, `${capital(nameOf(through, voice))}, et ${agreed(through, 'seul') === 'seule' ? 'elle seule' : 'lui seul'}. Tu l’as ${agreed(through, 'pris')} : plus personne ne défend ${nameOf(prey, voice)}.`) : null;
         case 'fork':
             if (blow.next || !second) return null;
-            return target.role === 'k' ? `${mine} donne échec et attaque ${nameOf(second, voice)} en même temps : il ne peut pas tout sauver.` : `${mine} attaque ${nameOf(target, voice)} et ${nameOf(second, voice)} en même temps : il ne peut pas sauver les deux.`;
-        case 'skewer': return second ? `${mine} attaque ${nameOf(target, voice)}, et ${nameOf(second, voice)} est juste derrière.` : null;
-        case 'trap': return `${was} n’a plus une seule case sûre : ${he(prey)} est à toi.`;
-        case 'chase': return `${mine} attaque ${nameOf(prey, voice)}, qui doit fuir : un coup de gagné.`;
-        case 'attack': return odds?.guards ? `${mine} attaque ${nameOf(prey, voice)}, qui vaut plus cher : bien vu !` : `${mine} attaque ${nameOf(prey, voice)}, que rien ne défend : bien vu !`;
-        case 'mate': return san.endsWith('#') ? 'Échec et mat : son roi n’a plus une seule case.' : null;
+            return say(target.role === 'k' ? `${mine} donne échec et attaque ${nameOf(second, voice)} en même temps : il ne peut pas tout sauver.` : `${mine} attaque ${nameOf(target, voice)} et ${nameOf(second, voice)} en même temps : il ne peut pas sauver les deux.`, `Deux : ${nameOf(target, voice)} et ${nameOf(second, voice)}. Il n’a qu’un coup pour répondre.`);
+        case 'skewer': return second ? say(`${mine} attaque ${nameOf(target, voice)}, et ${nameOf(second, voice)} est juste derrière.`, `${mine} vise ${nameOf(target, voice)}. Derrière, il y a ${nameOf(second, voice)}.`) : null;
+        case 'trap': return say(`${was} n’a plus une seule case sûre : ${he(prey)} est à toi.`, `Nulle part : ${nameOf(prey, voice)} n’a plus une seule case sûre.`);
+        case 'chase': return say(`${mine} attaque ${nameOf(prey, voice)}, qui doit fuir : un coup de gagné.`, `Lui. ${mine} attaque ${nameOf(prey, voice)}, qui doit fuir. Le coup suivant est pour toi.`);
+        case 'attack': {
+            const seen = `${mine} attaque ${nameOf(prey, voice)}, ${odds?.guards ? 'qui vaut plus cher' : 'que rien ne défend'}`;
+            return say(`${seen} : bien vu !`, `Lui. ${seen}.`);
+        }
+        case 'mate': return san.endsWith('#') ? say('Échec et mat : son roi n’a plus une seule case.', 'Où peut aller son roi ? Nulle part. La partie est finie.') : null;
         default: return null;
     }
 }
+
+const guardsText = (guards: number): string => (guards === 1 ? 'un seul défenseur' : `${NUMBER[guards] ?? guards} défenseurs`);
 
 /** Beyond: the count, and what it comes to; then what it threatens, when the bubble has it. */
 function byName(key: Find, blow: Blow, punished: Mistake | undefined, san: string, context: Context, ideas: readonly Idea[], voice: Voice): Told | null {
     const { odds, striker, toll } = blow;
     const prey = preyOf(blow);
+    const say = speaker(voice);
     const wrong = voice.level === 'confirme' && punished?.remedy?.does === 'retakesWith' && odds ? lastMove(context) : null;
     const better = wrong && punished!.remedy!.line.sans[0];
-    if (better) return only(`Il reprend mal : <strong>${aside(wrong.san, wrong.color)}</strong> ne laisse qu’un défenseur à ${prey.square}. <strong>${aside(better, wrong.color)}</strong> tenait tout.`);
+    if (better) {
+        const [bad, good] = [`<strong>${aside(wrong.san, wrong.color)}</strong> ne laisse qu’un défenseur à ${prey.square}.`, `<strong>${aside(better, wrong.color)}</strong>`];
+        return only(say(`Il reprend mal : ${bad} ${good} tenait tout.`, `${bad} Et ${good} ? Tout tenait.`));
+    }
     // As the beginner hears it: the strong player has the rest to find (Quiz.ts).
     if (key === 'defender' && blow.at === 0 && voice.level === 'confirme') return only(plainly(key, blow, punished, san, voice));
     if (blow.at > 0 || !wins(blow) || !toll) return null;
@@ -150,10 +164,10 @@ function byName(key: Find, blow: Blow, punished: Mistake | undefined, san: strin
 
     function whyItFalls(): string | null {
         switch (key) {
-            case 'loose': return `${capital(nameOf(prey, voice))} n’avait aucun défenseur`;
-            case 'counted': return odds && odds.attackers > odds.guards ? `${capital(NUMBER[odds.attackers] ?? String(odds.attackers))} attaquants, ${odds.guards === 1 ? 'un seul défenseur' : `${NUMBER[odds.guards] ?? odds.guards} défenseurs`}` : null;
-            case 'cheaper': return `Même ${agreed(prey, 'défendu')}, ${one(prey)} vaut plus qu’${one(striker)}`;
-            case 'retake': return punished?.took ? 'Sa prise ne tenait pas' : null;
+            case 'loose': return say(`${capital(nameOf(prey, voice))} n’avait aucun défenseur`, `Personne ne défendait ${nameOf(prey, voice)}`);
+            case 'counted': return odds && odds.attackers > odds.guards ? `${capital(NUMBER[odds.attackers] ?? String(odds.attackers))} attaquants${say('', ` sur ${prey.square}`)}, ${guardsText(odds.guards)}` : null;
+            case 'cheaper': return say(`Même ${agreed(prey, 'défendu')}, ${one(prey)} vaut plus qu’${one(striker)}`, `${agreed(prey, 'Défendu')}, oui, mais ${one(prey)} vaut plus qu’${one(striker)}`);
+            case 'retake': return punished?.took ? say('Sa prise ne tenait pas', 'Sa prise tenait-elle ? Non') : null;
             default: return null;
         }
     }

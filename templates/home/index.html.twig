@@ -1,7 +1,7 @@
 {% extends 'base.html.twig' %}
 {% from '_ui/icons.html.twig' import icon, flame %}
 
-{# The home page: where one comes back each day. Where one stands (level, streak) and the friends at the top, Michel
+{# The home page: where one comes back each day. Where one stands (level, streak) and the friends at the top, the coach
    who says hello, what waits for the player (friends who look for a game, challenges, games in progress),
    today's things in one swipe, then the last games. « Jouer » is the round button of the tab bar. #}
 {% block fresh %}live{% endblock %}
@@ -11,7 +11,7 @@
     {% set level = level(app.user) %}
     {#
      # The top of the page: who I am (my face, my level and its gauge, my streak: the profile), then my friends and
-     # the notifications. No date nor hello here: Michel says hello.
+     # the notifications. No date nor hello here: the coach says hello.
      #}
     <header class="home-top">
         <h1 class="sr-only">Accueil</h1>
@@ -42,18 +42,22 @@
     <div class="page-col">
 
     {#
-     # Michel says the one useful thing of the moment (App\Home\Advisor), and carries the button that does it. What
-     # Lichess knows (a challenge, a turn to play) comes first when it lands (home/_online.html.twig). A tap on him: a tip.
+     # The coach says the one useful thing of the moment (App\Home\Advisor), and carries the button that does it. What
+     # Lichess knows (a challenge, a turn to play) comes first when it lands (home/_online.html.twig). A tap: a tip.
      #}
+    {% set coach = coach_of(app.user) %}
     <section class="home-michel" data-controller="michel" data-action="turbo:frame-load@document->michel#online"
              data-michel-name-value="{{ app.user.username }}" data-michel-text-value="{{ advice.text }}" data-michel-mood-value="{{ advice.mood }}"
              data-michel-label-value="{{ advice.action }}" data-michel-url-value="{{ advice.url }}">
-        <button class="coach coach-home" type="button" data-keep data-michel-target="coach" data-action="michel#next" aria-label="Un conseil de Michel">
-            <span class="coach-face">{{ include('_ui/michel.html.twig', {mood: advice.mood}) }}</span>
-            <span class="coach-bubble" aria-live="polite"><span class="coach-name">Michel · ton coach</span><span class="coach-text">{{ advice.text }}</span></span>
+        <button class="coach coach-home" type="button" data-keep="{{ coach.id }}" data-michel-target="coach" data-action="michel#next" aria-label="Un conseil de {{ coach.label }}">
+            <span class="coach-face">{{ include('_ui/' ~ coach.id ~ '.html.twig', {mood: advice.mood}) }}</span>
+            <span class="coach-bubble" aria-live="polite"><span class="coach-name">{{ coach.label }} · {{ coach.role }}</span><span class="coach-text">{{ advice.text }}</span></span>
         </button>
         <a class="btn btn-primary w-full" href="{{ advice.url }}" data-michel-target="action"><span>{{ advice.action }}</span>{{ icon('next', 18) }}</a>
     </section>
+
+    {# Once. Right under the coach: her card holds on a phone as it is, and what waits for the player is already said above. #}
+    {% if meet_vera %}{{ include('home/_meet_vera.html.twig') }}{% endif %}
 
     {# What waits for the player comes first: the challenges, the games where it is their turn (lit). #}
     {% if app.user.canPlayOnline %}

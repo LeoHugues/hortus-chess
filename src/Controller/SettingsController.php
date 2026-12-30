@@ -32,7 +32,7 @@ final class SettingsController extends AbstractController
         return $this->render('settings/index.html.twig', ['settings' => Settings::of($user), 'topics' => NotificationTopic::cases()]);
     }
 
-    /** The look of the app, apart from the settings: the table, the board, the pieces and the moves' effects. */
+    /** The look of the app, apart from the settings: the coach, the table, the board, the pieces and the moves' effects. */
     #[Route('/reglages/theme', name: 'settings_theme', methods: ['GET', 'POST'])]
     public function theme(#[CurrentUser] User $user, Request $request, EntityManagerInterface $em): Response
     {
@@ -65,14 +65,29 @@ final class SettingsController extends AbstractController
                 $input[$key] = isset($input[$key]);
             }
         }
-        // What this page does not show keeps its value (sanitize() would put back the defaults).
-        $input += Settings::of($user);
-        // What the form does not know (the last choices, src/Settings/Habits.php) stays.
-        $user->setSettings(Settings::applyChange(Settings::of($user), $input) + $user->getSettings());
+        Settings::change($user, $input);
+        if (isset($input['coach'])) {
+            Habits::metTheCoaches($user);
+        }
         $em->flush();
 
         // Back to the very address (with its query, ?voir=notifications): Turbo keeps the scroll of the page.
         return $this->redirectToRoute($back, array_filter($request->query->all(), 'is_string'), Response::HTTP_SEE_OTHER);
+    }
+
+    /** The coach, from the home page, where Véra introduces herself once (templates/home/_meet_vera.html.twig): either answer is kept. */
+    #[Route('/reglages/coach', name: 'settings_coach', methods: ['POST'])]
+    public function coach(#[CurrentUser] User $user, Request $request, EntityManagerInterface $em): RedirectResponse
+    {
+        if (!$this->isCsrfTokenValid('settings', $request->request->getString('_token'))) {
+            throw $this->createAccessDeniedException();
+        }
+        Settings::change($user, ['coach' => $request->request->getString('coach')]);
+        Habits::metTheCoaches($user);
+        $em->flush();
+        $this->addFlash('success', \sprintf('%s t’accompagne. Pour changer : Thème, dans ton profil.', Settings::coachOf($user)['label']));
+
+        return $this->redirectToRoute('app_home', [], Response::HTTP_SEE_OTHER);
     }
 
     /** The level the player gives themselves, from the review of a game (assets/controllers/analysis_controller.ts). */

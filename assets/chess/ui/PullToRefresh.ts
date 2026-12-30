@@ -1,11 +1,12 @@
-import { feedback } from './page.ts';
+import type { CoachName } from '../domain/coach/Voice.ts';
 import { refreshPage } from './freshness.ts';
+import { feedback, playerSettings } from './page.ts';
 import { toast } from './Toast.ts';
 
 /**
  * « Tirer pour rafraîchir », drawn by the app itself, the same on Android and on an iPhone: a pawn comes down
- * with the finger, rocking; pulled far enough, Michel's cap falls on its head: let go, and the page is asked
- * for again while the pawn sways from side to side.
+ * with the finger, rocking; pulled far enough, it takes on the look of the player's coach, Michel's cap or Véra's bun:
+ * let go, and the page is asked for again while the pawn sways from side to side.
  *
  * Only on the pages that can be out of date (`<body data-fresh>`, chess/ui/freshness.ts), from their very top.
  * Never on a screen where one plays, nor in a sheet. The Android app's own arrow is off
@@ -21,15 +22,24 @@ const REACH = 96;
 const SWAY = 700;
 const LEAVE = 260;
 
-/** Michel's cap, as he wears it (templates/_ui/michel.html.twig). */
-const CAP = `<svg viewBox="24 17 76 38" aria-hidden="true">
+/** What falls on the pawn's head, as each coach wears it (templates/_ui/michel.html.twig, vera.html.twig). */
+const WORN: Readonly<Record<CoachName, string>> = {
+    michel: `<svg viewBox="24 17 76 38" aria-hidden="true">
 <path d="M27.5 47.5C26 32 41 20.5 61 20.5S96.5 30 95.5 44.5c-.1 1.8-1.3 3-3.1 3.1L30.6 50c-1.6 0-3-1-3.1-2.5z" fill="#8E5F3E"/>
 <path d="M95.5 44.5c-.1 1.8-1.3 3-3.1 3.1L30.6 50c-1.6 0-3-1-3.1-2.5-.2-2.4 0-4.6.4-6.7 21 3 44 2.6 67.2-2.5.4 1.6.5 3.3.4 5.2z" fill="#7A4F31"/>
 <path d="M38 30.5c5.5-5 13-7.6 21.5-7.8-6.4 2.7-11.7 6.6-15.3 11.6-2.2 3-6.2.2-6.2-3.8z" fill="#A6744F"/>
 <path d="M61 21.5c-1.2 7.4-1.4 14.4-.6 21.4M61 21.5c8.4 4.3 13.8 11.4 15.4 20.3" stroke="#74492D" stroke-width="1.5" stroke-linecap="round" fill="none"/>
 <circle cx="61" cy="21.3" r="2.6" fill="#6A4128"/>
 <path d="M27.6 49.4c19.5-6.4 46.2-7 66.6-1.6 2.6.7 2.8 4.1.2 4.8-21.8 4.4-44.7 4.4-66.1 1.1-2.6-.4-3.1-3.5-.7-4.3z" fill="#6A4128"/>
-</svg>`;
+</svg>`,
+    vera: `<svg viewBox="30 8 62 31" aria-hidden="true">
+<circle cx="60.5" cy="24" r="11.6" fill="#7A3F2C"/>
+<path d="M51.8 19.7c2.7-5.4 9.7-7.4 15.3-4-6.1-.4-10.9 2.2-13.6 7.3-1.2 1.7-2.6-.4-1.7-3.3z" fill="#A25F46"/>
+<path d="M71.5 20.6c1.9 7.3-2.6 14.1-10.1 15 4.9-2.6 8.2-7.4 10.1-15z" fill="#57291C"/>
+<g transform="translate(0 2) rotate(-20 60.5 22)"><path d="M36.5 19.5h9.5v5h-9.5zM75 19.5h9.5v5H75z" fill="#F2B93B"/><path d="M36.5 22h9.5v2.5h-9.5zM75 22h9.5v2.5H75z" fill="#D89A24"/>
+<path d="M84.5 19.5l7 2.5-7 2.5z" fill="#F3DDBB"/><path d="M89.3 21.2l2.2.8-2.2.8z" fill="#3B2A26"/><path d="M33 19.5h3.5v5H33a1.6 1.6 0 0 1-1.6-1.6v-1.8a1.6 1.6 0 0 1 1.6-1.6z" fill="#EE8B73"/></g>
+</svg>`,
+};
 
 let installed = false;
 
@@ -128,7 +138,7 @@ function draw(): HTMLElement {
     const token = document.createElement('div');
     token.className = 'pull';
     token.setAttribute('aria-hidden', 'true');
-    token.innerHTML = `<span class="pull-piece"><span class="pull-pawn"></span><span class="pull-cap">${CAP}</span></span>`;
+    token.innerHTML = `<span class="pull-piece"><span class="pull-pawn"></span><span class="pull-cap">${WORN[playerSettings().coach]}</span></span>`;
     document.documentElement.append(token);
     return token;
 }

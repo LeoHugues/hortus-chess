@@ -5,7 +5,7 @@ namespace App\Settings;
 use App\Entity\User;
 
 /**
- * The player's preferences, with their defaults: the table (board, pieces, room), the sounds, how moves
+ * The player's preferences, with their defaults: the coach, the table (board, pieces, room), the sounds, how moves
  * are played, the notifications that reach their phones. They are sent as they are to the boards in the browser (<meta name="player-settings">).
  *
  * A table is a ready-made ambiance: a board, a set of pieces and the colour of the room around them.
@@ -13,6 +13,16 @@ use App\Entity\User;
  */
 final class Settings
 {
+    /**
+     * Who speaks to the player, everywhere in the app: the same facts and the same drawings, each in their own words
+     * (speaker() here, « say » in the templates, assets/chess/domain/coaches.ts in the browser). Drawn in
+     * templates/_ui/<id>.html.twig; `line`: how they speak, for the one who chooses.
+     */
+    public const COACHES = [
+        'michel' => ['label' => 'Michel', 'role' => 'ton coach', 'text' => 'Il rassure et raconte', 'line' => 'Ça m’est arrivé cent fois ! Regarde, on va comprendre.'],
+        'vera' => ['label' => 'Véra', 'role' => 'ta coach', 'text' => 'Elle questionne et défie', 'line' => 'Que veut ton adversaire ? Cherche, j’attends.'],
+    ];
+
     /** Boards drawn without images; a texture (wood, stone, paper) is laid over them in CSS. */
     public const BOARDS = [
         'hortus' => ['label' => 'Hortus', 'light' => '#F2E3CA', 'dark' => '#B97B58', 'texture' => 'grain'],
@@ -73,6 +83,7 @@ final class Settings
     ];
 
     public const DEFAULTS = [
+        'coach' => 'michel',
         'table' => 'hortus',
         'board' => 'hortus',
         'pieces' => 'hortus',
@@ -106,6 +117,45 @@ final class Settings
     }
 
     /**
+     * The coach a page shows: the player's, Michel for a visitor.
+     *
+     * @return array{id: string, label: string, role: string, text: string, line: string}
+     */
+    public static function coachOf(?User $user): array
+    {
+        $id = null === $user ? self::DEFAULTS['coach'] : self::of($user)['coach'];
+
+        return ['id' => $id] + self::COACHES[$id];
+    }
+
+    /**
+     * Both voices side by side, where a sentence is written: the one of the player's coach is said.
+     *
+     *     $say = Settings::speaker($player);
+     *     $say('Tu as bien travaillé. Maintenant, place au jeu !', 'Tu as bien travaillé. Et sur l’échiquier ?');
+     *
+     * @return \Closure(string, string): string
+     */
+    public static function speaker(?User $user): \Closure
+    {
+        $hers = 'vera' === self::coachOf($user)['id'];
+
+        return static fn (string $michel, string $vera): string => $hers ? $vera : $michel;
+    }
+
+    /**
+     * Keeps what the player has just chosen: the rest of their settings stays as it was, and so does what the settings
+     * do not know (the last choices, Habits). To be flushed by the caller.
+     *
+     * @param array<string, mixed> $chosen
+     */
+    public static function change(User $user, array $chosen): void
+    {
+        $previous = self::of($user);
+        $user->setSettings(self::applyChange($previous, $chosen + $previous) + $user->getSettings());
+    }
+
+    /**
      * Keeps only known keys, of the right type.
      *
      * @param array<string, mixed> $input
@@ -118,6 +168,7 @@ final class Settings
         foreach (self::DEFAULTS as $key => $default) {
             $value = $input[$key] ?? null;
             $settings[$key] = match ($key) {
+                'coach' => \is_string($value) && isset(self::COACHES[$value]) ? $value : $default,
                 'board' => \is_string($value) && isset(self::BOARDS[$value]) ? $value : $default,
                 'pieces' => \is_string($value) && isset(self::PIECES[$value]) ? $value : $default,
                 'table' => \is_string($value) && (isset(self::TABLES[$value]) || self::CUSTOM_TABLE === $value) ? $value : $default,

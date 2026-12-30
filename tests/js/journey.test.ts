@@ -158,7 +158,7 @@ describe('the moves worth a stop', () => {
 });
 
 describe('the two rules of a game', () => {
-    const pick = (kind: Pick['kind'], rule: string, score: number, turning = false): Pick => ({ index: 0, kind, key: 'threat', rule, gift: 0, turning, times: 0, score });
+    const pick = (kind: Pick['kind'], rule: string, score: number, turning = false): Pick => ({ index: 0, kind, key: 'threat', rule, teaches: rule, gift: 0, turning, times: 0, score });
     const kept = (...picks: Pick[]) => keepers(picks).map(({ rule }) => rule);
 
     it('the mistake that cost most, then the fine move of the game', () => {

@@ -1,0 +1,26 @@
+{# The ready-made tables to choose from: each card is a piece of its board, with its pieces, in the colour of its room. For
+   the page « Thème » and the welcome of a new player (small: three in a row, their names only): the form around sends
+   settings[table]. Parameters: chosen (the id of the table), small (default false). #}
+{% from '_ui/icons.html.twig' import icon %}
+{% set small = small|default(false) %}
+{% set boards = constant('App\\Settings\\Settings::BOARDS') %}
+{% set mini = {1: 'bK', 6: 'bP', 9: 'wN', 14: 'wK'} %}
+<div class="table-grid {{ small ? 'is-small' }}" role="radiogroup" aria-label="Ta table">
+    {% for id, table in constant('App\\Settings\\Settings::TABLES') %}
+        {% set colors = boards[table.board] %}
+        <label class="table-card" style="--table-room: {{ table.room }}">
+            <input type="radio" name="settings[table]" value="{{ id }}" {{ chosen == id ? 'checked' }}>
+            <span class="table-board">
+                {%- for i in 0..15 -%}
+                    {%- set dark = ((i // 4) + (i % 4)) % 2 == 1 -%}
+                    <span style="background-color: {{ dark ? colors.dark : colors.light }};{{ mini[i] is defined ? ' background-image: url(/pieces/' ~ table.pieces ~ '/' ~ mini[i] ~ '.svg)' }}"></span>
+                {%- endfor -%}
+            </span>
+            <span class="table-words">
+                <span class="table-name">{{ table.label }}</span>
+                {% if not small %}<span class="table-text">{{ table.text }}</span>{% endif %}
+            </span>
+            <span class="table-check">{{ icon('check', 14) }}</span>
+        </label>
+    {% endfor %}
+</div>
